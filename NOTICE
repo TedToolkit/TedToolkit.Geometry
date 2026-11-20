@@ -1,0 +1,25 @@
+TedToolkit.Geometry
+
+The spline evaluators contain C# adaptations of the basis recurrence,
+first-derivative calculations, and rational basis conversion from SMLib,
+published by NVIDIA as part of USD BRep under Apache-2.0.
+
+USD BRep is Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES.
+All rights reserved.
+
+Source: https://github.com/NVIDIA-Omniverse/usd-brep
+Version: v1.0.2 (9701dd0cf4b8f4fe379290b3032e9407deb220df)
+
+Adapted from source/SMLib/src/SmNurbsCrv.cpp and NL_BasisBasic.cpp.
+The surface evaluator also adapts tensor-product evaluation in NL_SrfNurb.cpp.
+The curve regression cases adapt inputs or behavior from
+tests/SM_API_test/src/TestSmCurves.cpp. The surface regression cases adapt the
+bicubic control net and invalid sizes from tests/SM_API_test/src/TestSmSurfaces.cpp.
+The unequal knot-vector case adapts tests/prog_test/src/smSurfaceTest.cpp.
+See tests/Reference/curves.json, tests/Reference/surfaces.json and the test source
+for the individual cases. The adapted files use managed ownership,
+an explicit C# parameter contract, and a first-order evaluator.
+
+docs/geometry-model.md adapts vocabulary and geometric contracts from the upstream
+.agents/docs/OVERVIEW.md and .agents/operations/dev_topology.md, with C# kernel scope
+and evaluator behavior documented for TedToolkit.Geometry.

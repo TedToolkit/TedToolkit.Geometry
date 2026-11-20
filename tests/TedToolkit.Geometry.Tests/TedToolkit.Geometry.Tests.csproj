@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="../../src/TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
+    <None Include="../Reference/curves.json" Link="Reference/curves.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/curves.smlib.json" Link="Reference/curves.smlib.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/surfaces.json" Link="Reference/surfaces.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/surfaces.smlib.json" Link="Reference/surfaces.smlib.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../smlib-pin.json" Link="Reference/smlib-pin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
