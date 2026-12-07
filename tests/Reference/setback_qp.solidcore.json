@@ -1,0 +1,242 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "coupled-raw": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      -0.9999999999999998
+    ],
+    "coupled-sparse-raw": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      -0.9999999999999998
+    ],
+    "drop-raw": [
+      0.0,
+      6.0,
+      3.0,
+      5.0,
+      2.0,
+      0.0,
+      1.0
+    ],
+    "drop-sparse-raw": [
+      0.0,
+      0.0,
+      3.0,
+      5.0,
+      2.0,
+      0.0,
+      1.0
+    ],
+    "contradiction-raw": [
+      1.0,
+      5.0,
+      2.0,
+      5.0
+    ],
+    "contradiction-sparse-raw": [
+      1.0,
+      0.0,
+      2.0,
+      5.0
+    ],
+    "undetermined-raw": [
+      2.0,
+      5.0,
+      2.0,
+      5.0
+    ],
+    "undetermined-sparse-raw": [
+      2.0,
+      0.0,
+      2.0,
+      5.0
+    ],
+    "semidefinite-raw": [
+      3.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "semidefinite-sparse-raw": [
+      3.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "dot-bound-raw": [
+      0.0,
+      2.0,
+      1.0,
+      3.0,
+      1.0000000000000002
+    ],
+    "dot-bound-sparse-raw": [
+      0.0,
+      0.0,
+      1.0,
+      3.0,
+      1.0000000000000002
+    ],
+    "ties-raw": [
+      0.0,
+      8.0,
+      4.0,
+      3.0,
+      1.0
+    ],
+    "ties-sparse-raw": [
+      0.0,
+      0.0,
+      4.0,
+      3.0,
+      1.0
+    ],
+    "empty-order-raw": [
+      1.0,
+      2.0,
+      1.0,
+      2.0
+    ],
+    "empty-order-sparse-raw": [
+      1.0,
+      0.0,
+      1.0,
+      2.0
+    ],
+    "blocks-raw": [
+      0.0,
+      22006.0,
+      4000.0,
+      6.0,
+      1.0,
+      1.0
+    ],
+    "coupled-rounded": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      -0.9999999999999998
+    ],
+    "coupled-sparse-rounded": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      -0.9999999999999998
+    ],
+    "drop-rounded": [
+      0.0,
+      6.0,
+      3.0,
+      5.0,
+      2.0,
+      0.0,
+      1.0
+    ],
+    "drop-sparse-rounded": [
+      0.0,
+      0.0,
+      3.0,
+      5.0,
+      2.0,
+      0.0,
+      1.0
+    ],
+    "contradiction-rounded": [
+      1.0,
+      5.0,
+      2.0,
+      4.0
+    ],
+    "contradiction-sparse-rounded": [
+      1.0,
+      0.0,
+      2.0,
+      4.0
+    ],
+    "undetermined-rounded": [
+      2.0,
+      5.0,
+      2.0,
+      4.0
+    ],
+    "undetermined-sparse-rounded": [
+      2.0,
+      0.0,
+      2.0,
+      4.0
+    ],
+    "semidefinite-rounded": [
+      3.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "semidefinite-sparse-rounded": [
+      3.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "dot-bound-rounded": [
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "dot-bound-sparse-rounded": [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "ties-rounded": [
+      0.0,
+      8.0,
+      4.0,
+      3.0,
+      1.0
+    ],
+    "ties-sparse-rounded": [
+      0.0,
+      0.0,
+      4.0,
+      3.0,
+      1.0
+    ],
+    "empty-order-rounded": [
+      1.0,
+      2.0,
+      1.0,
+      2.0
+    ],
+    "empty-order-sparse-rounded": [
+      1.0,
+      0.0,
+      1.0,
+      2.0
+    ],
+    "blocks-rounded": [
+      0.0,
+      22006.0,
+      4000.0,
+      5.0,
+      1.0,
+      1.0
+    ]
+  }
+}

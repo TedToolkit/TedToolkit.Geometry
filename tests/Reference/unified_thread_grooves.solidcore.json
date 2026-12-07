@@ -1,0 +1,725 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "basic-external": {
+      "class": null,
+      "designation": "1/4-20 UNC",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "crestDiameter": 6.35,
+        "faceRadius": 3.1845249999999994,
+        "groove": {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.15874999999999984,
+          "crest_r": 3.175,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 2.4875923357461014,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4875923357461014,
+            -0.1587499999999999
+          ],
+          [
+            3.2480249999999993,
+            -0.5977860034075722
+          ],
+          [
+            3.2480249999999993,
+            0.5977860034075722
+          ],
+          [
+            2.4875923357461014,
+            0.1587499999999999
+          ]
+        ],
+        "width": 1.1955720068151443
+      },
+      "series": "UNC",
+      "tpi": 20.0
+    },
+    "basic-internal": {
+      "class": null,
+      "designation": "1/4-20 UNC",
+      "diameter": 0.25,
+      "internal": true,
+      "result": {
+        "crestDiameter": 4.975184671492203,
+        "faceRadius": 2.480129558738863,
+        "groove": {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.3174999999999999,
+          "crest_r": 2.4875923357461014,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.175,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.353129558738863,
+            -0.5538821205011136
+          ],
+          [
+            3.175,
+            -0.07937499999999992
+          ],
+          [
+            3.175,
+            0.07937499999999992
+          ],
+          [
+            2.353129558738863,
+            0.5538821205011136
+          ]
+        ],
+        "width": 1.1077642410022273
+      },
+      "series": "UNC",
+      "tpi": 20.0
+    },
+    "numbered-unf": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "#0-80 UNF",
+      "diameter": 0.06,
+      "internal": true,
+      "result": {
+        "crestDiameter": 1.2433299999999998,
+        "faceRadius": 0.6198000049999999,
+        "groove": {
+          "basic_depth": 0.140335,
+          "crest_flat": 0.09862474296659231,
+          "crest_r": 0.6216649999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.3175,
+          "root_r": 0.7768461496380847,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            0.5880500049999999,
+            -0.12884525492876175
+          ],
+          [
+            0.7768461496380847,
+            -0.019843749999999993
+          ],
+          [
+            0.7768461496380847,
+            0.019843749999999993
+          ],
+          [
+            0.5880500049999999,
+            0.12884525492876175
+          ]
+        ],
+        "width": 0.2576905098575235
+      },
+      "series": "UNF",
+      "tpi": 80.0
+    },
+    "unef": {
+      "class": {
+        "name": "2A",
+        "side": "external"
+      },
+      "designation": "1 3/16-18 UNEF",
+      "diameter": 1.1875,
+      "internal": false,
+      "result": {
+        "crestDiameter": 30.013909999999996,
+        "faceRadius": 15.051975864999996,
+        "groove": {
+          "basic_depth": 0.6894912936154416,
+          "crest_flat": 0.2040229237159128,
+          "crest_r": 15.006954999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.411111111111111,
+          "root_r": 14.196059999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            14.196059999999997,
+            -0.13537364716307732
+          ],
+          [
+            15.122531420555552,
+            -0.6702721712173215
+          ],
+          [
+            15.122531420555552,
+            0.6702721712173215
+          ],
+          [
+            14.196059999999997,
+            0.13537364716307732
+          ]
+        ],
+        "width": 1.340544342434643
+      },
+      "series": "UNEF",
+      "tpi": 18.0
+    },
+    "half-tpi": {
+      "class": {
+        "name": "1B",
+        "side": "internal"
+      },
+      "designation": "2-4 1/2 UNC",
+      "diameter": 2.0,
+      "internal": true,
+      "result": {
+        "crestDiameter": 45.135799999999996,
+        "faceRadius": 22.5001963,
+        "groove": {
+          "basic_depth": 2.8321000000000005,
+          "crest_flat": 1.5317289005295711,
+          "crest_r": 22.567899999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 5.644444444444444,
+          "root_r": 25.51858710467706,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            21.935751855555555,
+            -2.421328673320158
+          ],
+          [
+            25.51858710467706,
+            -0.3527777777777774
+          ],
+          [
+            25.51858710467706,
+            0.3527777777777774
+          ],
+          [
+            21.935751855555555,
+            2.421328673320158
+          ]
+        ],
+        "width": 4.8426573466403156
+      },
+      "series": "UNC",
+      "tpi": 4.5
+    },
+    "constant-pitch": {
+      "class": {
+        "name": "3B",
+        "side": "internal"
+      },
+      "designation": "1 3/16-12 UN",
+      "diameter": 1.1875,
+      "internal": true,
+      "result": {
+        "crestDiameter": 27.994609999999998,
+        "faceRadius": 13.955313084999998,
+        "groove": {
+          "basic_depth": 1.083945,
+          "crest_flat": 0.5590004060193017,
+          "crest_r": 13.997304999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.1166666666666663,
+          "root_r": 15.117147664253897,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            13.743646418333332,
+            -0.9252829807311909
+          ],
+          [
+            15.117147664253897,
+            -0.13229166666666636
+          ],
+          [
+            15.117147664253897,
+            0.13229166666666636
+          ],
+          [
+            13.743646418333332,
+            0.9252829807311909
+          ]
+        ],
+        "width": 1.8505659614623817
+      },
+      "series": "12UN",
+      "tpi": 12.0
+    },
+    "class-1a-allowance": {
+      "class": {
+        "name": "1A",
+        "side": "external"
+      },
+      "designation": "5/8-11 UNC",
+      "diameter": 0.625,
+      "internal": false,
+      "result": {
+        "crestDiameter": 15.603219999999999,
+        "faceRadius": 7.825014829999998,
+        "groove": {
+          "basic_depth": 1.1139421168252683,
+          "crest_flat": 0.3619185904830937,
+          "crest_r": 7.801609999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.309090909090909,
+          "root_r": 6.50113,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            6.50113,
+            -0.2227536812281835
+          ],
+          [
+            7.940469375454543,
+            -1.0537566571020918
+          ],
+          [
+            7.940469375454543,
+            1.0537566571020918
+          ],
+          [
+            6.50113,
+            0.2227536812281835
+          ]
+        ],
+        "width": 2.107513314204184
+      },
+      "series": "UNC",
+      "tpi": 11.0
+    },
+    "class-2a-pitch": {
+      "class": {
+        "name": "2A",
+        "side": "external"
+      },
+      "designation": "13/16-16 UN",
+      "diameter": 0.8125,
+      "internal": false,
+      "result": {
+        "crestDiameter": 20.48002,
+        "faceRadius": 10.27073003,
+        "groove": {
+          "basic_depth": 0.7805195803173728,
+          "crest_flat": 0.23135887628507723,
+          "crest_r": 10.24001,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 9.32561,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.32561,
+            -0.15014147571046732
+          ],
+          [
+            10.35010503,
+            -0.7416339570644014
+          ],
+          [
+            10.35010503,
+            0.7416339570644014
+          ],
+          [
+            9.32561,
+            0.15014147571046732
+          ]
+        ],
+        "width": 1.4832679141288028
+      },
+      "series": "16UN",
+      "tpi": 16.0
+    },
+    "class-2b-minor": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "#10-36 UNS",
+      "diameter": 0.19,
+      "internal": true,
+      "result": {
+        "crestDiameter": 4.1402,
+        "faceRadius": 2.0638897,
+        "groove": {
+          "basic_depth": 0.34289999999999976,
+          "crest_flat": 0.19219934740806766,
+          "crest_r": 2.0701,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.7055555555555555,
+          "root_r": 2.4383008880846324,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            1.9933341444444443,
+            -0.30099889144331593
+          ],
+          [
+            2.4383008880846324,
+            -0.04409722222222218
+          ],
+          [
+            2.4383008880846324,
+            0.04409722222222218
+          ],
+          [
+            1.9933341444444443,
+            0.30099889144331593
+          ]
+        ],
+        "width": 0.6019977828866319
+      },
+      "series": "UNS",
+      "tpi": 36.0
+    },
+    "class-3a-pitch-minimum": {
+      "class": {
+        "name": "3A",
+        "side": "external"
+      },
+      "designation": "2 3/16-16 UNS",
+      "diameter": 2.1875,
+      "internal": false,
+      "result": {
+        "crestDiameter": 55.44312,
+        "faceRadius": 27.804724679999996,
+        "groove": {
+          "basic_depth": 0.799569580317371,
+          "crest_flat": 0.23722475502004126,
+          "crest_r": 27.72156,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 26.807159999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            26.807159999999996,
+            -0.14720853634298314
+          ],
+          [
+            27.884099679999995,
+            -0.7689799504919719
+          ],
+          [
+            27.884099679999995,
+            0.7689799504919719
+          ],
+          [
+            26.807159999999996,
+            0.14720853634298314
+          ]
+        ],
+        "width": 1.5379599009839438
+      },
+      "series": "UNS",
+      "tpi": 16.0
+    },
+    "round-open-root": {
+      "class": {
+        "name": "3B",
+        "side": "internal"
+      },
+      "designation": "1/4-20 UNC",
+      "diameter": 0.25,
+      "internal": true,
+      "result": {
+        "crestDiameter": 5.11429,
+        "faceRadius": 2.5494735649999996,
+        "groove": {
+          "basic_depth": 0.617855,
+          "crest_flat": 0.37176869176837424,
+          "crest_r": 2.557145,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.1975545985523386,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4224735649999998,
+            -0.5268682433652161
+          ],
+          [
+            3.1975545985523386,
+            -0.07937499999999992
+          ],
+          [
+            3.1975545985523386,
+            0.07937499999999992
+          ],
+          [
+            2.4224735649999998,
+            0.5268682433652161
+          ]
+        ],
+        "width": 1.0537364867304322
+      },
+      "series": "UNC",
+      "tpi": 20.0
+    },
+    "decimal-special": {
+      "class": {
+        "name": "3A",
+        "side": "external"
+      },
+      "designation": "0.390-27 UNS",
+      "diameter": 0.39,
+      "internal": false,
+      "result": {
+        "crestDiameter": 9.82091,
+        "faceRadius": 4.925186364999999,
+        "groove": {
+          "basic_depth": 0.46664586241029404,
+          "crest_flat": 0.14628057026346608,
+          "crest_r": 4.910455,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.9407407407407407,
+          "root_r": 4.3764199999999995,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            4.3764199999999995,
+            -0.08890483423195539
+          ],
+          [
+            4.972223402037036,
+            -0.4328920887821333
+          ],
+          [
+            4.972223402037036,
+            0.4328920887821333
+          ],
+          [
+            4.3764199999999995,
+            0.08890483423195539
+          ]
+        ],
+        "width": 0.8657841775642665
+      },
+      "series": "UNS",
+      "tpi": 27.0
+    },
+    "unlisted-basic": {
+      "class": null,
+      "designation": "1/4-21.25 UNS",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "crestDiameter": 6.35,
+        "faceRadius": 3.1845249999999994,
+        "groove": {
+          "basic_depth": 0.6469719192977865,
+          "crest_flat": 0.1494117647058823,
+          "crest_r": 3.175,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.1952941176470588,
+          "root_r": 2.5280280807022133,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.5280280807022133,
+            -0.14941176470588236
+          ],
+          [
+            3.2442897058823523,
+            -0.5629456068138344
+          ],
+          [
+            3.2442897058823523,
+            0.5629456068138344
+          ],
+          [
+            2.5280280807022133,
+            0.14941176470588236
+          ]
+        ],
+        "width": 1.1258912136276689
+      },
+      "series": "UNS",
+      "tpi": 21.25
+    },
+    "unlisted-modelled": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "1/4-21 UNS",
+      "diameter": 0.25,
+      "internal": true,
+      "result": {
+        "crestDiameter": 5.1815999999999995,
+        "faceRadius": 2.5830276,
+        "groove": {
+          "basic_depth": 0.5842,
+          "crest_flat": 0.3459300055815035,
+          "crest_r": 2.5907999999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.2095238095238094,
+          "root_r": 3.207759379573656,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4620752190476187,
+            -0.5061161889053858
+          ],
+          [
+            3.207759379573656,
+            -0.0755952380952381
+          ],
+          [
+            3.207759379573656,
+            0.0755952380952381
+          ],
+          [
+            2.4620752190476187,
+            0.5061161889053858
+          ]
+        ],
+        "width": 1.0122323778107716
+      },
+      "series": "UNS",
+      "tpi": 21.0
+    },
+    "wrong-side": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "1/4-20 UNC",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "refusal": "Invalid"
+      },
+      "series": "UNC",
+      "tpi": 20.0
+    },
+    "class-not-offered": {
+      "class": {
+        "name": "1A",
+        "side": "external"
+      },
+      "designation": "#10-24 UNC",
+      "diameter": 0.19,
+      "internal": false,
+      "result": {
+        "refusal": "ClassNotOffered"
+      },
+      "series": "UNC",
+      "tpi": 24.0
+    },
+    "unlisted-class-not-offered": {
+      "class": {
+        "name": "1A",
+        "side": "external"
+      },
+      "designation": "1/4-21 UNS",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "refusal": "ClassNotOffered"
+      },
+      "series": "UNS",
+      "tpi": 21.0
+    },
+    "class-not-canonical": {
+      "class": {
+        "name": "2a",
+        "side": "external"
+      },
+      "designation": "1/4-20 UNC",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "refusal": "ClassNotOffered"
+      },
+      "series": "UNC",
+      "tpi": 20.0
+    },
+    "special-tpi-invalid": {
+      "class": null,
+      "designation": "1/4-1 UNS",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "refusal": "Invalid"
+      },
+      "series": "UNS",
+      "tpi": 1.0
+    }
+  },
+  "observations": {}
+}

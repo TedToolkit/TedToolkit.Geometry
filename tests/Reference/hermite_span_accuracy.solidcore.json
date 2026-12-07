@@ -1,0 +1,26 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "all-samples": [
+      1.0,
+      0.0625
+    ],
+    "second-fails": [
+      0.0,
+      0.03515625
+    ],
+    "first-fails": [
+      0.0,
+      0.0
+    ],
+    "dropped": [
+      1.0,
+      0.0546056932172787
+    ],
+    "minimum-width": [
+      1.0,
+      0.0039062499999999974
+    ]
+  }
+}

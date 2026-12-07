@@ -1,0 +1,673 @@
+[package]
+name = "geometry-solidcraft-reference"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "spatial-constraints"
+path = "src/spatial_constraints.rs"
+
+[[bin]]
+name = "hermite-fit"
+path = "src/hermite_fit.rs"
+
+[[bin]]
+name = "body-queries"
+path = "src/body_queries.rs"
+
+[[bin]]
+name = "inward-offsets"
+path = "src/inward_offsets.rs"
+
+[[bin]]
+name = "planar-offset-cancellation"
+path = "src/planar_offset_cancellation.rs"
+
+[[bin]]
+name = "planar-branch-insets"
+path = "src/planar_branch_insets.rs"
+
+[[bin]]
+name = "shell-shoulder-cuts"
+path = "src/shell_shoulder_cuts.rs"
+
+[[bin]]
+name = "volume-flux"
+path = "src/volume_flux.rs"
+
+[[bin]]
+name = "area-enclosure"
+path = "src/area_enclosure.rs"
+
+[[bin]]
+name = "volume-moments"
+path = "src/volume_moments.rs"
+
+[[bin]]
+name = "mass-enclosure"
+path = "src/mass_enclosure.rs"
+
+[[bin]]
+name = "high-degree-measures"
+path = "src/high_degree_measures.rs"
+
+[[bin]]
+name = "path-plane"
+path = "src/path_plane.rs"
+
+[[bin]]
+name = "face-normal-angles"
+path = "src/face_normal_angles.rs"
+
+[[bin]]
+name = "edge-contacts"
+path = "src/edge_contacts.rs"
+
+[[bin]]
+name = "face-hits"
+path = "src/face_hits.rs"
+
+[[bin]]
+name = "surface-and-joint-queries"
+path = "src/surface_and_joint_queries.rs"
+
+[[bin]]
+name = "interior-overlap"
+path = "src/interior_overlap.rs"
+
+[[bin]]
+name = "section-and-cope"
+path = "src/section_and_cope.rs"
+
+[[bin]]
+name = "extended-levels-and-spacing"
+path = "src/extended_levels_and_spacing.rs"
+
+[[bin]]
+name = "bore-and-planar-boundaries"
+path = "src/bore_and_planar_boundaries.rs"
+
+[[bin]]
+name = "hole-stacks"
+path = "src/hole_stacks.rs"
+
+[[bin]]
+name = "entry-rise"
+path = "src/entry_rise.rs"
+
+[[bin]]
+name = "blend-transitions"
+path = "src/blend_transitions.rs"
+
+[[bin]]
+name = "face-pairs-and-contact-bands"
+path = "src/face_pairs_and_contact_bands.rs"
+
+[[bin]]
+name = "parameter-lines"
+path = "src/parameter_lines.rs"
+
+[[bin]]
+name = "rational-rims"
+path = "src/rational_rims.rs"
+
+[[bin]]
+name = "exact-curves"
+path = "src/exact_curves.rs"
+
+[[bin]]
+name = "datum-construction"
+path = "src/datum_construction.rs"
+
+[[bin]]
+name = "surface-datums"
+path = "src/surface_datums.rs"
+
+[[bin]]
+name = "curve-datums"
+path = "src/curve_datums.rs"
+
+[[bin]]
+name = "round-face-datums"
+path = "src/round_face_datums.rs"
+
+[[bin]]
+name = "offset-face-definitions"
+path = "src/offset_face_definitions.rs"
+
+[[bin]]
+name = "spline-spaces"
+path = "src/spline_spaces.rs"
+
+[[bin]]
+name = "ordered-normal"
+path = "src/ordered_normal.rs"
+
+[[bin]]
+name = "form-fill"
+path = "src/form_fill.rs"
+
+[[bin]]
+name = "surface-linkage"
+path = "src/surface_linkage.rs"
+
+[[bin]]
+name = "form-fill-chart"
+path = "src/form_fill_chart.rs"
+
+[[bin]]
+name = "quad-cap"
+path = "src/quad_cap.rs"
+
+[[bin]]
+name = "planar-spline-chart"
+path = "src/planar_spline_chart.rs"
+
+[[bin]]
+name = "surface-evaluation-plan"
+path = "src/surface_evaluation_plan.rs"
+
+[[bin]]
+name = "mesh-constraint-paths"
+path = "src/mesh_constraint_paths.rs"
+
+[[bin]]
+name = "guided-brep-mesh"
+path = "src/guided_brep_mesh.rs"
+
+[[bin]]
+name = "geometric-fitting"
+path = "src/geometric_fitting.rs"
+
+[[bin]]
+name = "sampled-interpolation"
+path = "src/sampled_interpolation.rs"
+
+[[bin]]
+name = "scan-datums"
+path = "src/scan_datums.rs"
+
+[[bin]]
+name = "swept-cutting-sheet"
+path = "src/swept_cutting_sheet.rs"
+
+[[bin]]
+name = "section-reach"
+path = "src/section_reach.rs"
+
+[[bin]]
+name = "form-control-cages"
+path = "src/form_control_cages.rs"
+
+[[bin]]
+name = "catmull-clark"
+path = "src/catmull_clark.rs"
+
+[[bin]]
+name = "form-curve-geometry"
+path = "src/form_curve_geometry.rs"
+
+[[bin]]
+name = "form-boundary-match"
+path = "src/form_boundary_match.rs"
+
+[[bin]]
+name = "form-pipe-paths"
+path = "src/form_pipe_paths.rs"
+
+[[bin]]
+name = "form-pipe-cages"
+path = "src/form_pipe_cages.rs"
+
+[[bin]]
+name = "form-surface-replacement"
+path = "src/form_surface_replacement.rs"
+
+[[bin]]
+name = "planar-segment-clearance"
+path = "src/planar_segment_clearance.rs"
+
+[[bin]]
+name = "form-editing"
+path = "src/form_editing.rs"
+
+[[bin]]
+name = "mesh-edit-and-polyline-runs"
+path = "src/mesh_edit_and_polyline_runs.rs"
+
+[[bin]]
+name = "member-paths"
+path = "src/member_paths.rs"
+
+[[bin]]
+name = "member-trim"
+path = "src/member_trim.rs"
+
+[[bin]]
+name = "frame-gussets"
+path = "src/frame_gussets.rs"
+
+[[bin]]
+name = "ruled-strip"
+path = "src/ruled_strip.rs"
+
+[[bin]]
+name = "mid-sheet"
+path = "src/mid_sheet.rs"
+
+[[bin]]
+name = "mid-joints"
+path = "src/mid_joints.rs"
+
+[[bin]]
+name = "centerline-lofts"
+path = "src/centerline_lofts.rs"
+
+[[bin]]
+name = "round-face-ends"
+path = "src/round_face_ends.rs"
+
+[[bin]]
+name = "round-face-seats"
+path = "src/round_face_seats.rs"
+
+[[bin]]
+name = "tooth-spline-curves"
+path = "src/tooth_spline_curves.rs"
+
+[[bin]]
+name = "tooth-curve-bounds"
+path = "src/tooth_curve_bounds.rs"
+
+[[bin]]
+name = "involute-flanks"
+path = "src/involute_flanks.rs"
+
+[[bin]]
+name = "tooth-outlines"
+path = "src/tooth_outlines.rs"
+
+[[bin]]
+name = "involute-shafts"
+path = "src/involute_shafts.rs"
+
+[[bin]]
+name = "tooth-clearances"
+path = "src/tooth_clearances.rs"
+
+[[bin]]
+name = "master-splines"
+path = "src/master_splines.rs"
+
+[[bin]]
+name = "straight-tooth-profiles"
+path = "src/straight_tooth_profiles.rs"
+
+[[bin]]
+name = "tooth-sections"
+path = "src/tooth_sections.rs"
+
+[[bin]]
+name = "tooth-fitting"
+path = "src/tooth_fitting.rs"
+
+[[bin]]
+name = "shaft-spline-plans"
+path = "src/shaft_spline_plans.rs"
+
+[[bin]]
+name = "portable-shaft-splines"
+path = "src/portable_shaft_splines.rs"
+
+[[bin]]
+name = "custom-threads"
+path = "src/custom_threads.rs"
+
+[[bin]]
+name = "thread-grooves"
+path = "src/thread_grooves.rs"
+
+[[bin]]
+name = "custom-thread-drills"
+path = "src/custom_thread_drills.rs"
+
+[[bin]]
+name = "thread-size-limits"
+path = "src/thread_size_limits.rs"
+
+[[bin]]
+name = "metric-thread-geometry"
+path = "src/metric_thread_geometry.rs"
+
+[[bin]]
+name = "iso-metric-tolerances"
+path = "src/iso_metric_tolerances.rs"
+
+[[bin]]
+name = "iso-metric-thread-limits"
+path = "src/iso_metric_thread_limits.rs"
+
+[[bin]]
+name = "metric-thread-catalogue"
+path = "src/metric_thread_catalogue.rs"
+
+[[bin]]
+name = "metric-thread-grooves"
+path = "src/metric_thread_grooves.rs"
+
+[[bin]]
+name = "metric-tap-drills"
+path = "src/metric_tap_drills.rs"
+
+[[bin]]
+name = "unified-thread-catalogue"
+path = "src/unified_thread_catalogue.rs"
+
+[[bin]]
+name = "unified-thread-limits"
+path = "src/unified_thread_limits.rs"
+
+[[bin]]
+name = "unified-thread-grooves"
+path = "src/unified_thread_grooves.rs"
+
+[[bin]]
+name = "unified-tap-drills"
+path = "src/unified_tap_drills.rs"
+
+[[bin]]
+name = "unj-threads"
+path = "src/unj_threads.rs"
+
+[[bin]]
+name = "unj-thread-grooves"
+path = "src/unj_thread_grooves.rs"
+
+[[bin]]
+name = "sti-threads"
+path = "src/sti_threads.rs"
+
+[[bin]]
+name = "sti-thread-grooves"
+path = "src/sti_thread_grooves.rs"
+
+[[bin]]
+name = "acme-threads"
+path = "src/acme_threads.rs"
+
+[[bin]]
+name = "acme-thread-grooves"
+path = "src/acme_thread_grooves.rs"
+
+[[bin]]
+name = "trapezoidal-plan-and-square"
+path = "src/trapezoidal_plan_and_square.rs"
+
+[[bin]]
+name = "trapezoidal-thread-limits"
+path = "src/trapezoidal_thread_limits.rs"
+
+[[bin]]
+name = "buttress-threads"
+path = "src/buttress_threads.rs"
+
+[[bin]]
+name = "knuckle-and-pg-threads"
+path = "src/knuckle_and_pg_threads.rs"
+
+[[bin]]
+name = "whitworth-threads"
+path = "src/whitworth_threads.rs"
+
+[[bin]]
+name = "iso-pipe-threads"
+path = "src/iso_pipe_threads.rs"
+
+[[bin]]
+name = "american-taper-pipe-threads"
+path = "src/american_taper_pipe_threads.rs"
+
+[[bin]]
+name = "american-straight-pipe-threads"
+path = "src/american_straight_pipe_threads.rs"
+
+[[bin]]
+name = "hose-coupling-threads"
+path = "src/hose_coupling_threads.rs"
+
+[[bin]]
+name = "pipe-thread-tap-drills"
+path = "src/pipe_thread_tap_drills.rs"
+
+[[bin]]
+name = "thread-catalogue-metadata"
+path = "src/thread_catalogue_metadata.rs"
+
+[[bin]]
+name = "thread-catalogue-listings"
+path = "src/thread_catalogue_listings.rs"
+
+[[bin]]
+name = "thread-catalogue-numeric-lookup"
+path = "src/thread_catalogue_numeric_lookup.rs"
+
+[[bin]]
+name = "thread-catalogue-designations"
+path = "src/thread_catalogue_designations.rs"
+
+[[bin]]
+name = "thread-catalogue-dimensions"
+path = "src/thread_catalogue_dimensions.rs"
+
+[[bin]]
+name = "thread-catalogue-fit"
+path = "src/thread_catalogue_fit.rs"
+
+[[bin]]
+name = "thread-catalogue-classes"
+path = "src/thread_catalogue_classes.rs"
+
+[[bin]]
+name = "thread-catalogue-gauges"
+path = "src/thread_catalogue_gauges.rs"
+
+[[bin]]
+name = "thread-catalogue-write"
+path = "src/thread_catalogue_write.rs"
+
+[[bin]]
+name = "thread-catalogue-record"
+path = "src/thread_catalogue_record.rs"
+
+[[bin]]
+name = "thread-catalogue-drills"
+path = "src/thread_catalogue_drills.rs"
+
+[[bin]]
+name = "thread-catalogue-grooves"
+path = "src/thread_catalogue_grooves.rs"
+
+[[bin]]
+name = "vertex-chamfer-plan"
+path = "src/vertex_chamfer_plan.rs"
+
+[[bin]]
+name = "faceted-volume"
+path = "src/faceted_volume.rs"
+
+[[bin]]
+name = "facet-components"
+path = "src/facet_components.rs"
+
+[[bin]]
+name = "facet-boundary"
+path = "src/facet_boundary.rs"
+
+[[bin]]
+name = "facet-face-recovery"
+path = "src/facet_face_recovery.rs"
+
+[[bin]]
+name = "facet-source-mesh"
+path = "src/facet_source_mesh.rs"
+
+[[bin]]
+name = "facet-tubes"
+path = "src/facet_tubes.rs"
+
+[[bin]]
+name = "facet-polygon-triangulation"
+path = "src/facet_polygon_triangulation.rs"
+
+[[bin]]
+name = "facet-profile-extrusion"
+path = "src/facet_profile_extrusion.rs"
+
+[[bin]]
+name = "facet-sweep-plans"
+path = "src/facet_sweep_plans.rs"
+
+[[bin]]
+name = "facet-prism-recovery"
+path = "src/facet_prism_recovery.rs"
+
+[[bin]]
+name = "facet-half-space"
+path = "src/facet_half_space.rs"
+
+[[bin]]
+name = "facet-circular-sampling"
+path = "src/facet_circular_sampling.rs"
+
+[[bin]]
+name = "facet-mapped-sections"
+path = "src/facet_mapped_sections.rs"
+
+[[bin]]
+name = "facet-paths-and-orientation"
+path = "src/facet_paths_and_orientation.rs"
+
+[[bin]]
+name = "facet-difference"
+path = "src/facet_difference.rs"
+
+[[bin]]
+name = "facet-shells"
+path = "src/facet_shells.rs"
+
+[[bin]]
+name = "facet-solid-groups"
+path = "src/facet_solid_groups.rs"
+
+[[bin]]
+name = "facet-edge-repair"
+path = "src/facet_edge_repair.rs"
+
+[[bin]]
+name = "facet-join"
+path = "src/facet_join.rs"
+
+[[bin]]
+name = "facet-reconstruction-input"
+path = "src/facet_reconstruction_input.rs"
+
+[[bin]]
+name = "facet-reconstruction"
+path = "src/facet_reconstruction.rs"
+
+[[bin]]
+name = "facet-analytic-extrusion"
+path = "src/facet_analytic_extrusion.rs"
+
+[[bin]]
+name = "facet-shouldered-extrusion"
+path = "src/facet_shouldered_extrusion.rs"
+
+[[bin]]
+name = "facet-hinted-extrusion"
+path = "src/facet_hinted_extrusion.rs"
+
+[[bin]]
+name = "facet-crossed-reconstruction"
+path = "src/facet_crossed_reconstruction.rs"
+
+[[bin]]
+name = "facet-reduction-input"
+path = "src/facet_reduction_input.rs"
+
+[[bin]]
+name = "facet-mesh-reduction"
+path = "src/facet_mesh_reduction.rs"
+
+[[bin]]
+name = "sheet-flat-contacts"
+path = "src/sheet_flat_contacts.rs"
+
+[[bin]]
+name = "sheet-contour-offset"
+path = "src/sheet_contour_offset.rs"
+
+[[bin]]
+name = "sheet-corner-tail"
+path = "src/sheet_corner_tail.rs"
+
+[[bin]]
+name = "sheet-feature-sections"
+path = "src/sheet_feature_sections.rs"
+
+[[bin]]
+name = "sheet-perforation-cuts"
+path = "src/sheet_perforation_cuts.rs"
+
+[[bin]]
+name = "sheet-folded-perforation"
+path = "src/sheet_folded_perforation.rs"
+
+[[bin]]
+name = "sheet-bead-relations"
+path = "src/sheet_bead_relations.rs"
+
+[[bin]]
+name = "sheet-developed-beads"
+path = "src/sheet_developed_beads.rs"
+
+[[bin]]
+name = "sheet-bead-forms"
+path = "src/sheet_bead_forms.rs"
+
+[[bin]]
+name = "sheet-panel-geometry"
+path = "src/sheet_panel_geometry.rs"
+
+[[bin]]
+name = "weld-bead-sections"
+path = "src/weld_bead_sections.rs"
+
+[[bin]]
+name = "weld-bead-straight-solids"
+path = "src/weld_bead_straight_solids.rs"
+
+[[bin]]
+name = "weld-bead-planar-attachments"
+path = "src/weld_bead_planar_attachments.rs"
+
+[[bin]]
+name = "weld-bead-face-definitions"
+path = "src/weld_bead_face_definitions.rs"
+
+[[bin]]
+name = "weld-bead-end-ramps"
+path = "src/weld_bead_end_ramps.rs"
+
+[[bin]]
+name = "profile-line-families"
+path = "src/profile_line_families.rs"
+
+[dependencies]
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+solidcore = { path = "../../../externals/solidcraft/solidcore/crates/solidcore" }
+solidcore-convert = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-convert" }
+solidcore-ops = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-ops" }
+solidcore-record = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-record" }
+solidcore-tess = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-tess" }
+spade = { version = "2.15", default-features = false, features = ["std"] }

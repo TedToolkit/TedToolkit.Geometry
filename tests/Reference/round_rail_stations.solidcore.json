@@ -1,0 +1,35 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "split-off": [
+      2.0,
+      0.25,
+      1.0
+    ],
+    "no-wrap": [
+      2.0,
+      3.0,
+      1.0
+    ],
+    "merged-end": [
+      0.9999995,
+      1.0,
+      0.99999975,
+      2.0
+    ],
+    "authored-seam": [
+      3.5,
+      0.0
+    ],
+    "spatial-seam": [
+      3.5,
+      4.0
+    ],
+    "open-extension": [
+      7.0,
+      1.0,
+      3.5
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "support-cylinder-ends": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "support-cone-ends": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "support-extrusion-ends": [
+      1.0,
+      0.0
+    ]
+  }
+}

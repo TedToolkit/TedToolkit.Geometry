@@ -1,0 +1,1052 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "iso-coarse-table": [
+      {
+        "diameter": 1.0,
+        "drill": 0.75,
+        "pitch": 0.25,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 1.1,
+        "drill": 0.85,
+        "pitch": 0.25,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 1.2,
+        "drill": 0.95,
+        "pitch": 0.25,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 1.4,
+        "drill": 1.1,
+        "pitch": 0.3,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 1.6,
+        "drill": 1.25,
+        "pitch": 0.35,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 1.8,
+        "drill": 1.45,
+        "pitch": 0.35,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 2.0,
+        "drill": 1.6,
+        "pitch": 0.4,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 2.2,
+        "drill": 1.75,
+        "pitch": 0.45,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 2.5,
+        "drill": 2.05,
+        "pitch": 0.45,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 3.0,
+        "drill": 2.5,
+        "pitch": 0.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 3.5,
+        "drill": 2.9,
+        "pitch": 0.6,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 4.0,
+        "drill": 3.3,
+        "pitch": 0.7,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 4.5,
+        "drill": 3.7,
+        "pitch": 0.75,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 5.0,
+        "drill": 4.2,
+        "pitch": 0.8,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 6.0,
+        "drill": 5.0,
+        "pitch": 1.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 7.0,
+        "drill": 6.0,
+        "pitch": 1.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 8.0,
+        "drill": 6.8,
+        "pitch": 1.25,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 9.0,
+        "drill": 7.8,
+        "pitch": 1.25,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 10.0,
+        "drill": 8.5,
+        "pitch": 1.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 11.0,
+        "drill": 9.5,
+        "pitch": 1.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 12.0,
+        "drill": 10.2,
+        "pitch": 1.75,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 14.0,
+        "drill": 12.0,
+        "pitch": 2.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 16.0,
+        "drill": 14.0,
+        "pitch": 2.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 18.0,
+        "drill": 15.5,
+        "pitch": 2.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 20.0,
+        "drill": 17.5,
+        "pitch": 2.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 22.0,
+        "drill": 19.5,
+        "pitch": 2.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 24.0,
+        "drill": 21.0,
+        "pitch": 3.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 27.0,
+        "drill": 24.0,
+        "pitch": 3.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 30.0,
+        "drill": 26.5,
+        "pitch": 3.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 33.0,
+        "drill": 29.5,
+        "pitch": 3.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 36.0,
+        "drill": 32.0,
+        "pitch": 4.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 39.0,
+        "drill": 35.0,
+        "pitch": 4.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 42.0,
+        "drill": 37.5,
+        "pitch": 4.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 45.0,
+        "drill": 40.5,
+        "pitch": 4.5,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 48.0,
+        "drill": 43.0,
+        "pitch": 5.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 52.0,
+        "drill": 47.0,
+        "pitch": 5.0,
+        "table": "metric_coarse"
+      },
+      {
+        "diameter": 56.0,
+        "drill": 50.5,
+        "pitch": 5.5,
+        "table": "metric_coarse"
+      }
+    ],
+    "iso-fine-table": [
+      {
+        "diameter": 2.5,
+        "drill": 2.15,
+        "pitch": 0.35,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 3.0,
+        "drill": 2.65,
+        "pitch": 0.35,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 3.5,
+        "drill": 3.15,
+        "pitch": 0.35,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 4.0,
+        "drill": 3.5,
+        "pitch": 0.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 4.5,
+        "drill": 4.0,
+        "pitch": 0.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 5.0,
+        "drill": 4.5,
+        "pitch": 0.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 5.5,
+        "drill": 5.0,
+        "pitch": 0.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 6.0,
+        "drill": 5.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 7.0,
+        "drill": 6.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 8.0,
+        "drill": 7.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 8.0,
+        "drill": 7.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 9.0,
+        "drill": 8.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 9.0,
+        "drill": 8.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 10.0,
+        "drill": 8.8,
+        "pitch": 1.25,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 10.0,
+        "drill": 9.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 10.0,
+        "drill": 9.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 11.0,
+        "drill": 10.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 11.0,
+        "drill": 10.2,
+        "pitch": 0.75,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 12.0,
+        "drill": 10.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 12.0,
+        "drill": 10.8,
+        "pitch": 1.25,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 12.0,
+        "drill": 11.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 14.0,
+        "drill": 12.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 14.0,
+        "drill": 12.8,
+        "pitch": 1.25,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 14.0,
+        "drill": 13.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 15.0,
+        "drill": 13.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 15.0,
+        "drill": 14.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 16.0,
+        "drill": 14.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 16.0,
+        "drill": 15.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 17.0,
+        "drill": 15.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 17.0,
+        "drill": 16.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 18.0,
+        "drill": 16.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 18.0,
+        "drill": 16.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 18.0,
+        "drill": 17.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 20.0,
+        "drill": 18.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 20.0,
+        "drill": 18.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 20.0,
+        "drill": 19.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 22.0,
+        "drill": 20.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 22.0,
+        "drill": 20.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 22.0,
+        "drill": 21.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 24.0,
+        "drill": 22.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 24.0,
+        "drill": 22.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 24.0,
+        "drill": 23.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 25.0,
+        "drill": 23.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 25.0,
+        "drill": 23.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 25.0,
+        "drill": 24.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 26.0,
+        "drill": 24.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 27.0,
+        "drill": 25.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 27.0,
+        "drill": 25.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 27.0,
+        "drill": 26.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 28.0,
+        "drill": 26.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 28.0,
+        "drill": 26.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 28.0,
+        "drill": 27.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 30.0,
+        "drill": 27.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 30.0,
+        "drill": 28.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 30.0,
+        "drill": 28.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 30.0,
+        "drill": 29.0,
+        "pitch": 1.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 32.0,
+        "drill": 30.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 32.0,
+        "drill": 30.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 33.0,
+        "drill": 30.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 33.0,
+        "drill": 31.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 33.0,
+        "drill": 31.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 35.0,
+        "drill": 33.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 36.0,
+        "drill": 33.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 36.0,
+        "drill": 34.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 36.0,
+        "drill": 34.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 38.0,
+        "drill": 36.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 39.0,
+        "drill": 36.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 39.0,
+        "drill": 37.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 39.0,
+        "drill": 37.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 40.0,
+        "drill": 37.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 40.0,
+        "drill": 38.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 40.0,
+        "drill": 38.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 42.0,
+        "drill": 38.0,
+        "pitch": 4.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 42.0,
+        "drill": 39.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 42.0,
+        "drill": 40.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 42.0,
+        "drill": 40.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 45.0,
+        "drill": 41.0,
+        "pitch": 4.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 45.0,
+        "drill": 42.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 45.0,
+        "drill": 43.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 45.0,
+        "drill": 43.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 48.0,
+        "drill": 44.0,
+        "pitch": 4.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 48.0,
+        "drill": 45.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 48.0,
+        "drill": 46.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 48.0,
+        "drill": 46.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 50.0,
+        "drill": 47.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 50.0,
+        "drill": 48.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 50.0,
+        "drill": 48.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 52.0,
+        "drill": 48.0,
+        "pitch": 4.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 52.0,
+        "drill": 49.0,
+        "pitch": 3.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 52.0,
+        "drill": 50.0,
+        "pitch": 2.0,
+        "table": "metric_fine"
+      },
+      {
+        "diameter": 52.0,
+        "drill": 50.5,
+        "pitch": 1.5,
+        "table": "metric_fine"
+      }
+    ],
+    "m-unlisted": {
+      "diameter": 7.0,
+      "drill": 6.1,
+      "form": "M",
+      "pitch": 0.9,
+      "range": [
+        6.0257211999999996,
+        6.1
+      ],
+      "table": null
+    },
+    "m-unlisted-sub-hundredth": {
+      "diameter": 8.0,
+      "drill": 6.664,
+      "form": "M",
+      "pitch": 1.23456,
+      "range": [
+        6.66354929408,
+        6.664
+      ],
+      "table": null
+    },
+    "m-fine-small": {
+      "diameter": 1.0,
+      "drill": 0.8,
+      "form": "M",
+      "pitch": 0.2,
+      "range": [
+        0.7834936,
+        0.8
+      ],
+      "table": null
+    },
+    "m-coarse-outside": {
+      "diameter": 60.0,
+      "drill": 54.5,
+      "form": "M",
+      "pitch": 5.5,
+      "range": [
+        54.046074,
+        54.5
+      ],
+      "table": null
+    },
+    "m-fine-outside": {
+      "diameter": 55.0,
+      "drill": 51.0,
+      "form": "M",
+      "pitch": 4.0,
+      "range": [
+        50.669872,
+        51.0
+      ],
+      "table": null
+    },
+    "mj-default": {
+      "diameter": 6.0,
+      "drill": 5.026,
+      "form": "MJ",
+      "pitch": 1.0,
+      "range": [
+        5.025721,
+        5.026
+      ],
+      "table": null
+    },
+    "mj-unlisted": {
+      "diameter": 7.0,
+      "drill": 6.123,
+      "form": "MJ",
+      "pitch": 0.9,
+      "range": [
+        6.123,
+        6.1231489
+      ],
+      "table": null
+    },
+    "m-internal-range": {
+      "class": "6H",
+      "diameter": 8.0,
+      "form": "M",
+      "pitch": 1.25,
+      "range": [
+        6.647,
+        6.912
+      ]
+    },
+    "m-special-class-range": {
+      "class": "5H6H",
+      "diameter": 8.0,
+      "form": "M",
+      "pitch": 1.25,
+      "range": [
+        6.647,
+        6.912
+      ]
+    },
+    "m-unlisted-internal-range": {
+      "class": "6H",
+      "diameter": 7.0,
+      "form": "M",
+      "pitch": 0.9,
+      "range": [
+        6.026,
+        6.25
+      ]
+    },
+    "mj-small-range": {
+      "class": "4H6H",
+      "diameter": 5.0,
+      "form": "MJ",
+      "pitch": 0.8,
+      "range": [
+        4.221,
+        4.421
+      ]
+    },
+    "mj-large-range": {
+      "class": "4H5H",
+      "diameter": 6.0,
+      "form": "MJ",
+      "pitch": 1.0,
+      "range": [
+        5.026,
+        5.216
+      ]
+    },
+    "iso-formula": [
+      {
+        "diameter": 8.0,
+        "pitch": 1.25,
+        "result": {
+          "value": 6.8
+        }
+      },
+      {
+        "diameter": 6.0,
+        "pitch": 0.75,
+        "result": {
+          "value": 5.2
+        }
+      },
+      {
+        "diameter": 10.0,
+        "pitch": 0.49,
+        "result": {
+          "value": 9.51
+        }
+      },
+      {
+        "diameter": 10.0,
+        "pitch": 0.5,
+        "result": {
+          "value": 9.5
+        }
+      },
+      {
+        "diameter": 10.0,
+        "pitch": 0.55,
+        "result": {
+          "value": 9.4
+        }
+      },
+      {
+        "diameter": 10.0,
+        "pitch": 0.65,
+        "result": {
+          "value": 9.4
+        }
+      },
+      {
+        "diameter": 8.0000000005,
+        "pitch": 1.25,
+        "result": {
+          "value": 6.8
+        }
+      },
+      {
+        "diameter": 8.000000002,
+        "pitch": 1.25,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 8.0,
+        "pitch": 1.0001,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 1.0,
+        "pitch": 2.0,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 0.0,
+        "pitch": 0.5,
+        "result": {
+          "parameter": "diameter"
+        }
+      },
+      {
+        "diameter": 8.0,
+        "pitch": 0.0,
+        "result": {
+          "parameter": "pitch"
+        }
+      }
+    ],
+    "percent": [
+      {
+        "diameter": 8.0,
+        "hole": 6.8,
+        "pitch": 1.25,
+        "result": {
+          "value": 73.90084046810026
+        }
+      },
+      {
+        "diameter": 8.0,
+        "hole": 6.3762025,
+        "pitch": 1.25,
+        "result": {
+          "value": 100.00000000000003
+        }
+      },
+      {
+        "diameter": 8.0,
+        "hole": 8.0,
+        "pitch": 1.25,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 8.0,
+        "hole": 6.0,
+        "pitch": 1.25,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 1.0,
+        "hole": 0.5,
+        "pitch": 1.0,
+        "result": {
+          "parameter": null
+        }
+      },
+      {
+        "diameter": 8.0,
+        "hole": 0.0,
+        "pitch": 1.25,
+        "result": {
+          "parameter": "hole"
+        }
+      },
+      {
+        "diameter": 8.0,
+        "hole": 7.9,
+        "pitch": 0.0,
+        "result": {
+          "parameter": "pitch"
+        }
+      }
+    ]
+  },
+  "observations": {}
+}

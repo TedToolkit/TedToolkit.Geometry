@@ -1,0 +1,103 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "unequal-legs-floor-first": {
+      "floorFirst": true,
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "area": 586.0872314010655,
+        "closed": true,
+        "volume": 426.2472024244945
+      },
+      "sagitta": 0.8,
+      "sourceUnchanged": true
+    },
+    "unequal-legs-wall-first": {
+      "floorFirst": false,
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "area": 586.0872314010657,
+        "closed": true,
+        "volume": 426.2472024244949
+      },
+      "sagitta": 0.8,
+      "sourceUnchanged": true
+    },
+    "concave-fitted-legs": {
+      "floorFirst": true,
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "area": 568.8747307239918,
+        "closed": true,
+        "volume": 221.79854813697247
+      },
+      "sagitta": -0.5,
+      "sourceUnchanged": true
+    },
+    "leg-past-floor": {
+      "floorFirst": true,
+      "legs": [
+        19.0,
+        5.0
+      ],
+      "result": {
+        "fit": 16.999999894371033,
+        "refusal": "LegPastFace"
+      },
+      "sagitta": 0.0,
+      "sourceUnchanged": true
+    },
+    "leg-past-wall": {
+      "floorFirst": false,
+      "legs": [
+        11.0,
+        4.0
+      ],
+      "result": {
+        "fit": 9.99999947713852,
+        "refusal": "LegPastFace"
+      },
+      "sagitta": 0.0,
+      "sourceUnchanged": true
+    },
+    "toe-fails-before-sagitta": {
+      "floorFirst": true,
+      "legs": [
+        20.0,
+        3.0
+      ],
+      "result": {
+        "fit": 16.999998821487427,
+        "refusal": "LegPastFace"
+      },
+      "sagitta": -11.0,
+      "sourceUnchanged": true
+    },
+    "legal-legs-sagitta-refused": {
+      "floorFirst": true,
+      "legs": [
+        4.0,
+        4.0
+      ],
+      "result": {
+        "fit": 1.1715728752538097,
+        "refusal": "Section"
+      },
+      "sagitta": -3.0,
+      "sourceUnchanged": true
+    }
+  },
+  "observations": {}
+}

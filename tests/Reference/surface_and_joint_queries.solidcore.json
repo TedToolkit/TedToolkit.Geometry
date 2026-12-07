@@ -1,0 +1,313 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "plane-flipped": [
+      1.0,
+      1.0
+    ],
+    "plane-tilted-in": [
+      1.0,
+      1.0
+    ],
+    "plane-tilted-out": [
+      0.0,
+      0.0
+    ],
+    "plane-far-in": [
+      1.0,
+      1.0
+    ],
+    "plane-far-out": [
+      0.0,
+      0.0
+    ],
+    "plane-translated-in": [
+      1.0,
+      1.0
+    ],
+    "plane-translated-out": [
+      0.0,
+      0.0
+    ],
+    "plane-exact-zero-tol": [
+      1.0,
+      1.0
+    ],
+    "plane-small-direction": [
+      1.0,
+      1.0
+    ],
+    "plane-large-direction": [
+      1.0,
+      1.0
+    ],
+    "cylinder-flipped": [
+      1.0,
+      1.0
+    ],
+    "cylinder-axis-in": [
+      1.0,
+      1.0
+    ],
+    "cylinder-axis-out": [
+      0.0,
+      0.0
+    ],
+    "cylinder-radius-in": [
+      1.0,
+      1.0
+    ],
+    "cylinder-radius-out": [
+      0.0,
+      0.0
+    ],
+    "cylinder-far-in": [
+      1.0,
+      1.0
+    ],
+    "cylinder-far-out": [
+      0.0,
+      0.0
+    ],
+    "cylinder-moved": [
+      1.0,
+      1.0
+    ],
+    "cylinder-huge-axis": [
+      1.0,
+      1.0
+    ],
+    "cone-opposite-nappe": [
+      1.0,
+      1.0
+    ],
+    "cone-angle-in": [
+      1.0,
+      1.0
+    ],
+    "cone-angle-out": [
+      0.0,
+      0.0
+    ],
+    "cone-apex-out": [
+      0.0,
+      0.0
+    ],
+    "cone-cylinder-out": [
+      0.0,
+      0.0
+    ],
+    "cone-cylinder-zero": [
+      1.0,
+      1.0
+    ],
+    "sphere-center-in": [
+      1.0,
+      1.0
+    ],
+    "sphere-center-out": [
+      0.0,
+      0.0
+    ],
+    "sphere-radius-out": [
+      0.0,
+      0.0
+    ],
+    "torus-flipped": [
+      1.0,
+      1.0
+    ],
+    "torus-center-out": [
+      0.0,
+      0.0
+    ],
+    "torus-major-out": [
+      0.0,
+      0.0
+    ],
+    "torus-minor-out": [
+      0.0,
+      0.0
+    ],
+    "torus-far-in": [
+      1.0,
+      1.0
+    ],
+    "torus-far-out": [
+      0.0,
+      0.0
+    ],
+    "torus-as-sphere": [
+      1.0,
+      1.0
+    ],
+    "torus-sphere-out": [
+      0.0,
+      0.0
+    ],
+    "mixed-plane-sphere": [
+      0.0,
+      0.0
+    ],
+    "invalid-surface-direction": [
+      -1.0,
+      -1.0
+    ],
+    "invalid-surface-center": [
+      -1.0,
+      -1.0
+    ],
+    "invalid-surface-angle": [
+      -1.0,
+      -1.0
+    ],
+    "invalid-surface-radius": [
+      -1.0,
+      -1.0
+    ],
+    "invalid-surface-box": [
+      -1.0,
+      -1.0
+    ],
+    "invalid-surface-tolerance": [
+      -1.0,
+      -1.0
+    ],
+    "flush-box": [
+      5.0,
+      10.0,
+      5.0
+    ],
+    "flush-overlap": [],
+    "flush-near": [
+      5.0,
+      10.001,
+      5.0
+    ],
+    "flush-gap": [],
+    "flush-tangential": [
+      35.0,
+      10.0,
+      5.0
+    ],
+    "flush-small-face": [],
+    "flush-big-body": [],
+    "flush-cylinder": [
+      5.0,
+      5.0,
+      10.0
+    ],
+    "flush-limit": [
+      8.0
+    ],
+    "axes-top": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "axes-bottom": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "axes-x": [
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "axes-y": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "axes-tilted": [
+      0.9480909262799545,
+      0.14221363894199313,
+      -0.28442727788398625,
+      0.14887604148169284,
+      0.9056625856802983,
+      0.3970027772845143
+    ],
+    "axes-z-tie": [
+      0.8164965809277258,
+      -0.40824829046386313,
+      -0.40824829046386313,
+      -0.40824829046386313,
+      0.8164965809277258,
+      -0.40824829046386313
+    ],
+    "axes-x-tie": [
+      0.0,
+      0.0,
+      1.0,
+      -0.7071067811865474,
+      0.7071067811865477,
+      0.0
+    ],
+    "axes-overflow": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "invalid-axes-short": [
+      -1.0
+    ],
+    "invalid-axes-zero": [
+      -1.0
+    ],
+    "invalid-axes-nan": [
+      -1.0
+    ],
+    "map-first": [
+      -0.0,
+      -1.0,
+      1.0,
+      -0.0
+    ],
+    "map-second": [
+      0.0,
+      1.0,
+      -1.0,
+      0.0
+    ],
+    "map-turned": [
+      -0.7071067811865476,
+      -0.7071067811865476,
+      0.7071067811865476,
+      -0.7071067811865476
+    ],
+    "map-skew": [
+      -1.8961818525599088,
+      -4.714407980253608,
+      -3.5079364272358315,
+      1.2158210054338254
+    ],
+    "invalid-map-sense": [
+      -1.0
+    ],
+    "invalid-map-axis": [
+      -1.0
+    ],
+    "invalid-map-normal": [
+      -1.0
+    ]
+  }
+}

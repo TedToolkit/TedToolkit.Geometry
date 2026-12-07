@@ -1,0 +1,2636 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "rd-catalogue": [
+      {
+        "basic": [
+          8.0,
+          2.54,
+          10,
+          6.73,
+          5.46,
+          5.714,
+          8.254
+        ],
+        "classes": 0,
+        "defaultDrill": 5.714,
+        "diameter": 8,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 8 x 1/10",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 10
+      },
+      {
+        "basic": [
+          9.0,
+          2.54,
+          10,
+          7.73,
+          6.46,
+          6.714,
+          9.254
+        ],
+        "classes": 0,
+        "defaultDrill": 6.714,
+        "diameter": 9,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 9 x 1/10",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 10
+      },
+      {
+        "basic": [
+          10.0,
+          2.54,
+          10,
+          8.73,
+          7.46,
+          7.714,
+          10.254
+        ],
+        "classes": 0,
+        "defaultDrill": 7.714,
+        "diameter": 10,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 10 x 1/10",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 10
+      },
+      {
+        "basic": [
+          11.0,
+          2.54,
+          10,
+          9.73,
+          8.46,
+          8.714,
+          11.254
+        ],
+        "classes": 0,
+        "defaultDrill": 8.714,
+        "diameter": 11,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 11 x 1/10",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 10
+      },
+      {
+        "basic": [
+          12.0,
+          2.54,
+          10,
+          10.73,
+          9.46,
+          9.714,
+          12.254
+        ],
+        "classes": 0,
+        "defaultDrill": 9.714,
+        "diameter": 12,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 12 x 1/10",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 10
+      },
+      {
+        "basic": [
+          14.0,
+          3.175,
+          8,
+          12.4125,
+          10.825,
+          11.1425,
+          14.3175
+        ],
+        "classes": 0,
+        "defaultDrill": null,
+        "diameter": 14,
+        "groove": {
+          "refusal": "NotFound"
+        },
+        "name": "Rd 14 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          16.0,
+          3.175,
+          8,
+          14.4125,
+          12.825,
+          13.1425,
+          16.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 13.143,
+        "diameter": 16,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 16 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          18.0,
+          3.175,
+          8,
+          16.4125,
+          14.825,
+          15.1425,
+          18.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 15.143,
+        "diameter": 18,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 18 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          20.0,
+          3.175,
+          8,
+          18.4125,
+          16.825,
+          17.1425,
+          20.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 17.143,
+        "diameter": 20,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 20 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          22.0,
+          3.175,
+          8,
+          20.4125,
+          18.825,
+          19.1425,
+          22.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 19.143,
+        "diameter": 22,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 22 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          24.0,
+          3.175,
+          8,
+          22.4125,
+          20.825,
+          21.1425,
+          24.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 21.143,
+        "diameter": 24,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 24 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          26.0,
+          3.175,
+          8,
+          24.4125,
+          22.825,
+          23.1425,
+          26.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 23.143,
+        "diameter": 26,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 26 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          28.0,
+          3.175,
+          8,
+          26.4125,
+          24.825,
+          25.1425,
+          28.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 25.143,
+        "diameter": 28,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 28 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          30.0,
+          3.175,
+          8,
+          28.4125,
+          26.825,
+          27.1425,
+          30.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 27.143,
+        "diameter": 30,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 30 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          32.0,
+          3.175,
+          8,
+          30.4125,
+          28.825,
+          29.1425,
+          32.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 29.143,
+        "diameter": 32,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 32 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          34.0,
+          3.175,
+          8,
+          32.4125,
+          30.825,
+          31.1425,
+          34.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 31.143,
+        "diameter": 34,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 34 x 1/8",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          36.0,
+          3.175,
+          8,
+          34.4125,
+          32.825,
+          33.1425,
+          36.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 33.143,
+        "diameter": 36,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 36 x 1/8",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          38.0,
+          3.175,
+          8,
+          36.4125,
+          34.825,
+          35.1425,
+          38.3175
+        ],
+        "classes": 0,
+        "defaultDrill": 35.143,
+        "diameter": 38,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 38 x 1/8",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 8
+      },
+      {
+        "basic": [
+          40.0,
+          4.233333333333333,
+          6,
+          37.88333333333333,
+          35.766666666666666,
+          36.19,
+          40.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 36.19,
+        "diameter": 40,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 40 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          42.0,
+          4.233333333333333,
+          6,
+          39.88333333333333,
+          37.766666666666666,
+          38.19,
+          42.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 38.19,
+        "diameter": 42,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 42 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          44.0,
+          4.233333333333333,
+          6,
+          41.88333333333333,
+          39.766666666666666,
+          40.19,
+          44.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 40.19,
+        "diameter": 44,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 44 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          46.0,
+          4.233333333333333,
+          6,
+          43.88333333333333,
+          41.766666666666666,
+          42.19,
+          46.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 42.19,
+        "diameter": 46,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 46 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          48.0,
+          4.233333333333333,
+          6,
+          45.88333333333333,
+          43.766666666666666,
+          44.19,
+          48.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 44.19,
+        "diameter": 48,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 48 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          50.0,
+          4.233333333333333,
+          6,
+          47.88333333333333,
+          45.766666666666666,
+          46.19,
+          50.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 46.19,
+        "diameter": 50,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 50 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          52.0,
+          4.233333333333333,
+          6,
+          49.88333333333333,
+          47.766666666666666,
+          48.19,
+          52.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 48.19,
+        "diameter": 52,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 52 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          55.0,
+          4.233333333333333,
+          6,
+          52.88333333333333,
+          50.766666666666666,
+          51.19,
+          55.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 51.19,
+        "diameter": 55,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 55 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          58.0,
+          4.233333333333333,
+          6,
+          55.88333333333333,
+          53.766666666666666,
+          54.19,
+          58.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 54.19,
+        "diameter": 58,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 58 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          60.0,
+          4.233333333333333,
+          6,
+          57.88333333333333,
+          55.766666666666666,
+          56.19,
+          60.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 56.19,
+        "diameter": 60,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 60 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          62.0,
+          4.233333333333333,
+          6,
+          59.88333333333333,
+          57.766666666666666,
+          58.19,
+          62.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 58.19,
+        "diameter": 62,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 62 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          65.0,
+          4.233333333333333,
+          6,
+          62.88333333333333,
+          60.766666666666666,
+          61.19,
+          65.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 61.19,
+        "diameter": 65,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 65 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          68.0,
+          4.233333333333333,
+          6,
+          65.88333333333334,
+          63.766666666666666,
+          64.19,
+          68.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 64.19,
+        "diameter": 68,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 68 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          70.0,
+          4.233333333333333,
+          6,
+          67.88333333333334,
+          65.76666666666667,
+          66.19,
+          70.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 66.19,
+        "diameter": 70,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 70 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          72.0,
+          4.233333333333333,
+          6,
+          69.88333333333334,
+          67.76666666666667,
+          68.19,
+          72.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 68.19,
+        "diameter": 72,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 72 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          75.0,
+          4.233333333333333,
+          6,
+          72.88333333333334,
+          70.76666666666667,
+          71.19,
+          75.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 71.19,
+        "diameter": 75,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 75 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          78.0,
+          4.233333333333333,
+          6,
+          75.88333333333334,
+          73.76666666666667,
+          74.19,
+          78.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 74.19,
+        "diameter": 78,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 78 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          80.0,
+          4.233333333333333,
+          6,
+          77.88333333333334,
+          75.76666666666667,
+          76.19,
+          80.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 76.19,
+        "diameter": 80,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 80 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          82.0,
+          4.233333333333333,
+          6,
+          79.88333333333334,
+          77.76666666666667,
+          78.19,
+          82.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 78.19,
+        "diameter": 82,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 82 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          85.0,
+          4.233333333333333,
+          6,
+          82.88333333333334,
+          80.76666666666667,
+          81.19,
+          85.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 81.19,
+        "diameter": 85,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 85 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          88.0,
+          4.233333333333333,
+          6,
+          85.88333333333334,
+          83.76666666666667,
+          84.19,
+          88.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 84.19,
+        "diameter": 88,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 88 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          90.0,
+          4.233333333333333,
+          6,
+          87.88333333333334,
+          85.76666666666667,
+          86.19,
+          90.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 86.19,
+        "diameter": 90,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 90 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          92.0,
+          4.233333333333333,
+          6,
+          89.88333333333334,
+          87.76666666666667,
+          88.19,
+          92.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 88.19,
+        "diameter": 92,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 92 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          95.0,
+          4.233333333333333,
+          6,
+          92.88333333333334,
+          90.76666666666667,
+          91.19,
+          95.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 91.19,
+        "diameter": 95,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 95 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          98.0,
+          4.233333333333333,
+          6,
+          95.88333333333334,
+          93.76666666666667,
+          94.19,
+          98.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 94.19,
+        "diameter": 98,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 98 x 1/6",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          100.0,
+          4.233333333333333,
+          6,
+          97.88333333333334,
+          95.76666666666667,
+          96.19,
+          100.42333333333333
+        ],
+        "classes": 0,
+        "defaultDrill": 96.19,
+        "diameter": 100,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 100 x 1/6",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 6
+      },
+      {
+        "basic": [
+          105.0,
+          6.35,
+          4,
+          101.825,
+          98.65,
+          99.285,
+          105.635
+        ],
+        "classes": 0,
+        "defaultDrill": 99.285,
+        "diameter": 105,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 105 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          110.0,
+          6.35,
+          4,
+          106.825,
+          103.65,
+          104.285,
+          110.635
+        ],
+        "classes": 0,
+        "defaultDrill": 104.285,
+        "diameter": 110,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 110 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          115.0,
+          6.35,
+          4,
+          111.825,
+          108.65,
+          109.285,
+          115.635
+        ],
+        "classes": 0,
+        "defaultDrill": 109.285,
+        "diameter": 115,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 115 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          120.0,
+          6.35,
+          4,
+          116.825,
+          113.65,
+          114.285,
+          120.635
+        ],
+        "classes": 0,
+        "defaultDrill": 114.285,
+        "diameter": 120,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 120 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          125.0,
+          6.35,
+          4,
+          121.825,
+          118.65,
+          119.285,
+          125.635
+        ],
+        "classes": 0,
+        "defaultDrill": 119.285,
+        "diameter": 125,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 125 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          130.0,
+          6.35,
+          4,
+          126.825,
+          123.65,
+          124.285,
+          130.635
+        ],
+        "classes": 0,
+        "defaultDrill": 124.285,
+        "diameter": 130,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 130 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          135.0,
+          6.35,
+          4,
+          131.825,
+          128.65,
+          129.285,
+          135.635
+        ],
+        "classes": 0,
+        "defaultDrill": null,
+        "diameter": 135,
+        "groove": {
+          "refusal": "NotFound"
+        },
+        "name": "Rd 135 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          140.0,
+          6.35,
+          4,
+          136.825,
+          133.65,
+          134.285,
+          140.635
+        ],
+        "classes": 0,
+        "defaultDrill": 134.285,
+        "diameter": 140,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 140 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          145.0,
+          6.35,
+          4,
+          141.825,
+          138.65,
+          139.285,
+          145.635
+        ],
+        "classes": 0,
+        "defaultDrill": 139.285,
+        "diameter": 145,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 145 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          150.0,
+          6.35,
+          4,
+          146.825,
+          143.65,
+          144.285,
+          150.635
+        ],
+        "classes": 0,
+        "defaultDrill": 144.285,
+        "diameter": 150,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 150 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          155.0,
+          6.35,
+          4,
+          151.825,
+          148.65,
+          149.285,
+          155.635
+        ],
+        "classes": 0,
+        "defaultDrill": 149.285,
+        "diameter": 155,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 155 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          160.0,
+          6.35,
+          4,
+          156.825,
+          153.65,
+          154.285,
+          160.635
+        ],
+        "classes": 0,
+        "defaultDrill": 154.285,
+        "diameter": 160,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 160 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          165.0,
+          6.35,
+          4,
+          161.825,
+          158.65,
+          159.285,
+          165.635
+        ],
+        "classes": 0,
+        "defaultDrill": 159.285,
+        "diameter": 165,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 165 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          170.0,
+          6.35,
+          4,
+          166.825,
+          163.65,
+          164.285,
+          170.635
+        ],
+        "classes": 0,
+        "defaultDrill": 164.285,
+        "diameter": 170,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 170 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          175.0,
+          6.35,
+          4,
+          171.825,
+          168.65,
+          169.285,
+          175.635
+        ],
+        "classes": 0,
+        "defaultDrill": 169.285,
+        "diameter": 175,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 175 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          180.0,
+          6.35,
+          4,
+          176.825,
+          173.65,
+          174.285,
+          180.635
+        ],
+        "classes": 0,
+        "defaultDrill": 174.285,
+        "diameter": 180,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 180 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          185.0,
+          6.35,
+          4,
+          181.825,
+          178.65,
+          179.285,
+          185.635
+        ],
+        "classes": 0,
+        "defaultDrill": 179.285,
+        "diameter": 185,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 185 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          190.0,
+          6.35,
+          4,
+          186.825,
+          183.65,
+          184.285,
+          190.635
+        ],
+        "classes": 0,
+        "defaultDrill": 184.285,
+        "diameter": 190,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 190 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          195.0,
+          6.35,
+          4,
+          191.825,
+          188.65,
+          189.285,
+          195.635
+        ],
+        "classes": 0,
+        "defaultDrill": 189.285,
+        "diameter": 195,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 195 x 1/4",
+        "series": "series 2",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      },
+      {
+        "basic": [
+          200.0,
+          6.35,
+          4,
+          196.825,
+          193.65,
+          194.285,
+          200.635
+        ],
+        "classes": 0,
+        "defaultDrill": 194.285,
+        "diameter": 200,
+        "groove": {
+          "refusal": "Invalid"
+        },
+        "name": "Rd 200 x 1/4",
+        "series": "series 1",
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "InferredFromTheNumbers",
+          "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+        },
+        "tpi": 4
+      }
+    ],
+    "pg-catalogue": [
+      {
+        "basic": [
+          12.5,
+          1.27,
+          20.0,
+          0.61,
+          11.89,
+          11.28,
+          0.14,
+          11.3
+        ],
+        "classes": 0,
+        "defaultDrill": 11.3,
+        "diameterTenths": 125,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.6100000000000003,
+              "crest_flat": 0.12314922498185976,
+              "crest_r": 6.25,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.27,
+              "root_r": 5.64,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                5.64,
+                -0.061574612490929104
+              ],
+              [
+                6.286690882824331,
+                -0.6042126937545351
+              ],
+              [
+                6.286690882824331,
+                0.6042126937545351
+              ],
+              [
+                5.64,
+                0.061574612490929104
+              ]
+            ],
+            "width": 1.2084253875090702
+          },
+          {
+            "groove": {
+              "basic_depth": 0.6100000000000003,
+              "crest_flat": 0.12314922498185821,
+              "crest_r": 5.64,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.27,
+              "root_r": 6.25,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                5.6033091171756695,
+                -0.6042126937545351
+              ],
+              [
+                6.25,
+                -0.06157461249092988
+              ],
+              [
+                6.25,
+                0.06157461249092988
+              ],
+              [
+                5.6033091171756695,
+                0.6042126937545351
+              ]
+            ],
+            "width": 1.2084253875090702
+          }
+        ],
+        "name": "Pg 7",
+        "number": 70,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          15.2,
+          1.411111111111111,
+          18.0,
+          0.67,
+          14.53,
+          13.86,
+          0.15,
+          13.9
+        ],
+        "classes": 0,
+        "defaultDrill": 13.9,
+        "diameterTenths": 152,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677803,
+              "crest_r": 7.6,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.411111111111111,
+              "root_r": 6.93,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                6.93,
+                -0.07167940133338901
+              ],
+              [
+                7.6427120920270335,
+                -0.6697158548888607
+              ],
+              [
+                7.6427120920270335,
+                0.6697158548888607
+              ],
+              [
+                6.93,
+                0.07167940133338901
+              ]
+            ],
+            "width": 1.3394317097777213
+          },
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677803,
+              "crest_r": 6.93,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.411111111111111,
+              "root_r": 7.6,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                6.887287907972966,
+                -0.6697158548888607
+              ],
+              [
+                7.6,
+                -0.07167940133338901
+              ],
+              [
+                7.6,
+                0.07167940133338901
+              ],
+              [
+                6.887287907972966,
+                0.6697158548888607
+              ]
+            ],
+            "width": 1.3394317097777213
+          }
+        ],
+        "name": "Pg 9",
+        "number": 90,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          18.6,
+          1.411111111111111,
+          18.0,
+          0.67,
+          17.93,
+          17.26,
+          0.15,
+          17.3
+        ],
+        "classes": 0,
+        "defaultDrill": 17.3,
+        "diameterTenths": 186,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677647,
+              "crest_r": 9.3,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.411111111111111,
+              "root_r": 8.63,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                8.63,
+                -0.07167940133338979
+              ],
+              [
+                9.342712092027034,
+                -0.6697158548888607
+              ],
+              [
+                9.342712092027034,
+                0.6697158548888607
+              ],
+              [
+                8.63,
+                0.07167940133338979
+              ]
+            ],
+            "width": 1.3394317097777213
+          },
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677947,
+              "crest_r": 8.63,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.411111111111111,
+              "root_r": 9.3,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                8.587287907972966,
+                -0.6697158548888608
+              ],
+              [
+                9.3,
+                -0.07167940133338835
+              ],
+              [
+                9.3,
+                0.07167940133338835
+              ],
+              [
+                8.587287907972966,
+                0.6697158548888608
+              ]
+            ],
+            "width": 1.3394317097777213
+          }
+        ],
+        "name": "Pg 11",
+        "number": 110,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          20.4,
+          1.411111111111111,
+          18.0,
+          0.67,
+          19.73,
+          19.06,
+          0.15,
+          19.1
+        ],
+        "classes": 0,
+        "defaultDrill": 19.1,
+        "diameterTenths": 204,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677947,
+              "crest_r": 10.2,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.411111111111111,
+              "root_r": 9.53,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                9.53,
+                -0.07167940133338835
+              ],
+              [
+                10.242712092027034,
+                -0.6697158548888608
+              ],
+              [
+                10.242712092027034,
+                0.6697158548888608
+              ],
+              [
+                9.53,
+                0.07167940133338835
+              ]
+            ],
+            "width": 1.3394317097777213
+          },
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677647,
+              "crest_r": 9.53,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.411111111111111,
+              "root_r": 10.2,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                9.487287907972966,
+                -0.6697158548888607
+              ],
+              [
+                10.2,
+                -0.07167940133338979
+              ],
+              [
+                10.2,
+                0.07167940133338979
+              ],
+              [
+                9.487287907972966,
+                0.6697158548888607
+              ]
+            ],
+            "width": 1.3394317097777213
+          }
+        ],
+        "name": "Pg 13.5",
+        "number": 135,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          22.5,
+          1.411111111111111,
+          18.0,
+          0.67,
+          21.83,
+          21.16,
+          0.15,
+          21.2
+        ],
+        "classes": 0,
+        "defaultDrill": 21.2,
+        "diameterTenths": 225,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677647,
+              "crest_r": 11.25,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.411111111111111,
+              "root_r": 10.58,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                10.58,
+                -0.07167940133338979
+              ],
+              [
+                11.292712092027033,
+                -0.6697158548888607
+              ],
+              [
+                11.292712092027033,
+                0.6697158548888607
+              ],
+              [
+                10.58,
+                0.07167940133338979
+              ]
+            ],
+            "width": 1.3394317097777213
+          },
+          {
+            "groove": {
+              "basic_depth": 0.6699999999999999,
+              "crest_flat": 0.14335880266677947,
+              "crest_r": 10.58,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.411111111111111,
+              "root_r": 11.25,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                10.537287907972965,
+                -0.6697158548888608
+              ],
+              [
+                11.25,
+                -0.07167940133338835
+              ],
+              [
+                11.25,
+                0.07167940133338835
+              ],
+              [
+                10.537287907972965,
+                0.6697158548888608
+              ]
+            ],
+            "width": 1.3394317097777213
+          }
+        ],
+        "name": "Pg 16",
+        "number": 160,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          28.3,
+          1.5875,
+          16.0,
+          0.76,
+          27.54,
+          26.78,
+          0.17,
+          26.8
+        ],
+        "classes": 0,
+        "defaultDrill": 26.8,
+        "diameterTenths": 283,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.7599999999999998,
+              "crest_flat": 0.1560342803052659,
+              "crest_r": 14.15,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.5875,
+              "root_r": 13.39,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                13.39,
+                -0.07801714015263439
+              ],
+              [
+                14.196488603530414,
+                -0.7547414299236835
+              ],
+              [
+                14.196488603530414,
+                0.7547414299236835
+              ],
+              [
+                13.39,
+                0.07801714015263439
+              ]
+            ],
+            "width": 1.5094828598473673
+          },
+          {
+            "groove": {
+              "basic_depth": 0.7599999999999998,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 13.39,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.5875,
+              "root_r": 14.15,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                13.343511396469587,
+                -0.7547414299236821
+              ],
+              [
+                14.15,
+                -0.07801714015263295
+              ],
+              [
+                14.15,
+                0.07801714015263295
+              ],
+              [
+                13.343511396469587,
+                0.7547414299236821
+              ]
+            ],
+            "width": 1.5094828598473642
+          }
+        ],
+        "name": "Pg 21",
+        "number": 210,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          37.0,
+          1.5875,
+          16.0,
+          0.76,
+          36.24,
+          35.48,
+          0.17,
+          35.5
+        ],
+        "classes": 0,
+        "defaultDrill": 35.5,
+        "diameterTenths": 370,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 18.5,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.5875,
+              "root_r": 17.74,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                17.74,
+                -0.0780171401526315
+              ],
+              [
+                18.546488603530413,
+                -0.7547414299236821
+              ],
+              [
+                18.546488603530413,
+                0.7547414299236821
+              ],
+              [
+                17.74,
+                0.0780171401526315
+              ]
+            ],
+            "width": 1.5094828598473642
+          },
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052629,
+              "crest_r": 17.74,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.5875,
+              "root_r": 18.5,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                17.693511396469585,
+                -0.754741429923685
+              ],
+              [
+                18.5,
+                -0.07801714015263439
+              ],
+              [
+                18.5,
+                0.07801714015263439
+              ],
+              [
+                17.693511396469585,
+                0.754741429923685
+              ]
+            ],
+            "width": 1.50948285984737
+          }
+        ],
+        "name": "Pg 29",
+        "number": 290,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          47.0,
+          1.5875,
+          16.0,
+          0.76,
+          46.24,
+          45.48,
+          0.17,
+          45.5
+        ],
+        "classes": 0,
+        "defaultDrill": 45.5,
+        "diameterTenths": 470,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 23.5,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.5875,
+              "root_r": 22.74,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                22.74,
+                -0.0780171401526315
+              ],
+              [
+                23.546488603530413,
+                -0.7547414299236821
+              ],
+              [
+                23.546488603530413,
+                0.7547414299236821
+              ],
+              [
+                22.74,
+                0.0780171401526315
+              ]
+            ],
+            "width": 1.5094828598473642
+          },
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052629,
+              "crest_r": 22.74,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.5875,
+              "root_r": 23.5,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                22.693511396469585,
+                -0.754741429923685
+              ],
+              [
+                23.5,
+                -0.07801714015263439
+              ],
+              [
+                23.5,
+                0.07801714015263439
+              ],
+              [
+                22.693511396469585,
+                0.754741429923685
+              ]
+            ],
+            "width": 1.50948285984737
+          }
+        ],
+        "name": "Pg 36",
+        "number": 360,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          54.0,
+          1.5875,
+          16.0,
+          0.76,
+          53.24,
+          52.48,
+          0.17,
+          52.5
+        ],
+        "classes": 0,
+        "defaultDrill": 52.5,
+        "diameterTenths": 540,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 27.0,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.5875,
+              "root_r": 26.24,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                26.24,
+                -0.0780171401526315
+              ],
+              [
+                27.046488603530413,
+                -0.7547414299236821
+              ],
+              [
+                27.046488603530413,
+                0.7547414299236821
+              ],
+              [
+                26.24,
+                0.0780171401526315
+              ]
+            ],
+            "width": 1.5094828598473642
+          },
+          {
+            "groove": {
+              "basic_depth": 0.7600000000000016,
+              "crest_flat": 0.1560342803052629,
+              "crest_r": 26.24,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.5875,
+              "root_r": 27.0,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                26.193511396469585,
+                -0.754741429923685
+              ],
+              [
+                27.0,
+                -0.07801714015263439
+              ],
+              [
+                27.0,
+                0.07801714015263439
+              ],
+              [
+                26.193511396469585,
+                0.754741429923685
+              ]
+            ],
+            "width": 1.50948285984737
+          }
+        ],
+        "name": "Pg 42",
+        "number": 420,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      },
+      {
+        "basic": [
+          59.3,
+          1.5875,
+          16.0,
+          0.76,
+          58.54,
+          57.78,
+          0.17,
+          57.8
+        ],
+        "classes": 0,
+        "defaultDrill": 57.8,
+        "diameterTenths": 593,
+        "grooves": [
+          {
+            "groove": {
+              "basic_depth": 0.759999999999998,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 29.65,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": false,
+              "pitch": 1.5875,
+              "root_r": 28.89,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                28.89,
+                -0.0780171401526345
+              ],
+              [
+                29.696488603530412,
+                -0.7547414299236822
+              ],
+              [
+                29.696488603530412,
+                0.7547414299236822
+              ],
+              [
+                28.89,
+                0.0780171401526345
+              ]
+            ],
+            "width": 1.5094828598473642
+          },
+          {
+            "groove": {
+              "basic_depth": 0.759999999999998,
+              "crest_flat": 0.1560342803052689,
+              "crest_r": 28.89,
+              "flank_hi": 0.6981317007977318,
+              "flank_lo": 0.6981317007977318,
+              "gauge_length": null,
+              "internal": true,
+              "pitch": 1.5875,
+              "root_r": 29.65,
+              "taper": null,
+              "thread_length": null
+            },
+            "section": [
+              [
+                28.843511396469587,
+                -0.7547414299236822
+              ],
+              [
+                29.65,
+                -0.0780171401526345
+              ],
+              [
+                29.65,
+                0.0780171401526345
+              ],
+              [
+                28.843511396469587,
+                0.7547414299236822
+              ]
+            ],
+            "width": 1.5094828598473642
+          }
+        ],
+        "name": "Pg 48",
+        "number": 480,
+        "standing": {
+          "dimensions": "InferredFromTheNumbers",
+          "sizes": "NoRuleATrueInput",
+          "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+        }
+      }
+    ],
+    "rd-case": {
+      "designation": "Rd 40 x 1/6",
+      "name": "RD40X1/6"
+    },
+    "rd-multiply": {
+      "designation": "Rd 135 x 1/4",
+      "name": " r D 1 3 5 \u00d7 1 / 4 "
+    },
+    "rd-diameter": {
+      "designation": "Rd 14 x 1/8",
+      "name": "Rd 14"
+    },
+    "rd-wrong-pitch": {
+      "designation": null,
+      "name": "Rd 40 x 1/8"
+    },
+    "rd-outside": {
+      "designation": null,
+      "name": "Rd 13"
+    },
+    "rd-not-reduced": {
+      "designation": null,
+      "name": "Rd 40 x 2/12"
+    },
+    "rd-leading-zero": {
+      "designation": "Rd 40 x 1/6",
+      "name": "Rd 040 x 1/006"
+    },
+    "rd-leading-zeros-invalid": {
+      "designation": null,
+      "name": "Rd 0040"
+    },
+    "pg-number": {
+      "designation": "Pg 13.5",
+      "name": "PG 13.5"
+    },
+    "pg-comma": {
+      "designation": "Pg 13.5",
+      "name": "p g 13,5"
+    },
+    "pg-zero": {
+      "designation": "Pg 7",
+      "name": "Pg 07.0"
+    },
+    "pg-unlisted": {
+      "designation": null,
+      "name": "Pg 13"
+    },
+    "pg-extra-decimal": {
+      "designation": null,
+      "name": "Pg 13.50"
+    },
+    "pg-extra-digit": {
+      "designation": null,
+      "name": "Pg 007"
+    },
+    "rd-arbitrary": {
+      "basic": [
+        30.25,
+        0.09960784313725489,
+        255,
+        30.20019607843137,
+        30.150392156862747,
+        30.16035294117647,
+        30.259960784313726
+      ],
+      "diameter": 30.25,
+      "tpi": 255
+    },
+    "rd-minor-zero": {
+      "basic": {
+        "invalid": "the pitch is too coarse for the diameter: the root diameter would not be positive"
+      },
+      "diameter": 25.4,
+      "tpi": 1
+    },
+    "rd-fine-after-root": {
+      "basic": [
+        25.400000000000002,
+        25.4,
+        1,
+        12.700000000000003,
+        3.552713678800501e-15,
+        2.5400000000000027,
+        27.94
+      ],
+      "diameter": 25.400000000000002,
+      "tpi": 1
+    },
+    "rd-zero-tpi": {
+      "basic": {
+        "range": "threads per inch"
+      },
+      "diameter": 40.0,
+      "tpi": 0
+    },
+    "rd-oversize": {
+      "basic": {
+        "range": "diameter"
+      },
+      "diameter": 1000.00001,
+      "tpi": 10
+    }
+  },
+  "observations": {}
+}

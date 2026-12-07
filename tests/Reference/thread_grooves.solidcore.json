@@ -1,0 +1,1443 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "v60-external": {
+      "at_major": {
+        "basic_depth": 0.8118988160479113,
+        "crest_flat": 0.1875,
+        "crest_r": 5.375,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 1.5,
+        "root_r": 4.563101183952089,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.421875,
+        0.421875
+      ],
+      "groove": {
+        "basic_depth": 0.8118988160479113,
+        "crest_flat": 0.1875,
+        "crest_r": 5.0,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 1.5,
+        "root_r": 4.188101183952089,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 5.0,
+      "reach": 0.07500000000000001,
+      "root_width": 0.375,
+      "section": [
+        [
+          [
+            4.188101183952089,
+            -0.1875
+          ],
+          [
+            5.095,
+            -0.7110982755730143
+          ],
+          [
+            5.095,
+            0.7110982755730143
+          ],
+          [
+            4.188101183952089,
+            0.1875
+          ]
+        ],
+        1.4221965511460286
+      ],
+      "section_at_crest": [
+        [
+          [
+            4.188101183952089,
+            -0.1875
+          ],
+          [
+            5.075,
+            -0.699551270189222
+          ],
+          [
+            5.075,
+            0.699551270189222
+          ],
+          [
+            4.188101183952089,
+            0.1875
+          ]
+        ],
+        1.399102540378444
+      ],
+      "start_major": 10.0,
+      "width": 0.84375
+    },
+    "v60-internal": {
+      "at_major": {
+        "basic_depth": 0.8118988160479113,
+        "crest_flat": 0.375,
+        "crest_r": 4.563101183952089,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 1.5,
+        "root_r": 5.375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.328125,
+        0.328125
+      ],
+      "groove": {
+        "basic_depth": 0.8118988160479113,
+        "crest_flat": 0.375,
+        "crest_r": 4.188101183952089,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 1.5,
+        "root_r": 5.0,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 5.0,
+      "reach": 0.15000000000000002,
+      "root_width": 0.1875,
+      "section": [
+        [
+          [
+            4.018101183952089,
+            -0.6606495457622363
+          ],
+          [
+            5.0,
+            -0.09375
+          ],
+          [
+            5.0,
+            0.09375
+          ],
+          [
+            4.018101183952089,
+            0.6606495457622363
+          ]
+        ],
+        1.3212990915244727
+      ],
+      "section_at_crest": [
+        [
+          [
+            4.038101183952088,
+            -0.6491025403784441
+          ],
+          [
+            5.0,
+            -0.09375
+          ],
+          [
+            5.0,
+            0.09375
+          ],
+          [
+            4.038101183952088,
+            0.6491025403784441
+          ]
+        ],
+        1.2982050807568881
+      ],
+      "start_major": 10.0,
+      "width": 0.65625
+    },
+    "v90-external": {
+      "at_major": {
+        "basic_depth": 0.625,
+        "crest_flat": 0.2500000000000001,
+        "crest_r": 6.375,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.0,
+        "root_r": 5.75,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.5625,
+        0.5625
+      ],
+      "groove": {
+        "basic_depth": 0.625,
+        "crest_flat": 0.2500000000000001,
+        "crest_r": 6.0,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.0,
+        "root_r": 5.375,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 6.0,
+      "reach": 0.06250000000000004,
+      "root_width": 0.5000000000000002,
+      "section": [
+        [
+          [
+            5.375,
+            -0.2500000000000001
+          ],
+          [
+            6.0825,
+            -0.9574999999999996
+          ],
+          [
+            6.0825,
+            0.9574999999999996
+          ],
+          [
+            5.375,
+            0.2500000000000001
+          ]
+        ],
+        1.9149999999999991
+      ],
+      "section_at_crest": [
+        [
+          [
+            5.375,
+            -0.2500000000000001
+          ],
+          [
+            6.0625,
+            -0.9375
+          ],
+          [
+            6.0625,
+            0.9375
+          ],
+          [
+            5.375,
+            0.2500000000000001
+          ]
+        ],
+        1.875
+      ],
+      "start_major": 12.0,
+      "width": 1.125
+    },
+    "v90-internal": {
+      "at_major": {
+        "basic_depth": 0.625,
+        "crest_flat": 0.5,
+        "crest_r": 5.75,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.0,
+        "root_r": 6.375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.43750000000000006,
+        0.43750000000000006
+      ],
+      "groove": {
+        "basic_depth": 0.625,
+        "crest_flat": 0.5,
+        "crest_r": 5.375,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.0,
+        "root_r": 6.0,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 6.0,
+      "reach": 0.12500000000000003,
+      "root_width": 0.2500000000000002,
+      "section": [
+        [
+          [
+            5.23,
+            -0.8949999999999996
+          ],
+          [
+            6.0,
+            -0.1250000000000001
+          ],
+          [
+            6.0,
+            0.1250000000000001
+          ],
+          [
+            5.23,
+            0.8949999999999996
+          ]
+        ],
+        1.7899999999999991
+      ],
+      "section_at_crest": [
+        [
+          [
+            5.25,
+            -0.875
+          ],
+          [
+            6.0,
+            -0.1250000000000001
+          ],
+          [
+            6.0,
+            0.1250000000000001
+          ],
+          [
+            5.25,
+            0.875
+          ]
+        ],
+        1.75
+      ],
+      "start_major": 12.0,
+      "width": 0.8750000000000001
+    },
+    "tr-external": {
+      "at_major": {
+        "basic_depth": 1.25,
+        "crest_flat": 0.9150635094610966,
+        "crest_r": 10.375,
+        "flank_hi": 0.2617993877991494,
+        "flank_lo": 0.2617993877991494,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.875,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.5915063509461097,
+        0.5915063509461097
+      ],
+      "groove": {
+        "basic_depth": 1.25,
+        "crest_flat": 0.9150635094610966,
+        "crest_r": 10.0,
+        "flank_hi": 0.2617993877991494,
+        "flank_lo": 0.2617993877991494,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.5,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 10.0,
+      "reach": 0.125,
+      "root_width": 0.7810889132455353,
+      "section": [
+        [
+          [
+            8.5,
+            -0.39054445662276766
+          ],
+          [
+            10.145,
+            -0.8313208781719643
+          ],
+          [
+            10.145,
+            0.8313208781719643
+          ],
+          [
+            8.5,
+            0.39054445662276766
+          ]
+        ],
+        1.6626417563439286
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.5,
+            -0.39054445662276766
+          ],
+          [
+            10.125,
+            -0.825961894323342
+          ],
+          [
+            10.125,
+            0.825961894323342
+          ],
+          [
+            8.5,
+            0.39054445662276766
+          ]
+        ],
+        1.651923788646684
+      ],
+      "start_major": 20.0,
+      "width": 1.1830127018922194
+    },
+    "tr-internal": {
+      "at_major": {
+        "basic_depth": 1.25,
+        "crest_flat": 0.9150635094610966,
+        "crest_r": 9.125,
+        "flank_hi": 0.2617993877991494,
+        "flank_lo": 0.2617993877991494,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.625,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.5915063509461097,
+        0.5915063509461097
+      ],
+      "groove": {
+        "basic_depth": 1.25,
+        "crest_flat": 0.9150635094610966,
+        "crest_r": 8.75,
+        "flank_hi": 0.2617993877991494,
+        "flank_lo": 0.2617993877991494,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.25,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 10.25,
+      "reach": 0.25,
+      "root_width": 0.7810889132455353,
+      "section": [
+        [
+          [
+            8.48,
+            -0.8648145272258547
+          ],
+          [
+            10.25,
+            -0.39054445662276766
+          ],
+          [
+            10.25,
+            0.39054445662276766
+          ],
+          [
+            8.48,
+            0.8648145272258547
+          ]
+        ],
+        1.7296290544517094
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.5,
+            -0.8594555433772324
+          ],
+          [
+            10.25,
+            -0.39054445662276766
+          ],
+          [
+            10.25,
+            0.39054445662276766
+          ],
+          [
+            8.5,
+            0.8594555433772324
+          ]
+        ],
+        1.7189110867544648
+      ],
+      "start_major": 20.5,
+      "width": 1.1830127018922194
+    },
+    "acme-external": {
+      "at_major": {
+        "basic_depth": 2.0,
+        "crest_flat": 1.4827648312882196,
+        "crest_r": 15.375,
+        "flank_hi": 0.2530727415391778,
+        "flank_lo": 0.2530727415391778,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 4.0,
+        "root_r": 13.121,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.9671555667868021,
+        0.9671555667868021
+      ],
+      "groove": {
+        "basic_depth": 2.0,
+        "crest_flat": 1.4827648312882196,
+        "crest_r": 15.0,
+        "flank_hi": 0.2530727415391778,
+        "flank_lo": 0.2530727415391778,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 4.0,
+        "root_r": 12.746,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 15.0,
+      "reach": 0.2,
+      "root_width": 1.3513870984354273,
+      "section": [
+        [
+          [
+            12.746,
+            -0.6756935492177136
+          ],
+          [
+            15.219999999999999,
+            -1.3155134529141859
+          ],
+          [
+            15.219999999999999,
+            1.3155134529141859
+          ],
+          [
+            12.746,
+            0.6756935492177136
+          ]
+        ],
+        2.6310269058283717
+      ],
+      "section_at_crest": [
+        [
+          [
+            12.746,
+            -0.6756935492177136
+          ],
+          [
+            15.2,
+            -1.310341101227068
+          ],
+          [
+            15.2,
+            1.310341101227068
+          ],
+          [
+            12.746,
+            0.6756935492177136
+          ]
+        ],
+        2.620682202454136
+      ],
+      "start_major": 30.0,
+      "width": 1.9343111335736043
+    },
+    "acme-internal": {
+      "at_major": {
+        "basic_depth": 2.0,
+        "crest_flat": 1.4827648312882196,
+        "crest_r": 13.375,
+        "flank_hi": 0.2530727415391778,
+        "flank_lo": 0.2530727415391778,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 4.0,
+        "root_r": 15.629,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.9671555667868021,
+        0.9671555667868021
+      ],
+      "groove": {
+        "basic_depth": 2.0,
+        "crest_flat": 1.4827648312882196,
+        "crest_r": 13.0,
+        "flank_hi": 0.2530727415391778,
+        "flank_lo": 0.2530727415391778,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 4.0,
+        "root_r": 15.254,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 15.254,
+      "reach": 0.4,
+      "root_width": 1.3513870984354273,
+      "section": [
+        [
+          [
+            12.58,
+            -1.3672369697853641
+          ],
+          [
+            15.254,
+            -0.6756935492177136
+          ],
+          [
+            15.254,
+            0.6756935492177136
+          ],
+          [
+            12.58,
+            1.3672369697853641
+          ]
+        ],
+        2.7344739395707283
+      ],
+      "section_at_crest": [
+        [
+          [
+            12.6,
+            -1.3620646180982465
+          ],
+          [
+            15.254,
+            -0.6756935492177136
+          ],
+          [
+            15.254,
+            0.6756935492177136
+          ],
+          [
+            12.6,
+            1.3620646180982465
+          ]
+        ],
+        2.724129236196493
+      ],
+      "start_major": 30.508,
+      "width": 1.9343111335736043
+    },
+    "metric-buttress-external": {
+      "at_major": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 10.875,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.05235987755982989,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.705575,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.29394003135321073,
+        0.8633517119360069
+      ],
+      "groove": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 10.5,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.05235987755982989,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.330575,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 10.5,
+      "reach": 0.125,
+      "root_width": 0.4741853161353098,
+      "section": [
+        [
+          [
+            8.330575,
+            -0.2370926580676549
+          ],
+          [
+            10.645,
+            -0.3583865326348076
+          ],
+          [
+            10.645,
+            1.5733265548368545
+          ],
+          [
+            8.330575,
+            0.2370926580676549
+          ]
+        ],
+        1.9317130874716617
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.330575,
+            -0.2370926580676549
+          ],
+          [
+            10.625,
+            -0.3573383770491467
+          ],
+          [
+            10.625,
+            1.5617795494530622
+          ],
+          [
+            8.330575,
+            0.2370926580676549
+          ]
+        ],
+        1.9191179265022087
+      ],
+      "start_major": 21.0,
+      "width": 1.1572917432892176
+    },
+    "metric-buttress-internal": {
+      "at_major": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 9.0,
+        "flank_hi": 0.05235987755982989,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.875,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.8710667921437115,
+        0.3789332078562886
+      ],
+      "groove": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 8.625,
+        "flank_hi": 0.05235987755982989,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.5,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 10.5,
+      "reach": 0.25,
+      "root_width": 0.6596018295568749,
+      "section": [
+        [
+          [
+            8.355,
+            -1.5682172421901845
+          ],
+          [
+            10.5,
+            -0.3298009147784374
+          ],
+          [
+            10.5,
+            0.3298009147784374
+          ],
+          [
+            8.355,
+            0.4422156013405608
+          ]
+        ],
+        2.010432843530745
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.375,
+            -1.5566702368063923
+          ],
+          [
+            10.5,
+            -0.3298009147784374
+          ],
+          [
+            10.5,
+            0.3298009147784374
+          ],
+          [
+            8.375,
+            0.44116744575489997
+          ]
+        ],
+        1.997837682561292
+      ],
+      "start_major": 21.0,
+      "width": 1.25
+    },
+    "inch-buttress-external": {
+      "at_major": {
+        "basic_depth": 1.5,
+        "crest_flat": 0.4079115793228216,
+        "crest_r": 15.375,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.12217304763960307,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 13.718225,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.21765671033858938,
+        0.9443310148936342
+      ],
+      "groove": {
+        "basic_depth": 1.5,
+        "crest_flat": 0.4079115793228216,
+        "crest_r": 15.0,
+        "flank_hi": 0.7853981633974483,
+        "flank_lo": 0.12217304763960307,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 13.343225,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 15.0,
+      "reach": 0.125,
+      "root_width": 0.23188702978726905,
+      "section": [
+        [
+          [
+            13.343225,
+            -0.11594351489363453
+          ],
+          [
+            15.145,
+            -0.3371736671144654
+          ],
+          [
+            15.145,
+            1.9177185148936335
+          ],
+          [
+            13.343225,
+            0.11594351489363453
+          ]
+        ],
+        2.254892182008099
+      ],
+      "section_at_crest": [
+        [
+          [
+            13.343225,
+            -0.11594351489363453
+          ],
+          [
+            15.125,
+            -0.33471797589640734
+          ],
+          [
+            15.125,
+            1.897718514893634
+          ],
+          [
+            13.343225,
+            0.11594351489363453
+          ]
+        ],
+        2.2324364907900414
+      ],
+      "start_major": 30.0,
+      "width": 1.1619877252322237
+    },
+    "inch-buttress-internal": {
+      "at_major": {
+        "basic_depth": 1.5,
+        "crest_flat": 0.4079115793228216,
+        "crest_r": 13.875,
+        "flank_hi": 0.12217304763960307,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 15.531775,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.9443310148936342,
+        0.21765671033858938
+      ],
+      "groove": {
+        "basic_depth": 1.5,
+        "crest_flat": 0.4079115793228216,
+        "crest_r": 13.5,
+        "flank_hi": 0.12217304763960307,
+        "flank_lo": 0.7853981633974483,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 15.156775,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 15.156775,
+      "reach": 0.18165175828334923,
+      "root_width": 0.23188702978726905,
+      "section": [
+        [
+          [
+            13.298348241716651,
+            -1.974370273176983
+          ],
+          [
+            15.156775,
+            -0.11594351489363453
+          ],
+          [
+            15.156775,
+            0.11594351489363453
+          ],
+          [
+            13.298348241716651,
+            0.3441296283796639
+          ]
+        ],
+        2.318499901556647
+      ],
+      "section_at_crest": [
+        [
+          [
+            13.31834824171665,
+            -1.9543702731769834
+          ],
+          [
+            15.156775,
+            -0.11594351489363453
+          ],
+          [
+            15.156775,
+            0.11594351489363453
+          ],
+          [
+            13.31834824171665,
+            0.3416739371616059
+          ]
+        ],
+        2.2960442103385894
+      ],
+      "start_major": 30.31355,
+      "width": 1.1619877252322237
+    },
+    "square-external": {
+      "at_major": {
+        "basic_depth": 1.0,
+        "crest_flat": 1.0,
+        "crest_r": 6.375,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.0,
+        "root_r": 5.375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.5,
+        0.5
+      ],
+      "groove": {
+        "basic_depth": 1.0,
+        "crest_flat": 1.0,
+        "crest_r": 6.0,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 2.0,
+        "root_r": 5.0,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 6.0,
+      "reach": 0.1,
+      "root_width": 1.0,
+      "section": [
+        [
+          [
+            5.0,
+            -0.5
+          ],
+          [
+            6.119999999999999,
+            -0.5
+          ],
+          [
+            6.119999999999999,
+            0.5
+          ],
+          [
+            5.0,
+            0.5
+          ]
+        ],
+        1.0
+      ],
+      "section_at_crest": [
+        [
+          [
+            5.0,
+            -0.5
+          ],
+          [
+            6.1,
+            -0.5
+          ],
+          [
+            6.1,
+            0.5
+          ],
+          [
+            5.0,
+            0.5
+          ]
+        ],
+        1.0
+      ],
+      "start_major": 12.0,
+      "width": 1.0
+    },
+    "square-internal": {
+      "at_major": {
+        "basic_depth": 1.0,
+        "crest_flat": 1.0,
+        "crest_r": 5.375,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.0,
+        "root_r": 6.375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.5,
+        0.5
+      ],
+      "groove": {
+        "basic_depth": 1.0,
+        "crest_flat": 1.0,
+        "crest_r": 5.0,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 2.0,
+        "root_r": 6.0,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 6.0,
+      "reach": 0.2,
+      "root_width": 1.0,
+      "section": [
+        [
+          [
+            4.78,
+            -0.5
+          ],
+          [
+            6.0,
+            -0.5
+          ],
+          [
+            6.0,
+            0.5
+          ],
+          [
+            4.78,
+            0.5
+          ]
+        ],
+        1.0
+      ],
+      "section_at_crest": [
+        [
+          [
+            4.8,
+            -0.5
+          ],
+          [
+            6.0,
+            -0.5
+          ],
+          [
+            6.0,
+            0.5
+          ],
+          [
+            4.8,
+            0.5
+          ]
+        ],
+        1.0
+      ],
+      "start_major": 12.0,
+      "width": 1.0
+    },
+    "tiny-external": {
+      "at_major": {
+        "basic_depth": 0.5,
+        "crest_flat": 0.5,
+        "crest_r": 0.9375,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 1.0,
+        "root_r": 0.4375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.25,
+        0.25
+      ],
+      "groove": {
+        "basic_depth": 0.5,
+        "crest_flat": 0.5,
+        "crest_r": 0.5625,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": false,
+        "pitch": 1.0,
+        "root_r": 0.0625,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 0.5625,
+      "reach": 0.05,
+      "root_width": 0.5,
+      "section": [
+        [
+          [
+            0.0625,
+            -0.25
+          ],
+          [
+            0.6325000000000001,
+            -0.25
+          ],
+          [
+            0.6325000000000001,
+            0.25
+          ],
+          [
+            0.0625,
+            0.25
+          ]
+        ],
+        0.5
+      ],
+      "section_at_crest": [
+        [
+          [
+            0.0625,
+            -0.25
+          ],
+          [
+            0.6125,
+            -0.25
+          ],
+          [
+            0.6125,
+            0.25
+          ],
+          [
+            0.0625,
+            0.25
+          ]
+        ],
+        0.5
+      ],
+      "start_major": 1.125,
+      "width": 0.5
+    },
+    "tiny-internal": {
+      "at_major": {
+        "basic_depth": 0.5,
+        "crest_flat": 0.5,
+        "crest_r": 0.4375,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 1.0,
+        "root_r": 0.9375,
+        "taper": null,
+        "thread_length": null
+      },
+      "extents": [
+        0.25,
+        0.25
+      ],
+      "groove": {
+        "basic_depth": 0.5,
+        "crest_flat": 0.5,
+        "crest_r": 0.0625,
+        "flank_hi": 0.0,
+        "flank_lo": 0.0,
+        "gauge_length": null,
+        "internal": true,
+        "pitch": 1.0,
+        "root_r": 0.5625,
+        "taper": null,
+        "thread_length": null
+      },
+      "major_radius": 0.5625,
+      "reach": 0.1,
+      "root_width": 0.5,
+      "section": [
+        [
+          [
+            0.021249999999999998,
+            -0.25
+          ],
+          [
+            0.5625,
+            -0.25
+          ],
+          [
+            0.5625,
+            0.25
+          ],
+          [
+            0.021249999999999998,
+            0.25
+          ]
+        ],
+        0.5
+      ],
+      "section_at_crest": [
+        [
+          [
+            0.03125,
+            -0.25
+          ],
+          [
+            0.5625,
+            -0.25
+          ],
+          [
+            0.5625,
+            0.25
+          ],
+          [
+            0.03125,
+            0.25
+          ]
+        ],
+        0.5
+      ],
+      "start_major": 1.125,
+      "width": 0.5
+    },
+    "tapered-external": {
+      "at_major": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 10.875,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.05235987755982989,
+        "gauge_length": 4.1,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.705575,
+        "taper": 0.0625,
+        "thread_length": 7.8
+      },
+      "extents": [
+        0.29394003135321073,
+        0.8633517119360069
+      ],
+      "groove": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 10.5,
+        "flank_hi": 0.5235987755982988,
+        "flank_lo": 0.05235987755982989,
+        "gauge_length": 4.1,
+        "internal": false,
+        "pitch": 2.5,
+        "root_r": 8.330575,
+        "taper": 0.0625,
+        "thread_length": 7.8
+      },
+      "major_radius": 10.5,
+      "reach": 0.125,
+      "root_width": 0.4741853161353098,
+      "section": [
+        [
+          [
+            8.330575,
+            -0.2370926580676549
+          ],
+          [
+            10.613851434203951,
+            -0.3567541054735849
+          ],
+          [
+            10.67470235046479,
+            1.5904752148732655
+          ],
+          [
+            8.330575,
+            0.2370926580676549
+          ]
+        ],
+        1.9472293203468505
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.330575,
+            -0.2370926580676549
+          ],
+          [
+            10.613851434203951,
+            -0.3567541054735849
+          ],
+          [
+            10.67470235046479,
+            1.5904752148732655
+          ],
+          [
+            8.330575,
+            0.2370926580676549
+          ]
+        ],
+        1.9472293203468505
+      ],
+      "start_major": 20.74375,
+      "width": 1.1572917432892176
+    },
+    "tapered-internal": {
+      "at_major": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 9.0,
+        "flank_hi": 0.05235987755982989,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": 4.1,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.875,
+        "taper": -0.0625,
+        "thread_length": 7.8
+      },
+      "extents": [
+        0.8710667921437115,
+        0.3789332078562886
+      ],
+      "groove": {
+        "basic_depth": 1.875,
+        "crest_flat": 0.6596018295568747,
+        "crest_r": 8.625,
+        "flank_hi": 0.05235987755982989,
+        "flank_lo": 0.5235987755982988,
+        "gauge_length": 4.1,
+        "internal": true,
+        "pitch": 2.5,
+        "root_r": 10.5,
+        "taper": -0.0625,
+        "thread_length": 7.8
+      },
+      "major_radius": 10.5,
+      "reach": 0.25,
+      "root_width": 0.6596018295568749,
+      "section": [
+        [
+          [
+            8.422783819860838,
+            -1.5290822355468288
+          ],
+          [
+            10.5,
+            -0.3298009147784374
+          ],
+          [
+            10.5,
+            0.3298009147784374
+          ],
+          [
+            8.361190901564443,
+            0.44189114993780837
+          ]
+        ],
+        1.9709733854846372
+      ],
+      "section_at_crest": [
+        [
+          [
+            8.422783819860838,
+            -1.5290822355468288
+          ],
+          [
+            10.5,
+            -0.3298009147784374
+          ],
+          [
+            10.5,
+            0.3298009147784374
+          ],
+          [
+            8.361190901564443,
+            0.44189114993780837
+          ]
+        ],
+        1.9709733854846372
+      ],
+      "start_major": 21.0,
+      "width": 1.25
+    },
+    "too-fine-tr": {
+      "type": "invalid",
+      "why": "the thread's basic groove would not be a groove: the pitch is too fine for its clearances"
+    },
+    "too-fine-acme": {
+      "type": "invalid",
+      "why": "the thread's basic groove would not be a groove: the pitch is too fine for its clearances"
+    },
+    "invalid": {
+      "type": "invalid",
+      "why": "the pitch is too coarse for the diameter: the minor diameter would not be above zero"
+    }
+  },
+  "observations": {}
+}

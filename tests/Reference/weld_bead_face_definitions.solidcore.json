@@ -1,0 +1,69 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "chord-label": {
+      "result": {
+        "class": "Chord",
+        "nativeRecord": "ExactRecord",
+        "net": "Plane",
+        "offsets": [
+          3.9999999999999996,
+          3.9999999999999996
+        ],
+        "order": 0,
+        "radius": 0.0,
+        "sagitta": 0.0
+      },
+      "sagitta": 0.0
+    },
+    "convex-label": {
+      "result": {
+        "class": "Chord",
+        "nativeRecord": "Unsupported",
+        "net": "Cylinder",
+        "offsets": [
+          3.9999999999999996,
+          3.9999999999999996
+        ],
+        "order": 0,
+        "radius": 0.0,
+        "sagitta": 0.8
+      },
+      "sagitta": 0.8
+    },
+    "concave-label": {
+      "result": {
+        "class": "Chord",
+        "nativeRecord": "Unsupported",
+        "net": "Cylinder",
+        "offsets": [
+          3.9999999999999996,
+          3.9999999999999996
+        ],
+        "order": 0,
+        "radius": 0.0,
+        "sagitta": -0.5
+      },
+      "sagitta": -0.5
+    },
+    "major-arc-label": {
+      "result": {
+        "class": "Chord",
+        "nativeRecord": "Unsupported",
+        "net": "Cylinder",
+        "offsets": [
+          3.9999999999999996,
+          3.9999999999999996
+        ],
+        "order": 0,
+        "radius": 0.0,
+        "sagitta": 3.4
+      },
+      "sagitta": 3.4
+    }
+  },
+  "observations": {}
+}

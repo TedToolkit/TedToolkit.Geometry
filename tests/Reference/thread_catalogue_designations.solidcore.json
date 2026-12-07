@@ -1,0 +1,821 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "canonical": {
+      "count": 2176,
+      "exceptions": []
+    },
+    "metric-listed": {
+      "read": {
+        "class": null,
+        "designation": "M8",
+        "item": "IsoMetricCoarse",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "M8x1.25",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8",
+          "item": "IsoMetricCoarse",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "metric-cased": {
+      "read": {
+        "class": null,
+        "designation": "M8",
+        "item": "IsoMetricCoarse",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": " m8 \u00d7 1,25 ",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8",
+          "item": "IsoMetricCoarse",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "mj-listed": {
+      "read": {
+        "class": null,
+        "designation": "MJ1.6x0.35",
+        "item": "Mj",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "MJ1.6x0.35",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "MJ1.6x0.35",
+          "item": "Mj",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "unified-listed": {
+      "read": {
+        "class": null,
+        "designation": "1 1/8-7 UNC",
+        "item": "Unc",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1-1/8-7 UNC",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1 1/8-7 UNC",
+          "item": "Unc",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "unified-cased": {
+      "read": {
+        "class": null,
+        "designation": "1/4-20 UNC",
+        "item": "Unc",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": " 1/4-20 unc ",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1/4-20 UNC",
+          "item": "Unc",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "unj-listed": {
+      "read": {
+        "class": null,
+        "designation": "0.2500-28 UNJF",
+        "item": "Unj",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-28 UNJF",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "0.2500-28 UNJF",
+          "item": "Unj",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "iso-taper-alias": {
+      "read": {
+        "class": null,
+        "designation": "R 1/2",
+        "item": "BsptR",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "bspt 1/2",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "R 1/2",
+          "item": "BsptR",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "iso-parallel-alias": {
+      "read": {
+        "class": null,
+        "designation": "G 1/2",
+        "item": "BsppG",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "bspp 1/2",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "G 1/2",
+          "item": "BsppG",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "iso-internal-taper": {
+      "read": {
+        "class": null,
+        "designation": "Rc 1/2",
+        "item": "BsptR",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "rc1/2",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Rc 1/2",
+          "item": "BsptR",
+          "leftHand": false,
+          "listed": false,
+          "starts": 1
+        }
+      ]
+    },
+    "iso-internal-parallel": {
+      "read": {
+        "class": null,
+        "designation": "Rp 3/4",
+        "item": "BsptR",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "Rp3/4",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Rp 3/4",
+          "item": "BsptR",
+          "leftHand": false,
+          "listed": false,
+          "starts": 1
+        }
+      ]
+    },
+    "american-pipe-cased": {
+      "read": {
+        "class": null,
+        "designation": "1/2-14 NPT",
+        "item": "Npt",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/2-14npt",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1/2-14 NPT",
+          "item": "Npt",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "american-pipe-nominal": {
+      "read": {
+        "class": null,
+        "designation": "1-11 1/2 NPT",
+        "item": "Npt",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1 npt",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1-11 1/2 NPT",
+          "item": "Npt",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "pipe-excluded": {
+      "read": null,
+      "text": "1/2-14 NPSC",
+      "written": [
+        "Refused"
+      ]
+    },
+    "pg-cased": {
+      "read": {
+        "class": null,
+        "designation": "Pg 13.5",
+        "item": "Pg",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "pg 13.5",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Pg 13.5",
+          "item": "Pg",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "knuckle-cased": {
+      "read": {
+        "class": null,
+        "designation": "Rd 8 x 1/10",
+        "item": "Knuckle",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "rd 8 x 1/10",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Rd 8 x 1/10",
+          "item": "Knuckle",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "acme-cased": {
+      "read": {
+        "class": null,
+        "designation": "1/4-16 ACME",
+        "item": "Acme",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-16 acme",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1/4-16 ACME",
+          "item": "Acme",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "square-listed": {
+      "read": null,
+      "text": "Sq 14x3",
+      "written": [
+        "Refused"
+      ]
+    },
+    "acme-sanitary-excluded": {
+      "read": null,
+      "text": "1.303-8 Acme form, sanitary fitting 1",
+      "written": [
+        "Refused"
+      ]
+    },
+    "sti-marker": {
+      "read": {
+        "class": null,
+        "designation": "1/4-20 STI",
+        "item": "StiInch",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-20 STI",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1/4-20 STI",
+          "item": "StiInch",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "sti-metric-marker": {
+      "read": {
+        "class": null,
+        "designation": "M8x1.25 STI",
+        "item": "StiMetric",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "M8x1.25 STI",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8x1.25 STI",
+          "item": "StiMetric",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "metric-left": {
+      "read": {
+        "class": null,
+        "designation": "M8x1",
+        "item": "IsoMetricFine",
+        "leftHand": true,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "M8x1-LH",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8x1",
+          "item": "IsoMetricFine",
+          "leftHand": true,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "acme-left": {
+      "read": {
+        "class": null,
+        "designation": "1/4-16 ACME",
+        "item": "Acme",
+        "leftHand": true,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-16 ACME lh",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "1/4-16 ACME",
+          "item": "Acme",
+          "leftHand": true,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "trapezoidal-left": {
+      "read": {
+        "class": null,
+        "designation": "Tr 40x7",
+        "item": "Trapezoidal",
+        "leftHand": true,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "Tr 40x7LH",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Tr 40x7",
+          "item": "Trapezoidal",
+          "leftHand": true,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "metric-class": {
+      "read": {
+        "class": "5H",
+        "designation": "M20x2",
+        "item": "IsoMetricFine",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "M20 \u00d7 2 \u2013 5H",
+      "written": [
+        "Accepted",
+        {
+          "class": "5H",
+          "designation": "M20x2",
+          "item": "IsoMetricFine",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "metric-invalid-class": {
+      "read": null,
+      "text": "M8-5g-LH",
+      "written": [
+        "NotAClass",
+        "5g"
+      ]
+    },
+    "metric-repeat-class": {
+      "read": {
+        "class": "6g",
+        "designation": "M8",
+        "item": "IsoMetricCoarse",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "M8\u20136g6g",
+      "written": [
+        "RepeatedClass",
+        "6g6g"
+      ]
+    },
+    "metric-special": {
+      "read": {
+        "class": null,
+        "designation": "M7x0.9",
+        "item": "IsoMetricFine",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "M7x0.9",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M7x0.9",
+          "item": "IsoMetricFine",
+          "leftHand": false,
+          "listed": false,
+          "starts": 1
+        }
+      ]
+    },
+    "metric-no-coarse-pitch": {
+      "read": null,
+      "text": "M5.5",
+      "written": [
+        "Refused"
+      ]
+    },
+    "metric-multistart": {
+      "read": {
+        "class": null,
+        "designation": "M16x1.5",
+        "item": "IsoMetricFine",
+        "leftHand": false,
+        "listed": true,
+        "starts": 2
+      },
+      "text": "M16xPh3P1.5",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M16x1.5",
+          "item": "IsoMetricFine",
+          "leftHand": false,
+          "listed": true,
+          "starts": 2
+        }
+      ]
+    },
+    "metric-invalid-lead": {
+      "read": null,
+      "text": "M16xPh4P1.5",
+      "written": [
+        "Refused"
+      ]
+    },
+    "unified-class": {
+      "read": {
+        "class": "2A",
+        "designation": "1/4-20 UNC",
+        "item": "Unc",
+        "leftHand": true,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-20 UNC-2A-LH",
+      "written": [
+        "Accepted",
+        {
+          "class": "2A",
+          "designation": "1/4-20 UNC",
+          "item": "Unc",
+          "leftHand": true,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "unified-symbol-mismatch": {
+      "read": {
+        "class": "2A",
+        "designation": "1/4-20 UNC",
+        "item": "Unc",
+        "leftHand": true,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/4-20 unf-2a lh",
+      "written": [
+        "SymbolMismatch",
+        "Unf",
+        "1/4-20 UNC"
+      ]
+    },
+    "unified-special": {
+      "read": {
+        "class": null,
+        "designation": "1/4-21 UNS",
+        "item": "Uns",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "1/4-21 UNC",
+      "written": [
+        "SymbolMismatch",
+        "Unc",
+        "1/4-21 UNS"
+      ]
+    },
+    "trapezoidal-special": {
+      "read": {
+        "class": null,
+        "designation": "Tr 25x5",
+        "item": "Trapezoidal",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "Tr 25x5",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Tr 25x5",
+          "item": "Trapezoidal",
+          "leftHand": false,
+          "listed": false,
+          "starts": 1
+        }
+      ]
+    },
+    "trapezoidal-multistart": {
+      "read": {
+        "class": null,
+        "designation": "Tr 40x7",
+        "item": "Trapezoidal",
+        "leftHand": false,
+        "listed": true,
+        "starts": 2
+      },
+      "text": "Tr 40x14(P7)",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Tr 40x7",
+          "item": "Trapezoidal",
+          "leftHand": false,
+          "listed": true,
+          "starts": 2
+        }
+      ]
+    },
+    "acme-class": {
+      "read": {
+        "class": "2G",
+        "designation": "1/2-10 ACME",
+        "item": "Acme",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "1/2-10 ACME-2G",
+      "written": [
+        "Accepted",
+        {
+          "class": "2G",
+          "designation": "1/2-10 ACME",
+          "item": "Acme",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "buttress-class": {
+      "read": {
+        "class": "2",
+        "designation": "2-1/2-8 BUTT",
+        "item": "ButtressInch",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "2.5-8 BUTT-2A",
+      "written": [
+        "Accepted",
+        {
+          "class": "2",
+          "designation": "2-1/2-8 BUTT",
+          "item": "ButtressInch",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "iso-pipe-class": {
+      "read": {
+        "class": "B",
+        "designation": "G 1/2",
+        "item": "BsppG",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "G1/2B",
+      "written": [
+        "Accepted",
+        {
+          "class": "B",
+          "designation": "G 1/2",
+          "item": "BsppG",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "custom": {
+      "read": {
+        "class": null,
+        "designation": "Custom 10x1.5x60",
+        "item": "Custom",
+        "leftHand": false,
+        "listed": false,
+        "starts": 1
+      },
+      "text": "Custom 10x1.5x60",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "Custom 10x1.5x60",
+          "item": "Custom",
+          "leftHand": false,
+          "listed": false,
+          "starts": 1
+        }
+      ]
+    },
+    "custom-invalid": {
+      "read": null,
+      "text": "Custom 10x1.5x19",
+      "written": [
+        "Refused"
+      ]
+    },
+    "zero-length": {
+      "read": null,
+      "text": "",
+      "written": [
+        "Refused"
+      ]
+    },
+    "wrong-symbol": {
+      "read": null,
+      "text": "X 8",
+      "written": [
+        "Refused"
+      ]
+    },
+    "max-designation-length": {
+      "read": {
+        "class": null,
+        "designation": "M8",
+        "item": "IsoMetricCoarse",
+        "leftHand": false,
+        "listed": true,
+        "starts": 1
+      },
+      "text": "                                                              M8",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8",
+          "item": "IsoMetricCoarse",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    },
+    "over-designation-length": {
+      "read": null,
+      "text": "                                                               M8",
+      "written": [
+        "Accepted",
+        {
+          "class": null,
+          "designation": "M8",
+          "item": "IsoMetricCoarse",
+          "leftHand": false,
+          "listed": true,
+          "starts": 1
+        }
+      ]
+    }
+  },
+  "observations": {}
+}

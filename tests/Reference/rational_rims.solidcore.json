@@ -1,0 +1,158 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "fitted-equal": [
+      1.0,
+      199705.0,
+      9.547918011776394e-15
+    ],
+    "fitted-both-reversed": [
+      1.0,
+      199705.0,
+      6.883382752675993e-15
+    ],
+    "fitted-elevated": [
+      1.0,
+      199545.0,
+      1.5099033134902224e-14
+    ],
+    "fitted-opposite-breaks": [
+      1.0,
+      199415.0,
+      1.1990408665951754e-14
+    ],
+    "fitted-reverse-first": [
+      1.0,
+      199415.0,
+      9.32587340685137e-15
+    ],
+    "fitted-wrong-direction": [
+      0.0,
+      199696.0,
+      0.0
+    ],
+    "fitted-offset-pass": [
+      1.0,
+      199545.0,
+      0.0005500000000000063
+    ],
+    "fitted-offset-refused": [
+      0.0,
+      199545.0,
+      0.0
+    ],
+    "fitted-bow-refused": [
+      0.0,
+      199353.0,
+      0.0
+    ],
+    "fitted-bow-subdivides": [
+      1.0,
+      199289.0,
+      0.050000000000000544
+    ],
+    "fitted-packed-breaks": [
+      1.0,
+      199103.0,
+      2.0872192862953098e-14
+    ],
+    "fitted-depth-limit": [
+      0.0,
+      198265.0,
+      0.0
+    ],
+    "fitted-early-budget": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "fitted-late-budget": [
+      -2.0,
+      31.0,
+      0.0
+    ],
+    "spline-insert": [
+      1.0,
+      195392.0,
+      1.5984566329374843e-13
+    ],
+    "spline-insert-reversed": [
+      1.0,
+      195392.0,
+      1.9377966407856945e-13
+    ],
+    "spline-wrong-direction": [
+      0.0,
+      197562.0,
+      0.0
+    ],
+    "spline-perturbed": [
+      0.0,
+      198647.0,
+      0.0
+    ],
+    "spline-insert-budget": [
+      -2.0,
+      66.0,
+      0.0
+    ],
+    "spline-discontinuous": [
+      -1.0,
+      971.0,
+      0.0
+    ],
+    "refuse-empty": [
+      -1.0,
+      1000.0,
+      0.0
+    ],
+    "refuse-gap": [
+      -1.0,
+      990.0,
+      0.0
+    ],
+    "refuse-overlap": [
+      -1.0,
+      990.0,
+      0.0
+    ],
+    "refuse-negative-weight": [
+      -1.0,
+      993.0,
+      0.0
+    ],
+    "refuse-nonunit": [
+      -1.0,
+      993.0,
+      0.0
+    ],
+    "refuse-unpacked": [
+      -1.0,
+      999.0,
+      0.0
+    ],
+    "refuse-zero-degree": [
+      -1.0,
+      999.0,
+      0.0
+    ],
+    "refuse-overflow": [
+      -1.0,
+      705.0,
+      0.0
+    ],
+    "refuse-tolerance-nan": [
+      -1.0,
+      1000.0,
+      0.0
+    ],
+    "refuse-tolerance-high": [
+      -1.0,
+      1000.0,
+      0.0
+    ]
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "crest-external-min": {
+      "value": 36.0
+    },
+    "crest-external-8": {
+      "value": 236.0
+    },
+    "crest-external-max": {
+      "value": 710.0
+    },
+    "crest-internal-5": {
+      "value": 60.0
+    },
+    "crest-internal-8": {
+      "value": 315.0
+    },
+    "crest-internal-form-switch": {
+      "value": 300.0
+    },
+    "crest-internal-off-list": {
+      "value": 75.0
+    },
+    "crest-invalid-grade": {
+      "parameter": "grade"
+    },
+    "crest-below-grade-pitch": {
+      "parameter": "grade"
+    },
+    "crest-at-grade-pitch": {
+      "value": 85.0
+    },
+    "crest-outside-pitch": {
+      "parameter": "pitch"
+    },
+    "pitch-first-band": {
+      "value": 53.0
+    },
+    "pitch-next-band": {
+      "value": 56.0
+    },
+    "pitch-band-edge": {
+      "value": 180.0
+    },
+    "pitch-last-band": {
+      "value": 710.0
+    },
+    "pitch-internal-8-formula": {
+      "value": 265.0
+    },
+    "pitch-external-low": {
+      "value": 24.0
+    },
+    "pitch-outside-diameter": {
+      "parameter": "diameter"
+    },
+    "pitch-below-grade": {
+      "parameter": "grade"
+    },
+    "pitch-nonfinite": {
+      "parameter": "pitch"
+    },
+    "r40-decimal-boundary": {
+      "display": "44b52d02c7e14af6",
+      "down": 920,
+      "up": 920
+    },
+    "r40-lower-decade": {
+      "display": "4057c00000000000",
+      "down": 79,
+      "up": 79
+    },
+    "r40-upper-decade": {
+      "display": "4059000000000000",
+      "down": 80,
+      "up": 80
+    },
+    "r40-small": {
+      "display": "166af1a0b10a1071",
+      "down": -7998,
+      "up": -7998
+    },
+    "r40-large": {
+      "display": "6977693a8b57a15b",
+      "down": 8002,
+      "up": 8002
+    },
+    "r40-too-small": {
+      "display": null,
+      "down": null,
+      "up": null
+    },
+    "r40-too-large": {
+      "display": null,
+      "down": null,
+      "up": null
+    },
+    "r40-below-midpoint": {
+      "display": "3ff0000000000000",
+      "down": 0,
+      "up": 0
+    },
+    "r40-at-midpoint": {
+      "display": "3ff0cccccccccccd",
+      "down": 0,
+      "up": 1
+    },
+    "r40-above-midpoint": {
+      "display": "3ff0cccccccccccd",
+      "down": 1,
+      "up": 1
+    }
+  },
+  "observations": {}
+}

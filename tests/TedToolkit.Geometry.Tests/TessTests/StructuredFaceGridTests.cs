@@ -1,0 +1,206 @@
+using TedToolkit.Geometry.Convert;
+using TedToolkit.Geometry.Tess;
+
+namespace TedToolkit.Geometry.Tests.TessTests;
+
+internal sealed class StructuredFaceGridTests
+{
+    [Test]
+    [Arguments("single-center")]
+    [Arguments("multi-cell")]
+    [Arguments("dense-boundary")]
+    [Arguments("reversed-rotated")]
+    [Arguments("pole-side")]
+    [Arguments("folded-grid")]
+    [Arguments("strip-u")]
+    [Arguments("strip-v")]
+    [Arguments("strip-cross-sampled")]
+    [Arguments("strip-exact")]
+    [Arguments("strip-below")]
+    [Arguments("strip-above")]
+    [Arguments("pentagon")]
+    [Arguments("backtracking-side")]
+    public async Task Should_match_native_aligned_lines_interior_vertices_and_wound_triangles(string name)
+    {
+        var (boundary, u, v, alongU) = Case(name);
+        var grid = StructuredFaceGrid.TryCreate(boundary);
+        var expected = (await ReadNative())[name];
+        await Assert.That(grid is not null).IsEqualTo(expected[0] == 1);
+        if (grid is null)
+            return;
+
+        var index = 1;
+        foreach (var axis in new[] { true, false })
+        {
+            var lines = grid.AlignedLines(axis);
+            await Assert.That(lines?.Length ?? -1).IsEqualTo((int)expected[index++]);
+            foreach (var line in lines ?? [])
+                await Assert.That(line).IsEqualTo(expected[index++]).Within(2e-15);
+        }
+        var result = alongU is { } direction
+            ? grid.Strip(direction) is { } strip ? new FaceChartGrid([], strip) : null
+            : grid.Triangulate(u, v);
+        await Assert.That(result?.Interior.Length ?? -1).IsEqualTo((int)expected[index++]);
+        if (result is null)
+            return;
+
+        foreach (var point in result.Interior)
+        {
+            await Assert.That(point.X).IsEqualTo(expected[index++]);
+            await Assert.That(point.Y).IsEqualTo(expected[index++]);
+        }
+        await Assert.That(result.Triangles.Length * 3).IsEqualTo(expected.Length - index);
+        var uses = new Dictionary<(int, int), int>();
+        Point2d[] chart = [.. boundary, .. result.Interior];
+        var area = 0d;
+        foreach (var (a, b, c) in result.Triangles)
+        {
+            await Assert.That(a).IsEqualTo((int)expected[index++]);
+            await Assert.That(b).IsEqualTo((int)expected[index++]);
+            await Assert.That(c).IsEqualTo((int)expected[index++]);
+            var twiceArea = chart[b].OffsetFrom(chart[a]).Cross(chart[c].OffsetFrom(chart[a]));
+            await Assert.That(twiceArea).IsGreaterThan(0);
+            area += twiceArea * .5;
+            Count(a, b);
+            Count(b, c);
+            Count(c, a);
+        }
+        await Assert.That(area).IsEqualTo(1).Within(1e-12);
+        for (var i = 0; i < boundary.Length; i++)
+            await Assert.That(uses[Key(i, (i + 1) % boundary.Length)]).IsEqualTo(1);
+        await Assert.That(uses.Values.Count(use => use == 1)).IsEqualTo(boundary.Length);
+        await Assert.That(uses.Values.All(use => use is 1 or 2)).IsTrue();
+
+        void Count(int a, int b)
+        {
+            var key = Key(a, b);
+            uses[key] = uses.GetValueOrDefault(key) + 1;
+        }
+
+        static (int, int) Key(int a, int b) => (Math.Min(a, b), Math.Max(a, b));
+    }
+
+    [Test]
+    public async Task Should_match_native_thinning_when_only_one_axis_can_lose_lines()
+    {
+        var u = Enumerable.Range(0, 101).Select(i => (double)i).ToArray();
+        double[] v = [0, 1];
+        var expected = (await ReadNative())["thin"];
+
+        await Assert.That(NurbsMeshGrid.Thin(ref u, ref v, 9)).IsTrue();
+        await Assert.That(u.Length).IsEqualTo((int)expected[0]);
+        var actual = u.Concat(v).ToArray();
+        await Assert.That(actual.Length).IsEqualTo(expected.Length - 1);
+        for (var i = 0; i < actual.Length; i++)
+            await Assert.That(actual[i]).IsEqualTo(expected[i + 1]);
+    }
+
+    [Test]
+    public async Task Should_insert_the_native_midpoint_when_only_the_endpoints_are_present()
+    {
+        var expected = (await ReadNative())["midpoint"];
+        var actual = StructuredFaceGrid.InteriorLines([2, 3], new(2, 3));
+        await Assert.That(actual.SequenceEqual(expected)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(200_000)]
+    [Arguments(0)]
+    public async Task Should_keep_each_edge_shared_on_a_closed_cylindrical_sector(int budget)
+    {
+        var body = BrepPrimitives.CreateCylinder(Frame3d.Identity, 3, 4, 0, 90);
+        var record = BrepConverter.ToRecord(body);
+        var wall = Enumerable.Range(0, body.Faces.Length).Single(i => !SurfaceMeshSizing.IsPlanar(body.GetFace(new(i))));
+        var options = new BrepTessellationOptions(.02, maximumEdgeLength: .9)
+        {
+            UseStructuredFaceGrids = true,
+            IncludeCornerNormals = true,
+            MaximumInteriorPointsPerFace = budget,
+        };
+
+        var mesh = BrepTessellator.Tessellate(record, options);
+        var measure = HollowCylinderTests.MeasureMesh(mesh);
+        await Assert.That(measure.OpenEdges).IsEqualTo(0);
+        await Assert.That(measure.InvalidEdges).IsEqualTo(0);
+        await Assert.That(measure.Euler).IsEqualTo(2);
+        await Assert.That(mesh.CornerNormals.Length).IsEqualTo(mesh.Triangles.Length);
+        var boundary = mesh.EdgeVertices.SelectMany(edge => edge).ToHashSet();
+        var wallTriangles = mesh.Triangles.Where(t => t.Face == wall).ToArray();
+        var hasInterior = wallTriangles.Any(t => !boundary.Contains(t.A) || !boundary.Contains(t.B) || !boundary.Contains(t.C));
+        await Assert.That(hasInterior).IsEqualTo(budget > 0);
+        foreach (var edge in mesh.EdgeVertices)
+        {
+            for (var i = 1; i < edge.Length; i++)
+            {
+                var a = edge[i - 1];
+                var b = edge[i];
+                var owners = mesh.Triangles.Where(t => Contains(t, a) && Contains(t, b)).Select(t => t.Face).ToArray();
+                await Assert.That(owners.Length).IsEqualTo(2);
+                await Assert.That(owners[0]).IsNotEqualTo(owners[1]);
+            }
+        }
+
+        static bool Contains(MeshTriangle t, int index) => t.A == index || t.B == index || t.C == index;
+    }
+
+    [Test]
+    public async Task Should_preserve_the_quality_mesh_when_structured_faces_are_requested()
+    {
+        var record = BrepConverter.ToRecord(BrepPrimitives.CreateCylinder(Frame3d.Identity, 3, 4, 0, 90));
+        var baseline = BrepTessellator.Tessellate(record, new BrepTessellationOptions(.06) { RefineSurfaceInterior = true });
+        var selected = BrepTessellator.Tessellate(record, new BrepTessellationOptions(.06)
+        {
+            RefineSurfaceInterior = true,
+            UseStructuredFaceGrids = true,
+        });
+
+        await Assert.That(selected.Vertices.SequenceEqual(baseline.Vertices)).IsTrue();
+        await Assert.That(selected.Triangles.SequenceEqual(baseline.Triangles)).IsTrue();
+    }
+
+    private static (Point2d[] Boundary, double[] U, double[] V, bool? AlongU) Case(string name)
+    {
+        Point2d[] pole = [new(0, 0), new(.5, 0), new(1, 0), new(1, 1), new(0, 1)];
+        Point2d[] strip = [new(0, 0), new(.25, 0), new(.5, 0), new(.75, 0), new(1, 0),
+            new(1, 1), new(.5, 1), new(0, 1)];
+        return name switch
+        {
+            "single-center" => (Square(1), [.5], [.5], null),
+            "multi-cell" => (Square(5), [.3, .6], [.2, .4, .8], null),
+            "dense-boundary" => (Square(13), [.5], [.1, .9], null),
+            "reversed-rotated" => (Square(5).Skip(2).Concat(Square(5).Take(2)).Reverse().ToArray(), [.3, .6], [.2, .4, .8], null),
+            "pole-side" => (pole, [.5], [.5], null),
+            "folded-grid" => (pole, [.5], [1], null),
+            "strip-u" => (strip, [], [], true),
+            "strip-v" => (strip.Reverse().Select(p => new Point2d(p.Y, p.X)).ToArray(), [], [], false),
+            "strip-cross-sampled" => (strip, [], [], false),
+            "strip-exact" => (Parallel(0), [], [], true),
+            "strip-below" => (Parallel(-1e-14), [], [], true),
+            "strip-above" => (Parallel(1e-14), [], [], true),
+            "pentagon" => ([new(0, 0), new(1, 0), new(1, .5), new(.5, 1), new(0, 1)], [], [], null),
+            "backtracking-side" => ([new(0, 0), new(.6, 0), new(.5, 0), new(1, 0), new(1, 1), new(0, 1)], [], [], null),
+            _ => throw new ArgumentException("Unknown reference case.", nameof(name)),
+        };
+
+        static Point2d[] Square(int k)
+        {
+            var points = new Point2d[4 * k];
+            for (var i = 0; i < k; i++)
+            {
+                var t = (double)i / k;
+                points[i] = new(t, 0);
+                points[k + i] = new(1, t);
+                points[2 * k + i] = new(1 - t, 1);
+                points[3 * k + i] = new(0, 1 - t);
+            }
+            return points;
+        }
+
+        static Point2d[] Parallel(double offset) =>
+            [.. Enumerable.Range(0, 6).Select(i => new Point2d(i / 5d, 0)),
+             .. Enumerable.Range(0, 6).Reverse().Select(i => new Point2d(i / 5d + (i is > 0 and < 5 ? offset : 0), 1))];
+    }
+
+    private static Task<IReadOnlyDictionary<string, double[]>> ReadNative() =>
+        SolidCoreReference.ReadObservations("structured_face_grid", "TEDTOOLKIT_STRUCTURED_FACE_GRID_REFERENCE");
+}

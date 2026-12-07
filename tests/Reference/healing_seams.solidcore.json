@@ -1,0 +1,584 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "planar-before": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "planar-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "planar-position": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      6.0,
+      12.0,
+      8.0
+    ],
+    "planar-edge-split": [
+      6.0,
+      12.0,
+      8.0
+    ],
+    "planar-post-edges": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "planar-edge-split-anchors": [
+      0.0
+    ],
+    "planar-edge-split-points": [
+      0.0
+    ],
+    "planar-staged-face-split": [
+      6.0,
+      12.0,
+      8.0
+    ],
+    "planar-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "planar-staged-retained-vertices": [
+      8.0
+    ],
+    "planar-face-split": [
+      6.0,
+      12.0,
+      8.0
+    ],
+    "planar-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "planar-split-points": [
+      0.0
+    ],
+    "crossed-cylinder-before": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "crossed-cylinder-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-cylinder-position": [
+      2.0,
+      0.0,
+      0.0,
+      -2.0,
+      2.4492935982947064E-16,
+      0.0,
+      1.0,
+      4.0,
+      4.0
+    ],
+    "crossed-cylinder-edge-split": [
+      1.0,
+      6.0,
+      6.0
+    ],
+    "crossed-cylinder-post-edges": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "crossed-cylinder-edge-split-anchors": [
+      0.0
+    ],
+    "crossed-cylinder-edge-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "crossed-cylinder-staged-face-split": [
+      2.0,
+      7.0,
+      6.0
+    ],
+    "crossed-cylinder-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-cylinder-staged-retained-vertices": [
+      6.0
+    ],
+    "crossed-cylinder-face-split": [
+      2.0,
+      7.0,
+      6.0
+    ],
+    "crossed-cylinder-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-cylinder-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "crossed-hole-before": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "crossed-hole-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-hole-position": [
+      2.0,
+      0.0,
+      0.0,
+      -2.0,
+      2.4492935982947064E-16,
+      0.0,
+      1.0,
+      8.0,
+      8.0
+    ],
+    "crossed-hole-edge-split": [
+      1.0,
+      10.0,
+      10.0
+    ],
+    "crossed-hole-post-edges": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "crossed-hole-edge-split-anchors": [
+      0.0
+    ],
+    "crossed-hole-edge-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "crossed-hole-staged-face-split": [
+      2.0,
+      11.0,
+      10.0
+    ],
+    "crossed-hole-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-hole-staged-retained-vertices": [
+      10.0
+    ],
+    "crossed-hole-face-split": [
+      2.0,
+      11.0,
+      10.0
+    ],
+    "crossed-hole-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-hole-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "crossed-v-before": [
+      2.0,
+      2.0,
+      0.0
+    ],
+    "crossed-v-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-v-position": [
+      2.0,
+      0.0,
+      0.0,
+      -2.0,
+      2.4492935982947064E-16,
+      0.0,
+      1.0,
+      4.0,
+      4.0
+    ],
+    "crossed-v-edge-split": [
+      1.0,
+      6.0,
+      6.0
+    ],
+    "crossed-v-post-edges": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "crossed-v-edge-split-anchors": [
+      0.0
+    ],
+    "crossed-v-edge-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "crossed-v-staged-face-split": [
+      2.0,
+      7.0,
+      6.0
+    ],
+    "crossed-v-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-v-staged-retained-vertices": [
+      6.0
+    ],
+    "crossed-v-face-split": [
+      2.0,
+      7.0,
+      6.0
+    ],
+    "crossed-v-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crossed-v-split-points": [
+      2.0,
+      2.0,
+      -1.9510607716996142E-16,
+      1.0,
+      2.0,
+      -1.9510607716996142E-16,
+      3.0000000000000004
+    ],
+    "near-miss-before": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "near-miss-after": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "near-miss-position": [
+      2.0,
+      0.0,
+      0.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0,
+      4.0,
+      4.0
+    ],
+    "near-miss-edge-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "near-miss-post-edges": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "near-miss-edge-split-anchors": [
+      0.0
+    ],
+    "near-miss-edge-split-points": [
+      0.0
+    ],
+    "near-miss-staged-face-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "near-miss-staged-final-flags": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "near-miss-staged-retained-vertices": [
+      4.0
+    ],
+    "near-miss-face-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "near-miss-post-faces": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "near-miss-split-points": [
+      0.0
+    ],
+    "clear-before": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "clear-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "clear-position": [
+      2.0,
+      0.0,
+      0.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0,
+      4.0,
+      4.0
+    ],
+    "clear-edge-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "clear-post-edges": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "clear-edge-split-anchors": [
+      0.0
+    ],
+    "clear-edge-split-points": [
+      0.0
+    ],
+    "clear-staged-face-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "clear-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "clear-staged-retained-vertices": [
+      4.0
+    ],
+    "clear-face-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "clear-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "clear-split-points": [
+      0.0
+    ],
+    "torus-both-before": [
+      3.0,
+      3.0,
+      0.0
+    ],
+    "torus-both-after": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "torus-both-position": [
+      6.0,
+      0.0,
+      0.0,
+      -4.0,
+      4.898587196589414E-16,
+      1.2246467991473532E-16,
+      1.0,
+      4.0,
+      4.0
+    ],
+    "torus-both-edge-split": [
+      1.0,
+      8.0,
+      9.0
+    ],
+    "torus-both-post-edges": [
+      0.0,
+      3.0,
+      0.0
+    ],
+    "torus-both-edge-split-anchors": [
+      1.0
+    ],
+    "torus-both-edge-split-points": [
+      5.0,
+      4.242640687119286,
+      -4.242640687119286,
+      9.755303858498071E-17,
+      4.242640687119286,
+      4.242640687119286,
+      9.755303858498071E-17,
+      5.707106781186548,
+      -5.202828724532304E-16,
+      -0.7071067811865477,
+      5.707106781186548,
+      5.202828724532304E-16,
+      0.7071067811865477,
+      6.0,
+      0.0,
+      0.0
+    ],
+    "torus-both-staged-face-split": [
+      4.0,
+      12.0,
+      9.0
+    ],
+    "torus-both-staged-final-flags": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "torus-both-staged-retained-vertices": [
+      9.0
+    ],
+    "torus-both-face-split": [
+      4.0,
+      12.0,
+      9.0
+    ],
+    "torus-both-post-faces": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "torus-both-split-points": [
+      5.0,
+      4.242640687119286,
+      -4.242640687119286,
+      9.755303858498071E-17,
+      4.242640687119286,
+      4.242640687119286,
+      9.755303858498071E-17,
+      5.707106781186548,
+      -5.202828724532304E-16,
+      -0.7071067811865477,
+      5.707106781186548,
+      5.202828724532304E-16,
+      0.7071067811865477,
+      6.0,
+      0.0,
+      0.0
+    ],
+    "pole-0-crossing": [
+      0.0
+    ],
+    "pole-0-edge-split": [
+      1.0,
+      3.0,
+      3.0
+    ],
+    "pole-0-edge-split-points": [
+      0.0
+    ],
+    "pole-1-crossing": [
+      0.0
+    ],
+    "pole-1-edge-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "pole-1-edge-split-points": [
+      0.0
+    ],
+    "pole-2-crossing": [
+      0.0
+    ],
+    "pole-2-edge-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "pole-2-edge-split-points": [
+      0.0
+    ],
+    "pole-3-crossing": [
+      1.0,
+      3.0,
+      0.5
+    ],
+    "pole-3-edge-split": [
+      1.0,
+      5.0,
+      5.0
+    ],
+    "pole-3-edge-split-points": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pole-4-crossing": [
+      0.0
+    ],
+    "pole-4-edge-split": [
+      1.0,
+      4.0,
+      4.0
+    ],
+    "pole-4-edge-split-points": [
+      0.0
+    ],
+    "pole-5-crossing": [
+      0.0
+    ],
+    "pole-5-edge-split": [
+      1.0,
+      8.0,
+      8.0
+    ],
+    "pole-5-edge-split-points": [
+      0.0
+    ]
+  }
+}

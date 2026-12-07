@@ -1,0 +1,424 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "v60": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 10.0,
+        "major_internal": 10.0,
+        "minor_external": 8.376202367904177,
+        "minor_internal": 8.376202367904177,
+        "pitch": 1.5,
+        "pitch_diameter": 9.025721420742506,
+        "thread_height": 0.8118988160479113
+      },
+      "designation": "Custom 10x1.5x60",
+      "flanks": [
+        30.0,
+        30.0
+      ],
+      "token": "V60"
+    },
+    "v20": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 30.0,
+        "major_internal": 30.0,
+        "minor_external": 26.455448862738933,
+        "minor_internal": 26.455448862738933,
+        "pitch": 1.0,
+        "pitch_diameter": 27.87326931764336,
+        "thread_height": 1.7722755686305334
+      },
+      "designation": "Custom 30x1x20",
+      "flanks": [
+        10.0,
+        10.0
+      ],
+      "token": "V20"
+    },
+    "v90": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 12.0,
+        "major_internal": 12.0,
+        "minor_external": 10.75,
+        "minor_internal": 10.75,
+        "pitch": 2.0,
+        "pitch_diameter": 11.25,
+        "thread_height": 0.625
+      },
+      "designation": "Custom 12x2x90",
+      "flanks": [
+        45.0,
+        45.0
+      ],
+      "token": "V90"
+    },
+    "v47": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 8.0,
+        "major_internal": 8.0,
+        "minor_external": 6.934684588003119,
+        "minor_internal": 6.934684588003119,
+        "pitch": 0.75,
+        "pitch_diameter": 7.360810752801871,
+        "thread_height": 0.5326577059984405
+      },
+      "designation": "Custom 8x0.75x47.5",
+      "flanks": [
+        23.75,
+        23.75
+      ],
+      "token": "V47.5"
+    },
+    "tr15": {
+      "basic": {
+        "crest_clearance": 0.15,
+        "major": 9.0,
+        "major_internal": 9.3,
+        "minor_external": 7.2,
+        "minor_internal": 7.5,
+        "pitch": 1.5,
+        "pitch_diameter": 8.25,
+        "thread_height": 0.8999999999999999
+      },
+      "designation": "Custom Tr9x1.5",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "tr175": {
+      "basic": {
+        "crest_clearance": 0.25,
+        "major": 9.0,
+        "major_internal": 9.5,
+        "minor_external": 6.75,
+        "minor_internal": 7.25,
+        "pitch": 1.75,
+        "pitch_diameter": 8.125,
+        "thread_height": 1.125
+      },
+      "designation": "Custom Tr9x1.75",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "tr5": {
+      "basic": {
+        "crest_clearance": 0.25,
+        "major": 30.0,
+        "major_internal": 30.5,
+        "minor_external": 24.5,
+        "minor_internal": 25.0,
+        "pitch": 5.0,
+        "pitch_diameter": 27.5,
+        "thread_height": 2.75
+      },
+      "designation": "Custom Tr30x5",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "tr55": {
+      "basic": {
+        "crest_clearance": 0.5,
+        "major": 30.0,
+        "major_internal": 31.0,
+        "minor_external": 23.5,
+        "minor_internal": 24.5,
+        "pitch": 5.5,
+        "pitch_diameter": 27.25,
+        "thread_height": 3.25
+      },
+      "designation": "Custom Tr30x5.5",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "tr12": {
+      "basic": {
+        "crest_clearance": 0.5,
+        "major": 60.0,
+        "major_internal": 61.0,
+        "minor_external": 47.0,
+        "minor_internal": 48.0,
+        "pitch": 12.0,
+        "pitch_diameter": 54.0,
+        "thread_height": 6.5
+      },
+      "designation": "Custom Tr60x12",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "tr13": {
+      "basic": {
+        "crest_clearance": 1.0,
+        "major": 60.0,
+        "major_internal": 62.0,
+        "minor_external": 45.0,
+        "minor_internal": 47.0,
+        "pitch": 13.0,
+        "pitch_diameter": 53.5,
+        "thread_height": 7.5
+      },
+      "designation": "Custom Tr60x13",
+      "flanks": [
+        15.0,
+        15.0
+      ],
+      "token": "Tr"
+    },
+    "acme-coarse": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 30.0,
+        "major_internal": 30.508,
+        "minor_external": 25.492,
+        "minor_internal": 26.0,
+        "pitch": 4.0,
+        "pitch_diameter": 28.0,
+        "thread_height": 2.2539999999999996
+      },
+      "designation": "Custom Acme30x4",
+      "flanks": [
+        14.5,
+        14.5
+      ],
+      "token": "Acme"
+    },
+    "acme-exact": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 30.0,
+        "major_internal": 30.508,
+        "minor_external": 26.952,
+        "minor_internal": 27.46,
+        "pitch": 2.54,
+        "pitch_diameter": 28.73,
+        "thread_height": 1.5239999999999991
+      },
+      "designation": "Custom Acme30x2.54",
+      "flanks": [
+        14.5,
+        14.5
+      ],
+      "token": "Acme"
+    },
+    "acme-fine": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 12.0,
+        "major_internal": 12.254,
+        "minor_external": 9.746,
+        "minor_internal": 10.0,
+        "pitch": 2.0,
+        "pitch_diameter": 11.0,
+        "thread_height": 1.1269999999999998
+      },
+      "designation": "Custom Acme12x2",
+      "flanks": [
+        14.5,
+        14.5
+      ],
+      "token": "Acme"
+    },
+    "metric-buttress": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 21.0,
+        "major_internal": 21.0,
+        "minor_external": 16.66115,
+        "minor_internal": 17.25,
+        "pitch": 2.5,
+        "pitch_diameter": 19.125,
+        "thread_height": 2.1694250000000004
+      },
+      "designation": "Custom S21x2.5",
+      "flanks": [
+        3.0,
+        30.0
+      ],
+      "token": "S"
+    },
+    "inch-buttress": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 30.0,
+        "major_internal": 30.31355,
+        "minor_external": 26.68645,
+        "minor_internal": 27.0,
+        "pitch": 2.5,
+        "pitch_diameter": 28.5,
+        "thread_height": 1.6567749999999997
+      },
+      "designation": "Custom Butt30x2.5",
+      "flanks": [
+        7.0,
+        45.0
+      ],
+      "token": "Butt"
+    },
+    "square": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 12.0,
+        "major_internal": 12.0,
+        "minor_external": 10.0,
+        "minor_internal": 10.0,
+        "pitch": 2.0,
+        "pitch_diameter": 11.0,
+        "thread_height": 1.0
+      },
+      "designation": "Custom Square12x2",
+      "flanks": null,
+      "token": "Square"
+    },
+    "limit": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 10000.0,
+        "major_internal": 10000.0,
+        "minor_external": 9999.5,
+        "minor_internal": 9999.5,
+        "pitch": 0.5,
+        "pitch_diameter": 9999.75,
+        "thread_height": 0.25
+      },
+      "designation": "Custom Square10000x0.5",
+      "flanks": null,
+      "token": "Square"
+    },
+    "rounded": {
+      "basic": {
+        "crest_clearance": null,
+        "major": 12.123457,
+        "major_internal": 12.123457,
+        "minor_external": 10.513344096481164,
+        "minor_internal": 10.513344096481164,
+        "pitch": 1.123457,
+        "pitch_diameter": 11.157389257888699,
+        "thread_height": 0.8050564517594179
+      },
+      "designation": "Custom 12.123457x1.123457x47.123457",
+      "flanks": [
+        23.5617285,
+        23.5617285
+      ],
+      "token": "V47.123457"
+    },
+    "raw-basic": {
+      "crest_clearance": null,
+      "major": 12.123456789,
+      "major_internal": 12.123456789,
+      "minor_external": 10.513344187881543,
+      "minor_internal": 10.513344187881543,
+      "pitch": 1.123456789,
+      "pitch_diameter": 11.157389228328926,
+      "thread_height": 0.8050563005592286
+    },
+    "unrecognized": {
+      "detail": "custom thread of that designation (Custom <d>x<P>x<angle> or Custom <symbol><d>x<P>)",
+      "kind": "NotFound"
+    },
+    "unknown-symbol": {
+      "detail": "custom thread profile symbol (Tr, Acme, S, Butt or Square; a V is written by its angle)",
+      "kind": "NotFound"
+    },
+    "old-v-spelling": {
+      "detail": "a custom thread is written Custom <d>x<P>x<angle> for a V (Custom 10x1.5x60) or Custom <symbol><d>x<P> for another profile, its symbol Tr, Acme, S, Butt or Square (Custom Tr20x2.5)",
+      "kind": "Invalid"
+    },
+    "angle-range": {
+      "detail": "a custom V thread's included angle is from 20 to 90 degrees",
+      "kind": "Invalid"
+    },
+    "angle-precision": {
+      "detail": "a custom thread's numbers have at most six decimals",
+      "kind": "Invalid"
+    },
+    "invalid-number": {
+      "detail": "the diameter of a custom thread is not a decimal number",
+      "kind": "Invalid"
+    },
+    "pitch-precision": {
+      "detail": "a custom thread's numbers have at most six decimals",
+      "kind": "Invalid"
+    },
+    "range-major": {
+      "above": 0.0,
+      "kind": "OutOfRange",
+      "parameter": "diameter",
+      "up_to": 10000.0,
+      "value": 10000.000001
+    },
+    "range-pitch": {
+      "above": 0.0,
+      "kind": "OutOfRange",
+      "parameter": "pitch",
+      "up_to": 10.0,
+      "value": 11.0
+    },
+    "negative-pitch": {
+      "above": 0.0,
+      "kind": "OutOfRange",
+      "parameter": "pitch",
+      "up_to": 10.0,
+      "value": -1.0
+    },
+    "zero-pitch": {
+      "above": 0.0,
+      "kind": "OutOfRange",
+      "parameter": "pitch",
+      "up_to": 10.0,
+      "value": 0.0
+    },
+    "no minor": {
+      "detail": "the pitch is too coarse for the diameter",
+      "kind": "Invalid"
+    },
+    "too-coarse": {
+      "detail": "the pitch is too coarse for the diameter: the minor diameter would not be above zero",
+      "kind": "Invalid"
+    },
+    "too-long": {
+      "detail": "custom thread of that designation (Custom <d>x<P>x<angle> or Custom <symbol><d>x<P>)",
+      "kind": "NotFound"
+    },
+    "nonfinite-size": {
+      "kind": "Nonfinite",
+      "parameter": "pitch"
+    },
+    "nonfinite-angle": {
+      "kind": "Nonfinite",
+      "parameter": "included angle"
+    },
+    "pitch-rounds-to-zero": {
+      "above": 0.0,
+      "kind": "OutOfRange",
+      "parameter": "pitch",
+      "up_to": 10.0,
+      "value": 0.0
+    },
+    "raw-too-fine": {
+      "detail": "the pitch is too fine for the diameter: the basic diameters would not be in order",
+      "kind": "Invalid"
+    }
+  },
+  "observations": {}
+}

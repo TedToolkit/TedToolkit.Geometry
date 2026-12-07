@@ -1,0 +1,111 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "side-left": [
+      -1.0
+    ],
+    "side-right": [
+      1.0
+    ],
+    "side-reverse-axis": [
+      -1.0
+    ],
+    "side-end": [
+      1.0
+    ],
+    "side-beyond": [
+      0.0
+    ],
+    "side-before": [
+      0.0
+    ],
+    "side-on": [
+      0.0
+    ],
+    "side-collapsed": [
+      0.0
+    ],
+    "side-closed-corner": [
+      1.0
+    ],
+    "side-closed-shift": [
+      1.0
+    ],
+    "side-closed-edge": [
+      1.0
+    ],
+    "keep-line-inserted": [
+      1.0,
+      4.0,
+      4.0,
+      4.0,
+      0.0,
+      0.0,
+      40.000000000000014
+    ],
+    "delete-line-inserted": [
+      1.0,
+      4.0,
+      4.0,
+      4.0,
+      0.0,
+      0.0,
+      60.000000000000014
+    ],
+    "split-line-inserted": [
+      2.0,
+      7.0,
+      6.0,
+      6.0,
+      0.0,
+      0.0,
+      100.00000000000003
+    ],
+    "keep-disc-inserted": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      12.56636586023565
+    ],
+    "delete-disc-inserted": [
+      1.0,
+      5.0,
+      5.0,
+      5.0,
+      0.0,
+      0.0,
+      87.4336341397644
+    ],
+    "split-disc-inserted": [
+      2.0,
+      5.0,
+      5.0,
+      4.0,
+      0.0,
+      0.0,
+      100.00000000000004
+    ],
+    "keep-two-sheets-inserted": [
+      2.0,
+      8.0,
+      8.0,
+      8.0,
+      0.0,
+      0.0,
+      80.0
+    ],
+    "split-two-sheets-inserted": [
+      4.0,
+      14.0,
+      12.0,
+      12.0,
+      0.0,
+      0.0,
+      200.0
+    ]
+  }
+}

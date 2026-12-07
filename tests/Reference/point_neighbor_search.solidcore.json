@@ -1,0 +1,55 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "point-single-hit": [
+      1.0,
+      2.0,
+      0.001,
+      5.0
+    ],
+    "point-double-hit": [
+      1.0,
+      1.0,
+      0.001,
+      0.001
+    ],
+    "point-alone": [
+      0.0,
+      0.0,
+      10000000000.0,
+      10000000000.0
+    ],
+    "point-limit": [
+      0.0,
+      0.0,
+      0.125,
+      0.125
+    ],
+    "vertex-empty": [
+      0.0,
+      99999.0,
+      1e+20
+    ],
+    "vertex-rejected": [
+      0.0,
+      99999.0,
+      0.1
+    ],
+    "vertex-tolerance": [
+      1.0,
+      1.0,
+      0.1
+    ],
+    "vertex-coincident-first": [
+      1.0,
+      1.0,
+      5e-13
+    ],
+    "vertex-exact-first": [
+      1.0,
+      0.0,
+      0.0
+    ]
+  }
+}

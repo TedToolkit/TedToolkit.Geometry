@@ -1,0 +1,33 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "before-seam": [
+      1.0,
+      0.02499999999999986,
+      6.163185307179586,
+      1.5
+    ],
+    "after-seam": [
+      1.0,
+      0.02000000000000021,
+      6.533185307179586,
+      2.0
+    ],
+    "just-outside-ruling": [
+      1.0,
+      0.01999999999999997,
+      6.888185307179587,
+      2.4
+    ],
+    "outside-ruling": [
+      0.0
+    ],
+    "past-axial-end": [
+      0.0
+    ],
+    "outside-support": [
+      0.0
+    ]
+  }
+}

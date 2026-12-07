@@ -1,0 +1,857 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "no-regions-before": [],
+    "no-regions-result": [
+      0.0,
+      -1.0
+    ],
+    "no-regions-after": [],
+    "two-empty-regions-before": [
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "two-empty-regions-result": [
+      0.0,
+      1.0
+    ],
+    "two-empty-regions-after": [
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unmarked-sheet-before": [
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "unmarked-sheet-result": [
+      0.0,
+      -1.0
+    ],
+    "unmarked-sheet-after": [
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "sheet-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "sheet-result": [
+      1.0,
+      1.0
+    ],
+    "sheet-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "box-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "box-result": [
+      1.0,
+      1.0
+    ],
+    "box-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "void-interior-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "void-interior-result": [
+      1.0,
+      1.0
+    ],
+    "void-interior-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "wrong-exterior-before": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "wrong-exterior-result": [
+      1.0,
+      1.0
+    ],
+    "wrong-exterior-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "wrong-head-before": [
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "wrong-head-result": [
+      1.0,
+      1.0
+    ],
+    "wrong-head-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "cylinder-before": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "cylinder-result": [
+      1.0,
+      1.0
+    ],
+    "cylinder-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "multi-void-before": [
+      2.0,
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      3.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0
+    ],
+    "multi-void-result": [
+      1.0,
+      1.0
+    ],
+    "multi-void-after": [
+      2.0,
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      3.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0
+    ],
+    "multi-solid-before": [
+      2.0,
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      3.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0
+    ],
+    "multi-solid-result": [
+      1.0,
+      1.0
+    ],
+    "multi-solid-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      2.0,
+      1.0,
+      3.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "nested-cavity-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      2.0,
+      2.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "nested-cavity-result": [
+      1.0,
+      1.0
+    ],
+    "nested-cavity-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "nested-island-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      2.0,
+      2.0,
+      2.0,
+      0.0,
+      0.0,
+      2.0,
+      2.0,
+      3.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "nested-island-result": [
+      1.0,
+      1.0
+    ],
+    "nested-island-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      2.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      2.0,
+      1.0,
+      3.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "nested-disjoint-before": [
+      0.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "nested-disjoint-result": [
+      1.0,
+      1.0
+    ],
+    "nested-disjoint-after": [
+      0.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "nested-sheet-before": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "nested-sheet-result": [
+      1.0,
+      0.0
+    ],
+    "nested-sheet-after": [
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "nested-wrong-head-before": [
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "nested-wrong-head-result": [
+      0.0,
+      1.0
+    ],
+    "nested-wrong-head-after": [
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "sheet-repair-open-input": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-open-attempts": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sheet-repair-open-output": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-open-disconnected": [
+      0.0
+    ],
+    "sheet-repair-separated-input": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-separated-attempts": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sheet-repair-separated-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-separated-disconnected": [
+      0.0
+    ],
+    "sheet-repair-closed-box-input": [
+      1.0,
+      1.0,
+      6.0,
+      1.0
+    ],
+    "sheet-repair-closed-box-attempts": [
+      6.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-closed-box-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-closed-box-disconnected": [
+      0.0
+    ],
+    "sheet-repair-closed-cylinder-input": [
+      1.0,
+      1.0,
+      3.0,
+      1.0
+    ],
+    "sheet-repair-closed-cylinder-attempts": [
+      3.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-closed-cylinder-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      3.0
+    ],
+    "sheet-repair-closed-cylinder-disconnected": [
+      0.0
+    ],
+    "sheet-repair-disjoint-combined-input": [
+      1.0,
+      1.0,
+      12.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-combined-partial": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-combined-attempts": [
+      12.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-combined-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      12.0
+    ],
+    "sheet-repair-disjoint-combined-disconnected": [
+      2.0
+    ],
+    "sheet-repair-disjoint-combined-shell-cleanup": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-disjoint-reversed-input": [
+      1.0,
+      1.0,
+      12.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-reversed-partial": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-reversed-attempts": [
+      12.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-reversed-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      12.0
+    ],
+    "sheet-repair-disjoint-reversed-disconnected": [
+      2.0
+    ],
+    "sheet-repair-disjoint-reversed-shell-cleanup": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-disjoint-transverse-input": [
+      1.0,
+      1.0,
+      12.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-transverse-partial": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-transverse-attempts": [
+      12.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sheet-repair-disjoint-transverse-output": [
+      2.0,
+      2.0,
+      0.0,
+      1.0,
+      0.0,
+      12.0
+    ],
+    "sheet-repair-disjoint-transverse-disconnected": [
+      2.0
+    ],
+    "sheet-repair-disjoint-transverse-shell-cleanup": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "sheet-repair-disjoint-separate-input": [
+      1.0,
+      4.0,
+      12.0,
+      4.0
+    ],
+    "sheet-repair-disjoint-separate-attempts": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sheet-repair-disjoint-separate-output": [
+      1.0,
+      4.0,
+      12.0,
+      4.0
+    ],
+    "sheet-repair-disjoint-separate-disconnected": [
+      0.0
+    ],
+    "disconnected-shells-exterior-sheets-before": [
+      1.0,
+      1.0,
+      2.0,
+      1.0
+    ],
+    "disconnected-shells-exterior-sheets-after": [
+      1.0,
+      2.0,
+      2.0,
+      2.0
+    ],
+    "disconnected-shells-exterior-sheets-layout": [
+      1.0,
+      0.0,
+      1.0
+    ],
+    "disconnected-shells-exterior-three-before": [
+      4.0,
+      4.0,
+      0.0,
+      1.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "disconnected-shells-exterior-three-after": [
+      4.0,
+      6.0,
+      0.0,
+      3.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "disconnected-shells-exterior-three-layout": [
+      1.0,
+      0.0,
+      1.0
+    ],
+    "disconnected-shells-separate-before": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "disconnected-shells-separate-after": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      6.0
+    ],
+    "disconnected-shells-separate-layout": [
+      1.0,
+      0.0,
+      1.0
+    ],
+    "disconnected-shells-bounded-void-before": [
+      2.0,
+      3.0,
+      0.0,
+      2.0,
+      1.0,
+      12.0
+    ],
+    "disconnected-shells-bounded-void-after": [
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      1.0,
+      6.0,
+      1.0,
+      6.0
+    ],
+    "disconnected-shells-bounded-void-layout": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "disconnected-shells-cavity-before": [
+      3.0,
+      5.0,
+      0.0,
+      2.0,
+      0.0,
+      18.0,
+      1.0,
+      6.0
+    ],
+    "disconnected-shells-cavity-after": [
+      4.0,
+      6.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      12.0,
+      1.0,
+      6.0
+    ],
+    "disconnected-shells-cavity-layout": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "disconnected-shells-cavity-first-before": [
+      3.0,
+      5.0,
+      0.0,
+      2.0,
+      0.0,
+      18.0,
+      1.0,
+      6.0
+    ],
+    "disconnected-shells-cavity-first-after": [
+      4.0,
+      6.0,
+      0.0,
+      2.0,
+      0.0,
+      6.0,
+      0.0,
+      12.0,
+      1.0,
+      6.0
+    ],
+    "disconnected-shells-cavity-first-layout": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

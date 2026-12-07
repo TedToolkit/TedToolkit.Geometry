@@ -1,0 +1,4134 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "basic": [
+      [
+        "M1",
+        "external",
+        null,
+        {
+          "basic_depth": 0.13531646934131852,
+          "crest_flat": 0.03125,
+          "crest_r": 0.5,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.25,
+          "root_r": 0.3646835306586815,
+          "taper": null,
+          "thread_length": null
+        },
+        1.0,
+        null
+      ],
+      [
+        "M1",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.13531646934131852,
+          "crest_flat": 0.06250000000000003,
+          "crest_r": 0.3646835306586815,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.25,
+          "root_r": 0.5,
+          "taper": null,
+          "thread_length": null
+        },
+        0.729367061317363,
+        null
+      ],
+      [
+        "M1x0.2",
+        "external",
+        null,
+        {
+          "basic_depth": 0.1082531754730548,
+          "crest_flat": 0.025000000000000036,
+          "crest_r": 0.5,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.2,
+          "root_r": 0.3917468245269452,
+          "taper": null,
+          "thread_length": null
+        },
+        1.0,
+        null
+      ],
+      [
+        "M1x0.2",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.1082531754730548,
+          "crest_flat": 0.050000000000000024,
+          "crest_r": 0.3917468245269452,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.2,
+          "root_r": 0.5,
+          "taper": null,
+          "thread_length": null
+        },
+        0.7834936490538904,
+        null
+      ],
+      [
+        "MJ1.6x0.35",
+        "external",
+        null,
+        {
+          "basic_depth": 0.17049875137006132,
+          "crest_flat": 0.04374999999999993,
+          "crest_r": 0.8,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.35,
+          "root_r": 0.597927405783631,
+          "taper": null,
+          "thread_length": null
+        },
+        1.6,
+        null
+      ],
+      [
+        "MJ1.6x0.35",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.17049875137006132,
+          "crest_flat": 0.1093750000000001,
+          "crest_r": 0.6295012486299387,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.35,
+          "root_r": 0.8,
+          "taper": null,
+          "thread_length": null
+        },
+        1.2590024972598775,
+        null
+      ],
+      [
+        "#1-64 UNC",
+        "external",
+        null,
+        {
+          "basic_depth": 0.21481489507934315,
+          "crest_flat": 0.049609374999999956,
+          "crest_r": 0.9270999999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.396875,
+          "root_r": 0.7122851049206568,
+          "taper": null,
+          "thread_length": null
+        },
+        1.8541999999999998,
+        null
+      ],
+      [
+        "#1-64 UNC",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.21481489507934315,
+          "crest_flat": 0.09921875000000009,
+          "crest_r": 0.7122851049206568,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.396875,
+          "root_r": 0.9270999999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        1.4245702098413136,
+        null
+      ],
+      [
+        "#0-80 UNF",
+        "external",
+        null,
+        {
+          "basic_depth": 0.1718519160634745,
+          "crest_flat": 0.03968749999999996,
+          "crest_r": 0.7619999999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.3175,
+          "root_r": 0.5901480839365254,
+          "taper": null,
+          "thread_length": null
+        },
+        1.5239999999999998,
+        null
+      ],
+      [
+        "#0-80 UNF",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.1718519160634745,
+          "crest_flat": 0.07937500000000011,
+          "crest_r": 0.5901480839365254,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.3175,
+          "root_r": 0.7619999999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        1.1802961678730508,
+        null
+      ],
+      [
+        "#12-32 UNEF",
+        "external",
+        null,
+        {
+          "basic_depth": 0.4296297901586863,
+          "crest_flat": 0.09921875000000013,
+          "crest_r": 2.7432,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.79375,
+          "root_r": 2.3135702098413136,
+          "taper": null,
+          "thread_length": null
+        },
+        5.4864,
+        null
+      ],
+      [
+        "#12-32 UNEF",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.4296297901586863,
+          "crest_flat": 0.1984374999999999,
+          "crest_r": 2.3135702098413136,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.79375,
+          "root_r": 2.7432,
+          "taper": null,
+          "thread_length": null
+        },
+        4.627140419682627,
+        null
+      ],
+      [
+        "5/16-20 UN",
+        "external",
+        null,
+        {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.15874999999999984,
+          "crest_r": 3.96875,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 3.2813423357461016,
+          "taper": null,
+          "thread_length": null
+        },
+        7.9375,
+        null
+      ],
+      [
+        "5/16-20 UN",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.3174999999999999,
+          "crest_r": 3.2813423357461016,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.96875,
+          "taper": null,
+          "thread_length": null
+        },
+        6.562684671492203,
+        null
+      ],
+      [
+        "#10-28 UNS",
+        "external",
+        null,
+        {
+          "basic_depth": 0.49100547446707,
+          "crest_flat": 0.11339285714285718,
+          "crest_r": 2.413,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.907142857142857,
+          "root_r": 1.9219945255329298,
+          "taper": null,
+          "thread_length": null
+        },
+        4.826,
+        null
+      ],
+      [
+        "#10-28 UNS",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.49100547446707,
+          "crest_flat": 0.2267857142857143,
+          "crest_r": 1.9219945255329298,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.907142857142857,
+          "root_r": 2.413,
+          "taper": null,
+          "thread_length": null
+        },
+        3.8439890510658596,
+        null
+      ],
+      [
+        "0.0600-80 UNJF",
+        "external",
+        null,
+        {
+          "basic_depth": 0.15466672445712704,
+          "crest_flat": 0.03968749999999996,
+          "crest_r": 0.7619999999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.3175,
+          "root_r": 0.5786912895322938,
+          "taper": null,
+          "thread_length": null
+        },
+        1.5239999999999998,
+        null
+      ],
+      [
+        "0.0600-80 UNJF",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.15466672445712704,
+          "crest_flat": 0.0992187500000001,
+          "crest_r": 0.6073332755428729,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.3175,
+          "root_r": 0.7619999999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        1.2146665510857457,
+        null
+      ],
+      [
+        "1/16-27 NPT",
+        "external",
+        null,
+        {
+          "basic_depth": 0.7525925925925923,
+          "crest_flat": 0.03586083444691862,
+          "crest_r": 3.947282296296296,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": 4.064,
+          "internal": false,
+          "pitch": 0.9407407407407407,
+          "root_r": 3.1946897037037036,
+          "taper": 0.0625,
+          "thread_length": 6.631939999999999
+        },
+        7.894564592592592,
+        null
+      ],
+      [
+        "1/16-27 NPT",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.7525925925925923,
+          "crest_flat": 0.03586083444691912,
+          "crest_r": 3.1946897037037036,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": 4.064,
+          "internal": true,
+          "pitch": 0.9407407407407407,
+          "root_r": 3.947282296296296,
+          "taper": 0.0625,
+          "thread_length": 6.631939999999999
+        },
+        6.389379407407407,
+        null
+      ],
+      [
+        "1/16-27 NPTF",
+        "external",
+        null,
+        {
+          "basic_depth": 0.7525925925925923,
+          "crest_flat": 0.03586083444691862,
+          "crest_r": 3.947282296296296,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": 4.064,
+          "internal": false,
+          "pitch": 0.9407407407407407,
+          "root_r": 3.1946897037037036,
+          "taper": 0.0625,
+          "thread_length": 6.631939999999999
+        },
+        7.894564592592592,
+        null
+      ],
+      [
+        "1/16-27 NPTF",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.7525925925925923,
+          "crest_flat": 0.03586083444691912,
+          "crest_r": 3.1946897037037036,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": 4.064,
+          "internal": true,
+          "pitch": 0.9407407407407407,
+          "root_r": 3.947282296296296,
+          "taper": 0.0625,
+          "thread_length": 6.631939999999999
+        },
+        6.389379407407407,
+        null
+      ],
+      [
+        "1/8-27 NPSM",
+        "external",
+        null,
+        {
+          "basic_depth": 0.7525925925925927,
+          "crest_flat": 0.035860834446918066,
+          "crest_r": 5.121016296296296,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.9407407407407407,
+          "root_r": 4.368423703703703,
+          "taper": null,
+          "thread_length": null
+        },
+        10.242032592592592,
+        null
+      ],
+      [
+        "1/8-27 NPSM",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.7525925925925927,
+          "crest_flat": 0.03586083444691912,
+          "crest_r": 4.368423703703703,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.9407407407407407,
+          "root_r": 5.121016296296296,
+          "taper": null,
+          "thread_length": null
+        },
+        8.736847407407407,
+        null
+      ],
+      [
+        "1/8-27 NPSL",
+        "external",
+        null,
+        {
+          "basic_depth": 0.7525925925925927,
+          "crest_flat": 0.035860834446918066,
+          "crest_r": 5.121016296296296,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.9407407407407407,
+          "root_r": 4.368423703703703,
+          "taper": null,
+          "thread_length": null
+        },
+        10.242032592592592,
+        null
+      ],
+      [
+        "1/8-27 NPSL",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.7525925925925927,
+          "crest_flat": 0.03586083444691912,
+          "crest_r": 4.368423703703703,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.9407407407407407,
+          "root_r": 5.121016296296296,
+          "taper": null,
+          "thread_length": null
+        },
+        8.736847407407407,
+        null
+      ],
+      [
+        "1/2-14NPSH",
+        "external",
+        null,
+        {
+          "basic_depth": 1.083309999999999,
+          "crest_flat": 0.22670092388673113,
+          "crest_r": 10.47496,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.296399999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        20.94992,
+        null
+      ],
+      [
+        "1/2-14NPSH",
+        "internal",
+        null,
+        {
+          "basic_depth": 1.083309999999999,
+          "crest_flat": 0.22670092388673113,
+          "crest_r": 9.39165,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.57021,
+          "taper": null,
+          "thread_length": null
+        },
+        18.7833,
+        null
+      ],
+      [
+        "G 1/16",
+        "external",
+        null,
+        {
+          "basic_depth": 0.581,
+          "crest_flat": 0.15112197220086426,
+          "crest_r": 3.8615,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.9071428571428571,
+          "root_r": 3.2805,
+          "taper": null,
+          "thread_length": null
+        },
+        7.723,
+        null
+      ],
+      [
+        "G 1/16",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.581,
+          "crest_flat": 0.15112197220086382,
+          "crest_r": 3.2805,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.9071428571428571,
+          "root_r": 3.8615,
+          "taper": null,
+          "thread_length": null
+        },
+        6.561,
+        null
+      ],
+      [
+        "R 1/16",
+        "external",
+        null,
+        {
+          "basic_depth": 0.581,
+          "crest_flat": 0.15112197220086426,
+          "crest_r": 3.8615,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 4.0,
+          "internal": false,
+          "pitch": 0.9071428571428571,
+          "root_r": 3.2805,
+          "taper": 0.0625,
+          "thread_length": 6.5
+        },
+        7.723,
+        null
+      ],
+      [
+        "R 1/16",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.581,
+          "crest_flat": 0.15112197220086382,
+          "crest_r": 3.2805,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 4.0,
+          "internal": true,
+          "pitch": 0.9071428571428571,
+          "root_r": 3.8615,
+          "taper": 0.0625,
+          "thread_length": 6.5
+        },
+        6.561,
+        null
+      ],
+      [
+        "Pg 7",
+        "external",
+        null,
+        {
+          "basic_depth": 0.6100000000000003,
+          "crest_flat": 0.12314922498185976,
+          "crest_r": 6.25,
+          "flank_hi": 0.6981317007977318,
+          "flank_lo": 0.6981317007977318,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 5.64,
+          "taper": null,
+          "thread_length": null
+        },
+        12.5,
+        null
+      ],
+      [
+        "Pg 7",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.6100000000000003,
+          "crest_flat": 0.12314922498185821,
+          "crest_r": 5.64,
+          "flank_hi": 0.6981317007977318,
+          "flank_lo": 0.6981317007977318,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 6.25,
+          "taper": null,
+          "thread_length": null
+        },
+        11.28,
+        null
+      ],
+      [
+        "1/4-16 ACME",
+        "external",
+        null,
+        {
+          "basic_depth": 0.7937500000000002,
+          "crest_flat": 0.588472292417512,
+          "crest_r": 3.175,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 2.25425,
+          "taper": null,
+          "thread_length": null
+        },
+        6.35,
+        null
+      ],
+      [
+        "1/4-16 ACME",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.7937500000000002,
+          "crest_flat": 0.588472292417512,
+          "crest_r": 2.3812499999999996,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 3.3019999999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        4.762499999999999,
+        null
+      ],
+      [
+        "1/4-16 Stub ACME",
+        "external",
+        null,
+        {
+          "basic_depth": 0.47624999999999984,
+          "crest_flat": 0.6705833754505074,
+          "crest_r": 3.175,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 2.5717499999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        6.35,
+        null
+      ],
+      [
+        "1/4-16 Stub ACME",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.47624999999999984,
+          "crest_flat": 0.6705833754505072,
+          "crest_r": 2.69875,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 3.3019999999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        5.3975,
+        null
+      ],
+      [
+        "Tr 8x1.5",
+        "external",
+        null,
+        {
+          "basic_depth": 0.75,
+          "crest_flat": 0.549038105676658,
+          "crest_r": 4.0,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5,
+          "root_r": 3.1,
+          "taper": null,
+          "thread_length": null
+        },
+        8.0,
+        null
+      ],
+      [
+        "Tr 8x1.5",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.75,
+          "crest_flat": 0.549038105676658,
+          "crest_r": 3.25,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5,
+          "root_r": 4.15,
+          "taper": null,
+          "thread_length": null
+        },
+        6.5,
+        null
+      ],
+      [
+        "Sq 22x5",
+        "external",
+        null,
+        {
+          "basic_depth": 2.5,
+          "crest_flat": 2.5,
+          "crest_r": 11.0,
+          "flank_hi": 0.0,
+          "flank_lo": 0.0,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 5.0,
+          "root_r": 8.5,
+          "taper": null,
+          "thread_length": null
+        },
+        22.0,
+        null
+      ],
+      [
+        "Sq 22x5",
+        "internal",
+        null,
+        {
+          "basic_depth": 2.5,
+          "crest_flat": 2.5,
+          "crest_r": 8.5,
+          "flank_hi": 0.0,
+          "flank_lo": 0.0,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 5.0,
+          "root_r": 11.0,
+          "taper": null,
+          "thread_length": null
+        },
+        17.0,
+        null
+      ],
+      [
+        "S10x2",
+        "external",
+        null,
+        {
+          "basic_depth": 1.5,
+          "crest_flat": 0.5276814636454998,
+          "crest_r": 5.0,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.05235987755982989,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.0,
+          "root_r": 3.2644599999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        10.0,
+        null
+      ],
+      [
+        "S10x2",
+        "internal",
+        null,
+        {
+          "basic_depth": 1.5,
+          "crest_flat": 0.5276814636454998,
+          "crest_r": 3.5,
+          "flank_hi": 0.05235987755982989,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.0,
+          "root_r": 5.0,
+          "taper": null,
+          "thread_length": null
+        },
+        7.0,
+        null
+      ],
+      [
+        "1/2-12 BUTT",
+        "external",
+        null,
+        {
+          "basic_depth": 1.2699999999999996,
+          "crest_flat": 0.34536513715998896,
+          "crest_r": 6.35,
+          "flank_hi": 0.7853981633974483,
+          "flank_lo": 0.12217304763960307,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.1166666666666663,
+          "root_r": 4.947263833333333,
+          "taper": null,
+          "thread_length": null
+        },
+        12.7,
+        null
+      ],
+      [
+        "1/2-12 BUTT",
+        "internal",
+        null,
+        {
+          "basic_depth": 1.2699999999999996,
+          "crest_flat": 0.34536513715998896,
+          "crest_r": 5.08,
+          "flank_hi": 0.12217304763960307,
+          "flank_lo": 0.7853981633974483,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.1166666666666663,
+          "root_r": 6.482736166666666,
+          "taper": null,
+          "thread_length": null
+        },
+        10.16,
+        null
+      ],
+      [
+        "1/16 BSW",
+        "external",
+        null,
+        {
+          "basic_depth": 0.27178,
+          "crest_flat": 0.0701869536677131,
+          "crest_r": 0.79375,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.4233333333333333,
+          "root_r": 0.5219699999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        1.5875,
+        null
+      ],
+      [
+        "1/16 BSW",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.27178,
+          "crest_flat": 0.07018695366771299,
+          "crest_r": 0.5219699999999999,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.4233333333333333,
+          "root_r": 0.79375,
+          "taper": null,
+          "thread_length": null
+        },
+        1.0439399999999999,
+        null
+      ],
+      [
+        "3/16 BSF",
+        "external",
+        null,
+        {
+          "basic_depth": 0.5079999999999998,
+          "crest_flat": 0.13242693831971336,
+          "crest_r": 2.3812499999999996,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.79375,
+          "root_r": 1.8732499999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        4.762499999999999,
+        null
+      ],
+      [
+        "3/16 BSF",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.5079999999999998,
+          "crest_flat": 0.13242693831971264,
+          "crest_r": 1.8732499999999999,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.79375,
+          "root_r": 2.3812499999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        3.7464999999999997,
+        null
+      ],
+      [
+        "25BA",
+        "external",
+        null,
+        {
+          "basic_depth": 0.0432,
+          "crest_flat": 0.016991545065472798,
+          "crest_r": 0.125,
+          "flank_hi": 0.4145156973486533,
+          "flank_lo": 0.4145156973486533,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.072,
+          "root_r": 0.0818,
+          "taper": null,
+          "thread_length": null
+        },
+        0.25,
+        null
+      ],
+      [
+        "25BA",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.0432,
+          "crest_flat": 0.016991545065472784,
+          "crest_r": 0.0818,
+          "flank_hi": 0.4145156973486533,
+          "flank_lo": 0.4145156973486533,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.072,
+          "root_r": 0.125,
+          "taper": null,
+          "thread_length": null
+        },
+        0.1636,
+        null
+      ],
+      [
+        "Rd 8 x 1/10",
+        "external",
+        null,
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a knuckle thread's round form is not a polygon"
+        }
+      ],
+      [
+        "Rd 8 x 1/10",
+        "internal",
+        null,
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a knuckle thread's round form is not a polygon"
+        }
+      ],
+      [
+        "#1-64 STI",
+        "external",
+        null,
+        {
+          "basic_depth": 0.21481489507934315,
+          "crest_flat": 0.04960937500000007,
+          "crest_r": 1.184877853125,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.396875,
+          "root_r": 0.9700629580456568,
+          "taper": null,
+          "thread_length": null
+        },
+        2.36975570625,
+        null
+      ],
+      [
+        "#1-64 STI",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.21481489507934315,
+          "crest_flat": 0.09921874999999995,
+          "crest_r": 0.9700629580456568,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.396875,
+          "root_r": 1.184877853125,
+          "taper": null,
+          "thread_length": null
+        },
+        1.9401259160913136,
+        null
+      ],
+      [
+        "M2x0.4 STI",
+        "external",
+        null,
+        {
+          "basic_depth": 0.2165063509461096,
+          "crest_flat": 0.05000000000000007,
+          "crest_r": 1.2598076,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.4,
+          "root_r": 1.0433012490538904,
+          "taper": null,
+          "thread_length": null
+        },
+        2.5196152,
+        null
+      ],
+      [
+        "M2x0.4 STI",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.2165063509461096,
+          "crest_flat": 0.10000000000000005,
+          "crest_r": 1.0433012490538904,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.4,
+          "root_r": 1.2598076,
+          "taper": null,
+          "thread_length": null
+        },
+        2.086602498107781,
+        null
+      ]
+    ],
+    "modelled": [
+      [
+        "M8",
+        "internal",
+        {
+          "name": "4H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6339999999999999,
+          "crest_flat": 0.33286076379004975,
+          "crest_r": 3.366,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.024949408023955,
+          "taper": null,
+          "thread_length": null
+        },
+        6.732,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "5G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6095000000000002,
+          "crest_flat": 0.3377682410781609,
+          "crest_r": 3.3905,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.045199408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        6.781,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "5H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6234999999999999,
+          "crest_flat": 0.33776824107816145,
+          "crest_r": 3.3765,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.031199408023955,
+          "taper": null,
+          "thread_length": null
+        },
+        6.753,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "6G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.59625,
+          "crest_flat": 0.3429643935008677,
+          "crest_r": 3.40375,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.053949408023955,
+          "taper": null,
+          "thread_length": null
+        },
+        6.8075,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "6H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6102499999999997,
+          "crest_flat": 0.34296439350086827,
+          "crest_r": 3.3897500000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.039949408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        6.7795000000000005,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "7G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5787500000000003,
+          "crest_flat": 0.3516246475387114,
+          "crest_r": 3.4212499999999997,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.063949408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        6.842499999999999,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "7H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5927499999999997,
+          "crest_flat": 0.3516246475387125,
+          "crest_r": 3.4072500000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.049949408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        6.814500000000001,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "8G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5562500000000004,
+          "crest_flat": 0.3631716529225042,
+          "crest_r": 3.4437499999999996,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.076449408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        6.887499999999999,
+        null
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "8H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5702499999999997,
+          "crest_flat": 0.36317165292250525,
+          "crest_r": 3.4297500000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.062449408023955,
+          "taper": null,
+          "thread_length": null
+        },
+        6.859500000000001,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "3h4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6435823467065926,
+          "crest_flat": 0.17697619110885005,
+          "crest_r": 3.967,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.308367061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.934,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "4g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6295823467065929,
+          "crest_flat": 0.17264606408992816,
+          "crest_r": 3.9530000000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2906170613173633,
+          "taper": null,
+          "thread_length": null
+        },
+        7.906000000000001,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6435823467065926,
+          "crest_flat": 0.17264606408992816,
+          "crest_r": 3.967,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.304617061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.934,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "5g4g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6295823467065929,
+          "crest_flat": 0.16687256139803208,
+          "crest_r": 3.9530000000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2856170613173634,
+          "taper": null,
+          "thread_length": null
+        },
+        7.906000000000001,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "5g6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6095823467065924,
+          "crest_flat": 0.18996657216561763,
+          "crest_r": 3.933,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2856170613173634,
+          "taper": null,
+          "thread_length": null
+        },
+        7.866,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "5h4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6435823467065926,
+          "crest_flat": 0.16687256139803153,
+          "crest_r": 3.967,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2996170613173628,
+          "taper": null,
+          "thread_length": null
+        },
+        7.934,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "5h6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6235823467065926,
+          "crest_flat": 0.18996657216561658,
+          "crest_r": 3.947,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2996170613173628,
+          "taper": null,
+          "thread_length": null
+        },
+        7.894,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "6e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5920823467065923,
+          "crest_flat": 0.1833270440699365,
+          "crest_r": 3.9154999999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.262367061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.8309999999999995,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "6f",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6025823467065927,
+          "crest_flat": 0.183327044069936,
+          "crest_r": 3.926,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.272867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.852,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6095823467065924,
+          "crest_flat": 0.1833270440699365,
+          "crest_r": 3.933,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.279867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.866,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6235823467065926,
+          "crest_flat": 0.183327044069936,
+          "crest_r": 3.947,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.293867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.894,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "7e6e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5920823467065923,
+          "crest_flat": 0.17408943976290248,
+          "crest_r": 3.9154999999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.254367061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.8309999999999995,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "7g6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6095823467065924,
+          "crest_flat": 0.17408943976290248,
+          "crest_r": 3.933,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.271867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.866,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "7h6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6235823467065926,
+          "crest_flat": 0.17408943976290198,
+          "crest_r": 3.947,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.285867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.894,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "8e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5613323467065929,
+          "crest_flat": 0.19804947593427097,
+          "crest_r": 3.8847500000000004,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.2443670613173627,
+          "taper": null,
+          "thread_length": null
+        },
+        7.769500000000001,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "8g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5788323467065926,
+          "crest_flat": 0.19804947593427147,
+          "crest_r": 3.90225,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.261867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.8045,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "9e8e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5613323467065929,
+          "crest_flat": 0.18477041974290975,
+          "crest_r": 3.8847500000000004,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.232867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.769500000000001,
+        null
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "9g8g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5788323467065926,
+          "crest_flat": 0.18477041974291025,
+          "crest_r": 3.90225,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.250367061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        7.8045,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "4H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.504,
+          "crest_flat": 0.2658844658436068,
+          "crest_r": 3.496,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.023509526419165,
+          "taper": null,
+          "thread_length": null
+        },
+        6.992,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "5G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.48099999999999987,
+          "crest_flat": 0.27079194313171845,
+          "crest_r": 3.519,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.042259526419165,
+          "taper": null,
+          "thread_length": null
+        },
+        7.038,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "5H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.4939999999999998,
+          "crest_flat": 0.27079194313171895,
+          "crest_r": 3.5060000000000002,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.029259526419164,
+          "taper": null,
+          "thread_length": null
+        },
+        7.0120000000000005,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "6G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.46950000000000003,
+          "crest_flat": 0.27483339501604565,
+          "crest_r": 3.5305,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.050259526419165,
+          "taper": null,
+          "thread_length": null
+        },
+        7.061,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "6H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.48249999999999993,
+          "crest_flat": 0.27483339501604614,
+          "crest_r": 3.5175,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.037259526419165,
+          "taper": null,
+          "thread_length": null
+        },
+        7.035,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "7G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.4535,
+          "crest_flat": 0.2817615982463214,
+          "crest_r": 3.5465,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.0602595264191645,
+          "taper": null,
+          "thread_length": null
+        },
+        7.093,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "7H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.4664999999999999,
+          "crest_flat": 0.2817615982463214,
+          "crest_r": 3.5335,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.047259526419165,
+          "taper": null,
+          "thread_length": null
+        },
+        7.067,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "8G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.4347500000000002,
+          "crest_flat": 0.290133177149571,
+          "crest_r": 3.56525,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.071759526419164,
+          "taper": null,
+          "thread_length": null
+        },
+        7.1305,
+        null
+      ],
+      [
+        "M8x1",
+        "internal",
+        {
+          "name": "8H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.4477500000000001,
+          "crest_flat": 0.290133177149571,
+          "crest_r": 3.55225,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.0587595264191645,
+          "taper": null,
+          "thread_length": null
+        },
+        7.1045,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "3h4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5132658773652738,
+          "crest_flat": 0.14088813256405236,
+          "crest_r": 3.972,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.44449364905389,
+          "taper": null,
+          "thread_length": null
+        },
+        7.944,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "4g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.500265877365274,
+          "crest_flat": 0.13655800554513048,
+          "crest_r": 3.959,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4277436490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.918,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5132658773652738,
+          "crest_flat": 0.13655800554513048,
+          "crest_r": 3.972,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4407436490538905,
+          "taper": null,
+          "thread_length": null
+        },
+        7.944,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "5g4g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.500265877365274,
+          "crest_flat": 0.13107317798782903,
+          "crest_r": 3.959,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4229936490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.918,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "5g6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.48326587736527404,
+          "crest_flat": 0.1507030871402762,
+          "crest_r": 3.942,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4229936490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.884,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "5h4h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5132658773652738,
+          "crest_flat": 0.13107317798782903,
+          "crest_r": 3.972,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4359936490538905,
+          "taper": null,
+          "thread_length": null
+        },
+        7.944,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "5h6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.49626587736527394,
+          "crest_flat": 0.1507030871402762,
+          "crest_r": 3.955,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4359936490538905,
+          "taper": null,
+          "thread_length": null
+        },
+        7.91,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "6e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4662658773652737,
+          "crest_flat": 0.14435223417919074,
+          "crest_r": 3.925,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4004936490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.85,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "6f",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4762658773652739,
+          "crest_flat": 0.14435223417919024,
+          "crest_r": 3.935,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4104936490538904,
+          "taper": null,
+          "thread_length": null
+        },
+        7.87,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.48326587736527404,
+          "crest_flat": 0.14435223417919024,
+          "crest_r": 3.942,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4174936490538905,
+          "taper": null,
+          "thread_length": null
+        },
+        7.884,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.49626587736527394,
+          "crest_flat": 0.14435223417919074,
+          "crest_r": 3.955,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.430493649053891,
+          "taper": null,
+          "thread_length": null
+        },
+        7.91,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "7e6e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4662658773652737,
+          "crest_flat": 0.13626933041053635,
+          "crest_r": 3.925,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.393493649053891,
+          "taper": null,
+          "thread_length": null
+        },
+        7.85,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "7g6g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.48326587736527404,
+          "crest_flat": 0.13626933041053535,
+          "crest_r": 3.942,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4104936490538904,
+          "taper": null,
+          "thread_length": null
+        },
+        7.884,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "7h6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.49626587736527394,
+          "crest_flat": 0.13626933041053535,
+          "crest_r": 3.955,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4234936490538903,
+          "taper": null,
+          "thread_length": null
+        },
+        7.91,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "8e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.44126587736527423,
+          "crest_flat": 0.15358983848622426,
+          "crest_r": 3.9000000000000004,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.3834936490538907,
+          "taper": null,
+          "thread_length": null
+        },
+        7.800000000000001,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "8g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4582658773652737,
+          "crest_flat": 0.15358983848622476,
+          "crest_r": 3.917,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.4004936490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.834,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "9e8e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.44126587736527423,
+          "crest_flat": 0.14088813256405236,
+          "crest_r": 3.9000000000000004,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.3724936490538906,
+          "taper": null,
+          "thread_length": null
+        },
+        7.800000000000001,
+        null
+      ],
+      [
+        "M8x1",
+        "external",
+        {
+          "name": "9g8g",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4582658773652737,
+          "crest_flat": 0.14088813256405286,
+          "crest_r": 3.917,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 3.3894936490538905,
+          "taper": null,
+          "thread_length": null
+        },
+        7.834,
+        null
+      ],
+      [
+        "MJ4x0.7",
+        "external",
+        {
+          "name": "4h6h",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.3059975027401225,
+          "crest_flat": 0.11155433882468466,
+          "crest_r": 1.9649999999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.7,
+          "root_r": 1.57125,
+          "taper": null,
+          "thread_length": null
+        },
+        3.9299999999999997,
+        null
+      ],
+      [
+        "MJ4x0.7",
+        "internal",
+        {
+          "name": "4H6H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.2959999999999998,
+          "crest_flat": 0.24925237802641048,
+          "crest_r": 1.7040000000000002,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.7,
+          "root_r": 2.0185816684934155,
+          "taper": null,
+          "thread_length": null
+        },
+        3.4080000000000004,
+        null
+      ],
+      [
+        "0.2500-28 UNJF",
+        "external",
+        {
+          "name": "3A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.4006299270203635,
+          "crest_flat": 0.14267985561819896,
+          "crest_r": 3.133725,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 0.907142857142857,
+          "root_r": 2.621915,
+          "taper": null,
+          "thread_length": null
+        },
+        6.26745,
+        null
+      ],
+      [
+        "0.2500-28 UNJF",
+        "internal",
+        {
+          "name": "3B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.393065,
+          "crest_flat": 0.3164565131415842,
+          "crest_r": 2.781935,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.907142857142857,
+          "root_r": 3.195283284680242,
+          "taper": null,
+          "thread_length": null
+        },
+        5.56387,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "external",
+        {
+          "name": "1A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5959676642538985,
+          "crest_flat": 0.2067908523474386,
+          "crest_r": 3.08356,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 2.3825199999999995,
+          "taper": null,
+          "thread_length": null
+        },
+        6.16712,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "internal",
+        {
+          "name": "1B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6159499999999998,
+          "crest_flat": 0.34683870714476595,
+          "crest_r": 2.55905,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.221049598552339,
+          "taper": null,
+          "thread_length": null
+        },
+        5.1181,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "external",
+        {
+          "name": "2A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6220026642538983,
+          "crest_flat": 0.1906596858262804,
+          "crest_r": 3.1095949999999997,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 2.3825199999999995,
+          "taper": null,
+          "thread_length": null
+        },
+        6.219189999999999,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "internal",
+        {
+          "name": "2B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6159499999999998,
+          "crest_flat": 0.3644363433496662,
+          "crest_r": 2.55905,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.2058095985523387,
+          "taper": null,
+          "thread_length": null
+        },
+        5.1181,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "external",
+        {
+          "name": "3A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6359726642538988,
+          "crest_flat": 0.1972587994031172,
+          "crest_r": 3.123565,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 2.39649,
+          "taper": null,
+          "thread_length": null
+        },
+        6.24713,
+        null
+      ],
+      [
+        "1/4-20 UNC",
+        "internal",
+        {
+          "name": "3B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.617855,
+          "crest_flat": 0.37176869176837424,
+          "crest_r": 2.557145,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.1975545985523386,
+          "taper": null,
+          "thread_length": null
+        },
+        5.11429,
+        null
+      ],
+      [
+        "1/4-21 UNS",
+        "external",
+        {
+          "name": "2A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.5892689659560935,
+          "crest_flat": 0.18095216616056836,
+          "crest_r": 3.1095949999999997,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.2095238095238094,
+          "root_r": 2.4180800000000002,
+          "taper": null,
+          "thread_length": null
+        },
+        6.219189999999999,
+        null
+      ],
+      [
+        "1/4-21 UNS",
+        "internal",
+        {
+          "name": "2B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5842,
+          "crest_flat": 0.3459300055815035,
+          "crest_r": 2.5907999999999998,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.2095238095238094,
+          "root_r": 3.207759379573656,
+          "taper": null,
+          "thread_length": null
+        },
+        5.1815999999999995,
+        null
+      ],
+      [
+        "1/4-21 UNS",
+        "external",
+        {
+          "name": "3A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.6045089659560938,
+          "crest_flat": 0.18828451457927592,
+          "crest_r": 3.124835,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.2095238095238094,
+          "root_r": 2.4333199999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        6.24967,
+        null
+      ],
+      [
+        "1/4-21 UNS",
+        "internal",
+        {
+          "name": "3B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.5918199999999998,
+          "crest_flat": 0.34666324042337476,
+          "crest_r": 2.58318,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.2095238095238094,
+          "root_r": 3.1995043795736557,
+          "taper": null,
+          "thread_length": null
+        },
+        5.16636,
+        null
+      ],
+      [
+        "1/4-20 STI",
+        "internal",
+        {
+          "name": "2B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6140691299999999,
+          "crest_flat": 0.37323516145211627,
+          "crest_r": 3.38582,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 4.070985,
+          "taper": null,
+          "thread_length": null
+        },
+        6.77164,
+        null
+      ],
+      [
+        "1/4-20 STI",
+        "internal",
+        {
+          "name": "3B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.6261341300000001,
+          "crest_flat": 0.36883575240089017,
+          "crest_r": 3.3737549999999996,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 4.063364999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        6.747509999999999,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "2G",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.8755383571094915,
+          "crest_r": 6.318249999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.69519,
+          "taper": null,
+          "thread_length": null
+        },
+        12.636499999999998,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "2G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9129810109725376,
+          "crest_r": 5.111750000000001,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.731,
+          "taper": null,
+          "thread_length": null
+        },
+        10.223500000000001,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "3G",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9093681233190856,
+          "crest_r": 6.318249999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.76504,
+          "taper": null,
+          "thread_length": null
+        },
+        12.636499999999998,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "3G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9369574472181722,
+          "crest_r": 5.111750000000001,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.731,
+          "taper": null,
+          "thread_length": null
+        },
+        10.223500000000001,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "4G",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9244765625971567,
+          "crest_r": 6.318249999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.782185,
+          "taper": null,
+          "thread_length": null
+        },
+        12.636499999999998,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "4G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9428694451965478,
+          "crest_r": 5.111750000000001,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.731,
+          "taper": null,
+          "thread_length": null
+        },
+        10.223500000000001,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "2C",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.2541250000000002,
+          "crest_flat": 0.8673272488061914,
+          "crest_r": 6.334125,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.69519,
+          "taper": null,
+          "thread_length": null
+        },
+        12.66825,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "2C",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.11125,
+          "crest_flat": 0.9786698773989331,
+          "crest_r": 5.23875,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.374765,
+          "taper": null,
+          "thread_length": null
+        },
+        10.4775,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "3C",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.2630149999999993,
+          "crest_flat": 0.8965587943659381,
+          "crest_r": 6.343014999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.76504,
+          "taper": null,
+          "thread_length": null
+        },
+        12.686029999999999,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "3C",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.11125,
+          "crest_flat": 1.0026463136445678,
+          "crest_r": 5.23875,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.374765,
+          "taper": null,
+          "thread_length": null
+        },
+        10.4775,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "4C",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.265554999999999,
+          "crest_flat": 0.9103534563154815,
+          "crest_r": 6.345554999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.782185,
+          "taper": null,
+          "thread_length": null
+        },
+        12.691109999999998,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "4C",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.11125,
+          "crest_flat": 1.0085583116229433,
+          "crest_r": 5.23875,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.36778,
+          "taper": null,
+          "thread_length": null
+        },
+        10.4775,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "5C",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.0382249999999997,
+          "crest_flat": 0.8867054644019787,
+          "crest_r": 6.118225,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.54025,
+          "taper": null,
+          "thread_length": null
+        },
+        12.23645,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "5C",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.3360400000000006,
+          "crest_flat": 1.0026463136445674,
+          "crest_r": 5.013959999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.1499749999999995,
+          "taper": null,
+          "thread_length": null
+        },
+        10.027919999999998,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "external",
+        {
+          "name": "6C",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.0407649999999995,
+          "crest_flat": 0.9011570150157859,
+          "crest_r": 6.120765,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.557395,
+          "taper": null,
+          "thread_length": null
+        },
+        12.24153,
+        null
+      ],
+      [
+        "1/2-10 ACME",
+        "internal",
+        {
+          "name": "6C",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.3360400000000006,
+          "crest_flat": 1.0085583116229428,
+          "crest_r": 5.013959999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.142989999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        10.027919999999998,
+        null
+      ],
+      [
+        "1/2-6.25 Stub ACME",
+        "external",
+        {
+          "name": "2G",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.1683999999999992,
+          "crest_flat": 1.6523183520554308,
+          "crest_r": 6.299199999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 4.064,
+          "root_r": 4.77393,
+          "taper": null,
+          "thread_length": null
+        },
+        12.598399999999998,
+        null
+      ],
+      [
+        "1/2-6.25 Stub ACME",
+        "internal",
+        {
+          "name": "2G",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.1684,
+          "crest_flat": 1.6897610059184758,
+          "crest_r": 5.1815999999999995,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 4.064,
+          "root_r": 6.70687,
+          "taper": null,
+          "thread_length": null
+        },
+        10.363199999999999,
+        null
+      ],
+      [
+        "Tr 40x7",
+        "internal",
+        {
+          "name": "7H",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 3.3599999999999994,
+          "crest_flat": 2.5735656671693943,
+          "crest_r": 16.64,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 7.0,
+          "root_r": 20.61875,
+          "taper": null,
+          "thread_length": null
+        },
+        33.28,
+        null
+      ],
+      [
+        "Tr 40x7",
+        "external",
+        {
+          "name": "7e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 3.3937500000000007,
+          "crest_flat": 2.5380623991722704,
+          "crest_r": 19.89375,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 7.0,
+          "root_r": 15.85775,
+          "taper": null,
+          "thread_length": null
+        },
+        39.7875,
+        null
+      ],
+      [
+        "Tr 40x7",
+        "external",
+        {
+          "name": "8e",
+          "side": "external"
+        },
+        {
+          "basic_depth": 3.3937500000000007,
+          "crest_flat": 2.5253348125317903,
+          "crest_r": 19.89375,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 7.0,
+          "root_r": 15.828,
+          "taper": null,
+          "thread_length": null
+        },
+        39.7875,
+        null
+      ],
+      [
+        "Tr 40x7",
+        "external",
+        {
+          "name": "8c",
+          "side": "external"
+        },
+        {
+          "basic_depth": 3.3937500000000007,
+          "crest_flat": 2.4918411634779,
+          "crest_r": 19.89375,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 7.0,
+          "root_r": 15.79675,
+          "taper": null,
+          "thread_length": null
+        },
+        39.7875,
+        null
+      ],
+      [
+        "Tr 40x7",
+        "external",
+        {
+          "name": "9c",
+          "side": "external"
+        },
+        {
+          "basic_depth": 3.3937500000000007,
+          "crest_flat": 2.4771039578941885,
+          "crest_r": 19.89375,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 7.0,
+          "root_r": 15.7625,
+          "taper": null,
+          "thread_length": null
+        },
+        39.7875,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "external",
+        {
+          "name": "1",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.7932399999999973,
+          "crest_flat": 0.4681399320078512,
+          "crest_r": 31.638239999999996,
+          "flank_hi": 0.7853981633974483,
+          "flank_lo": 0.12217304763960307,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.175,
+          "root_r": 29.423994999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        63.27647999999999,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "internal",
+        {
+          "name": "1",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.8669000000000011,
+          "crest_flat": 0.4681399320078512,
+          "crest_r": 29.8831,
+          "flank_hi": 0.12217304763960307,
+          "flank_lo": 0.7853981633974483,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 3.175,
+          "root_r": 32.097345,
+          "taper": null,
+          "thread_length": null
+        },
+        59.7662,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "external",
+        {
+          "name": "2",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.7995899999999985,
+          "crest_flat": 0.49238085067774473,
+          "crest_r": 31.644589999999997,
+          "flank_hi": 0.7853981633974483,
+          "flank_lo": 0.12217304763960307,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.175,
+          "root_r": 29.451935,
+          "taper": null,
+          "thread_length": null
+        },
+        63.289179999999995,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "internal",
+        {
+          "name": "2",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.8732500000000023,
+          "crest_flat": 0.49238085067774473,
+          "crest_r": 29.876749999999998,
+          "flank_hi": 0.12217304763960307,
+          "flank_lo": 0.7853981633974483,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 3.175,
+          "root_r": 32.069404999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        59.753499999999995,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "external",
+        {
+          "name": "3",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.7995899999999985,
+          "crest_flat": 0.5123439601706004,
+          "crest_r": 31.644589999999997,
+          "flank_hi": 0.7853981633974483,
+          "flank_lo": 0.12217304763960307,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.175,
+          "root_r": 29.469714999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        63.289179999999995,
+        null
+      ],
+      [
+        "2.5-8 BUTT",
+        "internal",
+        {
+          "name": "3",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.8732500000000023,
+          "crest_flat": 0.5123439601705964,
+          "crest_r": 29.876749999999998,
+          "flank_hi": 0.12217304763960307,
+          "flank_lo": 0.7853981633974483,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 3.175,
+          "root_r": 32.051625,
+          "taper": null,
+          "thread_length": null
+        },
+        59.753499999999995,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "external",
+        {
+          "name": "close (class 3)",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.9969499999999996,
+          "crest_flat": 0.2648538766394267,
+          "crest_r": 4.743449999999999,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 3.7274499999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        9.486899999999999,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "internal",
+        {
+          "name": "close (class 3)",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.9969499999999996,
+          "crest_flat": 0.2648538766394253,
+          "crest_r": 3.7655499999999997,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 4.781549999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        7.5310999999999995,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "external",
+        {
+          "name": "medium (class 2)",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.9874249999999996,
+          "crest_flat": 0.2648538766394267,
+          "crest_r": 4.733924999999999,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 3.7179249999999997,
+          "taper": null,
+          "thread_length": null
+        },
+        9.467849999999999,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "internal",
+        {
+          "name": "medium (class 2)",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.9874249999999996,
+          "crest_flat": 0.2648538766394253,
+          "crest_r": 3.7750749999999997,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 4.791074999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        7.5501499999999995,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "external",
+        {
+          "name": "free (class 1 1/2)",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.9728199999999991,
+          "crest_flat": 0.2648538766394267,
+          "crest_r": 4.719319999999999,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 3.7033199999999993,
+          "taper": null,
+          "thread_length": null
+        },
+        9.438639999999998,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "internal",
+        {
+          "name": "free (class 1 1/2)",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.97282,
+          "crest_flat": 0.2648538766394253,
+          "crest_r": 3.7896799999999993,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 4.805679999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        7.5793599999999985,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "external",
+        {
+          "name": "loose (class 1)",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.9499599999999986,
+          "crest_flat": 0.2648538766394267,
+          "crest_r": 4.696459999999998,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 3.6804599999999987,
+          "taper": null,
+          "thread_length": null
+        },
+        9.392919999999997,
+        null
+      ],
+      [
+        "3/8 BSW",
+        "internal",
+        {
+          "name": "loose (class 1)",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.97282,
+          "crest_flat": 0.2648538766394253,
+          "crest_r": 3.7896799999999993,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 4.805679999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        7.5793599999999985,
+        null
+      ],
+      [
+        "G1/2",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.0267499999999998,
+          "crest_flat": 0.40609707098680214,
+          "crest_r": 9.45075,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 10.512999999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        18.9015,
+        null
+      ],
+      [
+        "G1/2",
+        "external",
+        {
+          "name": "A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.0909999999999993,
+          "crest_flat": 0.3392042049909033,
+          "crest_r": 10.4065,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.280000000000001,
+          "taper": null,
+          "thread_length": null
+        },
+        20.813,
+        null
+      ],
+      [
+        "G1/2",
+        "external",
+        {
+          "name": "B",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.0909999999999993,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 10.4065,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.2445,
+          "taper": null,
+          "thread_length": null
+        },
+        20.813,
+        null
+      ],
+      [
+        "RP3/4",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 12.0585,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 13.2205,
+          "taper": null,
+          "thread_length": null
+        },
+        24.117,
+        null
+      ],
+      [
+        "Rc 1/2",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a taper thread is toleranced by gauging: a modelled one takes no class"
+        }
+      ],
+      [
+        "1/2 NPT",
+        "external",
+        {
+          "name": "external",
+          "side": "external"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a taper thread is toleranced by gauging: a modelled one takes no class"
+        }
+      ],
+      [
+        "1/2 NPT",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a taper thread is toleranced by gauging: a modelled one takes no class"
+        }
+      ],
+      [
+        "1/2 NPTF",
+        "external",
+        {
+          "name": "external",
+          "side": "external"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a taper thread is toleranced by gauging: a modelled one takes no class"
+        }
+      ],
+      [
+        "1/2 NPTF",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a taper thread is toleranced by gauging: a modelled one takes no class"
+        }
+      ],
+      [
+        "1/2 NPSM",
+        "external",
+        {
+          "name": "2A",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.2282532857142847,
+          "crest_flat": 0.2670288401896279,
+          "crest_r": 10.388599999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.108530714285713,
+          "taper": null,
+          "thread_length": null
+        },
+        20.777199999999997,
+        null
+      ],
+      [
+        "1/2 NPSM",
+        "internal",
+        {
+          "name": "2B",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.0486752857142854,
+          "crest_flat": 0.4855328230671319,
+          "crest_r": 9.563099999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.653939285714284,
+          "taper": null,
+          "thread_length": null
+        },
+        19.126199999999997,
+        null
+      ],
+      [
+        "1/2 NPSL",
+        "external",
+        {
+          "name": "external",
+          "side": "external"
+        },
+        {
+          "basic_depth": 1.558453285714286,
+          "crest_flat": 0.15851008359274366,
+          "crest_r": 10.7188,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.344750714285713,
+          "taper": null,
+          "thread_length": null
+        },
+        21.4376,
+        null
+      ],
+      [
+        "1/2 NPSL",
+        "internal",
+        {
+          "name": "internal",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 1.0486752857142836,
+          "crest_flat": 0.15704361390900412,
+          "crest_r": 9.5631,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.938419285714284,
+          "taper": null,
+          "thread_length": null
+        },
+        19.1262,
+        null
+      ],
+      [
+        "1/2-14NPSH",
+        "external",
+        {
+          "name": "nipple",
+          "side": "external"
+        },
+        {
+          "basic_depth": 0.9944100000000002,
+          "crest_flat": 0.27802736281768825,
+          "crest_r": 10.38606,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.186544999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        20.77212,
+        null
+      ],
+      [
+        "1/2-14NPSH",
+        "internal",
+        {
+          "name": "coupling",
+          "side": "internal"
+        },
+        {
+          "basic_depth": 0.9944100000000002,
+          "crest_flat": 0.27802736281768825,
+          "crest_r": 9.48055,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.680064999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        18.9611,
+        null
+      ]
+    ],
+    "cases": [
+      [
+        "1/4-20 UNC-2A-LH",
+        "external",
+        null,
+        {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.15874999999999984,
+          "crest_r": 3.175,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 2.4875923357461014,
+          "taper": null,
+          "thread_length": null
+        },
+        6.35,
+        null
+      ],
+      [
+        "M8x1-6g",
+        "internal",
+        null,
+        {
+          "basic_depth": 0.5412658773652739,
+          "crest_flat": 0.25000000000000033,
+          "crest_r": 3.458734122634726,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 4.0,
+          "taper": null,
+          "thread_length": null
+        },
+        6.917468245269452,
+        null
+      ],
+      [
+        "Rd 40 x 1/6",
+        "external",
+        null,
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "a knuckle thread's round form is not a polygon"
+        }
+      ],
+      [
+        "Custom Tr10x2",
+        "internal",
+        null,
+        {
+          "basic_depth": 1.0,
+          "crest_flat": 0.7320508075688773,
+          "crest_r": 4.0,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.0,
+          "root_r": 5.25,
+          "taper": null,
+          "thread_length": null
+        },
+        8.0,
+        null
+      ],
+      [
+        "Custom Square10x2",
+        "external",
+        null,
+        {
+          "basic_depth": 1.0,
+          "crest_flat": 1.0,
+          "crest_r": 5.0,
+          "flank_hi": 0.0,
+          "flank_lo": 0.0,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.0,
+          "root_r": 4.0,
+          "taper": null,
+          "thread_length": null
+        },
+        10.0,
+        null
+      ],
+      [
+        "Tr25x5",
+        "external",
+        null,
+        {
+          "basic_depth": 2.5,
+          "crest_flat": 1.8301270189221932,
+          "crest_r": 12.5,
+          "flank_hi": 0.2617993877991494,
+          "flank_lo": 0.2617993877991494,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 5.0,
+          "root_r": 9.75,
+          "taper": null,
+          "thread_length": null
+        },
+        25.0,
+        null
+      ],
+      [
+        "3.59-6.75 ACME",
+        "internal",
+        null,
+        {
+          "basic_depth": 1.8814814814814795,
+          "crest_flat": 1.3948972857304012,
+          "crest_r": 43.71151851851852,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 3.7629629629629626,
+          "root_r": 45.846999999999994,
+          "taper": null,
+          "thread_length": null
+        },
+        87.42303703703703,
+        null
+      ],
+      [
+        "1-7 BUTT",
+        "external",
+        null,
+        {
+          "basic_depth": 2.177142857142856,
+          "crest_flat": 0.5920545208456947,
+          "crest_r": 12.7,
+          "flank_hi": 0.7853981633974483,
+          "flank_lo": 0.12217304763960307,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.628571428571428,
+          "root_r": 10.295309428571429,
+          "taper": null,
+          "thread_length": null
+        },
+        25.4,
+        null
+      ],
+      [
+        "1/4-20 UNF",
+        "external",
+        null,
+        null,
+        null,
+        {
+          "found": "1/4-20 UNC",
+          "named": "unf",
+          "type": "symbol_mismatch"
+        }
+      ],
+      [
+        "M8-6g6g",
+        "external",
+        null,
+        null,
+        null,
+        {
+          "class": "6g6g",
+          "type": "repeated_class"
+        }
+      ],
+      [
+        "no thread",
+        "external",
+        null,
+        null,
+        null,
+        {
+          "type": "not_found",
+          "what": "catalogue thread of that designation"
+        }
+      ],
+      [
+        "M8",
+        "external",
+        {
+          "name": "6H",
+          "side": "internal"
+        },
+        null,
+        null,
+        {
+          "type": "invalid",
+          "why": "the class is for the other side of the thread"
+        }
+      ],
+      [
+        "M8",
+        "internal",
+        {
+          "name": "unknown",
+          "side": "internal"
+        },
+        null,
+        null,
+        {
+          "class": {
+            "name": "unknown",
+            "side": "internal"
+          },
+          "type": "class_not_offered"
+        }
+      ]
+    ]
+  },
+  "observations": {}
+}

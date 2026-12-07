@@ -1,0 +1,232 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "rise-plane": [
+      1.4999999999999996
+    ],
+    "rise-plane-capped": [
+      0.51
+    ],
+    "rise-offset": [
+      2.6999999999999993
+    ],
+    "rise-wrong-facing": [
+      0.0
+    ],
+    "rise-cylinder": [
+      0.7499999999999999
+    ],
+    "rise-cylinder-inner": [
+      0.75
+    ],
+    "rise-cylinder-zero": [
+      0.0
+    ],
+    "rise-sphere": [
+      0.5825756949558403
+    ],
+    "rise-sphere-inner": [
+      0.9999999999999987
+    ],
+    "rise-cone": [
+      1.0000000000000036
+    ],
+    "rise-cone-capped": [
+      0.51
+    ],
+    "rise-torus": [
+      0.8612097182041991
+    ],
+    "rise-torus-inner": [
+      0.3595917942601898
+    ],
+    "plane-oblique": [
+      1.0,
+      1.4999999999999996
+    ],
+    "plane-grazing": [
+      0.0
+    ],
+    "plane-accepted": [
+      1.0,
+      1.4999999999999996
+    ],
+    "plane-refused": [
+      0.0
+    ],
+    "normal-plane": [
+      2.4,
+      0.6,
+      0.0,
+      0.8
+    ],
+    "normal-cylinder": [
+      0.0,
+      0.6,
+      0.8,
+      0.0
+    ],
+    "normal-cylinder-axis": [
+      5.0
+    ],
+    "normal-sphere": [
+      0.0,
+      0.0,
+      0.6,
+      0.8
+    ],
+    "normal-cone": [
+      0.0,
+      0.7071067811865476,
+      0.0,
+      -0.7071067811865476
+    ],
+    "normal-cone-apex": [
+      0.0
+    ],
+    "normal-torus": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "normal-torus-axis": [
+      10.206555615733702
+    ],
+    "cone-backward": [
+      5.830951894845301
+    ],
+    "box-rise": [
+      0.75,
+      1.0
+    ],
+    "box-below": [
+      1.0
+    ],
+    "box-above": [
+      0.0
+    ],
+    "box-contains": [
+      1.0
+    ],
+    "box-misses": [
+      0.0
+    ],
+    "box-invalid": [
+      1.0
+    ],
+    "foot-reach": [
+      2.0,
+      6.123105625617661,
+      0.0,
+      2.0
+    ],
+    "prism-height": [
+      2.0,
+      3.0
+    ],
+    "point-direction": [
+      2.0,
+      1.5,
+      5.0,
+      0.0,
+      0.6,
+      0.8,
+      1.0,
+      1.0,
+      0.0
+    ],
+    "frame": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      -1.0,
+      2.0,
+      3.0,
+      1.0
+    ],
+    "ring": [
+      1.0,
+      4.0,
+      3.0,
+      -1.0,
+      2.0,
+      3.0,
+      0.9999999999999998,
+      0.0,
+      3.0,
+      3.0,
+      1.9999999999999996,
+      3.0
+    ],
+    "spline-slope": [
+      1.0,
+      0.5
+    ],
+    "hull-inside": [
+      1.0
+    ],
+    "hull-outside": [
+      0.0
+    ],
+    "spline-trim": [
+      1.0,
+      0.25
+    ],
+    "spline-narrow": [
+      1.0,
+      1.4999999999999998
+    ],
+    "hull-weight": [
+      1.0
+    ],
+    "ray-top": [
+      2.0
+    ],
+    "ray-back": [
+      0.0
+    ],
+    "ray-miss": [
+      0.0
+    ],
+    "ray-edge": [
+      2.0
+    ],
+    "reentry-gap": [
+      1.0,
+      2.9999999999999996
+    ],
+    "reentry-top": [
+      0.0
+    ],
+    "reentry-down": [
+      1.0,
+      3.9999999999999996
+    ],
+    "reentry-one": [
+      0.0
+    ],
+    "reentry-offside": [
+      1.0,
+      2.0
+    ],
+    "reentry-small": [
+      0.0
+    ],
+    "reentry-invalid": [
+      0.0
+    ]
+  }
+}

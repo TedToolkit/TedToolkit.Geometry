@@ -1,0 +1,94 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "box": [
+      1.0,
+      1.0
+    ],
+    "box-origin": [
+      1.0,
+      1.0
+    ],
+    "box-slender": [
+      1.0,
+      1.0
+    ],
+    "box-tiny": [
+      1.0,
+      1.0
+    ],
+    "box-distant": [
+      1.0,
+      1.0
+    ],
+    "cylinder": [
+      1.0,
+      1.0
+    ],
+    "cylinder-origin": [
+      1.0,
+      1.0
+    ],
+    "cylinder-slender": [
+      1.0,
+      1.0
+    ],
+    "cylinder-tiny": [
+      1.0,
+      1.0
+    ],
+    "sphere": [
+      1.0,
+      1.0
+    ],
+    "sphere-origin": [
+      1.0,
+      1.0
+    ],
+    "torus": [
+      1.0,
+      1.0
+    ],
+    "torus-near-horn": [
+      1.0,
+      1.0
+    ],
+    "near-box": [
+      1.0,
+      1.0
+    ],
+    "wrong-origin": [
+      0.0,
+      1.0
+    ],
+    "wrong-kind": [
+      0.0,
+      1.0
+    ],
+    "zero-width": [
+      0.0,
+      1.0
+    ],
+    "nonfinite-width": [
+      0.0,
+      1.0
+    ],
+    "horn": [
+      0.0,
+      1.0
+    ],
+    "near-cylinder": [
+      1.0,
+      1.0
+    ],
+    "wrong-radius": [
+      0.0,
+      1.0
+    ],
+    "negative-radius": [
+      0.0,
+      1.0
+    ]
+  }
+}

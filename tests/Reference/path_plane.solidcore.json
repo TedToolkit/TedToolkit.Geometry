@@ -1,0 +1,47 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "line-turn": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "twisted-lines": [],
+    "straight": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "first-arc": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "arc-overrides-turn": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "perpendicular-axes": [],
+    "flat-span": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "bulging-span": [],
+    "angular-inside": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "angular-outside": [],
+    "empty": [],
+    "tiny-line": [],
+    "zero-line": [],
+    "unprojected": [],
+    "nan": []
+  }
+}

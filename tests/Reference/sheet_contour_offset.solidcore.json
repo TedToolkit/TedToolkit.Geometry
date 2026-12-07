@@ -1,0 +1,760 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "sharp-line-joint": {
+      "closed": false,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "line",
+            [
+              0.0,
+              1.0
+            ],
+            [
+              9.0,
+              1.0
+            ]
+          ],
+          [
+            "line",
+            [
+              9.0,
+              1.0
+            ],
+            [
+              9.0,
+              10.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "zero-depth": {
+      "closed": false,
+      "depth": 0.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "line",
+            [
+              0.0,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ],
+          [
+            "line",
+            [
+              10.0,
+              0.0
+            ],
+            [
+              10.0,
+              10.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "flip-material-side": {
+      "closed": false,
+      "depth": 1.0,
+      "left": true,
+      "result": {
+        "segments": [
+          [
+            "line",
+            [
+              0.0,
+              -1.0
+            ],
+            [
+              11.0,
+              -1.0
+            ]
+          ],
+          [
+            "line",
+            [
+              11.0,
+              -1.0
+            ],
+            [
+              11.0,
+              10.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            10.0,
+            0.0
+          ],
+          [
+            10.0,
+            10.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "turns-back": {
+      "closed": false,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "refusal": "TurnsBack"
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            10.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "zero-length": {
+      "closed": false,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "refusal": "ZeroLength"
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "line-too-short": {
+      "closed": false,
+      "depth": 2.0,
+      "left": false,
+      "result": {
+        "refusal": "LineTooShort"
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            1.0,
+            0.0
+          ],
+          [
+            1.0,
+            10.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "inward-thickness": {
+      "closed": false,
+      "depth": 0.4,
+      "left": false,
+      "result": {
+        "refusal": "RadiusTooSmall"
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          1.5,
+          0.0,
+          -1.5707963267948966
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "line-and-circle": {
+      "closed": false,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "line",
+            [
+              0.0,
+              1.0
+            ],
+            [
+              8.94427190999916,
+              1.0
+            ]
+          ],
+          [
+            "arc",
+            [
+              0.0,
+              0.0
+            ],
+            9.0,
+            0.11134101434096388,
+            1.4594553124539327
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          0.0,
+          1.5707963267948966
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "shifted-corners-miss": {
+      "closed": false,
+      "depth": 7.0,
+      "left": false,
+      "result": {
+        "refusal": "CornersMiss"
+      },
+      "segments": [
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          0.0,
+          1.5707963267948966
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    },
+    "closed-quarter-inward": {
+      "closed": true,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "arc",
+            [
+              0.0,
+              0.0
+            ],
+            9.0,
+            0.11134101434096388,
+            1.3481142981129688
+          ],
+          [
+            "line",
+            [
+              1.0000000000000007,
+              8.94427190999916
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          [
+            "line",
+            [
+              1.0,
+              1.0
+            ],
+            [
+              8.94427190999916,
+              1.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          0.0,
+          1.5707963267948966
+        ],
+        [
+          "line",
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "closed-quarter-outward": {
+      "closed": true,
+      "depth": 1.0,
+      "left": true,
+      "result": {
+        "segments": [
+          [
+            "arc",
+            [
+              0.0,
+              0.0
+            ],
+            11.0,
+            -0.09103477803741508,
+            1.7528658828697266
+          ],
+          [
+            "line",
+            [
+              -0.9999999999999993,
+              10.954451150103322
+            ],
+            [
+              -1.0,
+              -1.0
+            ]
+          ],
+          [
+            "line",
+            [
+              -1.0,
+              -1.0
+            ],
+            [
+              10.954451150103322,
+              -1.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          0.0,
+          1.5707963267948966
+        ],
+        [
+          "line",
+          [
+            0.0,
+            10.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          "line",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "long-arc-cut-short": {
+      "closed": true,
+      "depth": 7.875,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "arc",
+            [
+              0.0,
+              0.0
+            ],
+            2.125,
+            1.0808390005411683,
+            0.9799146525074529
+          ],
+          [
+            "line",
+            [
+              -0.9999999999999929,
+              1.8750000000000027
+            ],
+            [
+              1.0,
+              1.875
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          -0.6435011087932844,
+          4.428594871176362
+        ],
+        [
+          "line",
+          [
+            -8.0,
+            -6.0
+          ],
+          [
+            8.0,
+            -6.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "arc-collapses-at-tangency": {
+      "closed": true,
+      "depth": 8.0,
+      "left": false,
+      "result": {
+        "refusal": "CornersMiss"
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          -0.6435011087932844,
+          4.428594871176362
+        ],
+        [
+          "line",
+          [
+            -8.0,
+            -6.0
+          ],
+          [
+            8.0,
+            -6.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "closed-circular-lens": {
+      "closed": true,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "arc",
+            [
+              0.0,
+              3.0
+            ],
+            4.0,
+            -2.293530574608312,
+            1.445468495626831
+          ],
+          [
+            "arc",
+            [
+              0.0,
+              -3.0
+            ],
+            4.0,
+            0.848062078981481,
+            1.445468495626831
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            3.0
+          ],
+          5.0,
+          -2.498091544796509,
+          1.8545904360032244
+        ],
+        [
+          "arc",
+          [
+            0.0,
+            -3.0
+          ],
+          5.0,
+          0.6435011087932844,
+          1.8545904360032244
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "closed-full-turn": {
+      "closed": true,
+      "depth": 1.0,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "arc",
+            [
+              0.0,
+              0.0
+            ],
+            9.0,
+            0.0,
+            6.283185307179586
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "arc",
+          [
+            0.0,
+            0.0
+          ],
+          10.0,
+          0.0,
+          6.283185307179586
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 0.0
+    },
+    "retained-free-form": {
+      "closed": false,
+      "depth": 0.5,
+      "left": false,
+      "result": {
+        "segments": [
+          [
+            "cubic",
+            [
+              0.0,
+              0.0
+            ],
+            [
+              2.0,
+              3.0
+            ],
+            [
+              4.0,
+              -1.0
+            ],
+            [
+              8.0,
+              1.0
+            ]
+          ]
+        ]
+      },
+      "segments": [
+        [
+          "cubic",
+          [
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            3.0
+          ],
+          [
+            4.0,
+            -1.0
+          ],
+          [
+            8.0,
+            1.0
+          ]
+        ]
+      ],
+      "smooth": 1e-06,
+      "thickness": 2.0
+    }
+  },
+  "observations": {}
+}

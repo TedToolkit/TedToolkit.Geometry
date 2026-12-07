@@ -1,0 +1,60 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "ordinary-face": [
+      0.0,
+      0.0
+    ],
+    "thin-face-small-zone": [
+      0.0,
+      0.0
+    ],
+    "thin-face-large-zone": [
+      1.0,
+      1.0
+    ],
+    "thin-face-split-edge": [
+      1.0,
+      1.0
+    ],
+    "point-sized-face": [
+      1.0,
+      1.0
+    ],
+    "sphere-face": [
+      0.0,
+      0.0
+    ],
+    "detached-slit": [
+      1.0,
+      5.0,
+      6.0,
+      2.0,
+      1.0,
+      4.0,
+      6.0,
+      3.0
+    ],
+    "anchored-slit": [
+      1.0,
+      6.0,
+      6.0,
+      1.0,
+      1.0,
+      6.0,
+      6.0,
+      1.0
+    ],
+    "ordinary-hole": [
+      1.0,
+      5.0,
+      5.0,
+      2.0,
+      1.0,
+      5.0,
+      5.0,
+      2.0
+    ]
+  }
+}

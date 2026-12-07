@@ -1,0 +1,643 @@
+[package]
+name = "geometry-solidcore-reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+default-run = "geometry-solidcore-reference"
+
+[[bin]]
+name = "mesh_isoparametric_lines"
+path = "src/mesh_isoparametric_lines.rs"
+
+[[bin]]
+name = "bezier_curve_spans"
+path = "src/bezier_curve_spans.rs"
+
+[[bin]]
+name = "curve_subdivision"
+path = "src/curve_subdivision.rs"
+
+[[bin]]
+name = "analytic_curve_geometry"
+path = "src/analytic_curve_geometry.rs"
+
+[[bin]]
+name = "validation_gap_bounds"
+path = "src/validation_gap_bounds.rs"
+
+[[bin]]
+name = "stitch_gap_bounds"
+path = "src/stitch_gap_bounds.rs"
+
+[[bin]]
+name = "stitch_closure_report"
+path = "src/stitch_closure_report.rs"
+
+[[bin]]
+name = "primitive_outward"
+path = "src/primitive_outward.rs"
+
+[[bin]]
+name = "healing_tolerances"
+path = "src/healing_tolerances.rs"
+
+[[bin]]
+name = "healing_topology"
+path = "src/healing_topology.rs"
+
+[[bin]]
+name = "healing_degenerate_faces"
+path = "src/healing_degenerate_faces.rs"
+
+[[bin]]
+name = "healing_regions"
+path = "src/healing_regions.rs"
+
+[[bin]]
+name = "healing_seams"
+path = "src/healing_seams.rs"
+
+[[bin]]
+name = "tangent_solid_slits"
+path = "src/tangent_solid_slits.rs"
+
+[[bin]]
+name = "support_spatial_queries"
+path = "src/support_spatial_queries.rs"
+
+[[bin]]
+name = "fillet_recognition"
+path = "src/fillet_recognition.rs"
+
+[[bin]]
+name = "fillet_face_recognition"
+path = "src/fillet_face_recognition.rs"
+
+[[bin]]
+name = "round_definition_offsets"
+path = "src/round_definition_offsets.rs"
+
+[[bin]]
+name = "offset_reach"
+path = "src/offset_reach.rs"
+
+[[bin]]
+name = "draft_surface"
+path = "src/draft_surface.rs"
+
+[[bin]]
+name = "draft_solid"
+path = "src/draft_solid.rs"
+
+[[bin]]
+name = "draft_spherical_bore"
+path = "src/draft_spherical_bore.rs"
+
+[[bin]]
+name = "crossing_offset_loops"
+path = "src/crossing_offset_loops.rs"
+
+[[bin]]
+name = "opening_floor_shells"
+path = "src/opening_floor_shells.rs"
+
+[[bin]]
+name = "rounded_opening_shells"
+path = "src/rounded_opening_shells.rs"
+
+[[bin]]
+name = "prepared_geometry"
+path = "src/prepared_geometry.rs"
+
+[[bin]]
+name = "surface_control_net_seeds"
+path = "src/surface_control_net_seeds.rs"
+
+[[bin]]
+name = "curves_from_projections"
+path = "src/curves_from_projections.rs"
+
+[[bin]]
+name = "classified_curve_contacts"
+path = "src/classified_curve_contacts.rs"
+
+[[bin]]
+name = "intersection_through_point"
+path = "src/intersection_through_point.rs"
+
+[[bin]]
+name = "three_surface_intersections"
+path = "src/three_surface_intersections.rs"
+
+[[bin]]
+name = "stationary_contacts"
+path = "src/stationary_contacts.rs"
+
+[[bin]]
+name = "prepared_face_queries"
+path = "src/prepared_face_queries.rs"
+
+[[bin]]
+name = "brep_provenance"
+path = "src/brep_provenance.rs"
+
+[[bin]]
+name = "mirror_and_surface_projection"
+path = "src/mirror_and_surface_projection.rs"
+
+[[bin]]
+name = "independent_geometry_transforms"
+path = "src/independent_geometry_transforms.rs"
+
+[[bin]]
+name = "open_plane_cut"
+path = "src/open_plane_cut.rs"
+
+[[bin]]
+name = "edge_wire_copies"
+path = "src/edge_wire_copies.rs"
+
+[[bin]]
+name = "topology_copy_and_closure"
+path = "src/topology_copy_and_closure.rs"
+
+[[bin]]
+name = "closed_region_split"
+path = "src/closed_region_split.rs"
+
+[[bin]]
+name = "spine_region_split"
+path = "src/spine_region_split.rs"
+
+[[bin]]
+name = "automatic_region_assignment"
+path = "src/automatic_region_assignment.rs"
+
+[[bin]]
+name = "trim_curve_loops"
+path = "src/trim_curve_loops.rs"
+
+[features]
+imprint-end-reference = []
+ssi-arc-reference = []
+ssi-field-reference = []
+rollover-class-reference = []
+singular-split-reference = []
+tangent-contact-reference = []
+planar-strip-reference = []
+curved-strip-reference = []
+
+[[bin]]
+name = "imprint_end_continuation"
+path = "src/imprint_end_continuation.rs"
+required-features = ["imprint-end-reference"]
+
+[[bin]]
+name = "curved_boolean_strips"
+path = "src/curved_boolean_strips.rs"
+required-features = ["curved-strip-reference"]
+
+[[bin]]
+name = "legacy_procedural_blends"
+path = "src/legacy_procedural_blends.rs"
+
+[[bin]]
+name = "planar_boolean_strips"
+path = "src/planar_boolean_strips.rs"
+required-features = ["planar-strip-reference"]
+
+[[bin]]
+name = "spline_tangent_contacts"
+path = "src/spline_tangent_contacts.rs"
+required-features = ["tangent-contact-reference"]
+
+[[bin]]
+name = "singular_surface_splits"
+path = "src/singular_surface_splits.rs"
+required-features = ["singular-split-reference"]
+
+[[bin]]
+name = "sphere_trace_spans"
+path = "src/sphere_trace_spans.rs"
+
+[[bin]]
+name = "surface_normal_cone"
+path = "src/surface_normal_cone.rs"
+
+[[bin]]
+name = "analytic_boundary_extension"
+path = "src/analytic_boundary_extension.rs"
+
+[[bin]]
+name = "surface_side_extensions"
+path = "src/surface_side_extensions.rs"
+
+[[bin]]
+name = "ball_side_extensions"
+path = "src/ball_side_extensions.rs"
+
+[[bin]]
+name = "blend_section_extension"
+path = "src/blend_section_extension.rs"
+
+[[bin]]
+name = "spline_chamfer"
+path = "src/spline_chamfer.rs"
+
+[[bin]]
+name = "geometric_queries"
+path = "src/geometric_queries.rs"
+
+[[bin]]
+name = "edge_turns"
+path = "src/edge_turns.rs"
+
+[[bin]]
+name = "tangent_chains"
+path = "src/tangent_chains.rs"
+
+[[bin]]
+name = "vector2d"
+path = "src/vector2d.rs"
+
+[[bin]]
+name = "plane_height"
+path = "src/plane_height.rs"
+
+[[bin]]
+name = "parameter_box"
+path = "src/parameter_box.rs"
+
+[[bin]]
+name = "axial_section"
+path = "src/axial_section.rs"
+
+[[bin]]
+name = "step_matrix"
+path = "src/step_matrix.rs"
+
+[[bin]]
+name = "step_assembly_placement"
+path = "src/step_assembly_placement.rs"
+
+[[bin]]
+name = "planar_import"
+path = "src/planar_import.rs"
+
+[[bin]]
+name = "step_unlisted"
+path = "src/step_unlisted.rs"
+
+[[bin]]
+name = "step_file_import"
+path = "src/step_file_import.rs"
+
+[[bin]]
+name = "floating_expansion"
+path = "src/floating_expansion.rs"
+
+[[bin]]
+name = "step_recovery"
+path = "src/step_recovery.rs"
+
+[[bin]]
+name = "affine_curve_bounds"
+path = "src/affine_curve_bounds.rs"
+
+[[bin]]
+name = "projected_face_maximum"
+path = "src/projected_face_maximum.rs"
+
+[[bin]]
+name = "point_identity"
+path = "src/point_identity.rs"
+
+[[bin]]
+name = "surface_certification"
+path = "src/surface_certification.rs"
+
+[[bin]]
+name = "point_set_summary"
+path = "src/point_set_summary.rs"
+
+[[bin]]
+name = "brep_face_normals"
+path = "src/brep_face_normals.rs"
+
+[[bin]]
+name = "distance_queries"
+path = "src/distance_queries.rs"
+
+[[bin]]
+name = "extrusion_certification"
+path = "src/extrusion_certification.rs"
+
+[[bin]]
+name = "directional_extent"
+path = "src/directional_extent.rs"
+
+[[bin]]
+name = "projected_residual"
+path = "src/projected_residual.rs"
+
+[[bin]]
+name = "projected_face_search"
+path = "src/projected_face_search.rs"
+
+[[bin]]
+name = "projected_wire_search"
+path = "src/projected_wire_search.rs"
+
+[[bin]]
+name = "periodic_extent"
+path = "src/periodic_extent.rs"
+
+[[bin]]
+name = "extent2d"
+path = "src/extent2d.rs"
+
+[[bin]]
+name = "projected_box"
+path = "src/projected_box.rs"
+
+[[bin]]
+name = "vector3d"
+path = "src/vector3d.rs"
+
+[[bin]]
+name = "surface_silhouette"
+path = "src/surface_silhouette.rs"
+
+[[bin]]
+name = "silhouette_field"
+path = "src/silhouette_field.rs"
+
+[[bin]]
+name = "axis2_placement"
+path = "src/axis2_placement.rs"
+
+[[bin]]
+name = "spline_silhouette_trace"
+path = "src/spline_silhouette_trace.rs"
+
+[[bin]]
+name = "spline_silhouette_discovery"
+path = "src/spline_silhouette_discovery.rs"
+
+[[bin]]
+name = "polynomial_roots"
+path = "src/polynomial_roots.rs"
+
+[[bin]]
+name = "trimmed_face_silhouettes"
+path = "src/trimmed_face_silhouettes.rs"
+
+[[bin]]
+name = "projected_silhouette_extrema"
+path = "src/projected_silhouette_extrema.rs"
+
+[[bin]]
+name = "point_neighbor_search"
+path = "src/point_neighbor_search.rs"
+
+[[bin]]
+name = "closest_edge_selection"
+path = "src/closest_edge_selection.rs"
+
+[[bin]]
+name = "pseudo_box_geometry"
+path = "src/pseudo_box_geometry.rs"
+
+[[bin]]
+name = "face_selection"
+path = "src/face_selection.rs"
+
+[[bin]]
+name = "polar_box_transitions"
+path = "src/polar_box_transitions.rs"
+
+[[bin]]
+name = "voxel_grid"
+path = "src/voxel_grid.rs"
+
+[[bin]]
+name = "surface_voxel_grid"
+path = "src/surface_voxel_grid.rs"
+
+[[bin]]
+name = "surface_subdivision_tree"
+path = "src/surface_subdivision_tree.rs"
+
+[[bin]]
+name = "polygon_ray_grid"
+path = "src/polygon_ray_grid.rs"
+
+[[bin]]
+name = "geometry_ray_index"
+path = "src/geometry_ray_index.rs"
+
+[[bin]]
+name = "local_surface_contacts"
+path = "src/local_surface_contacts.rs"
+
+[[bin]]
+name = "seeded_surface_rays"
+path = "src/seeded_surface_rays.rs"
+
+[[bin]]
+name = "analytic_plane_queries"
+path = "src/analytic_plane_queries.rs"
+
+[[bin]]
+name = "planar_projection"
+path = "src/planar_projection.rs"
+
+[[bin]]
+name = "surface_side_measures"
+path = "src/surface_side_measures.rs"
+
+[[bin]]
+name = "certified_surface_extension"
+path = "src/certified_surface_extension.rs"
+
+[dependencies]
+nurbs-grid-mesh = { path = "../../../.reference/solidcore-legacy/crates/nurbs-grid-mesh" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+solidcore = { path = "../../../.reference/solidcore-legacy/crates/solidcore" }
+solidcore-convert = { path = "../../../.reference/solidcore-legacy/crates/solidcore-convert" }
+solidcore-ops = { path = "../../../.reference/solidcore-legacy/crates/solidcore-ops" }
+solidcore-record = { path = "../../../.reference/solidcore-legacy/crates/solidcore-record" }
+solidcore-ssi = { path = "../../../.reference/solidcore-legacy/crates/solidcore-ssi" }
+solidcore-tess = { path = "../../../.reference/solidcore-legacy/crates/solidcore-tess" }
+solidcore-step = { path = "../../../.reference/solidcore-legacy/crates/solidcore-step" }
+spade = "2.15.1"
+ssi = { path = "../../../.reference/solidcore-legacy/crates/ssi" }
+step-export = { path = "../../../.reference/solidcore-legacy/crates/step-export" }
+
+[[bin]]
+name = "support_end_rules"
+path = "src/support_end_rules.rs"
+
+[[bin]]
+name = "spline_point_placement"
+path = "src/spline_point_placement.rs"
+
+[[bin]]
+name = "spline_trace_runs"
+path = "src/spline_trace_runs.rs"
+
+[[bin]]
+name = "spline_trace_join"
+path = "src/spline_trace_join.rs"
+required-features = ["ssi-arc-reference"]
+
+[[bin]]
+name = "spline_implicit_field"
+path = "src/spline_implicit_field.rs"
+required-features = ["ssi-field-reference"]
+
+[[bin]]
+name = "face_continuation"
+path = "src/face_continuation.rs"
+
+[[bin]]
+name = "point_picks"
+path = "src/point_picks.rs"
+
+[[bin]]
+name = "first_face_hit"
+path = "src/first_face_hit.rs"
+
+[[bin]]
+name = "face_loop_containment"
+path = "src/face_loop_containment.rs"
+
+[[bin]]
+name = "surface_approximation"
+path = "src/surface_approximation.rs"
+
+[[bin]]
+name = "surface_boundary_splits"
+path = "src/surface_boundary_splits.rs"
+
+[[bin]]
+name = "blend_join_gap"
+path = "src/blend_join_gap.rs"
+
+[[bin]]
+name = "blend_rail_splits"
+path = "src/blend_rail_splits.rs"
+
+[[bin]]
+name = "blend_rail_reconnect"
+path = "src/blend_rail_reconnect.rs"
+
+[[bin]]
+name = "rollover_support_edge"
+path = "src/rollover_support_edge.rs"
+
+[[bin]]
+name = "cliff_rollover_rail"
+path = "src/cliff_rollover_rail.rs"
+
+[[bin]]
+name = "cliff_rollover_side"
+path = "src/cliff_rollover_side.rs"
+
+[[bin]]
+name = "extended_cliff_rollover"
+path = "src/extended_cliff_rollover.rs"
+
+[[bin]]
+name = "blend_rollover_classification"
+path = "src/blend_rollover_classification.rs"
+required-features = ["rollover-class-reference"]
+
+[[bin]]
+name = "trimmed_cliff_rollover"
+path = "src/trimmed_cliff_rollover.rs"
+
+[[bin]]
+name = "blend_rollover_steps"
+path = "src/blend_rollover_steps.rs"
+required-features = ["rollover-class-reference"]
+
+[[bin]]
+name = "blend_rail_crossings"
+path = "src/blend_rail_crossings.rs"
+
+[[bin]]
+name = "segmented_rollover_edits"
+path = "src/segmented_rollover_edits.rs"
+
+[[bin]]
+name = "segmented_cliff_insertion"
+path = "src/segmented_cliff_insertion.rs"
+
+[[bin]]
+name = "tangent_rollover_retrace"
+path = "src/tangent_rollover_retrace.rs"
+
+[[bin]]
+name = "tangent_rollover_insertion"
+path = "src/tangent_rollover_insertion.rs"
+
+[[bin]]
+name = "whole_tangent_rollover"
+path = "src/whole_tangent_rollover.rs"
+
+[[bin]]
+name = "revolution_inversion"
+path = "src/revolution_inversion.rs"
+
+[[bin]]
+name = "hermite_span_accuracy"
+path = "src/hermite_span_accuracy.rs"
+
+[[bin]]
+name = "surface_knot_traces"
+path = "src/surface_knot_traces.rs"
+
+[[bin]]
+name = "surface_drop_boundary_moves"
+path = "src/surface_drop_boundary_moves.rs"
+
+[[bin]]
+name = "selected_curve_and_pipe_sweeps"
+path = "src/selected_curve_and_pipe_sweeps.rs"
+
+[[bin]]
+name = "planar_miter_limits"
+path = "src/planar_miter_limits.rs"
+
+[[bin]]
+name = "surface_from_parameters"
+path = "src/surface_from_parameters.rs"
+
+[[bin]]
+name = "wrapped_geometry_validation"
+path = "src/wrapped_geometry_validation.rs"
+
+[[bin]]
+name = "continuation_length"
+path = "src/continuation_length.rs"
+
+[[bin]]
+name = "surface_fold_certificate"
+path = "src/surface_fold_certificate.rs"
+
+[[bin]]
+name = "coincident_surface_cover"
+path = "src/coincident_surface_cover.rs"
+
+[[bin]]
+name = "coincident_line_gap"
+path = "src/coincident_line_gap.rs"
+
+[[bin]]
+name = "coincident_line_preclassification"
+path = "src/coincident_line_preclassification.rs"
+
+[[bin]]
+name = "rounded_slab_union"
+path = "src/rounded_slab_union.rs"

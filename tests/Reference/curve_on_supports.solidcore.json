@@ -1,0 +1,52 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "bounded-planes": [
+      1.0
+    ],
+    "outside-plane-rect": [
+      0.0,
+      1.0
+    ],
+    "second-plane-gap": [
+      0.0,
+      1.0
+    ],
+    "cylinder-circle": [
+      1.0
+    ],
+    "cylinder-off-circle": [
+      0.0,
+      1.0
+    ],
+    "cone-circle": [
+      1.0
+    ],
+    "near-apex": [
+      1.0
+    ],
+    "axis-crossing": [
+      0.0
+    ],
+    "net-seam": [
+      1.0
+    ],
+    "net-line": [
+      1.0
+    ],
+    "fold": [
+      1.0
+    ],
+    "fold-miss": [
+      0.0
+    ],
+    "curved-net": [
+      1.0
+    ],
+    "curved-offset": [
+      1.0,
+      0.0
+    ]
+  }
+}

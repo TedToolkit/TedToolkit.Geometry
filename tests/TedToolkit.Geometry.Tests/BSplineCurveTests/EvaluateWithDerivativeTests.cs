@@ -1,4 +1,4 @@
-using static TedToolkit.Geometry.Tests.SmlibReference;
+using static TedToolkit.Geometry.Tests.GeometryAssert;
 
 namespace TedToolkit.Geometry.Tests.BSplineCurveTests;
 
@@ -19,10 +19,10 @@ internal sealed class EvaluateWithDerivativeTests
         var (point, derivative) = curve.EvaluateWithDerivative(0.5);
 
         var component = 2 / (1 + diagonal);
-        await AssertClose(point.X, diagonal, "quarter-circle point X");
-        await AssertClose(point.Y, diagonal, "quarter-circle point Y");
-        await AssertClose(derivative.X, -component, "quarter-circle derivative X");
-        await AssertClose(derivative.Y, component, "quarter-circle derivative Y");
+        await Close(point.X, diagonal, "quarter-circle point X");
+        await Close(point.Y, diagonal, "quarter-circle point Y");
+        await Close(derivative.X, -component, "quarter-circle derivative X");
+        await Close(derivative.Y, component, "quarter-circle derivative Y");
         await Assert.That(point.Z).IsEqualTo(0.0);
         await Assert.That(derivative.Z).IsEqualTo(0.0);
     }
@@ -70,68 +70,4 @@ internal sealed class EvaluateWithDerivativeTests
         await Assert.That(derivative).IsEqualTo(default(Vector3d));
     }
 
-    /// <summary>Compares every point and derivative sample against the pinned C++ SMLib implementation.</summary>
-    [Test]
-    public async Task Should_match_the_pinned_smlib_corpus()
-    {
-        var (fixtures, samples) = await LoadAsync<CurveFixture, SmlibSample>(
-            "curves", "TEDTOOLKIT_GEOMETRY_SMLIB_REFERENCE");
-        var curves = fixtures.ToDictionary(fixture => fixture.Id, fixture => fixture.CreateCurve());
-        await Assert.That(samples.Select(sample => sample.CurveId).Distinct().Count()).IsEqualTo(curves.Count);
-        await Assert.That(samples.Select(sample => (sample.CurveId, sample.Parameter)).Distinct().Count())
-            .IsEqualTo(samples.Length);
-
-        var maxPointError = 0.0;
-        var maxDerivativeError = 0.0;
-        var counts = samples.CountBy(sample => sample.CurveId).ToDictionary();
-        foreach (var fixture in fixtures)
-        {
-            var curve = curves[fixture.Id];
-            await Assert.That(curve.DomainStart).IsEqualTo(fixture.Knots[0]);
-            await Assert.That(curve.DomainEnd).IsEqualTo(fixture.Knots[^1]);
-            await Assert.That(counts[fixture.Id]).IsEqualTo(18 * (fixture.Knots.Length - 1) + 1);
-        }
-
-        foreach (var sample in samples)
-        {
-            var curve = curves[sample.CurveId];
-            var (point, derivative) = curve.EvaluateWithDerivative(sample.Parameter);
-            var location = FormattableString.Invariant($"{sample.CurveId} at u={sample.Parameter:R}");
-            await Assert.That(curve.Evaluate(sample.Parameter)).IsEqualTo(point).Because(location);
-
-            maxPointError = Math.Max(maxPointError, await AssertClose(point.X, sample.Point[0], $"{location} point X"));
-            maxPointError = Math.Max(maxPointError, await AssertClose(point.Y, sample.Point[1], $"{location} point Y"));
-            maxPointError = Math.Max(maxPointError, await AssertClose(point.Z, sample.Point[2], $"{location} point Z"));
-
-            if (sample is { CurveId: "stationary-endpoint", Parameter: 0 })
-            {
-                // SmApiEvaluateCurve dispatches through SmCurve::Evaluate, whose default
-                // replaces the true zero tangent with a tolerance-sized vector.
-                await Assert.That(sample.Derivative[0] / 4.4e-12).IsEqualTo(1.0).Within(1e-12);
-                await Assert.That(sample.Derivative[1]).IsEqualTo(0.0);
-                await Assert.That(sample.Derivative[2]).IsEqualTo(0.0);
-                await Assert.That(derivative).IsEqualTo(default(Vector3d));
-                continue;
-            }
-
-            maxDerivativeError = Math.Max(maxDerivativeError, await AssertClose(derivative.X, sample.Derivative[0], $"{location} derivative X"));
-            maxDerivativeError = Math.Max(maxDerivativeError, await AssertClose(derivative.Y, sample.Derivative[1], $"{location} derivative Y"));
-            maxDerivativeError = Math.Max(maxDerivativeError, await AssertClose(derivative.Z, sample.Derivative[2], $"{location} derivative Z"));
-        }
-
-        Console.WriteLine(FormattableString.Invariant(
-            $"Compared {samples.Length} samples from {curves.Count} curves. Maximum absolute component errors: point {maxPointError:E3}, derivative {maxDerivativeError:E3}."));
-    }
-
-    private sealed record CurveFixture(
-        string Id, int Degree, double[][] ControlPoints, double[] Knots, int[] Multiplicities, double[]? Weights)
-    {
-        public BSplineCurve CreateCurve() => new(
-            Degree,
-            Array.ConvertAll(ControlPoints, point => new Point3d(point[0], point[1], point[2])),
-            Knots.SelectMany((knot, index) => Enumerable.Repeat(knot, Multiplicities[index])).ToArray(),
-            Weights);
-    }
-
-    private sealed record SmlibSample(string CurveId, double Parameter, double[] Point, double[] Derivative);
 }

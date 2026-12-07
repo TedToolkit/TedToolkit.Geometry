@@ -1,0 +1,369 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "maxima": [
+      [
+        "IsoMetricCoarse",
+        68.0
+      ],
+      [
+        "IsoMetricFine",
+        300.0
+      ],
+      [
+        "Mj",
+        200.0
+      ],
+      [
+        "Unc",
+        101.6
+      ],
+      [
+        "Unf",
+        38.099999999999994
+      ],
+      [
+        "Unef",
+        42.8625
+      ],
+      [
+        "UnConstantPitch",
+        152.39999999999998
+      ],
+      [
+        "Uns",
+        152.39999999999998
+      ],
+      [
+        "Unj",
+        152.39999999999998
+      ],
+      [
+        "Npt",
+        609.5999999999999
+      ],
+      [
+        "Nptf",
+        88.89999999999999
+      ],
+      [
+        "Npsm",
+        167.259
+      ],
+      [
+        "Npsl",
+        323.39279999999997
+      ],
+      [
+        "Npsh",
+        113.49482
+      ],
+      [
+        "BsppG",
+        163.83
+      ],
+      [
+        "BsptR",
+        163.83
+      ],
+      [
+        "Pg",
+        59.3
+      ],
+      [
+        "Acme",
+        127.0
+      ],
+      [
+        "StubAcme",
+        127.0
+      ],
+      [
+        "Trapezoidal",
+        300.0
+      ],
+      [
+        "Square",
+        100.0
+      ],
+      [
+        "ButtressMetric",
+        300.0
+      ],
+      [
+        "ButtressInch",
+        609.5999999999999
+      ],
+      [
+        "WhitworthBsw",
+        152.39999999999998
+      ],
+      [
+        "WhitworthBsf",
+        107.94999999999999
+      ],
+      [
+        "Ba",
+        6.0
+      ],
+      [
+        "Knuckle",
+        200.0
+      ],
+      [
+        "StiInch",
+        66.24963043333332
+      ],
+      [
+        "StiMetric",
+        42.897114
+      ],
+      [
+        "Custom",
+        null
+      ]
+    ],
+    "coarse-m8": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0,
+      "pitch": 1.25,
+      "result": "M8",
+      "tpi": false
+    },
+    "fine-m8": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "pitch": 1.0,
+      "result": "M8x1",
+      "tpi": false
+    },
+    "fine-m8-length-as-tpi": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "pitch": 25.4,
+      "result": null,
+      "tpi": true
+    },
+    "minor-float-slack": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0000005,
+      "pitch": 1.2500005,
+      "result": "M8",
+      "tpi": false
+    },
+    "over-slack": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0000015,
+      "pitch": 1.25,
+      "result": null,
+      "tpi": false
+    },
+    "unc-inches": {
+      "item": "Unc",
+      "major": 0.25,
+      "pitch": 0.05,
+      "result": "1/4-20 UNC",
+      "tpi": false
+    },
+    "unc-tpi": {
+      "item": "Unc",
+      "major": 0.25,
+      "pitch": 20.0,
+      "result": "1/4-20 UNC",
+      "tpi": true
+    },
+    "unc-outside-tpi": {
+      "item": "Unc",
+      "major": 0.25,
+      "pitch": 20.000002,
+      "result": null,
+      "tpi": true
+    },
+    "unj-precise": {
+      "item": "Unj",
+      "major": 0.25,
+      "pitch": 28.0,
+      "result": "0.2500-28 UNJF",
+      "tpi": true
+    },
+    "acme-inches": {
+      "item": "Acme",
+      "major": 0.25,
+      "pitch": 16.0,
+      "result": "1/4-16 ACME",
+      "tpi": true
+    },
+    "pipe-major": {
+      "item": "Npt",
+      "major": 0.84,
+      "pitch": 14.0,
+      "result": "1/2-14 NPT",
+      "tpi": true
+    },
+    "pipe-nominal": {
+      "item": "Npt",
+      "major": 0.5,
+      "pitch": 14.0,
+      "result": null,
+      "tpi": true
+    },
+    "g-tpi": {
+      "item": "BsppG",
+      "major": 20.955,
+      "pitch": 14.0,
+      "result": "G 1/2",
+      "tpi": true
+    },
+    "g-pitch": {
+      "item": "BsppG",
+      "major": 20.955,
+      "pitch": 1.8142857142857143,
+      "result": "G 1/2",
+      "tpi": false
+    },
+    "rc-representative": {
+      "item": "BsptR",
+      "major": 20.955,
+      "pitch": 14.0,
+      "result": "R 1/2",
+      "tpi": true
+    },
+    "ba-pitch": {
+      "item": "Ba",
+      "major": 0.33,
+      "pitch": 0.09,
+      "result": "23BA",
+      "tpi": false
+    },
+    "rd-pitch": {
+      "item": "Knuckle",
+      "major": 40.0,
+      "pitch": 6.0,
+      "result": "Rd 40 x 1/6",
+      "tpi": true
+    },
+    "rd-rejected": {
+      "item": "Knuckle",
+      "major": 14.0,
+      "pitch": 8.0,
+      "result": null,
+      "tpi": true
+    },
+    "negative-diameter": {
+      "item": "Unc",
+      "major": -1.0,
+      "pitch": 20.0,
+      "result": null,
+      "tpi": true
+    },
+    "zero-pitch": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "pitch": 0.0,
+      "result": null,
+      "tpi": false
+    },
+    "nan": {
+      "item": "IsoMetricFine",
+      "major": null,
+      "pitch": 1.0,
+      "result": null,
+      "tpi": false
+    },
+    "custom-empty": {
+      "item": "Custom",
+      "major": 8.0,
+      "pitch": 1.0,
+      "result": null,
+      "tpi": false
+    },
+    "mm-metric-coarse": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0,
+      "match": "M8",
+      "pitch": 1.25,
+      "sizesAt": [
+        "M8"
+      ]
+    },
+    "mm-metric-fine": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "match": "M8x1",
+      "pitch": 1.0,
+      "sizesAt": [
+        "M8x1",
+        "M8x0.75"
+      ]
+    },
+    "mm-within": {
+      "item": "IsoMetricFine",
+      "major": 8.0000000005,
+      "match": "M8x1",
+      "pitch": 1.0,
+      "sizesAt": [
+        "M8x1",
+        "M8x0.75"
+      ]
+    },
+    "mm-outside": {
+      "item": "IsoMetricFine",
+      "major": 8.0000000015,
+      "match": null,
+      "pitch": 1.0,
+      "sizesAt": []
+    },
+    "mm-unified": {
+      "item": "Unc",
+      "major": 6.35,
+      "match": "1/4-20 UNC",
+      "pitch": 1.27,
+      "sizesAt": [
+        "1/4-20 UNC"
+      ]
+    },
+    "mm-inch-pitch": {
+      "item": "Unc",
+      "major": 0.25,
+      "match": null,
+      "pitch": 0.05,
+      "sizesAt": []
+    },
+    "mm-npt": {
+      "item": "Npt",
+      "major": 21.336,
+      "match": "1/2-14 NPT",
+      "pitch": 1.8142857142857143,
+      "sizesAt": [
+        "1/2-14 NPT"
+      ]
+    },
+    "mm-ba": {
+      "item": "Ba",
+      "major": 0.33,
+      "match": "23BA",
+      "pitch": 0.09,
+      "sizesAt": [
+        "23BA"
+      ]
+    },
+    "mm-invalid": {
+      "item": "Custom",
+      "major": null,
+      "match": null,
+      "pitch": 1.0,
+      "sizesAt": []
+    },
+    "mm-empty": {
+      "item": "Custom",
+      "major": 8.0,
+      "match": null,
+      "pitch": 1.0,
+      "sizesAt": []
+    }
+  },
+  "observations": {}
+}

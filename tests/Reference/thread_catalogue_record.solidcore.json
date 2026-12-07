@@ -1,0 +1,4361 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "items": [
+      {
+        "family": "iso_metric",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "iso_metric_coarse",
+        "name": "ISO metric coarse (M)",
+        "off_list_sizes": true,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": "iso4753",
+        "unit": "millimetre"
+      },
+      {
+        "family": "iso_metric",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "iso_metric_fine",
+        "name": "ISO metric fine (M)",
+        "off_list_sizes": true,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": "iso4753",
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "mj",
+        "name": "MJ",
+        "off_list_sizes": true,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": "unified",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "unc",
+        "name": "UNC",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": "unified",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "unf",
+        "name": "UNF",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": "unified",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "unef",
+        "name": "UNEF",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": "unified",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "un_constant_pitch",
+        "name": "UN constant pitch",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": "unified",
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "uns",
+        "name": "UNS special sizes",
+        "off_list_sizes": true,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "fastener",
+        "group_name": "1. Metric and unified fastener threads",
+        "item": "unj",
+        "name": "UNJ",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "npt",
+        "name": "NPT",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "nptf",
+        "name": "NPTF",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "npsm",
+        "name": "NPSM",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "npsl",
+        "name": "NPSL",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "npsh",
+        "name": "NPSH",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "bspp_g",
+        "name": "BSPP (G)",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "bspt_r",
+        "name": "BSPT (R, Rp, Rc)",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "pipe",
+        "group_name": "2. Pipe and sealing threads",
+        "item": "pg",
+        "name": "Pg",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "acme",
+        "name": "Acme",
+        "off_list_sizes": true,
+        "profile": "trapezoidal",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "stub_acme",
+        "name": "Stub Acme",
+        "off_list_sizes": true,
+        "profile": "trapezoidal",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "trapezoidal",
+        "name": "Trapezoidal (Tr)",
+        "off_list_sizes": true,
+        "profile": "trapezoidal",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "square",
+        "name": "Square",
+        "off_list_sizes": false,
+        "profile": "square",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "buttress_metric",
+        "name": "Buttress, metric (DIN 513)",
+        "off_list_sizes": true,
+        "profile": "buttress",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "power",
+        "group_name": "3. Power transmission and motion threads",
+        "item": "buttress_inch",
+        "name": "Buttress, inch (ANSI B1.9)",
+        "off_list_sizes": true,
+        "profile": "buttress",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "whitworth_bsw",
+        "name": "Whitworth BSW",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "whitworth_bsf",
+        "name": "Whitworth BSF",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "ba",
+        "name": "BA",
+        "off_list_sizes": false,
+        "profile": "rounded_v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "knuckle",
+        "name": "Knuckle (Rd, DIN 405)",
+        "off_list_sizes": false,
+        "profile": "round",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "sti_inch",
+        "name": "STI, inch",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": false,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "inch"
+      },
+      {
+        "family": null,
+        "group": "speciality",
+        "group_name": "4. Speciality and legacy threads",
+        "item": "sti_metric",
+        "name": "STI, metric",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      },
+      {
+        "family": null,
+        "group": "custom",
+        "group_name": "5. Custom threads",
+        "item": "custom",
+        "name": "Custom",
+        "off_list_sizes": false,
+        "profile": "v",
+        "sides": {
+          "external": true,
+          "internal": true
+        },
+        "tip": null,
+        "unit": "millimetre"
+      }
+    ],
+    "representatives": [
+      [
+        "M1",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "5G",
+              "side": "internal"
+            },
+            {
+              "name": "5H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M1",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.0,
+            "major_internal": null,
+            "minor_internal": 0.729367,
+            "pitch": 0.25,
+            "pitch_diameter": 0.8376202500000001,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.6932827500000001,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.0,
+            "major_internal": null,
+            "minor_internal": 0.729367,
+            "pitch": 0.25,
+            "pitch_diameter": 0.8376202500000001,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.6932827500000001,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_coarse",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "M1",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "M1x0.2",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M1x0.2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.0,
+            "major_internal": null,
+            "minor_internal": 0.7834936,
+            "pitch": 0.2,
+            "pitch_diameter": 0.8700962,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.7546262,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.0,
+            "major_internal": null,
+            "minor_internal": 0.7834936,
+            "pitch": 0.2,
+            "pitch_diameter": 0.8700962,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.7546262,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_fine",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "M1",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "MJ1.6x0.35",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "4h6h",
+              "side": "external"
+            },
+            {
+              "name": "4H6H",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "MJ1.6x0.35",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.6,
+            "major_internal": null,
+            "minor_internal": 1.25900235,
+            "pitch": 0.35,
+            "pitch_diameter": 1.37266835,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.1958546500000002,
+            "root_radius": [
+              0.052538499999999995,
+              0.063147
+            ],
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.6,
+            "major_internal": null,
+            "minor_internal": 1.25900235,
+            "pitch": 0.35,
+            "pitch_diameter": 1.37266835,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.1958546500000002,
+            "root_radius": [
+              0.052538499999999995,
+              0.063147
+            ],
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "mj",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "MJ1.6",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "#1-64 UNC",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "#1-64 UNC",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.073,
+            "major_internal": null,
+            "minor_internal": 0.056085437499999995,
+            "pitch": 0.015625,
+            "pitch_diameter": 0.062851265625,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.053830171875,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 64.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.8541999999999998,
+            "major_internal": null,
+            "minor_internal": 1.4245701124999999,
+            "pitch": 0.396875,
+            "pitch_diameter": 1.596422146875,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.3672863656249998,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 64.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "unc",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "#1",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "#0-80 UNF",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "#0-80 UNF",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.06,
+            "major_internal": null,
+            "minor_internal": 0.04646835,
+            "pitch": 0.0125,
+            "pitch_diameter": 0.0518810125,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.0446641375,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 80.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.5239999999999998,
+            "major_internal": null,
+            "minor_internal": 1.18029609,
+            "pitch": 0.3175,
+            "pitch_diameter": 1.3177777174999998,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.1344690924999998,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 80.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "unf",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "#0",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "#12-32 UNEF",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "#12-32 UNEF",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.216,
+            "major_internal": null,
+            "minor_internal": 0.182170875,
+            "pitch": 0.03125,
+            "pitch_diameter": 0.19570253125,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.17766034375,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 32.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 5.4864,
+            "major_internal": null,
+            "minor_internal": 4.627140225,
+            "pitch": 0.79375,
+            "pitch_diameter": 4.97084429375,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 4.51257273125,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 32.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "unef",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "#12",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "5/16-20 UN",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "5/16-20 UN",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.3125,
+            "major_internal": null,
+            "minor_internal": 0.2583734,
+            "pitch": 0.05,
+            "pitch_diameter": 0.28002405,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.25115655,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 20.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.9375,
+            "major_internal": null,
+            "minor_internal": 6.562684359999999,
+            "pitch": 1.27,
+            "pitch_diameter": 7.11261087,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.379376369999999,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 20.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "un_constant_pitch",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "5/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "#10-28 UNS",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "#10-28 UNS",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.19,
+            "major_internal": null,
+            "minor_internal": 0.15133814285714287,
+            "pitch": 0.03571428571428571,
+            "pitch_diameter": 0.16680289285714286,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.14618325000000001,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 28.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 4.826,
+            "major_internal": null,
+            "minor_internal": 3.8439888285714288,
+            "pitch": 0.907142857142857,
+            "pitch_diameter": 4.236793478571428,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 3.7130545500000003,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 28.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "uns",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "#10",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "0.0600-80 UNJF",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "0.0600-80 UNJF",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.06,
+            "major_internal": null,
+            "minor_internal": 0.047821512499999996,
+            "pitch": 0.0125,
+            "pitch_diameter": 0.0518810125,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.045566237499999995,
+            "root_radius": [
+              0.001876375,
+              0.00225525
+            ],
+            "thread_height": null,
+            "tpi": 80.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.5239999999999998,
+            "major_internal": null,
+            "minor_internal": 1.2146664175,
+            "pitch": 0.3175,
+            "pitch_diameter": 1.3177777174999998,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.1573824324999997,
+            "root_radius": [
+              0.047659925,
+              0.05728335
+            ],
+            "thread_height": null,
+            "tpi": 80.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "unj",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "0.0600",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/16-27 NPT",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "external",
+              "side": "external"
+            },
+            {
+              "name": "internal",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/16-27 NPT",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": 0.2611,
+            "major": 0.3125,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.037037037037037035,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": 0.27118,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": 0.02962962962962963,
+            "tpi": 27.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": 6.631939999999999,
+            "major": 7.9375,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.9407407407407407,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": 6.887971999999999,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": 0.7525925925925926,
+            "tpi": 27.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": 0.0625
+          },
+          "group": "pipe",
+          "item": "npt",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/16-27 NPTF",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "external",
+              "side": "external"
+            },
+            {
+              "name": "internal",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/16-27 NPTF",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": 0.2611,
+            "major": 0.3125,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.037037037037037035,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": 0.27118,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": 0.02962962962962963,
+            "tpi": 27.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": 6.631939999999999,
+            "major": 7.9375,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.9407407407407407,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": 6.887971999999999,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": 0.7525925925925926,
+            "tpi": 27.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": 0.0625
+          },
+          "group": "pipe",
+          "item": "nptf",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/8-27 NPSM",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/8-27 NPSM",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.397,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.037037037037037035,
+            "pitch_diameter": 0.3725,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 27.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0838,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.9407407407407407,
+            "pitch_diameter": 9.4615,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 27.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "npsm",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/8",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/8-27 NPSL",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "external",
+              "side": "external"
+            },
+            {
+              "name": "internal",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/8-27 NPSL",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.409,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.037037037037037035,
+            "pitch_diameter": 0.384,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 27.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.388599999999999,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.9407407407407407,
+            "pitch_diameter": 9.7536,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 27.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "npsl",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/8",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/2-14NPSH",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "nipple",
+              "side": "external"
+            },
+            {
+              "name": "coupling",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/2-14NPSH",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.8248,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 0.07142857142857142,
+            "pitch_diameter": 0.7784,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.732,
+            "root_radius": null,
+            "thread_height": 0.04639421428571429,
+            "tpi": 14.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.94992,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 1.814285714285714,
+            "pitch_diameter": 19.771359999999998,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 18.592799999999997,
+            "root_radius": null,
+            "thread_height": 1.1784130428571429,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "npsh",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/2",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "G 1/16",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "internal",
+              "side": "internal"
+            },
+            {
+              "name": "A",
+              "side": "external"
+            },
+            {
+              "name": "B",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "G 1/16",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.723,
+            "major_internal": null,
+            "minor_internal": 6.561,
+            "pitch": 0.9071428571428571,
+            "pitch_diameter": 7.142,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.561,
+            "root_radius": null,
+            "thread_height": 0.581,
+            "tpi": 28.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.723,
+            "major_internal": null,
+            "minor_internal": 6.561,
+            "pitch": 0.9071428571428571,
+            "pitch_diameter": 7.142,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.561,
+            "root_radius": null,
+            "thread_height": 0.581,
+            "tpi": 28.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "bspp_g",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "G 1/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "R 1/16",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "external",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "R 1/16",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.723,
+            "major_internal": null,
+            "minor_internal": 6.561,
+            "pitch": 0.9071428571428571,
+            "pitch_diameter": 7.142,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.561,
+            "root_radius": null,
+            "thread_height": 0.581,
+            "tpi": 28.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.723,
+            "major_internal": null,
+            "minor_internal": 6.561,
+            "pitch": 0.9071428571428571,
+            "pitch_diameter": 7.142,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.561,
+            "root_radius": null,
+            "thread_height": 0.581,
+            "tpi": 28.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": 0.0625
+          },
+          "group": "pipe",
+          "item": "bspt_r",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "R 1/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Pg 7",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "Pg 7",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": 0.14,
+            "effective_thread_length": null,
+            "major": 12.5,
+            "major_internal": null,
+            "minor_internal": 11.28,
+            "pitch": 1.27,
+            "pitch_diameter": 11.89,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 11.28,
+            "root_radius": null,
+            "thread_height": 0.61,
+            "tpi": 20.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": 0.14,
+            "effective_thread_length": null,
+            "major": 12.5,
+            "major_internal": null,
+            "minor_internal": 11.28,
+            "pitch": 1.27,
+            "pitch_diameter": 11.89,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 11.28,
+            "root_radius": null,
+            "thread_height": 0.61,
+            "tpi": 20.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              40.0,
+              40.0
+            ],
+            "included_angle": 80.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "pg",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "Pg 7",
+          "standing": {
+            "account": {
+              "dimensions": "inferred_from_the_numbers",
+              "sizes": "no_rule_a_true_input",
+              "sources": "publishers' tables (gewinde-normen.de, heyco.com, norres.com); DIN 40430 itself was not read"
+            },
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "1/4-16 ACME",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2G",
+              "side": "external"
+            },
+            {
+              "name": "2G",
+              "side": "internal"
+            },
+            {
+              "name": "3G",
+              "side": "external"
+            },
+            {
+              "name": "3G",
+              "side": "internal"
+            },
+            {
+              "name": "4G",
+              "side": "external"
+            },
+            {
+              "name": "4G",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/4-16 ACME",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.1875,
+            "pitch": 0.0625,
+            "pitch_diameter": 0.21875,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.1875,
+            "root_radius": null,
+            "thread_height": 0.03125,
+            "tpi": 16.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 6.35,
+            "major_internal": null,
+            "minor_internal": 4.762499999999999,
+            "pitch": 1.5875,
+            "pitch_diameter": 5.5562499999999995,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 4.762499999999999,
+            "root_radius": null,
+            "thread_height": 0.79375,
+            "tpi": 16.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              14.5,
+              14.5
+            ],
+            "included_angle": 29.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "acme",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/4",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/4-16 Stub ACME",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2G",
+              "side": "external"
+            },
+            {
+              "name": "2G",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/4-16 Stub ACME",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.2125,
+            "pitch": 0.0625,
+            "pitch_diameter": 0.23125,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.2125,
+            "root_radius": null,
+            "thread_height": 0.01875,
+            "tpi": 16.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 6.35,
+            "major_internal": null,
+            "minor_internal": 5.3975,
+            "pitch": 1.5875,
+            "pitch_diameter": 5.87375,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 5.3975,
+            "root_radius": null,
+            "thread_height": 0.47624999999999995,
+            "tpi": 16.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              14.5,
+              14.5
+            ],
+            "included_angle": 29.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "stub_acme",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/4",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "Tr 8x1.5",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "7e",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8c",
+              "side": "external"
+            },
+            {
+              "name": "9c",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "Tr 8x1.5",
+          "dimensions": {
+            "crest_clearance": 0.15,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": 8.3,
+            "minor_internal": 6.5,
+            "pitch": 1.5,
+            "pitch_diameter": 7.25,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.2,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": 0.15,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": 8.3,
+            "minor_internal": 6.5,
+            "pitch": 1.5,
+            "pitch_diameter": 7.25,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.2,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              15.0,
+              15.0
+            ],
+            "included_angle": 30.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "trapezoidal",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "Tr 8",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Sq 22x5",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "Sq 22x5",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 22.0,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 5.0,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 22.0,
+            "major_internal": null,
+            "minor_internal": null,
+            "pitch": 5.0,
+            "pitch_diameter": null,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": null,
+            "included_angle": null,
+            "profile": "square",
+            "taper": null
+          },
+          "group": "power",
+          "item": "square",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "Sq 22",
+          "standing": {
+            "account": {
+              "dimensions": null,
+              "sizes": "inferred_from_the_numbers",
+              "sources": "one encyclopedia table (en.wikipedia.org), its pitches matched to ISO 2902's general plan"
+            },
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "S10x2",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "S10x2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.0,
+            "pitch": 2.0,
+            "pitch_diameter": 8.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.528919999999999,
+            "root_radius": null,
+            "thread_height": 1.73554,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.0,
+            "pitch": 2.0,
+            "pitch_diameter": 8.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.528919999999999,
+            "root_radius": null,
+            "thread_height": 1.73554,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              3.0,
+              30.0
+            ],
+            "included_angle": 33.0,
+            "profile": "buttress",
+            "taper": null
+          },
+          "group": "power",
+          "item": "buttress_metric",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "S10",
+          "standing": {
+            "account": null,
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "1/2-12 BUTT",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "1",
+              "side": "external"
+            },
+            {
+              "name": "1",
+              "side": "internal"
+            },
+            {
+              "name": "2",
+              "side": "external"
+            },
+            {
+              "name": "2",
+              "side": "internal"
+            },
+            {
+              "name": "3",
+              "side": "external"
+            },
+            {
+              "name": "3",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/2-12 BUTT",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.5,
+            "major_internal": 0.5104516666666666,
+            "minor_internal": 0.4,
+            "pitch": 0.08333333333333333,
+            "pitch_diameter": 0.45,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.38954833333333333,
+            "root_radius": null,
+            "thread_height": 0.055225833333333335,
+            "tpi": 12.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 12.7,
+            "major_internal": 12.965472333333333,
+            "minor_internal": 10.16,
+            "pitch": 2.1166666666666663,
+            "pitch_diameter": 11.43,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 9.894527666666667,
+            "root_radius": null,
+            "thread_height": 1.4027361666666667,
+            "tpi": 12.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              7.0,
+              45.0
+            ],
+            "included_angle": 52.0,
+            "profile": "buttress",
+            "taper": null
+          },
+          "group": "power",
+          "item": "buttress_inch",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/2",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1/16 BSW",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "1/16 BSW",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.0625,
+            "major_internal": null,
+            "minor_internal": 0.0411,
+            "pitch": 0.016666666666666666,
+            "pitch_diameter": 0.0518,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.0411,
+            "root_radius": null,
+            "thread_height": 0.0107,
+            "tpi": 60.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.5875,
+            "major_internal": null,
+            "minor_internal": 1.0439399999999999,
+            "pitch": 0.4233333333333333,
+            "pitch_diameter": 1.31572,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 1.0439399999999999,
+            "root_radius": null,
+            "thread_height": 0.27177999999999997,
+            "tpi": 60.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "whitworth_bsw",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "1/16",
+          "standing": {
+            "account": null,
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "3/16 BSF",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "close (class 3)",
+              "side": "external"
+            },
+            {
+              "name": "close (class 3)",
+              "side": "internal"
+            },
+            {
+              "name": "medium (class 2)",
+              "side": "external"
+            },
+            {
+              "name": "medium (class 2)",
+              "side": "internal"
+            },
+            {
+              "name": "free (class 1 1/2)",
+              "side": "external"
+            },
+            {
+              "name": "free (class 1 1/2)",
+              "side": "internal"
+            },
+            {
+              "name": "loose (class 1)",
+              "side": "external"
+            },
+            {
+              "name": "loose (class 1)",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "3/16 BSF",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.1875,
+            "major_internal": null,
+            "minor_internal": 0.1475,
+            "pitch": 0.03125,
+            "pitch_diameter": 0.1675,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.1475,
+            "root_radius": null,
+            "thread_height": 0.02,
+            "tpi": 32.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 4.762499999999999,
+            "major_internal": null,
+            "minor_internal": 3.7464999999999997,
+            "pitch": 0.79375,
+            "pitch_diameter": 4.2545,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 3.7464999999999997,
+            "root_radius": null,
+            "thread_height": 0.508,
+            "tpi": 32.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "whitworth_bsf",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "3/16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "25BA",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "25BA",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.1636,
+            "pitch": 0.072,
+            "pitch_diameter": 0.2068,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.1636,
+            "root_radius": null,
+            "thread_height": 0.0432,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.1636,
+            "pitch": 0.072,
+            "pitch_diameter": 0.2068,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.1636,
+            "root_radius": null,
+            "thread_height": 0.0432,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              23.75,
+              23.75
+            ],
+            "included_angle": 47.5,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "ba",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "25",
+          "standing": {
+            "account": null,
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Rd 8 x 1/10",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "Rd 8 x 1/10",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": 8.254,
+            "minor_internal": 5.714,
+            "pitch": 2.54,
+            "pitch_diameter": 6.73,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 5.46,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 10.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": 8.254,
+            "minor_internal": 5.714,
+            "pitch": 2.54,
+            "pitch_diameter": 6.73,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 5.46,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 10.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              15.0,
+              15.0
+            ],
+            "included_angle": 30.0,
+            "profile": "round",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "knuckle",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "Rd 8",
+          "standing": {
+            "account": {
+              "dimensions": "inferred_from_the_numbers",
+              "sizes": "inferred_from_the_numbers",
+              "sources": "one gauge maker's chart (ring-plug-thread-gages.com); DIN 405 itself was not read"
+            },
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "#1-64 STI",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "#1-64 STI",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.09329746875,
+            "major_internal": null,
+            "minor_internal": 0.07638290625,
+            "pitch": 0.015625,
+            "pitch_diameter": 0.08314873437499999,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 64.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 2.36975570625,
+            "major_internal": null,
+            "minor_internal": 1.9401258187499997,
+            "pitch": 0.396875,
+            "pitch_diameter": 2.1119778531249995,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 64.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "sti_inch",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "#1",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "M2x0.4 STI",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "M2x0.4 STI",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 2.5196152,
+            "major_internal": null,
+            "minor_internal": 2.0866024,
+            "pitch": 0.4,
+            "pitch_diameter": 2.2598076,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 2.5196152,
+            "major_internal": null,
+            "minor_internal": 2.0866024,
+            "pitch": 0.4,
+            "pitch_diameter": 2.2598076,
+            "pitch_diameter_at_small_end": null,
+            "root_external": null,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "speciality",
+          "item": "sti_metric",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "M2",
+          "standing": {
+            "account": null,
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ]
+    ],
+    "callouts": [
+      [
+        "M20 \u00d7 2 \u2013 5H",
+        {
+          "class": "5H",
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "5G",
+              "side": "internal"
+            },
+            {
+              "name": "5H",
+              "side": "internal"
+            },
+            {
+              "name": "6G",
+              "side": "internal"
+            },
+            {
+              "name": "6H",
+              "side": "internal"
+            },
+            {
+              "name": "7G",
+              "side": "internal"
+            },
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "8G",
+              "side": "internal"
+            },
+            {
+              "name": "8H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6e",
+              "side": "external"
+            },
+            {
+              "name": "6f",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            },
+            {
+              "name": "7e6e",
+              "side": "external"
+            },
+            {
+              "name": "7g6g",
+              "side": "external"
+            },
+            {
+              "name": "7h6h",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8g",
+              "side": "external"
+            },
+            {
+              "name": "9e8e",
+              "side": "external"
+            },
+            {
+              "name": "9g8g",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M20x2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.0,
+            "major_internal": null,
+            "minor_internal": 17.834936,
+            "pitch": 2.0,
+            "pitch_diameter": 18.700962,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 17.546262,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.0,
+            "major_internal": null,
+            "minor_internal": 17.834936,
+            "pitch": 2.0,
+            "pitch_diameter": 18.700962,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 17.546262,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_fine",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "M20",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "M8x1-6g-LH",
+        {
+          "class": "6g",
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "5G",
+              "side": "internal"
+            },
+            {
+              "name": "5H",
+              "side": "internal"
+            },
+            {
+              "name": "6G",
+              "side": "internal"
+            },
+            {
+              "name": "6H",
+              "side": "internal"
+            },
+            {
+              "name": "7G",
+              "side": "internal"
+            },
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "8G",
+              "side": "internal"
+            },
+            {
+              "name": "8H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6e",
+              "side": "external"
+            },
+            {
+              "name": "6f",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            },
+            {
+              "name": "7e6e",
+              "side": "external"
+            },
+            {
+              "name": "7g6g",
+              "side": "external"
+            },
+            {
+              "name": "7h6h",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8g",
+              "side": "external"
+            },
+            {
+              "name": "9e8e",
+              "side": "external"
+            },
+            {
+              "name": "9g8g",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M8x1",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": null,
+            "minor_internal": 6.9174679999999995,
+            "pitch": 1.0,
+            "pitch_diameter": 7.350481,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.773131,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 8.0,
+            "major_internal": null,
+            "minor_internal": 6.9174679999999995,
+            "pitch": 1.0,
+            "pitch_diameter": 7.350481,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.773131,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_fine",
+          "left_hand": true,
+          "listed": true,
+          "nominal": "M8",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "M16xPh3P1.5",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "5G",
+              "side": "internal"
+            },
+            {
+              "name": "5H",
+              "side": "internal"
+            },
+            {
+              "name": "6G",
+              "side": "internal"
+            },
+            {
+              "name": "6H",
+              "side": "internal"
+            },
+            {
+              "name": "7G",
+              "side": "internal"
+            },
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "8G",
+              "side": "internal"
+            },
+            {
+              "name": "8H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6e",
+              "side": "external"
+            },
+            {
+              "name": "6f",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            },
+            {
+              "name": "7e6e",
+              "side": "external"
+            },
+            {
+              "name": "7g6g",
+              "side": "external"
+            },
+            {
+              "name": "7h6h",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8g",
+              "side": "external"
+            },
+            {
+              "name": "9e8e",
+              "side": "external"
+            },
+            {
+              "name": "9g8g",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M16x1.5",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 16.0,
+            "major_internal": null,
+            "minor_internal": 14.376202,
+            "pitch": 1.5,
+            "pitch_diameter": 15.0257215,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 14.159696499999999,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 16.0,
+            "major_internal": null,
+            "minor_internal": 14.376202,
+            "pitch": 1.5,
+            "pitch_diameter": 15.0257215,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 14.159696499999999,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_fine",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "M16",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 2,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "1/4-20 UNC-2A-LH",
+        {
+          "class": "2A",
+          "classes": [
+            {
+              "name": "1A",
+              "side": "external"
+            },
+            {
+              "name": "1B",
+              "side": "internal"
+            },
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/4-20 UNC",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.1958734,
+            "pitch": 0.05,
+            "pitch_diameter": 0.21752405,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.18865655,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 20.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 6.35,
+            "major_internal": null,
+            "minor_internal": 4.97518436,
+            "pitch": 1.27,
+            "pitch_diameter": 5.52511087,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 4.79187637,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 20.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "unc",
+          "left_hand": true,
+          "listed": true,
+          "nominal": "1/4",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "RP3/4",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "internal",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "Rp 3/4",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 26.441,
+            "major_internal": null,
+            "minor_internal": 24.117,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 25.279,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 24.117,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 26.441,
+            "major_internal": null,
+            "minor_internal": 24.117,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 25.279,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 24.117,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "bspt_r",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Rp 3/4",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "rc1/2",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "internal",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "Rc 1/2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.955,
+            "major_internal": null,
+            "minor_internal": 18.631,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 19.793,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 18.631,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.955,
+            "major_internal": null,
+            "minor_internal": 18.631,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 19.793,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 18.631,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": 0.0625
+          },
+          "group": "pipe",
+          "item": "bspt_r",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Rc 1/2",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "G1/2B",
+        {
+          "class": "B",
+          "classes": [
+            {
+              "name": "internal",
+              "side": "internal"
+            },
+            {
+              "name": "A",
+              "side": "external"
+            },
+            {
+              "name": "B",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "G 1/2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.955,
+            "major_internal": null,
+            "minor_internal": 18.631,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 19.793,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 18.631,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 20.955,
+            "major_internal": null,
+            "minor_internal": 18.631,
+            "pitch": 1.8142857142857143,
+            "pitch_diameter": 19.793,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 18.631,
+            "root_radius": null,
+            "thread_height": 1.162,
+            "tpi": 14.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              27.5,
+              27.5
+            ],
+            "included_angle": 55.0,
+            "profile": "rounded_v",
+            "taper": null
+          },
+          "group": "pipe",
+          "item": "bspp_g",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "G 1/2",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "M7x0.9",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "4H",
+              "side": "internal"
+            },
+            {
+              "name": "5G",
+              "side": "internal"
+            },
+            {
+              "name": "5H",
+              "side": "internal"
+            },
+            {
+              "name": "6G",
+              "side": "internal"
+            },
+            {
+              "name": "6H",
+              "side": "internal"
+            },
+            {
+              "name": "7G",
+              "side": "internal"
+            },
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "8G",
+              "side": "internal"
+            },
+            {
+              "name": "8H",
+              "side": "internal"
+            },
+            {
+              "name": "3h4h",
+              "side": "external"
+            },
+            {
+              "name": "4g",
+              "side": "external"
+            },
+            {
+              "name": "4h",
+              "side": "external"
+            },
+            {
+              "name": "5g4g",
+              "side": "external"
+            },
+            {
+              "name": "5g6g",
+              "side": "external"
+            },
+            {
+              "name": "5h4h",
+              "side": "external"
+            },
+            {
+              "name": "5h6h",
+              "side": "external"
+            },
+            {
+              "name": "6g",
+              "side": "external"
+            },
+            {
+              "name": "6h",
+              "side": "external"
+            },
+            {
+              "name": "7g6g",
+              "side": "external"
+            },
+            {
+              "name": "7h6h",
+              "side": "external"
+            },
+            {
+              "name": "8g",
+              "side": "external"
+            },
+            {
+              "name": "9g8g",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "M7x0.9",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.0,
+            "major_internal": null,
+            "minor_internal": 6.0257211999999996,
+            "pitch": 0.9,
+            "pitch_diameter": 6.4154329,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 5.8958179,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 7.0,
+            "major_internal": null,
+            "minor_internal": 6.0257211999999996,
+            "pitch": 0.9,
+            "pitch_diameter": 6.4154329,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 5.8958179,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "iso_metric_fine",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "M7",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "1/4-21 UNS",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2A",
+              "side": "external"
+            },
+            {
+              "name": "2B",
+              "side": "internal"
+            },
+            {
+              "name": "3A",
+              "side": "external"
+            },
+            {
+              "name": "3B",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "1/4-21 UNS",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 0.25,
+            "major_internal": null,
+            "minor_internal": 0.19845085714285715,
+            "pitch": 0.047619047619047616,
+            "pitch_diameter": 0.2190705238095238,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.19157766666666667,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 21.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 6.35,
+            "major_internal": null,
+            "minor_internal": 5.040651771428571,
+            "pitch": 1.2095238095238094,
+            "pitch_diameter": 5.564391304761904,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 4.866072733333334,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": 21.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "fastener",
+          "item": "uns",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "1/4",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "Tr 25x5",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "7e",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8c",
+              "side": "external"
+            },
+            {
+              "name": "9c",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "Tr 25x5",
+          "dimensions": {
+            "crest_clearance": 0.25,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 25.0,
+            "major_internal": 25.5,
+            "minor_internal": 20.0,
+            "pitch": 5.0,
+            "pitch_diameter": 22.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 19.5,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": 0.25,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 25.0,
+            "major_internal": 25.5,
+            "minor_internal": 20.0,
+            "pitch": 5.0,
+            "pitch_diameter": 22.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 19.5,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              15.0,
+              15.0
+            ],
+            "included_angle": 30.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "trapezoidal",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Tr 25",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Tr 40x14(P7)",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "7H",
+              "side": "internal"
+            },
+            {
+              "name": "7e",
+              "side": "external"
+            },
+            {
+              "name": "8e",
+              "side": "external"
+            },
+            {
+              "name": "8c",
+              "side": "external"
+            },
+            {
+              "name": "9c",
+              "side": "external"
+            }
+          ],
+          "custom": null,
+          "designation": "Tr 40x7",
+          "dimensions": {
+            "crest_clearance": 0.5,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 40.0,
+            "major_internal": 41.0,
+            "minor_internal": 33.0,
+            "pitch": 7.0,
+            "pitch_diameter": 36.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 32.0,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": 0.5,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 40.0,
+            "major_internal": 41.0,
+            "minor_internal": 33.0,
+            "pitch": 7.0,
+            "pitch_diameter": 36.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 32.0,
+            "root_radius": null,
+            "thread_height": null,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              15.0,
+              15.0
+            ],
+            "included_angle": 30.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "trapezoidal",
+          "left_hand": false,
+          "listed": true,
+          "nominal": "Tr 40",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 2,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "3.59-6.75 ACME",
+        {
+          "class": null,
+          "classes": [
+            {
+              "name": "2G",
+              "side": "external"
+            },
+            {
+              "name": "2G",
+              "side": "internal"
+            },
+            {
+              "name": "3G",
+              "side": "external"
+            },
+            {
+              "name": "3G",
+              "side": "internal"
+            },
+            {
+              "name": "4G",
+              "side": "external"
+            },
+            {
+              "name": "4G",
+              "side": "internal"
+            },
+            {
+              "name": "2C",
+              "side": "external"
+            },
+            {
+              "name": "2C",
+              "side": "internal"
+            },
+            {
+              "name": "3C",
+              "side": "external"
+            },
+            {
+              "name": "3C",
+              "side": "internal"
+            },
+            {
+              "name": "4C",
+              "side": "external"
+            },
+            {
+              "name": "4C",
+              "side": "internal"
+            },
+            {
+              "name": "5C",
+              "side": "external"
+            },
+            {
+              "name": "5C",
+              "side": "internal"
+            },
+            {
+              "name": "6C",
+              "side": "external"
+            },
+            {
+              "name": "6C",
+              "side": "internal"
+            }
+          ],
+          "custom": null,
+          "designation": "3.5900-6.75 ACME",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 3.59,
+            "major_internal": null,
+            "minor_internal": 3.441851851851852,
+            "pitch": 0.14814814814814814,
+            "pitch_diameter": 3.515925925925926,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 3.441851851851852,
+            "root_radius": null,
+            "thread_height": 0.07407407407407407,
+            "tpi": 6.75,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 91.18599999999999,
+            "major_internal": null,
+            "minor_internal": 87.42303703703703,
+            "pitch": 3.7629629629629626,
+            "pitch_diameter": 89.3045185185185,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 87.42303703703703,
+            "root_radius": null,
+            "thread_height": 1.8814814814814813,
+            "tpi": 6.75,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              14.5,
+              14.5
+            ],
+            "included_angle": 29.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "power",
+          "item": "acme",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "3.5900",
+          "standing": {
+            "type": "standard"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "1-7 BUTT",
+        {
+          "class": null,
+          "classes": [],
+          "custom": null,
+          "designation": "1-7 BUTT",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 1.0,
+            "major_internal": 1.017917142857143,
+            "minor_internal": 0.8285714285714286,
+            "pitch": 0.14285714285714285,
+            "pitch_diameter": 0.9142857142857143,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 0.8106542857142858,
+            "root_radius": null,
+            "thread_height": 0.09467285714285714,
+            "tpi": 7.0,
+            "unit": "inch"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 25.4,
+            "major_internal": 25.85509542857143,
+            "minor_internal": 21.045714285714286,
+            "pitch": 3.628571428571428,
+            "pitch_diameter": 23.22285714285714,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 20.590618857142857,
+            "root_radius": null,
+            "thread_height": 2.404690571428571,
+            "tpi": 7.0,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              7.0,
+              45.0
+            ],
+            "included_angle": 52.0,
+            "profile": "buttress",
+            "taper": null
+          },
+          "group": "power",
+          "item": "buttress_inch",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "1",
+          "standing": {
+            "account": null,
+            "type": "publishers"
+          },
+          "starts": 1,
+          "unit": "inch"
+        },
+        null
+      ],
+      [
+        "Custom 10x1.5x60",
+        {
+          "class": null,
+          "classes": [],
+          "custom": {
+            "v": 60.0
+          },
+          "designation": "Custom 10x1.5x60",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 8.376202367904177,
+            "pitch": 1.5,
+            "pitch_diameter": 9.025721420742506,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 8.376202367904177,
+            "root_radius": null,
+            "thread_height": 0.8118988160479113,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 8.376202367904177,
+            "pitch": 1.5,
+            "pitch_diameter": 9.025721420742506,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 8.376202367904177,
+            "root_radius": null,
+            "thread_height": 0.8118988160479113,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              30.0,
+              30.0
+            ],
+            "included_angle": 60.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "custom",
+          "item": "custom",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Custom 10",
+          "standing": {
+            "type": "user_defined"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Custom 10x1.5x42",
+        {
+          "class": null,
+          "classes": [],
+          "custom": {
+            "v": 42.0
+          },
+          "designation": "Custom 10x1.5x42",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.557729001849561,
+            "pitch": 1.5,
+            "pitch_diameter": 8.534637401109737,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 7.557729001849561,
+            "root_radius": null,
+            "thread_height": 1.2211354990752197,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.557729001849561,
+            "pitch": 1.5,
+            "pitch_diameter": 8.534637401109737,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 7.557729001849561,
+            "root_radius": null,
+            "thread_height": 1.2211354990752197,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              21.0,
+              21.0
+            ],
+            "included_angle": 42.0,
+            "profile": "v",
+            "taper": null
+          },
+          "group": "custom",
+          "item": "custom",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Custom 10",
+          "standing": {
+            "type": "user_defined"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Custom Tr10x2",
+        {
+          "class": null,
+          "classes": [],
+          "custom": "trapezoidal",
+          "designation": "Custom Tr10x2",
+          "dimensions": {
+            "crest_clearance": 0.25,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": 10.5,
+            "minor_internal": 8.0,
+            "pitch": 2.0,
+            "pitch_diameter": 9.0,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 7.5,
+            "root_radius": null,
+            "thread_height": 1.25,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": 0.25,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": 10.5,
+            "minor_internal": 8.0,
+            "pitch": 2.0,
+            "pitch_diameter": 9.0,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 7.5,
+            "root_radius": null,
+            "thread_height": 1.25,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              15.0,
+              15.0
+            ],
+            "included_angle": 30.0,
+            "profile": "trapezoidal",
+            "taper": null
+          },
+          "group": "custom",
+          "item": "custom",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Custom Tr10",
+          "standing": {
+            "type": "user_defined"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Custom S10x2",
+        {
+          "class": null,
+          "classes": [],
+          "custom": "metric_buttress",
+          "designation": "Custom S10x2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.0,
+            "pitch": 2.0,
+            "pitch_diameter": 8.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.528919999999999,
+            "root_radius": null,
+            "thread_height": 1.7355400000000003,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 7.0,
+            "pitch": 2.0,
+            "pitch_diameter": 8.5,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 6.528919999999999,
+            "root_radius": null,
+            "thread_height": 1.7355400000000003,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": [
+              3.0,
+              30.0
+            ],
+            "included_angle": 33.0,
+            "profile": "buttress",
+            "taper": null
+          },
+          "group": "custom",
+          "item": "custom",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Custom S10",
+          "standing": {
+            "type": "user_defined"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "Custom Square10x2",
+        {
+          "class": null,
+          "classes": [],
+          "custom": "square",
+          "designation": "Custom Square10x2",
+          "dimensions": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 8.0,
+            "pitch": 2.0,
+            "pitch_diameter": 9.0,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 8.0,
+            "root_radius": null,
+            "thread_height": 1.0,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "dimensions_mm": {
+            "crest_clearance": null,
+            "crest_root_radius": null,
+            "effective_thread_length": null,
+            "major": 10.0,
+            "major_internal": null,
+            "minor_internal": 8.0,
+            "pitch": 2.0,
+            "pitch_diameter": 9.0,
+            "pitch_diameter_at_small_end": null,
+            "root_external": 8.0,
+            "root_radius": null,
+            "thread_height": 1.0,
+            "tpi": null,
+            "unit": "millimetre"
+          },
+          "form": {
+            "flanks": null,
+            "included_angle": null,
+            "profile": "square",
+            "taper": null
+          },
+          "group": "custom",
+          "item": "custom",
+          "left_hand": false,
+          "listed": false,
+          "nominal": "Custom Square10",
+          "standing": {
+            "type": "user_defined"
+          },
+          "starts": 1,
+          "unit": "millimetre"
+        },
+        null
+      ],
+      [
+        "M8-5g",
+        null,
+        {
+          "class": "5g",
+          "type": "not_a_class"
+        }
+      ],
+      [
+        "M8-6g6g",
+        null,
+        {
+          "class": "6g6g",
+          "type": "repeated_class"
+        }
+      ],
+      [
+        "1/4-20 UNF",
+        null,
+        {
+          "found": "1/4-20 UNC",
+          "named": "unf",
+          "type": "symbol_mismatch"
+        }
+      ],
+      [
+        "no thread",
+        null,
+        {
+          "type": "not_found",
+          "what": "catalogue thread of that designation"
+        }
+      ]
+    ]
+  },
+  "observations": {}
+}

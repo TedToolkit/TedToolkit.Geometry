@@ -1,0 +1,1712 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "metric-coarse": {
+      "default": {
+        "diameter_mm": 6.8,
+        "from_table": "metric_coarse",
+        "unit": "millimetre"
+      },
+      "designation": "M8",
+      "drills": [
+        {
+          "diameter_mm": 6.8,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 6.8,
+            "diameter_mm": 6.8,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 74,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "metric_coarse",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "metric-fine": {
+      "default": {
+        "diameter_mm": 7.0,
+        "from_table": "metric_fine",
+        "unit": "millimetre"
+      },
+      "designation": "M8x1",
+      "drills": [
+        {
+          "diameter_mm": 7.0,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 7.0,
+            "diameter_mm": 7.0,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 77,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "metric_fine",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "metric-minimum": {
+      "default": {
+        "diameter_mm": 0.75,
+        "from_table": "metric_coarse",
+        "unit": "millimetre"
+      },
+      "designation": "M1",
+      "drills": [
+        {
+          "diameter_mm": 0.75,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 0.75,
+            "diameter_mm": 0.75,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 77,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "metric_coarse",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "metric-off-list": {
+      "default": {
+        "diameter_mm": 6.1,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "M7x0.9",
+      "drills": []
+    },
+    "metric-off-table": {
+      "default": {
+        "diameter_mm": 62.0,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "M68",
+      "drills": []
+    },
+    "metric-precise": {
+      "default": {
+        "diameter_mm": 7.417,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "M8.500001x1.000001",
+      "drills": []
+    },
+    "mj": {
+      "default": {
+        "diameter_mm": 3.318,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "MJ4x0.7",
+      "drills": []
+    },
+    "unc-quarter": {
+      "default": {
+        "diameter_mm": 5.1054,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "1/4-20 UNC",
+      "drills": [
+        {
+          "diameter_mm": 5.1,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 5.1,
+            "diameter_mm": 5.1,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 76,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unc",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.9784,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.196,
+            "diameter_mm": 4.9784,
+            "editions": "only1991",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 77,
+            "percent_of_thread": 83,
+            "probable_hole": 0.1998,
+            "probable_hole_mm": 5.0749,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.0546,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.199,
+            "diameter_mm": 5.0546,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 79,
+            "probable_hole": 0.2028,
+            "probable_hole_mm": 5.1511,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1054,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.201,
+            "diameter_mm": 5.1054,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 75,
+            "probable_hole": 0.2048,
+            "probable_hole_mm": 5.2019,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1587,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.2031,
+            "diameter_mm": 5.1587,
+            "editions": "both",
+            "fraction": "13/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 66,
+            "percent_of_thread": 72,
+            "probable_hole": 0.2069,
+            "probable_hole_mm": 5.2553,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1816,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.204,
+            "diameter_mm": 5.1816,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 65,
+            "percent_of_thread": 71,
+            "probable_hole": 0.2078,
+            "probable_hole_mm": 5.2781,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.2197,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.2055,
+            "diameter_mm": 5.2197,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 63,
+            "percent_of_thread": 69,
+            "probable_hole": 0.2093,
+            "probable_hole_mm": 5.3162,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.9784,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.196,
+            "diameter_mm": 4.9784,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 77,
+            "percent_of_thread": 83,
+            "probable_hole": 0.1998,
+            "probable_hole_mm": 5.0749,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.0546,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.199,
+            "diameter_mm": 5.0546,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 79,
+            "probable_hole": 0.2028,
+            "probable_hole_mm": 5.1511,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1054,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.201,
+            "diameter_mm": 5.1054,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 75,
+            "probable_hole": 0.2048,
+            "probable_hole_mm": 5.2019,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1587,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.2031,
+            "diameter_mm": 5.1587,
+            "editions": "both",
+            "fraction": "13/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 66,
+            "percent_of_thread": 72,
+            "probable_hole": 0.2069,
+            "probable_hole_mm": 5.2553,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.1816,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.204,
+            "diameter_mm": 5.1816,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 65,
+            "percent_of_thread": 71,
+            "probable_hole": 0.2078,
+            "probable_hole_mm": 5.2781,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 5.2197,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.2055,
+            "diameter_mm": 5.2197,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 63,
+            "percent_of_thread": 69,
+            "probable_hole": 0.2093,
+            "probable_hole_mm": 5.3162,
+            "probable_oversize": 0.0038,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unf-half": {
+      "default": {
+        "diameter_mm": 11.5087,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "1/2-20 UNF",
+      "drills": [
+        {
+          "diameter_mm": 11.5,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 11.5,
+            "diameter_mm": 11.5,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 73,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unf",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 11.5087,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.4531,
+            "diameter_mm": 11.5087,
+            "editions": "both",
+            "fraction": "29/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 65,
+            "percent_of_thread": 72,
+            "probable_hole": 0.4578,
+            "probable_hole_mm": 11.6281,
+            "probable_oversize": 0.0047,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 11.5087,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.4531,
+            "diameter_mm": 11.5087,
+            "editions": "both",
+            "fraction": "29/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 65,
+            "percent_of_thread": 72,
+            "probable_hole": 0.4578,
+            "probable_hole_mm": 11.6281,
+            "probable_oversize": 0.0047,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unf-number": {
+      "default": {
+        "diameter_mm": 4.0386,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "#10-32 UNF",
+      "drills": [
+        {
+          "diameter_mm": 4.1,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 4.1,
+            "diameter_mm": 4.1,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 70,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unf",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 3.9675,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.1562,
+            "diameter_mm": 3.9675,
+            "editions": "only1969",
+            "fraction": "5/32",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 75,
+            "percent_of_thread": 83,
+            "probable_hole": 0.1594,
+            "probable_hole_mm": 4.0488,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 3.9878,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.157,
+            "diameter_mm": 3.9878,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 81,
+            "probable_hole": 0.1602,
+            "probable_hole_mm": 4.0691,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.0386,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.159,
+            "diameter_mm": 4.0386,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 68,
+            "percent_of_thread": 76,
+            "probable_hole": 0.1622,
+            "probable_hole_mm": 4.1199,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.0894,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.161,
+            "diameter_mm": 4.0894,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 64,
+            "percent_of_thread": 71,
+            "probable_hole": 0.1642,
+            "probable_hole_mm": 4.1707,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 3.9675,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.1562,
+            "diameter_mm": 3.9675,
+            "editions": "both",
+            "fraction": "5/32",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 75,
+            "percent_of_thread": 83,
+            "probable_hole": 0.1594,
+            "probable_hole_mm": 4.0488,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 3.9878,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.157,
+            "diameter_mm": 3.9878,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 81,
+            "probable_hole": 0.1602,
+            "probable_hole_mm": 4.0691,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.0386,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.159,
+            "diameter_mm": 4.0386,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 68,
+            "percent_of_thread": 76,
+            "probable_hole": 0.1622,
+            "probable_hole_mm": 4.1199,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 4.0894,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.161,
+            "diameter_mm": 4.0894,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 64,
+            "percent_of_thread": 71,
+            "probable_hole": 0.1642,
+            "probable_hole_mm": 4.1707,
+            "probable_oversize": 0.0032,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-number": {
+      "default": {
+        "diameter_mm": 1.9939,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "#3-48 UNC",
+      "drills": [
+        {
+          "diameter_mm": 2.1,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 2.1,
+            "diameter_mm": 2.1,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 60,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unc",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9304,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.076,
+            "diameter_mm": 1.9304,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 78,
+            "percent_of_thread": 85,
+            "probable_hole": 0.0779,
+            "probable_hole_mm": 1.9787,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9837,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.0781,
+            "diameter_mm": 1.9837,
+            "editions": "both",
+            "fraction": "5/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 77,
+            "probable_hole": 0.08,
+            "probable_hole_mm": 2.032,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9939,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.0785,
+            "diameter_mm": 1.9939,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 69,
+            "percent_of_thread": 76,
+            "probable_hole": 0.0804,
+            "probable_hole_mm": 2.0422,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 2.0574,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.081,
+            "diameter_mm": 2.0574,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [
+              {
+                "printed": 60.0,
+                "quantity": "percent_at_probable_hole",
+                "rule": 59.0
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 60,
+            "percent_of_thread": 67,
+            "probable_hole": 0.0829,
+            "probable_hole_mm": 2.1057,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 2.0828,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.082,
+            "diameter_mm": 2.0828,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 56,
+            "percent_of_thread": 63,
+            "probable_hole": 0.0839,
+            "probable_hole_mm": 2.1311,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9304,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.076,
+            "diameter_mm": 1.9304,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 78,
+            "percent_of_thread": 85,
+            "probable_hole": 0.0779,
+            "probable_hole_mm": 1.9787,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9837,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.0781,
+            "diameter_mm": 1.9837,
+            "editions": "both",
+            "fraction": "5/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 77,
+            "probable_hole": 0.08,
+            "probable_hole_mm": 2.032,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 1.9939,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.0785,
+            "diameter_mm": 1.9939,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 69,
+            "percent_of_thread": 76,
+            "probable_hole": 0.0804,
+            "probable_hole_mm": 2.0422,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 2.0574,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.081,
+            "diameter_mm": 2.0574,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [
+              {
+                "printed": 60.0,
+                "quantity": "percent_at_probable_hole",
+                "rule": 59.0
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 60,
+            "percent_of_thread": 67,
+            "probable_hole": 0.0829,
+            "probable_hole_mm": 2.1057,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 2.0828,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.082,
+            "diameter_mm": 2.0828,
+            "editions": "both",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 56,
+            "percent_of_thread": 63,
+            "probable_hole": 0.0839,
+            "probable_hole_mm": 2.1311,
+            "probable_oversize": 0.0019,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-half": {
+      "default": {
+        "diameter_mm": 10.7163,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "1/2-13 UNC",
+      "drills": [
+        {
+          "diameter_mm": 10.8,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 10.8,
+            "diameter_mm": 10.8,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 75,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unc",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 10.7163,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.4219,
+            "diameter_mm": 10.7163,
+            "editions": "both",
+            "fraction": "27/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 78,
+            "probable_hole": 0.4266,
+            "probable_hole_mm": 10.8356,
+            "probable_oversize": 0.0047,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 10.7163,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.4219,
+            "diameter_mm": 10.7163,
+            "editions": "both",
+            "fraction": "27/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 78,
+            "probable_hole": 0.4266,
+            "probable_hole_mm": 10.8356,
+            "probable_oversize": 0.0047,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-seven-eighths": {
+      "default": {
+        "diameter_mm": 20.6375,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "7/8-16 UN",
+      "drills": [
+        {
+          "diameter_mm": 20.6375,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.8125,
+            "diameter_mm": 20.6375,
+            "editions": "only1969",
+            "fraction": "13/16",
+            "kept_as_printed": [
+              {
+                "printed": 0.0053,
+                "quantity": "probable_oversize",
+                "rule": 0.0052
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 77,
+            "probable_hole": 0.8178,
+            "probable_hole_mm": 20.7721,
+            "probable_oversize": 0.0053,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 20.6375,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.8125,
+            "diameter_mm": 20.6375,
+            "editions": "both",
+            "fraction": "13/16",
+            "kept_as_printed": [
+              {
+                "printed": 0.0053,
+                "quantity": "probable_oversize",
+                "rule": 0.0052
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 70,
+            "percent_of_thread": 77,
+            "probable_hole": 0.8178,
+            "probable_hole_mm": 20.7721,
+            "probable_oversize": 0.0053,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-one-inch": {
+      "default": {
+        "diameter_mm": 22.225,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "1-8 UNC",
+      "drills": [
+        {
+          "diameter_mm": 22.25,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 22.25,
+            "diameter_mm": 22.25,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 76,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unc",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 21.8288,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.8594,
+            "diameter_mm": 21.8288,
+            "editions": "only1969",
+            "fraction": "55/64",
+            "kept_as_printed": [
+              {
+                "printed": 0.0059,
+                "quantity": "probable_oversize",
+                "rule": 0.0056
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 83,
+            "percent_of_thread": 87,
+            "probable_hole": 0.8653,
+            "probable_hole_mm": 21.9786,
+            "probable_oversize": 0.0059,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 22.225,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.875,
+            "diameter_mm": 22.225,
+            "editions": "both",
+            "fraction": "7/8",
+            "kept_as_printed": [
+              {
+                "printed": 0.0059,
+                "quantity": "probable_oversize",
+                "rule": 0.0057
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 77,
+            "probable_hole": 0.8809,
+            "probable_hole_mm": 22.3749,
+            "probable_oversize": 0.0059,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 21.8288,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.8594,
+            "diameter_mm": 21.8288,
+            "editions": "both",
+            "fraction": "55/64",
+            "kept_as_printed": [
+              {
+                "printed": 0.0059,
+                "quantity": "probable_oversize",
+                "rule": 0.0056
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 83,
+            "percent_of_thread": 87,
+            "probable_hole": 0.8653,
+            "probable_hole_mm": 21.9786,
+            "probable_oversize": 0.0059,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 22.225,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.875,
+            "diameter_mm": 22.225,
+            "editions": "both",
+            "fraction": "7/8",
+            "kept_as_printed": [
+              {
+                "printed": 0.0059,
+                "quantity": "probable_oversize",
+                "rule": 0.0057
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 73,
+            "percent_of_thread": 77,
+            "probable_hole": 0.8809,
+            "probable_hole_mm": 22.3749,
+            "probable_oversize": 0.0059,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-mixed-whole": {
+      "default": {
+        "diameter_mm": 25.0038,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "1 1/8-7 UNC",
+      "drills": [
+        {
+          "diameter_mm": 25.0,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 25.0,
+            "diameter_mm": 25.0,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 76,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "unc",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 24.6075,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.9688,
+            "diameter_mm": 24.6075,
+            "editions": "both",
+            "fraction": "31/32",
+            "kept_as_printed": [
+              {
+                "printed": 0.0062,
+                "quantity": "probable_oversize",
+                "rule": 0.0065
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 81,
+            "percent_of_thread": 84,
+            "probable_hole": 0.975,
+            "probable_hole_mm": 24.765,
+            "probable_oversize": 0.0062,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 25.0038,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.9844,
+            "diameter_mm": 25.0038,
+            "editions": "both",
+            "fraction": "63/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 72,
+            "percent_of_thread": 76,
+            "probable_hole": 0.9911,
+            "probable_hole_mm": 25.1739,
+            "probable_oversize": 0.0067,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 24.6075,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.9688,
+            "diameter_mm": 24.6075,
+            "editions": "only1969",
+            "fraction": "31/32",
+            "kept_as_printed": [
+              {
+                "printed": 0.0062,
+                "quantity": "probable_oversize",
+                "rule": 0.0065
+              }
+            ],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 81,
+            "percent_of_thread": 84,
+            "probable_hole": 0.975,
+            "probable_hole_mm": 24.765,
+            "probable_oversize": 0.0062,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 25.0038,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.9844,
+            "diameter_mm": 25.0038,
+            "editions": "both",
+            "fraction": "63/64",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 72,
+            "percent_of_thread": 76,
+            "probable_hole": 0.9911,
+            "probable_hole_mm": 25.1739,
+            "probable_oversize": 0.0067,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unc-class3-no-hole": {
+      "default": {
+        "diameter_mm": 12.7,
+        "from_table": "handbook",
+        "unit": "inch"
+      },
+      "designation": "9/16-16 UN",
+      "drills": [
+        {
+          "diameter_mm": 12.7,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.5,
+            "diameter_mm": 12.7,
+            "editions": "only1969",
+            "fraction": "1/2",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 71,
+            "percent_of_thread": 77,
+            "probable_hole": 0.5048,
+            "probable_hole_mm": 12.8219,
+            "probable_oversize": 0.0048,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 12.8575,
+          "drill": {
+            "class": "1b_and_2b",
+            "diameter": 0.5062,
+            "diameter_mm": 12.8575,
+            "editions": "only1969",
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": 63,
+            "percent_of_thread": 69,
+            "probable_hole": 0.511,
+            "probable_hole_mm": 12.9794,
+            "probable_oversize": 0.0048,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        },
+        {
+          "diameter_mm": 12.7,
+          "drill": {
+            "class": "3b",
+            "diameter": 0.5,
+            "diameter_mm": 12.7,
+            "editions": "only1991",
+            "fraction": "1/2",
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": 77,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "inch"
+          },
+          "from": {
+            "table": "handbook",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "unified-off-list": {
+      "default": {
+        "diameter_mm": 5.041,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "1/4-21 UNS",
+      "drills": []
+    },
+    "unj": {
+      "default": {
+        "diameter_mm": 5.466,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "0.2500-28 UNJF",
+      "drills": []
+    },
+    "sti": {
+      "default": {
+        "diameter_mm": 6.625,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "1/4-20 STI",
+      "drills": []
+    },
+    "g": {
+      "default": {
+        "diameter_mm": 19.0,
+        "from_table": "g",
+        "unit": "millimetre"
+      },
+      "designation": "G 1/2",
+      "drills": [
+        {
+          "diameter_mm": 19.0,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 19.0,
+            "diameter_mm": 19.0,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": null,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "g",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "r": {
+      "default": {
+        "diameter_mm": 18.5,
+        "from_table": "rp",
+        "unit": "millimetre"
+      },
+      "designation": "R 1/2",
+      "drills": [
+        {
+          "diameter_mm": 18.5,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 18.5,
+            "diameter_mm": 18.5,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": false,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": null,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "rp",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "rp": {
+      "default": {
+        "diameter_mm": 56.5,
+        "from_table": "rp",
+        "unit": "millimetre"
+      },
+      "designation": "Rp 2",
+      "drills": [
+        {
+          "diameter_mm": 56.5,
+          "drill": {
+            "class": "iso_2306",
+            "diameter": 56.5,
+            "diameter_mm": 56.5,
+            "editions": null,
+            "fraction": null,
+            "kept_as_printed": [],
+            "not_in_iso_r_235": true,
+            "percent_at_probable_hole": null,
+            "percent_of_thread": null,
+            "probable_hole": null,
+            "probable_hole_mm": null,
+            "probable_oversize": null,
+            "unit": "millimetre"
+          },
+          "from": {
+            "table": "rp",
+            "type": "table"
+          }
+        }
+      ]
+    },
+    "rc": {
+      "default": {
+        "diameter_mm": 17.806,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Rc 1/2",
+      "drills": []
+    },
+    "npt": {
+      "default": {
+        "diameter_mm": 17.473,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "1/2 NPT",
+      "drills": []
+    },
+    "npsh": {
+      "default": {
+        "diameter_mm": 18.783,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "1/2-14NPSH",
+      "drills": []
+    },
+    "pg": {
+      "default": {
+        "diameter_mm": 11.3,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Pg 7",
+      "drills": [
+        {
+          "diameter_mm": 11.3,
+          "drill": null,
+          "from": {
+            "type": "pg_rule"
+          }
+        }
+      ]
+    },
+    "knuckle": {
+      "default": {
+        "diameter_mm": 36.19,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Rd 40 x 1/6",
+      "drills": []
+    },
+    "square": {
+      "default": {
+        "diameter_mm": 17.0,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Sq 22x5",
+      "drills": []
+    },
+    "acme": {
+      "default": {
+        "diameter_mm": 10.16,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "1/2-10 ACME",
+      "drills": []
+    },
+    "custom": {
+      "default": {
+        "diameter_mm": 8.376,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Custom 10x1.5x60",
+      "drills": [
+        {
+          "diameter_mm": 8.376,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ]
+    },
+    "custom-trapezoidal": {
+      "default": {
+        "diameter_mm": 8.0,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "designation": "Custom Tr10x2",
+      "drills": [
+        {
+          "diameter_mm": 8.0,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ]
+    },
+    "bad": {
+      "default": null,
+      "designation": "1/4-20 UNF",
+      "drills": null
+    }
+  },
+  "observations": {}
+}

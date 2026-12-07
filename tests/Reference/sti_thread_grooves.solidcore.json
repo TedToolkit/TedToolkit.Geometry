@@ -1,0 +1,431 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "inch-basic": {
+      "class": null,
+      "designation": "1/4-20 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 6.6249629314922025,
+        "faceRadius": 3.302544021348863,
+        "groove": {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.3174999999999999,
+          "crest_r": 3.3124814657461013,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 3.9998891299999997,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.1755440213488626,
+            -0.5553108703848852
+          ],
+          [
+            3.9998891299999997,
+            -0.07937499999999992
+          ],
+          [
+            3.9998891299999997,
+            0.07937499999999992
+          ],
+          [
+            3.1755440213488626,
+            0.5553108703848852
+          ]
+        ],
+        "width": 1.1106217407697705
+      }
+    },
+    "metric-basic": {
+      "class": null,
+      "designation": "M8x1.25 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 8.270632806586814,
+        "faceRadius": 4.122910454083527,
+        "groove": {
+          "basic_depth": 0.676582346706593,
+          "crest_flat": 0.31249999999999967,
+          "crest_r": 4.135316403293407,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.81189875,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.9979104540835273,
+            -0.5480813617645803
+          ],
+          [
+            4.81189875,
+            -0.078125
+          ],
+          [
+            4.81189875,
+            0.078125
+          ],
+          [
+            3.9979104540835273,
+            0.5480813617645803
+          ]
+        ],
+        "width": 1.0961627235291607
+      }
+    },
+    "metric-fine": {
+      "class": null,
+      "designation": "M36x3 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 36.64951873580836,
+        "faceRadius": 18.269785089800465,
+        "groove": {
+          "basic_depth": 1.6237976320958225,
+          "crest_flat": 0.75,
+          "crest_r": 18.32475936790418,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 3.0,
+          "root_r": 19.948557,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            17.969785089800464,
+            -1.3299444950185726
+          ],
+          [
+            19.948557,
+            -0.1875
+          ],
+          [
+            19.948557,
+            0.1875
+          ],
+          [
+            17.969785089800464,
+            1.3299444950185726
+          ]
+        ],
+        "width": 2.659888990037145
+      }
+    },
+    "inch-other": {
+      "class": null,
+      "designation": "13/16-16 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 20.981203664365253,
+        "faceRadius": 10.45913002668608,
+        "groove": {
+          "basic_depth": 0.8592595803173726,
+          "crest_flat": 0.39687500000000087,
+          "crest_r": 10.490601832182627,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 11.3498614125,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            10.30038002668608,
+            -0.7051371106091675
+          ],
+          [
+            11.3498614125,
+            -0.09921874999999958
+          ],
+          [
+            11.3498614125,
+            0.09921874999999958
+          ],
+          [
+            10.30038002668608,
+            0.7051371106091675
+          ]
+        ],
+        "width": 1.410274221218335
+      }
+    },
+    "class-2b-retained-minimum": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "1/4-20 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 6.77164,
+        "faceRadius": 3.37566254,
+        "groove": {
+          "basic_depth": 0.6140691299999999,
+          "crest_flat": 0.37323516145211627,
+          "crest_r": 3.38582,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 4.070985,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.2486625399999998,
+            -0.5275703157263072
+          ],
+          [
+            4.070985,
+            -0.052802222084631645
+          ],
+          [
+            4.070985,
+            0.052802222084631645
+          ],
+          [
+            3.2486625399999998,
+            0.5275703157263072
+          ]
+        ],
+        "width": 1.0551406314526144
+      }
+    },
+    "class-3b-retained-major": {
+      "class": {
+        "name": "3B",
+        "side": "internal"
+      },
+      "designation": "1/4-20 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 6.747509999999999,
+        "faceRadius": 3.3636337349999996,
+        "groove": {
+          "basic_depth": 0.6261341300000001,
+          "crest_flat": 0.36883575240089017,
+          "crest_r": 3.3737549999999996,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.27,
+          "root_r": 4.063364999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.236633735,
+            -0.5297491230589269
+          ],
+          [
+            4.063364999999999,
+            -0.052435604663697344
+          ],
+          [
+            4.063364999999999,
+            0.052435604663697344
+          ],
+          [
+            3.236633735,
+            0.5297491230589269
+          ]
+        ],
+        "width": 1.0594982461178537
+      }
+    },
+    "class-3b-numbered": {
+      "class": {
+        "name": "3B",
+        "side": "internal"
+      },
+      "designation": "#8-36 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 4.40944,
+        "faceRadius": 2.19810584,
+        "groove": {
+          "basic_depth": 0.3363517388888888,
+          "crest_flat": 0.2141963926641919,
+          "crest_r": 2.20472,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.7055555555555555,
+          "root_r": 2.578735,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.1275502844444447,
+            -0.2902335374949685
+          ],
+          [
+            2.578735,
+            -0.029741920514723935
+          ],
+          [
+            2.578735,
+            0.029741920514723935
+          ],
+          [
+            2.1275502844444447,
+            0.2902335374949685
+          ]
+        ],
+        "width": 0.580467074989937
+      }
+    },
+    "inactive-but-listed": {
+      "class": {
+        "name": "3B",
+        "side": "internal"
+      },
+      "designation": "1-14 STI",
+      "internal": true,
+      "result": {
+        "crestDiameter": 25.905459999999998,
+        "faceRadius": 12.913871809999998,
+        "groove": {
+          "basic_depth": 0.9256830428571448,
+          "crest_flat": 0.4862660579090037,
+          "crest_r": 12.952729999999999,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 13.971905,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            12.732443238571427,
+            -0.7911924491980518
+          ],
+          [
+            13.971905,
+            -0.075588867587018
+          ],
+          [
+            13.971905,
+            0.075588867587018
+          ],
+          [
+            12.732443238571427,
+            0.7911924491980518
+          ]
+        ],
+        "width": 1.5823848983961035
+      }
+    },
+    "metric-class-not-offered": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "M8x1.25 STI",
+      "internal": true,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "inch-class-not-offered": {
+      "class": {
+        "name": "2A",
+        "side": "external"
+      },
+      "designation": "1/4-20 STI",
+      "internal": true,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "external-class-request": {
+      "class": {
+        "name": "2B",
+        "side": "internal"
+      },
+      "designation": "1/4-20 STI",
+      "internal": false,
+      "result": {
+        "refusal": "Invalid"
+      }
+    },
+    "external-basic-counterpart": {
+      "class": null,
+      "designation": "1/4-20 STI",
+      "internal": false,
+      "result": {
+        "crestDiameter": 7.999778259999999,
+        "faceRadius": 4.011888797389999,
+        "groove": {
+          "basic_depth": 0.6874076642538984,
+          "crest_flat": 0.15874999999999984,
+          "crest_r": 3.9998891299999997,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.27,
+          "root_r": 3.3124814657461013,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.3124814657461013,
+            -0.1587499999999999
+          ],
+          [
+            4.07538879739,
+            -0.5992147532913437
+          ],
+          [
+            4.07538879739,
+            0.5992147532913437
+          ],
+          [
+            3.3124814657461013,
+            0.1587499999999999
+          ]
+        ],
+        "width": 1.1984295065826873
+      }
+    },
+    "invalid-symbol": {
+      "class": null,
+      "designation": "M8x1.25 ST",
+      "internal": true,
+      "result": {
+        "refusal": "NotFound"
+      }
+    }
+  },
+  "observations": {}
+}

@@ -1,0 +1,33 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "mixed": [
+      1.0,
+      1.0,
+      1.0,
+      15.0,
+      6.0,
+      3.0,
+      8.0
+    ],
+    "tolerance": [
+      0.0,
+      0.0,
+      2.0,
+      15.0,
+      6.0,
+      3.0,
+      8.0
+    ],
+    "without-counts": [
+      1.0,
+      0.0,
+      2.0,
+      15.0
+    ],
+    "short-input": [
+      1.0
+    ]
+  }
+}

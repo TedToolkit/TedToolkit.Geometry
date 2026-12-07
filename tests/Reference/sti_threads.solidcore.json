@@ -1,0 +1,4175 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "STI inch coarse": {
+      "inch": true,
+      "sizes": [
+        {
+          "basic": [
+            "3fb2b020c49ba5e3",
+            "3f90000000000000",
+            "3fb7e257c914b168",
+            "3fb5493c46d82ba5",
+            "3fb38dd4845132f8"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#1-64 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005859848484848485,
+              "printed": true,
+              "tolerance": 0.0026,
+              "values": [
+                0.0933,
+                0.0974,
+                0.0832,
+                0.085,
+                0.0764,
+                0.0823
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005859848484848485,
+              "printed": true,
+              "tolerance": 0.0019,
+              "values": [
+                0.0933,
+                0.0967,
+                0.0832,
+                0.0843,
+                0.0764,
+                0.0823
+              ]
+            }
+          ],
+          "nominal": "#1-64",
+          "screw": "#1-64 UNC",
+          "tpi": 64.0
+        },
+        {
+          "basic": [
+            "3fb604189374bc6a",
+            "3f92492492492492",
+            "3fbbf45773ff12b8",
+            "3fb8fc3803b9e791",
+            "3fb7017849fb1482"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#2-56 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0061991118059711026,
+              "printed": true,
+              "tolerance": 0.0028,
+              "values": [
+                0.1092,
+                0.1138,
+                0.0976,
+                0.0996,
+                0.0899,
+                0.0961
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0061991118059711026,
+              "printed": true,
+              "tolerance": 0.0021,
+              "values": [
+                0.1092,
+                0.1131,
+                0.0976,
+                0.0989,
+                0.0899,
+                0.0961
+              ]
+            }
+          ],
+          "nominal": "#2-56",
+          "screw": "#2-56 UNC",
+          "tpi": 56.0
+        },
+        {
+          "basic": [
+            "3fb95810624dd2f2",
+            "3f95555555555555",
+            "3fc022d789779bd1",
+            "3fbccedfba9e854a",
+            "3fba7faab73fe464"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#3-48 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.006785667901733624,
+              "printed": true,
+              "tolerance": 0.003,
+              "values": [
+                0.1261,
+                0.1313,
+                0.1126,
+                0.1148,
+                0.1036,
+                0.1104
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.006785667901733624,
+              "printed": true,
+              "tolerance": 0.0022,
+              "values": [
+                0.1261,
+                0.1305,
+                0.1126,
+                0.114,
+                0.1036,
+                0.1104
+              ]
+            }
+          ],
+          "nominal": "#3-48",
+          "screw": "#3-48 UNC",
+          "tpi": 48.0
+        },
+        {
+          "basic": [
+            "3fbcac083126e979",
+            "3f9999999999999a",
+            "3fc27e301c277df3",
+            "3fc06a1a1a5d7958",
+            "3fbe0ec163e2fe68"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#4-40 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0077097224753873966,
+              "printed": true,
+              "tolerance": 0.0033,
+              "values": [
+                0.1445,
+                0.1506,
+                0.1283,
+                0.1308,
+                0.1175,
+                0.1252
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0077097224753873966,
+              "printed": true,
+              "tolerance": 0.0024,
+              "values": [
+                0.1445,
+                0.1497,
+                0.1283,
+                0.1299,
+                0.1175,
+                0.1252
+              ]
+            }
+          ],
+          "nominal": "#4-40",
+          "screw": "#4-40 UNC",
+          "tpi": 40.0
+        },
+        {
+          "basic": [
+            "3fc0000000000000",
+            "3f9999999999999a",
+            "3fc4282c03940937",
+            "3fc2141601ca049b",
+            "3fc0b15c995e0a77"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#5-40 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0068481105983990605,
+              "printed": true,
+              "tolerance": 0.0033,
+              "values": [
+                0.1575,
+                0.1636,
+                0.1413,
+                0.1438,
+                0.1305,
+                0.1373
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0068481105983990605,
+              "printed": true,
+              "tolerance": 0.0025,
+              "values": [
+                0.1575,
+                0.1628,
+                0.1413,
+                0.143,
+                0.1305,
+                0.1373
+              ]
+            }
+          ],
+          "nominal": "#5-40",
+          "screw": "#5-40 UNC",
+          "tpi": 40.0
+        },
+        {
+          "basic": [
+            "3fc1a9fbe76c8b44",
+            "3fa0000000000000",
+            "3fc6dc32ebe596c8",
+            "3fc4431769a91106",
+            "3fc287afa7221859"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#6-32 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007894838813716413,
+              "printed": true,
+              "tolerance": 0.0037,
+              "values": [
+                0.1786,
+                0.1859,
+                0.1583,
+                0.1611,
+                0.1448,
+                0.1527
+              ]
+            },
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007894838813716413,
+              "printed": true,
+              "tolerance": 0.0027,
+              "values": [
+                0.1786,
+                0.1849,
+                0.1583,
+                0.1601,
+                0.1448,
+                0.1527
+              ]
+            }
+          ],
+          "nominal": "#6-32",
+          "screw": "#6-32 UNC",
+          "tpi": 32.0
+        },
+        {
+          "basic": [
+            "3fc4fdf3b645a1cb",
+            "3fa0000000000000",
+            "3fca302ababead50",
+            "3fc7970f3882278d",
+            "3fc5dba775fb2ee0"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#8-32 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007300906065178402,
+              "printed": true,
+              "tolerance": 0.0038,
+              "values": [
+                0.2046,
+                0.212,
+                0.1843,
+                0.1872,
+                0.1708,
+                0.1781
+              ]
+            },
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007300906065178402,
+              "printed": true,
+              "tolerance": 0.0028,
+              "values": [
+                0.2046,
+                0.211,
+                0.1843,
+                0.1862,
+                0.1708,
+                0.1781
+              ]
+            }
+          ],
+          "nominal": "#8-32",
+          "screw": "#8-32 UNC",
+          "tpi": 32.0
+        },
+        {
+          "basic": [
+            "3fc851eb851eb852",
+            "3fa5555555555555",
+            "3fcf3f8a35c01d02",
+            "3fcbc8badd6f6aaa",
+            "3fc97985da10c9c4"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#10-24 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009722222222222222,
+              "printed": true,
+              "tolerance": 0.0043,
+              "values": [
+                0.2441,
+                0.2534,
+                0.217,
+                0.2203,
+                0.199,
+                0.2087
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009009373209614202,
+              "printed": true,
+              "tolerance": 0.0032,
+              "values": [
+                0.2441,
+                0.2523,
+                0.217,
+                0.2192,
+                0.199,
+                0.208
+              ]
+            }
+          ],
+          "nominal": "#10-24",
+          "screw": "#10-24 UNC",
+          "tpi": 24.0
+        },
+        {
+          "basic": [
+            "3fcba5e353f7ced9",
+            "3fa5555555555555",
+            "3fd149c1024c99c5",
+            "3fcf1cb2ac488131",
+            "3fcccd7da8e9e04a"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#12-24 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009722222222222222,
+              "printed": true,
+              "tolerance": 0.0044,
+              "values": [
+                0.2701,
+                0.2795,
+                0.243,
+                0.2464,
+                0.225,
+                0.2347
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009009373209614202,
+              "printed": true,
+              "tolerance": 0.0033,
+              "values": [
+                0.2701,
+                0.2784,
+                0.243,
+                0.2453,
+                0.225,
+                0.234
+              ]
+            }
+          ],
+          "nominal": "#12-24",
+          "screw": "#12-24 UNC",
+          "tpi": 24.0
+        },
+        {
+          "basic": [
+            "3fd0000000000000",
+            "3fa999999999999a",
+            "3fd4282c03940937",
+            "3fd2141601ca049b",
+            "3fd0b15c995e0a77"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1/4-20 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [
+                [
+                  "MinorMin",
+                  0.2609,
+                  0.2608
+                ]
+              ],
+              "minorTolerance": 0.0115,
+              "printed": true,
+              "tolerance": 0.0049,
+              "values": [
+                0.315,
+                0.3261,
+                0.2825,
+                0.2864,
+                0.2609,
+                0.2723
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [
+                [
+                  "MinorMin",
+                  0.2609,
+                  0.2608
+                ],
+                [
+                  "MajorMax",
+                  0.3249,
+                  0.3248
+                ]
+              ],
+              "minorTolerance": 0.009586044041487269,
+              "printed": true,
+              "tolerance": 0.0036,
+              "values": [
+                0.315,
+                0.3249,
+                0.2825,
+                0.2851,
+                0.2609,
+                0.2704
+              ]
+            }
+          ],
+          "nominal": "1/4-20",
+          "screw": "1/4-20 UNC",
+          "tpi": 20.0
+        },
+        {
+          "basic": [
+            "3fd4000000000000",
+            "3fac71c71c71c71c",
+            "3fd89e69cb164320",
+            "3fd64f34e58b2190",
+            "3fd4c5118df6b64c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "5/16-18 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01265432098765432,
+              "printed": true,
+              "tolerance": 0.0053,
+              "values": [
+                0.3847,
+                0.397,
+                0.3486,
+                0.3529,
+                0.3245,
+                0.3372
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.00972428165058027,
+              "printed": true,
+              "tolerance": 0.0039,
+              "values": [
+                0.3847,
+                0.3956,
+                0.3486,
+                0.3515,
+                0.3245,
+                0.3342
+              ]
+            }
+          ],
+          "nominal": "5/16-18",
+          "screw": "5/16-18 UNC",
+          "tpi": 18.0
+        },
+        {
+          "basic": [
+            "3fd8000000000000",
+            "3fb0000000000000",
+            "3fdd323704790b84",
+            "3fda991b823c85c2",
+            "3fd8ddb3bfb58d15"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "3/8-16 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0140625,
+              "printed": true,
+              "tolerance": 0.0057,
+              "values": [
+                0.4562,
+                0.4699,
+                0.4156,
+                0.4203,
+                0.3885,
+                0.4026
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.010160220847557242,
+              "printed": true,
+              "tolerance": 0.0043,
+              "values": [
+                0.4562,
+                0.4685,
+                0.4156,
+                0.4189,
+                0.3885,
+                0.3987
+              ]
+            }
+          ],
+          "nominal": "3/8-16",
+          "screw": "3/8-16 UNC",
+          "tpi": 16.0
+        },
+        {
+          "basic": [
+            "3fdc000000000000",
+            "3fb2492492492492",
+            "3fe0f81f70452b27",
+            "3fdef81f70452b27",
+            "3fdcfd5fb6865818"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "7/16-14 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.015816326530612244,
+              "printed": true,
+              "tolerance": 0.0061,
+              "values": [
+                0.5303,
+                0.5457,
+                0.4839,
+                0.489,
+                0.453,
+                0.4688
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01089336522919725,
+              "printed": true,
+              "tolerance": 0.0046,
+              "values": [
+                0.5303,
+                0.5442,
+                0.4839,
+                0.4875,
+                0.453,
+                0.4639
+              ]
+            }
+          ],
+          "nominal": "7/16-14",
+          "screw": "7/16-14 UNC",
+          "tpi": 14.0
+        },
+        {
+          "basic": [
+            "3fe0000000000000",
+            "3fb3b13b13b13b14",
+            "3fe3329802c0a4a0",
+            "3fe1994c01605250",
+            "3fe0886e9d5c080d"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1/2-13 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01686390532544379,
+              "printed": true,
+              "tolerance": 0.0065,
+              "values": [
+                0.5999,
+                0.6165,
+                0.5499,
+                0.5554,
+                0.5166,
+                0.5335
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.010735902645079839,
+              "printed": true,
+              "tolerance": 0.0048,
+              "values": [
+                0.5999,
+                0.6148,
+                0.5499,
+                0.5537,
+                0.5166,
+                0.5273
+              ]
+            }
+          ],
+          "nominal": "1/2-13",
+          "screw": "1/2-13 UNC",
+          "tpi": 13.0
+        },
+        {
+          "basic": [
+            "3fe2000000000000",
+            "3fb5555555555555",
+            "3fe576cf5850b258",
+            "3fe3bb67ac28592c",
+            "3fe293cd2a7908b9"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "9/16-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0068,
+              "values": [
+                0.6708,
+                0.6887,
+                0.6167,
+                0.6225,
+                0.5806,
+                0.5986
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.011175648990974734,
+              "printed": true,
+              "tolerance": 0.0051,
+              "values": [
+                0.6708,
+                0.687,
+                0.6167,
+                0.6208,
+                0.5806,
+                0.5918
+              ]
+            }
+          ],
+          "nominal": "9/16-12",
+          "screw": "9/16-12 UNC",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3fe4000000000000",
+            "3fb745d1745d1746",
+            "3fe7c76dd4b51fa6",
+            "3fe5e3b6ea5a8fd3",
+            "3fe4a13ce8840984"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "5/8-11 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.019421487603305785,
+              "printed": true,
+              "tolerance": 0.0072,
+              "values": [
+                0.7431,
+                0.7625,
+                0.6841,
+                0.6903,
+                0.6447,
+                0.6641
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.011745364048042344,
+              "printed": true,
+              "tolerance": 0.0054,
+              "values": [
+                0.7431,
+                0.7607,
+                0.6841,
+                0.6885,
+                0.6447,
+                0.6564
+              ]
+            }
+          ],
+          "nominal": "5/8-11",
+          "screw": "5/8-11 UNC",
+          "tpi": 11.0
+        },
+        {
+          "basic": [
+            "3fe8000000000000",
+            "3fb999999999999a",
+            "3fec282c03940937",
+            "3fea141601ca049b",
+            "3fe8b15c995e0a77"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "3/4-10 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.021,
+              "printed": true,
+              "tolerance": 0.0077,
+              "values": [
+                0.8799,
+                0.901,
+                0.8149,
+                0.8216,
+                0.7716,
+                0.7926
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.012200744878730848,
+              "printed": true,
+              "tolerance": 0.0057,
+              "values": [
+                0.8799,
+                0.899,
+                0.8149,
+                0.8196,
+                0.7716,
+                0.7838
+              ]
+            }
+          ],
+          "nominal": "3/4-10",
+          "screw": "3/4-10 UNC",
+          "tpi": 10.0
+        },
+        {
+          "basic": [
+            "3fec000000000000",
+            "3fbc71c71c71c71c",
+            "3ff04f34e58b2190",
+            "3fee4f34e58b2190",
+            "3fecc5118df6b64c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "7/8-9 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.022839506172839506,
+              "printed": true,
+              "tolerance": 0.0082,
+              "values": [
+                1.0193,
+                1.0425,
+                0.9471,
+                0.9543,
+                0.899,
+                0.9218
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [
+                [
+                  "MinorMax",
+                  0.9119,
+                  0.9123
+                ]
+              ],
+              "minorTolerance": 0.013333333333333332,
+              "printed": true,
+              "tolerance": 0.0061,
+              "values": [
+                1.0193,
+                1.0404,
+                0.9471,
+                0.9522,
+                0.899,
+                0.9119
+              ]
+            }
+          ],
+          "nominal": "7/8-9",
+          "screw": "7/8-9 UNC",
+          "tpi": 9.0
+        },
+        {
+          "basic": [
+            "3ff0000000000000",
+            "3fc0000000000000",
+            "3ff2991b823c85c2",
+            "3ff14c8dc11e42e1",
+            "3ff06ed9dfdac68b"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-8 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.025,
+              "printed": true,
+              "tolerance": 0.0088,
+              "values": [
+                1.1624,
+                1.1882,
+                1.0812,
+                1.089,
+                1.0271,
+                1.0521
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.015,
+              "printed": true,
+              "tolerance": 0.0066,
+              "values": [
+                1.1624,
+                1.186,
+                1.0812,
+                1.0868,
+                1.0271,
+                1.0421
+              ]
+            }
+          ],
+          "nominal": "1-8",
+          "screw": "1-8 UNC",
+          "tpi": 8.0
+        },
+        {
+          "basic": [
+            "3ff2000000000000",
+            "3fc2492492492492",
+            "3ff4f81f70452b27",
+            "3ff37c0fb8229594",
+            "3ff27eafdb432c0c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/8-7 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0275,
+              "printed": true,
+              "tolerance": 0.0094,
+              "values": [
+                1.3106,
+                1.3396,
+                1.2178,
+                1.2262,
+                1.1559,
+                1.1834
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01714285714285714,
+              "printed": true,
+              "tolerance": 0.0071,
+              "values": [
+                1.3106,
+                1.3373,
+                1.2178,
+                1.2239,
+                1.1559,
+                1.173
+              ]
+            }
+          ],
+          "nominal": "1-1/8-7",
+          "screw": "1 1/8-7 UNC",
+          "tpi": 7.0
+        },
+        {
+          "basic": [
+            "3ff4000000000000",
+            "3fc2492492492492",
+            "3ff6f81f70452b27",
+            "3ff57c0fb8229594",
+            "3ff47eafdb432c0c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/4-7 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0275,
+              "printed": true,
+              "tolerance": 0.0096,
+              "values": [
+                1.4356,
+                1.4648,
+                1.3428,
+                1.3514,
+                1.2809,
+                1.3084
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01714285714285714,
+              "printed": true,
+              "tolerance": 0.0072,
+              "values": [
+                1.4356,
+                1.4624,
+                1.3428,
+                1.349,
+                1.2809,
+                1.298
+              ]
+            }
+          ],
+          "nominal": "1-1/4-7",
+          "screw": "1 1/4-7 UNC",
+          "tpi": 7.0
+        },
+        {
+          "basic": [
+            "3ff6000000000000",
+            "3fc5555555555555",
+            "3ff976cf5850b258",
+            "3ff7bb67ac28592c",
+            "3ff693cd2a7908b9"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-3/8-6 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [
+                [
+                  "MajorMax",
+                  1.6248,
+                  1.6249
+                ]
+              ],
+              "minorTolerance": 0.030555555555555555,
+              "printed": true,
+              "tolerance": 0.0104,
+              "values": [
+                1.5915,
+                1.6248,
+                1.4832,
+                1.4926,
+                1.411,
+                1.4416
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.019999999999999997,
+              "printed": true,
+              "tolerance": 0.0078,
+              "values": [
+                1.5915,
+                1.6223,
+                1.4832,
+                1.49,
+                1.411,
+                1.431
+              ]
+            }
+          ],
+          "nominal": "1-3/8-6",
+          "screw": "1 3/8-6 UNC",
+          "tpi": 6.0
+        },
+        {
+          "basic": [
+            "3ff8000000000000",
+            "3fc5555555555555",
+            "3ffb76cf5850b258",
+            "3ff9bb67ac28592c",
+            "3ff893cd2a7908b9"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/2-6 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.030555555555555555,
+              "printed": true,
+              "tolerance": 0.0105,
+              "values": [
+                1.7165,
+                1.75,
+                1.6082,
+                1.6177,
+                1.536,
+                1.5666
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.019999999999999997,
+              "printed": true,
+              "tolerance": 0.0079,
+              "values": [
+                1.7165,
+                1.7474,
+                1.6082,
+                1.6151,
+                1.536,
+                1.556
+              ]
+            }
+          ],
+          "nominal": "1-1/2-6",
+          "screw": "1 1/2-6 UNC",
+          "tpi": 6.0
+        }
+      ]
+    },
+    "STI inch fine": {
+      "inch": true,
+      "sizes": [
+        {
+          "basic": [
+            "3fb604189374bc6a",
+            "3f90000000000000",
+            "3fbb364f97edc7ee",
+            "3fb89d3415b1422c",
+            "3fb6e1cc532a497f"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#2-64 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005310267857142858,
+              "printed": true,
+              "tolerance": 0.0027,
+              "values": [
+                0.1063,
+                0.1105,
+                0.0962,
+                0.0981,
+                0.0894,
+                0.0947
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005310267857142858,
+              "printed": true,
+              "tolerance": 0.002,
+              "values": [
+                0.1063,
+                0.1098,
+                0.0962,
+                0.0974,
+                0.0894,
+                0.0947
+              ]
+            }
+          ],
+          "nominal": "#2-64",
+          "screw": "#2-64 UNF",
+          "tpi": 64.0
+        },
+        {
+          "basic": [
+            "3fb95810624dd2f2",
+            "3f92492492492492",
+            "3fbf484f42d82940",
+            "3fbc502fd292fe19",
+            "3fba557018d42b0a"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#3-56 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005701662826379266,
+              "printed": true,
+              "tolerance": 0.0028,
+              "values": [
+                0.1222,
+                0.1268,
+                0.1106,
+                0.1126,
+                0.1029,
+                0.1086
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.005701662826379266,
+              "printed": true,
+              "tolerance": 0.0021,
+              "values": [
+                0.1222,
+                0.1261,
+                0.1106,
+                0.1119,
+                0.1029,
+                0.1086
+              ]
+            }
+          ],
+          "nominal": "#3-56",
+          "screw": "#3-56 UNF",
+          "tpi": 56.0
+        },
+        {
+          "basic": [
+            "3fbcac083126e979",
+            "3f95555555555555",
+            "3fc1ccd370e42715",
+            "3fc0116bc4bbcde9",
+            "3fbdd3a28618faea"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#4-48 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.006314653408980001,
+              "printed": true,
+              "tolerance": 0.0031,
+              "values": [
+                0.1391,
+                0.1444,
+                0.1256,
+                0.1279,
+                0.1166,
+                0.1229
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.006314653408980001,
+              "printed": true,
+              "tolerance": 0.0023,
+              "values": [
+                0.1391,
+                0.1436,
+                0.1256,
+                0.1271,
+                0.1166,
+                0.1229
+              ]
+            }
+          ],
+          "nominal": "#4-48",
+          "screw": "#4-48 UNF",
+          "tpi": 48.0
+        },
+        {
+          "basic": [
+            "3fc1a9fbe76c8b44",
+            "3f9999999999999a",
+            "3fc5d227eb00947b",
+            "3fc3be11e9368fdf",
+            "3fc25b5880ca95bb"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#6-40 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0068481105983990605,
+              "printed": true,
+              "tolerance": 0.0034,
+              "values": [
+                0.1705,
+                0.1767,
+                0.1543,
+                0.1569,
+                0.1435,
+                0.1503
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [],
+              "minorTolerance": 0.0068481105983990605,
+              "printed": true,
+              "tolerance": 0.0025,
+              "values": [
+                0.1705,
+                0.1758,
+                0.1543,
+                0.156,
+                0.1435,
+                0.1503
+              ]
+            }
+          ],
+          "nominal": "#6-40",
+          "screw": "#6-40 UNF",
+          "tpi": 40.0
+        },
+        {
+          "basic": [
+            "3fc4fdf3b645a1cb",
+            "3f9c71c71c71c71c",
+            "3fc99c5d815be4eb",
+            "3fc74d289bd0c35b",
+            "3fc5c305443c5817"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#8-36 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0008,
+              "kept": [
+                [
+                  "MajorMax",
+                  0.2069,
+                  0.207
+                ]
+              ],
+              "minorTolerance": 0.0069719749801899055,
+              "printed": true,
+              "tolerance": 0.0036,
+              "values": [
+                0.2001,
+                0.2069,
+                0.1821,
+                0.1849,
+                0.1701,
+                0.1771
+              ]
+            },
+            {
+              "deduction": 0.0008,
+              "kept": [
+                [
+                  "MajorMax",
+                  0.206,
+                  0.2061
+                ]
+              ],
+              "minorTolerance": 0.0069719749801899055,
+              "printed": true,
+              "tolerance": 0.0027,
+              "values": [
+                0.2001,
+                0.206,
+                0.1821,
+                0.184,
+                0.1701,
+                0.1771
+              ]
+            }
+          ],
+          "nominal": "#8-36",
+          "screw": "#8-36 UNF",
+          "tpi": 36.0
+        },
+        {
+          "basic": [
+            "3fc851eb851eb852",
+            "3fa0000000000000",
+            "3fcd84228997c3d6",
+            "3fcaeb07075b3e14",
+            "3fc92f9f44d44567"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "#10-32 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007300906065178402,
+              "printed": true,
+              "tolerance": 0.0039,
+              "values": [
+                0.2306,
+                0.2381,
+                0.2103,
+                0.2133,
+                0.1968,
+                0.2041
+              ]
+            },
+            {
+              "deduction": 0.0009,
+              "kept": [],
+              "minorTolerance": 0.007300906065178402,
+              "printed": true,
+              "tolerance": 0.0029,
+              "values": [
+                0.2306,
+                0.2371,
+                0.2103,
+                0.2123,
+                0.1968,
+                0.2041
+              ]
+            }
+          ],
+          "nominal": "#10-32",
+          "screw": "#10-32 UNF",
+          "tpi": 32.0
+        },
+        {
+          "basic": [
+            "3fd0000000000000",
+            "3fa2492492492492",
+            "3fd2f81f70452b27",
+            "3fd17c0fb8229594",
+            "3fd07eafdb432c0c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1/4-28 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008418367346938776,
+              "printed": true,
+              "tolerance": 0.0043,
+              "values": [
+                0.2964,
+                0.3049,
+                0.2732,
+                0.2765,
+                0.2577,
+                0.2661
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [
+                [
+                  "MajorMax",
+                  0.3039,
+                  0.3038
+                ]
+              ],
+              "minorTolerance": 0.006851051735492254,
+              "printed": true,
+              "tolerance": 0.0032,
+              "values": [
+                0.2964,
+                0.3039,
+                0.2732,
+                0.2754,
+                0.2577,
+                0.2646
+              ]
+            }
+          ],
+          "nominal": "1/4-28",
+          "screw": "1/4-28 UNF",
+          "tpi": 28.0
+        },
+        {
+          "basic": [
+            "3fd4000000000000",
+            "3fa5555555555555",
+            "3fd776cf5850b258",
+            "3fd5bb67ac28592c",
+            "3fd493cd2a7908b9"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "5/16-24 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009722222222222222,
+              "printed": true,
+              "tolerance": 0.0048,
+              "values": [
+                0.3666,
+                0.3764,
+                0.3395,
+                0.3433,
+                0.3215,
+                0.3312
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.007342706542947535,
+              "printed": true,
+              "tolerance": 0.0036,
+              "values": [
+                0.3666,
+                0.3752,
+                0.3395,
+                0.3421,
+                0.3215,
+                0.3288
+              ]
+            }
+          ],
+          "nominal": "5/16-24",
+          "screw": "5/16-24 UNF",
+          "tpi": 24.0
+        },
+        {
+          "basic": [
+            "3fd8000000000000",
+            "3fa5555555555555",
+            "3fdb76cf5850b258",
+            "3fd9bb67ac28592c",
+            "3fd893cd2a7908b9"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "3/8-24 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009722222222222222,
+              "printed": true,
+              "tolerance": 0.0049,
+              "values": [
+                0.4291,
+                0.439,
+                0.402,
+                0.4059,
+                0.384,
+                0.3937
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0069791666666666665,
+              "printed": true,
+              "tolerance": 0.0037,
+              "values": [
+                0.4291,
+                0.4378,
+                0.402,
+                0.4047,
+                0.384,
+                0.391
+              ]
+            }
+          ],
+          "nominal": "3/8-24",
+          "screw": "3/8-24 UNF",
+          "tpi": 24.0
+        },
+        {
+          "basic": [
+            "3fdc000000000000",
+            "3fa999999999999a",
+            "3fe0141601ca049b",
+            "3fde141601ca049b",
+            "3fdcb15c995e0a77"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "7/16-20 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0115,
+              "printed": true,
+              "tolerance": 0.0054,
+              "values": [
+                0.5025,
+                0.5141,
+                0.47,
+                0.4744,
+                0.4483,
+                0.4598
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.007786044041487267,
+              "printed": true,
+              "tolerance": 0.0041,
+              "values": [
+                0.5025,
+                0.5128,
+                0.47,
+                0.4731,
+                0.4483,
+                0.4561
+              ]
+            }
+          ],
+          "nominal": "7/16-20",
+          "screw": "7/16-20 UNF",
+          "tpi": 20.0
+        },
+        {
+          "basic": [
+            "3fe0000000000000",
+            "3fa999999999999a",
+            "3fe2141601ca049b",
+            "3fe10a0b00e5024e",
+            "3fe058ae4caf053c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1/2-20 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0115,
+              "printed": true,
+              "tolerance": 0.0056,
+              "values": [
+                0.565,
+                0.5768,
+                0.5325,
+                0.5371,
+                0.5108,
+                0.5223
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.007750000000000001,
+              "printed": true,
+              "tolerance": 0.0042,
+              "values": [
+                0.565,
+                0.5754,
+                0.5325,
+                0.5357,
+                0.5108,
+                0.5186
+              ]
+            }
+          ],
+          "nominal": "1/2-20",
+          "screw": "1/2-20 UNF",
+          "tpi": 20.0
+        },
+        {
+          "basic": [
+            "3fe2000000000000",
+            "3fac71c71c71c71c",
+            "3fe44f34e58b2190",
+            "3fe3279a72c590c8",
+            "3fe26288c6fb5b26"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "9/16-18 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01265432098765432,
+              "printed": true,
+              "tolerance": 0.0059,
+              "values": [
+                0.6347,
+                0.6476,
+                0.5986,
+                0.6035,
+                0.5745,
+                0.5872
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008148148148148147,
+              "printed": true,
+              "tolerance": 0.0044,
+              "values": [
+                0.6347,
+                0.6461,
+                0.5986,
+                0.602,
+                0.5745,
+                0.5826
+              ]
+            }
+          ],
+          "nominal": "9/16-18",
+          "screw": "9/16-18 UNF",
+          "tpi": 18.0
+        },
+        {
+          "basic": [
+            "3fe4000000000000",
+            "3fac71c71c71c71c",
+            "3fe64f34e58b2190",
+            "3fe5279a72c590c8",
+            "3fe46288c6fb5b26"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "5/8-18 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.01265432098765432,
+              "printed": true,
+              "tolerance": 0.006,
+              "values": [
+                0.6972,
+                0.7102,
+                0.6611,
+                0.6661,
+                0.637,
+                0.6497
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008148148148148147,
+              "printed": true,
+              "tolerance": 0.0045,
+              "values": [
+                0.6972,
+                0.7087,
+                0.6611,
+                0.6646,
+                0.637,
+                0.6451
+              ]
+            }
+          ],
+          "nominal": "5/8-18",
+          "screw": "5/8-18 UNF",
+          "tpi": 18.0
+        },
+        {
+          "basic": [
+            "3fe8000000000000",
+            "3fb0000000000000",
+            "3fea991b823c85c2",
+            "3fe94c8dc11e42e1",
+            "3fe86ed9dfdac68b"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "3/4-16 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0140625,
+              "printed": true,
+              "tolerance": 0.0065,
+              "values": [
+                0.8312,
+                0.8457,
+                0.7906,
+                0.7961,
+                0.7635,
+                0.7776
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008515625,
+              "printed": true,
+              "tolerance": 0.0049,
+              "values": [
+                0.8312,
+                0.8441,
+                0.7906,
+                0.7945,
+                0.7635,
+                0.772
+              ]
+            }
+          ],
+          "nominal": "3/4-16",
+          "screw": "3/4-16 UNF",
+          "tpi": 16.0
+        },
+        {
+          "basic": [
+            "3fec000000000000",
+            "3fb2492492492492",
+            "3feef81f70452b27",
+            "3fed7c0fb8229594",
+            "3fec7eafdb432c0c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "7/8-14 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.015816326530612244,
+              "printed": true,
+              "tolerance": 0.007,
+              "values": [
+                0.9678,
+                0.9841,
+                0.9214,
+                0.9274,
+                0.8905,
+                0.9063
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.00889336522919725,
+              "printed": true,
+              "tolerance": 0.0053,
+              "values": [
+                0.9678,
+                0.9824,
+                0.9214,
+                0.9257,
+                0.8905,
+                0.8994
+              ]
+            }
+          ],
+          "nominal": "7/8-14",
+          "screw": "7/8-14 UNF",
+          "tpi": 14.0
+        },
+        {
+          "basic": [
+            "3ff0000000000000",
+            "3fb5555555555555",
+            "3ff1bb67ac28592c",
+            "3ff0ddb3d6142c96",
+            "3ff049e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0076,
+              "values": [
+                1.1083,
+                1.127,
+                1.0542,
+                1.0608,
+                1.0181,
+                1.0361
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0057,
+              "values": [
+                1.1083,
+                1.1251,
+                1.0542,
+                1.0589,
+                1.0181,
+                1.0281
+              ]
+            }
+          ],
+          "nominal": "1-12",
+          "screw": "1-12 UNF",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff0000000000000",
+            "3fb2492492492492",
+            "3ff17c0fb8229594",
+            "3ff0be07dc114aca",
+            "3ff03f57eda19606"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-14 STI",
+          "inactive": true,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.015816326530612244,
+              "printed": true,
+              "tolerance": 0.0073,
+              "values": [
+                1.0928,
+                1.1094,
+                1.0464,
+                1.0527,
+                1.0155,
+                1.0313
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008775510204081634,
+              "printed": true,
+              "tolerance": 0.0054,
+              "values": [
+                1.0928,
+                1.1075,
+                1.0464,
+                1.0508,
+                1.0155,
+                1.0243
+              ]
+            }
+          ],
+          "nominal": "1-14",
+          "screw": "1-14 UNS",
+          "tpi": 14.0
+        },
+        {
+          "basic": [
+            "3ff2000000000000",
+            "3fb5555555555555",
+            "3ff3bb67ac28592c",
+            "3ff2ddb3d6142c96",
+            "3ff249e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/8-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0078,
+              "values": [
+                1.2333,
+                1.2522,
+                1.1792,
+                1.186,
+                1.1431,
+                1.1611
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0059,
+              "values": [
+                1.2333,
+                1.2503,
+                1.1792,
+                1.1841,
+                1.1431,
+                1.1531
+              ]
+            }
+          ],
+          "nominal": "1-1/8-12",
+          "screw": "1 1/8-12 UNF",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff4000000000000",
+            "3fb5555555555555",
+            "3ff5bb67ac28592c",
+            "3ff4ddb3d6142c96",
+            "3ff449e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/4-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.008,
+              "values": [
+                1.3583,
+                1.3774,
+                1.3042,
+                1.3112,
+                1.2681,
+                1.2861
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.006,
+              "values": [
+                1.3583,
+                1.3754,
+                1.3042,
+                1.3092,
+                1.2681,
+                1.2781
+              ]
+            }
+          ],
+          "nominal": "1-1/4-12",
+          "screw": "1 1/4-12 UNF",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff6000000000000",
+            "3fb5555555555555",
+            "3ff7bb67ac28592c",
+            "3ff6ddb3d6142c96",
+            "3ff649e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-3/8-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0082,
+              "values": [
+                1.4833,
+                1.5026,
+                1.4292,
+                1.4364,
+                1.3931,
+                1.4111
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0061,
+              "values": [
+                1.4833,
+                1.5005,
+                1.4292,
+                1.4343,
+                1.3931,
+                1.4031
+              ]
+            }
+          ],
+          "nominal": "1-3/8-12",
+          "screw": "1 3/8-12 UNF",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff8000000000000",
+            "3fb5555555555555",
+            "3ff9bb67ac28592c",
+            "3ff8ddb3d6142c96",
+            "3ff849e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/2-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0083,
+              "values": [
+                1.6083,
+                1.6277,
+                1.5542,
+                1.5615,
+                1.5181,
+                1.5361
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0063,
+              "values": [
+                1.6083,
+                1.6257,
+                1.5542,
+                1.5595,
+                1.5181,
+                1.5281
+              ]
+            }
+          ],
+          "nominal": "1-1/2-12",
+          "screw": "1 1/2-12 UNF",
+          "tpi": 12.0
+        }
+      ]
+    },
+    "STI inch other": {
+      "inch": true,
+      "sizes": [
+        {
+          "basic": [
+            "3fea000000000000",
+            "3fb0000000000000",
+            "3fec991b823c85c2",
+            "3feb4c8dc11e42e1",
+            "3fea6ed9dfdac68b"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "13/16-16 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.0140625,
+              "printed": true,
+              "tolerance": 0.0063,
+              "values": [
+                0.8937,
+                0.908,
+                0.8531,
+                0.8584,
+                0.826,
+                0.8401
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.008515625,
+              "printed": true,
+              "tolerance": 0.0047,
+              "values": [
+                0.8937,
+                0.9064,
+                0.8531,
+                0.8568,
+                0.826,
+                0.8345
+              ]
+            }
+          ],
+          "nominal": "13/16-16",
+          "screw": "13/16-16 UN",
+          "tpi": 16.0
+        },
+        {
+          "basic": [
+            "3ff1000000000000",
+            "3fb5555555555555",
+            "3ff2bb67ac28592c",
+            "3ff1ddb3d6142c96",
+            "3ff149e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-1/16-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0074,
+              "values": [
+                1.1708,
+                1.1893,
+                1.1167,
+                1.1231,
+                1.0806,
+                1.0986
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0055,
+              "values": [
+                1.1708,
+                1.1874,
+                1.1167,
+                1.1212,
+                1.0806,
+                1.0906
+              ]
+            }
+          ],
+          "nominal": "1-1/16-12",
+          "screw": "1 1/16-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff3000000000000",
+            "3fb5555555555555",
+            "3ff4bb67ac28592c",
+            "3ff3ddb3d6142c96",
+            "3ff349e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-3/16-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0075,
+              "values": [
+                1.2958,
+                1.3144,
+                1.2417,
+                1.2482,
+                1.2056,
+                1.2236
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0056,
+              "values": [
+                1.2958,
+                1.3125,
+                1.2417,
+                1.2463,
+                1.2056,
+                1.2156
+              ]
+            }
+          ],
+          "nominal": "1-3/16-12",
+          "screw": "1 3/16-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ff5000000000000",
+            "3fb5555555555555",
+            "3ff6bb67ac28592c",
+            "3ff5ddb3d6142c96",
+            "3ff549e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-5/16-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0075,
+              "values": [
+                1.4208,
+                1.4394,
+                1.3667,
+                1.3732,
+                1.3306,
+                1.3486
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0056,
+              "values": [
+                1.4208,
+                1.4375,
+                1.3667,
+                1.3713,
+                1.3306,
+                1.3406
+              ]
+            }
+          ],
+          "nominal": "1-5/16-12",
+          "screw": "1 5/16-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ffa000000000000",
+            "3fb5555555555555",
+            "3ffbbb67ac28592c",
+            "3ffaddb3d6142c96",
+            "3ffa49e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-5/8-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0076,
+              "values": [
+                1.7333,
+                1.752,
+                1.6792,
+                1.6858,
+                1.6431,
+                1.6611
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0057,
+              "values": [
+                1.7333,
+                1.7501,
+                1.6792,
+                1.6839,
+                1.6431,
+                1.6531
+              ]
+            }
+          ],
+          "nominal": "1-5/8-12",
+          "screw": "1 5/8-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "3ffe000000000000",
+            "3fb5555555555555",
+            "3fffbb67ac28592c",
+            "3ffeddb3d6142c96",
+            "3ffe49e6953c845c"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "1-7/8-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0078,
+              "values": [
+                1.9833,
+                2.0022,
+                1.9292,
+                1.936,
+                1.8931,
+                1.9111
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0058,
+              "values": [
+                1.9833,
+                2.0002,
+                1.9292,
+                1.934,
+                1.8931,
+                1.9031
+              ]
+            }
+          ],
+          "nominal": "1-7/8-12",
+          "screw": "1 7/8-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "4002000000000000",
+            "3fb5555555555555",
+            "4002ddb3d6142c96",
+            "40026ed9eb0a164b",
+            "400224f34a9e422e"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "2-1/4-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0079,
+              "values": [
+                2.3583,
+                2.3773,
+                2.3042,
+                2.3111,
+                2.2681,
+                2.2861
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.0059,
+              "values": [
+                2.3583,
+                2.3753,
+                2.3042,
+                2.3091,
+                2.2681,
+                2.2781
+              ]
+            }
+          ],
+          "nominal": "2-1/4-12",
+          "screw": "2 1/4-12 UN",
+          "tpi": 12.0
+        },
+        {
+          "basic": [
+            "4004000000000000",
+            "3fb5555555555555",
+            "4004ddb3d6142c96",
+            "40046ed9eb0a164b",
+            "400424f34a9e422e"
+          ],
+          "classes": [
+            "2B",
+            "3B"
+          ],
+          "designation": "2-1/2-12 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.018,
+              "printed": true,
+              "tolerance": 0.0081,
+              "values": [
+                2.6083,
+                2.6275,
+                2.5542,
+                2.5613,
+                2.5181,
+                2.5361
+              ]
+            },
+            {
+              "deduction": 0.001,
+              "kept": [],
+              "minorTolerance": 0.009999999999999998,
+              "printed": true,
+              "tolerance": 0.006,
+              "values": [
+                2.6083,
+                2.6254,
+                2.5542,
+                2.5592,
+                2.5181,
+                2.5281
+              ]
+            }
+          ],
+          "nominal": "2-1/2-12",
+          "screw": "2 1/2-12 UN",
+          "tpi": 12.0
+        }
+      ]
+    },
+    "STI metric coarse": {
+      "inch": false,
+      "sizes": [
+        {
+          "basic": [
+            "4000000000000000",
+            "3fd999999999999a",
+            "4004282c03940937",
+            "4002141601ca049b",
+            "4000b15c995e0a77"
+          ],
+          "classes": [],
+          "designation": "M2x0.4 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M2x0.4",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "400199999999999a",
+            "3fdccccccccccccd",
+            "400646cb1da023f8",
+            "4003f0325b9cdec9",
+            "40026121c6236560"
+          ],
+          "classes": [],
+          "designation": "M2.2x0.45 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M2.2x0.45",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4004000000000000",
+            "3fdccccccccccccd",
+            "4008ad3184068a5e",
+            "40065698c203452f",
+            "4004c7882c89cbc6"
+          ],
+          "classes": [],
+          "designation": "M2.5x0.45 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M2.5x0.45",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4008000000000000",
+            "3fe0000000000000",
+            "400d323704790b84",
+            "400a991b823c85c2",
+            "4008ddb3bfb58d15"
+          ],
+          "classes": [],
+          "designation": "M3x0.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M3x0.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "400c000000000000",
+            "3fe3333333333333",
+            "40111e2102af06e9",
+            "400f1e2102af06e9",
+            "400d0a0ae60d0fb3"
+          ],
+          "classes": [],
+          "designation": "M3.5x0.6 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M3.5x0.6",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4010000000000000",
+            "3fe6666666666666",
+            "4013a32683218810",
+            "4011d1934190c408",
+            "40109b3106324928"
+          ],
+          "classes": [],
+          "designation": "M4x0.7 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M4x0.7",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4014000000000000",
+            "3fe999999999999a",
+            "4018282c03940937",
+            "4016141601ca049b",
+            "4014b15c995e0a77"
+          ],
+          "classes": [],
+          "designation": "M5x0.8 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M5x0.8",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4018000000000000",
+            "3ff0000000000000",
+            "401d323704790b84",
+            "401a991b823c85c2",
+            "4018ddb3bfb58d15"
+          ],
+          "classes": [],
+          "designation": "M6x1 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M6x1",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "401c000000000000",
+            "3ff0000000000000",
+            "4020991b823c85c2",
+            "401e991b823c85c2",
+            "401cddb3bfb58d15"
+          ],
+          "classes": [],
+          "designation": "M7x1 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M7x1",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4020000000000000",
+            "3ff4000000000000",
+            "40233f6262cba733",
+            "40219fb13165d399",
+            "40208a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M8x1.25 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M8x1.25",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4024000000000000",
+            "3ff8000000000000",
+            "4027e5a9435ac8a3",
+            "4025f2d4a1ad6452",
+            "4024a646cfc829d0"
+          ],
+          "classes": [],
+          "designation": "M10x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M10x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4028000000000000",
+            "3ffc000000000000",
+            "402c8bf023e9ea14",
+            "402a45f811f4f50a",
+            "4028c1fd47bedb72"
+          ],
+          "classes": [],
+          "designation": "M12x1.75 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M12x1.75",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "402c000000000000",
+            "4000000000000000",
+            "4030991b823c85c2",
+            "402e991b823c85c2",
+            "402cddb3bfb58d15"
+          ],
+          "classes": [],
+          "designation": "M14x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M14x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4030000000000000",
+            "4000000000000000",
+            "4032991b823c85c2",
+            "40314c8dc11e42e1",
+            "40306ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M16x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M16x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4032000000000000",
+            "4004000000000000",
+            "40353f6262cba733",
+            "40339fb13165d399",
+            "40328a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M18x2.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M18x2.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4034000000000000",
+            "4004000000000000",
+            "40373f6262cba733",
+            "40359fb13165d399",
+            "40348a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M20x2.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M20x2.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4036000000000000",
+            "4004000000000000",
+            "40393f6262cba733",
+            "40379fb13165d399",
+            "40368a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M22x2.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M22x2.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4038000000000000",
+            "4008000000000000",
+            "403be5a9435ac8a3",
+            "4039f2d4a1ad6452",
+            "4038a646cfc829d0"
+          ],
+          "classes": [],
+          "designation": "M24x3 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M24x3",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "403b000000000000",
+            "4008000000000000",
+            "403ee5a9435ac8a3",
+            "403cf2d4a1ad6452",
+            "403ba646cfc829d0"
+          ],
+          "classes": [],
+          "designation": "M27x3 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M27x3",
+          "screw": null,
+          "tpi": null
+        }
+      ]
+    },
+    "STI metric fine": {
+      "inch": false,
+      "sizes": [
+        {
+          "basic": [
+            "4020000000000000",
+            "3ff0000000000000",
+            "4022991b823c85c2",
+            "40214c8dc11e42e1",
+            "40206ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M8x1 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M8x1",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4024000000000000",
+            "3ff0000000000000",
+            "4026991b823c85c2",
+            "40254c8dc11e42e1",
+            "40246ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M10x1 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M10x1",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4024000000000000",
+            "3ff4000000000000",
+            "40273f6262cba733",
+            "40259fb13165d399",
+            "40248a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M10x1.25 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M10x1.25",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4028000000000000",
+            "3ff4000000000000",
+            "402b3f6262cba733",
+            "40299fb13165d399",
+            "40288a9057d1782d"
+          ],
+          "classes": [],
+          "designation": "M12x1.25 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M12x1.25",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4028000000000000",
+            "3ff8000000000000",
+            "402be5a9435ac8a3",
+            "4029f2d4a1ad6452",
+            "4028a646cfc829d0"
+          ],
+          "classes": [],
+          "designation": "M12x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M12x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "402c000000000000",
+            "3ff8000000000000",
+            "402fe5a9435ac8a3",
+            "402df2d4a1ad6452",
+            "402ca646cfc829d0"
+          ],
+          "classes": [],
+          "designation": "M14x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M14x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4030000000000000",
+            "3ff8000000000000",
+            "4031f2d4a1ad6452",
+            "4030f96a50d6b229",
+            "4030532367e414e8"
+          ],
+          "classes": [],
+          "designation": "M16x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M16x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4032000000000000",
+            "3ff8000000000000",
+            "4033f2d4a1ad6452",
+            "4032f96a50d6b229",
+            "4032532367e414e8"
+          ],
+          "classes": [],
+          "designation": "M18x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M18x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4032000000000000",
+            "4000000000000000",
+            "4034991b823c85c2",
+            "40334c8dc11e42e1",
+            "40326ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M18x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M18x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4034000000000000",
+            "3ff8000000000000",
+            "4035f2d4a1ad6452",
+            "4034f96a50d6b229",
+            "4034532367e414e8"
+          ],
+          "classes": [],
+          "designation": "M20x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M20x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4034000000000000",
+            "4000000000000000",
+            "4036991b823c85c2",
+            "40354c8dc11e42e1",
+            "40346ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M20x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M20x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4036000000000000",
+            "3ff8000000000000",
+            "4037f2d4a1ad6452",
+            "4036f96a50d6b229",
+            "4036532367e414e8"
+          ],
+          "classes": [],
+          "designation": "M22x1.5 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M22x1.5",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4036000000000000",
+            "4000000000000000",
+            "4038991b823c85c2",
+            "40374c8dc11e42e1",
+            "40366ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M22x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M22x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4038000000000000",
+            "4000000000000000",
+            "403a991b823c85c2",
+            "40394c8dc11e42e1",
+            "40386ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M24x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M24x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "403b000000000000",
+            "4000000000000000",
+            "403d991b823c85c2",
+            "403c4c8dc11e42e1",
+            "403b6ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M27x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M27x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "403e000000000000",
+            "4000000000000000",
+            "40404c8dc11e42e1",
+            "403f4c8dc11e42e1",
+            "403e6ed9dfdac68b"
+          ],
+          "classes": [],
+          "designation": "M30x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M30x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4040800000000000",
+            "4000000000000000",
+            "4041cc8dc11e42e1",
+            "40412646e08f2171",
+            "4040b76cefed6345"
+          ],
+          "classes": [],
+          "designation": "M33x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M33x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4042000000000000",
+            "4008000000000000",
+            "4043f2d4a1ad6452",
+            "4042f96a50d6b229",
+            "4042532367e414e8"
+          ],
+          "classes": [],
+          "designation": "M36x3 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M36x3",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4043800000000000",
+            "4000000000000000",
+            "4044cc8dc11e42e1",
+            "40442646e08f2171",
+            "4043b76cefed6345"
+          ],
+          "classes": [],
+          "designation": "M39x2 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M39x2",
+          "screw": null,
+          "tpi": null
+        },
+        {
+          "basic": [
+            "4043800000000000",
+            "4008000000000000",
+            "404572d4a1ad6452",
+            "4044796a50d6b229",
+            "4043d32367e414e8"
+          ],
+          "classes": [],
+          "designation": "M39x3 STI",
+          "inactive": false,
+          "limits": [
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            },
+            {
+              "notFound": "limits of a metric STI thread (no free source gives them)"
+            }
+          ],
+          "nominal": "M39x3",
+          "screw": null,
+          "tpi": null
+        }
+      ]
+    },
+    "designations": [
+      [
+        "1/4-20 STI",
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        "1/4-20sti",
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        "1-1/8-7 STI",
+        [
+          "STI inch coarse",
+          "1-1/8-7 STI"
+        ]
+      ],
+      [
+        "1 1/8-7 STI",
+        [
+          "STI inch coarse",
+          "1-1/8-7 STI"
+        ]
+      ],
+      [
+        "1-14 STI",
+        [
+          "STI inch fine",
+          "1-14 STI"
+        ]
+      ],
+      [
+        "1/4-20",
+        null
+      ],
+      [
+        "#10-24 STI",
+        [
+          "STI inch coarse",
+          "#10-24 STI"
+        ]
+      ],
+      [
+        "M8x1.25 STI",
+        [
+          "STI metric coarse",
+          "M8x1.25 STI"
+        ]
+      ],
+      [
+        "M8  x 1.25  sti",
+        [
+          "STI metric coarse",
+          "M8x1.25 STI"
+        ]
+      ],
+      [
+        "M8x1 STI",
+        [
+          "STI metric fine",
+          "M8x1 STI"
+        ]
+      ],
+      [
+        "M8\u00d71 STI",
+        null
+      ],
+      [
+        "M8x1",
+        null
+      ],
+      [
+        "M8x1.2504 STI",
+        [
+          "STI metric coarse",
+          "M8x1.25 STI"
+        ]
+      ],
+      [
+        "M8x1.251 STI",
+        null
+      ],
+      [
+        "M9x1.25 STI",
+        null
+      ],
+      [
+        "M4.5x0.75 STI",
+        null
+      ],
+      [
+        "#5-44 STI",
+        null
+      ],
+      [
+        "#12-28 STI",
+        null
+      ],
+      [
+        "1/4-18 STI",
+        null
+      ],
+      [
+        "1/4-20 STI-3B",
+        null
+      ],
+      [
+        "",
+        null
+      ]
+    ],
+    "inch-lookups": [
+      [
+        [
+          "3fd0000000000000",
+          "4034000000000000"
+        ],
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        [
+          "3fd0000000000000",
+          "40340000002af31e"
+        ],
+        null
+      ],
+      [
+        [
+          "3fcffe5c91d14e3c",
+          "4034000000000000"
+        ],
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        [
+          "3fd000d1b71758e2",
+          "4034000000000000"
+        ],
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        [
+          "3fd000d1b71758e1",
+          "4034000000000000"
+        ],
+        [
+          "STI inch coarse",
+          "1/4-20 STI"
+        ]
+      ],
+      [
+        [
+          "3ff0000000000000",
+          "402c000000000000"
+        ],
+        [
+          "STI inch fine",
+          "1-14 STI"
+        ]
+      ],
+      [
+        [
+          "3fea000000000000",
+          "4030000000000000"
+        ],
+        [
+          "STI inch other",
+          "13/16-16 STI"
+        ]
+      ],
+      [
+        [
+          "3fd0000000000000",
+          "403c000000000000"
+        ],
+        [
+          "STI inch fine",
+          "1/4-28 STI"
+        ]
+      ],
+      [
+        [
+          "3fc0000000000000",
+          "4046000000000000"
+        ],
+        null
+      ],
+      [
+        [
+          "3ffc000000000000",
+          "4014000000000000"
+        ],
+        null
+      ],
+      [
+        [
+          "7ff8000000000000",
+          "4034000000000000"
+        ],
+        null
+      ]
+    ],
+    "metric-lookups": [
+      [
+        [
+          "4000000000000000",
+          "3fd999999999999a"
+        ],
+        [
+          "STI metric coarse",
+          "M2x0.4 STI"
+        ]
+      ],
+      [
+        [
+          "4020000000000000",
+          "3ff0000000000000"
+        ],
+        [
+          "STI metric fine",
+          "M8x1 STI"
+        ]
+      ],
+      [
+        [
+          "4020000000000000",
+          "3ff4000000000000"
+        ],
+        [
+          "STI metric coarse",
+          "M8x1.25 STI"
+        ]
+      ],
+      [
+        [
+          "4020004039abf338",
+          "3ff40201cd5f99c4"
+        ],
+        [
+          "STI metric coarse",
+          "M8x1.25 STI"
+        ]
+      ],
+      [
+        [
+          "4020004189374bc7",
+          "3ff4020c49ba5e35"
+        ],
+        null
+      ],
+      [
+        [
+          "40200042d8c2a455",
+          "3ff4020c49ba5e35"
+        ],
+        null
+      ],
+      [
+        [
+          "4012000000000000",
+          "3fe8000000000000"
+        ],
+        null
+      ],
+      [
+        [
+          "4022000000000000",
+          "3ff4000000000000"
+        ],
+        null
+      ],
+      [
+        [
+          "403b000000000000",
+          "4008000000000000"
+        ],
+        [
+          "STI metric coarse",
+          "M27x3 STI"
+        ]
+      ],
+      [
+        [
+          "4043800000000000",
+          "4000000000000000"
+        ],
+        [
+          "STI metric fine",
+          "M39x2 STI"
+        ]
+      ],
+      [
+        [
+          "4043800000000000",
+          "4008000000000000"
+        ],
+        [
+          "STI metric fine",
+          "M39x3 STI"
+        ]
+      ],
+      [
+        [
+          "7ff0000000000000",
+          "3ff0000000000000"
+        ],
+        null
+      ]
+    ],
+    "unlisted": {
+      "asPrinted": true,
+      "class": "2B",
+      "inputs": [
+        "3fdae147ae147ae1",
+        "403d400000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.00807947987435167,
+        "printed": false,
+        "tolerance": 0.0045,
+        "values": [
+          0.4644,
+          0.4728,
+          0.4422,
+          0.4457,
+          0.4274,
+          0.4355
+        ]
+      }
+    },
+    "series-match-window": {
+      "asPrinted": true,
+      "class": "2B",
+      "inputs": [
+        "3fd00029f16b11c7",
+        "4034000000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.0115,
+        "printed": false,
+        "tolerance": 0.0049,
+        "values": [
+          0.315,
+          0.3261,
+          0.2825,
+          0.2864,
+          0.2608,
+          0.2723
+        ]
+      }
+    },
+    "scaled-rounding-epsilon": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3fd0006cd799af68",
+        "4034000000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.0115,
+        "printed": false,
+        "tolerance": 0.0049,
+        "values": [
+          0.3151,
+          0.3262,
+          0.2826,
+          0.2865,
+          0.2609,
+          0.2724
+        ]
+      }
+    },
+    "limit-2b-12": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3fec000000000000",
+        "4028000000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.018,
+        "printed": false,
+        "tolerance": 0.0072,
+        "values": [
+          0.9833,
+          1.0016,
+          0.9292,
+          0.9354,
+          0.8931,
+          0.9111
+        ]
+      }
+    },
+    "limit-2b-7": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3ff2000000000000",
+        "401c000000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.0275,
+        "printed": false,
+        "tolerance": 0.0094,
+        "values": [
+          1.3106,
+          1.3396,
+          1.2178,
+          1.2262,
+          1.1559,
+          1.1834
+        ]
+      }
+    },
+    "fine-deduction-36": {
+      "asPrinted": false,
+      "class": "3B",
+      "inputs": [
+        "3fc1a9fbe76c8b44",
+        "4042000000000000"
+      ],
+      "limits": {
+        "deduction": 0.0008,
+        "kept": [],
+        "minorTolerance": 0.007667310880917334,
+        "printed": false,
+        "tolerance": 0.0028,
+        "values": [
+          0.1741,
+          0.1802,
+          0.1561,
+          0.1581,
+          0.1441,
+          0.1518
+        ]
+      }
+    },
+    "fine-deduction-36-below": {
+      "asPrinted": false,
+      "class": "3B",
+      "inputs": [
+        "3fc1a9fbe76c8b44",
+        "4041ffffffffffff"
+      ],
+      "limits": {
+        "deduction": 0.0009,
+        "kept": [],
+        "minorTolerance": 0.007667310880917336,
+        "printed": false,
+        "tolerance": 0.0028,
+        "values": [
+          0.1741,
+          0.1801,
+          0.1561,
+          0.158,
+          0.1441,
+          0.1518
+        ]
+      }
+    },
+    "fine-deduction-32": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3fc1a9fbe76c8b44",
+        "4040000000000000"
+      ],
+      "limits": {
+        "deduction": 0.0009,
+        "kept": [],
+        "minorTolerance": 0.007894838813716413,
+        "printed": false,
+        "tolerance": 0.0037,
+        "values": [
+          0.1786,
+          0.1859,
+          0.1583,
+          0.1611,
+          0.1448,
+          0.1527
+        ]
+      }
+    },
+    "fine-deduction-32-below": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3fc1a9fbe76c8b44",
+        "403fffffffffffff"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.007894838813716415,
+        "printed": false,
+        "tolerance": 0.0039,
+        "values": [
+          0.1786,
+          0.186,
+          0.1583,
+          0.1612,
+          0.1448,
+          0.1527
+        ]
+      }
+    },
+    "nonpositive-2b-minor-tolerance": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "4000000000000000",
+        "3ff8000000000000"
+      ],
+      "limits": {
+        "invalid": "the minor diameter tolerance would not be above zero"
+      }
+    },
+    "coarse-invalid-screw": {
+      "asPrinted": false,
+      "class": "2B",
+      "inputs": [
+        "3fc3333333333333",
+        "4010000000000000"
+      ],
+      "limits": {
+        "invalid": "the pitch is too coarse for the diameter: the minor diameter would not be positive"
+      }
+    },
+    "fine-invalid-screw": {
+      "asPrinted": false,
+      "class": "3B",
+      "inputs": [
+        "3fd0000000000000",
+        "4085e00000000000"
+      ],
+      "limits": {
+        "invalid": "the pitch is so fine that the rounded minor diameters of the external and internal threads would cross"
+      }
+    },
+    "nonfinite": {
+      "asPrinted": true,
+      "class": "2B",
+      "inputs": [
+        "3fd0000000000000",
+        "7ff0000000000000"
+      ],
+      "limits": {
+        "range": "threads per inch"
+      }
+    },
+    "formula-only": {
+      "asPrinted": false,
+      "class": "3B",
+      "inputs": [
+        "3fd0000000000000",
+        "4034000000000000"
+      ],
+      "limits": {
+        "deduction": 0.001,
+        "kept": [],
+        "minorTolerance": 0.009586044041487269,
+        "printed": false,
+        "tolerance": 0.0036,
+        "values": [
+          0.315,
+          0.3248,
+          0.2825,
+          0.2851,
+          0.2608,
+          0.2704
+        ]
+      }
+    }
+  },
+  "observations": {}
+}

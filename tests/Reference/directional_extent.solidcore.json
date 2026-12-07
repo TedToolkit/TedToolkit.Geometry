@@ -1,0 +1,51 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "axis": [
+      2.0,
+      4.0
+    ],
+    "slanted": [
+      -3.8000000000000003,
+      0.19999999999999973
+    ],
+    "reversed": [
+      -2.0,
+      2.0
+    ],
+    "scaled": [
+      -2.0,
+      16.0
+    ],
+    "inside": [
+      -14.0,
+      11.0
+    ],
+    "zero-direction": [
+      0.0,
+      0.0
+    ],
+    "plane-front": [
+      2.0
+    ],
+    "plane-back": [
+      -2.0
+    ],
+    "plane-touching": [
+      0.0
+    ],
+    "plane-crossing": [
+      0.0
+    ],
+    "plane-slanted": [
+      5.000000000000001
+    ],
+    "plane-reversed": [
+      -2.0
+    ],
+    "plane-tiny": [
+      0.0
+    ]
+  }
+}

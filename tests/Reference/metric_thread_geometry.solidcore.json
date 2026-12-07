@@ -1,0 +1,103 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "m-coarse": {
+      "diameter": 10.0,
+      "minor_external": 8.159696499999999,
+      "minor_internal": 8.376202,
+      "pitch": 1.5,
+      "pitch_diameter": 9.0257215,
+      "root_radius": null
+    },
+    "m-fine": {
+      "diameter": 44.0,
+      "minor_external": 42.773131,
+      "minor_internal": 42.917468,
+      "pitch": 1.0,
+      "pitch_diameter": 43.350481,
+      "root_radius": null
+    },
+    "m-off-list": {
+      "diameter": 7.0,
+      "minor_external": 5.8958179,
+      "minor_internal": 6.0257211999999996,
+      "pitch": 0.9,
+      "pitch_diameter": 6.4154329,
+      "root_radius": null
+    },
+    "mj": {
+      "diameter": 10.0,
+      "minor_external": 8.2679485,
+      "minor_internal": 8.5385815,
+      "pitch": 1.5,
+      "pitch_diameter": 9.0257215,
+      "root_radius": [
+        0.225165,
+        0.27063
+      ]
+    },
+    "mj-fine": {
+      "diameter": 6.0,
+      "minor_external": 5.13397425,
+      "minor_internal": 5.26929075,
+      "pitch": 0.75,
+      "pitch_diameter": 5.51286075,
+      "root_radius": [
+        0.1125825,
+        0.135315
+      ]
+    },
+    "mj-limit": {
+      "diameter": 10000.0,
+      "minor_external": 9998.845299,
+      "minor_internal": 9999.025721,
+      "pitch": 1.0,
+      "pitch_diameter": 9999.350481,
+      "root_radius": [
+        0.15011,
+        0.18042
+      ]
+    },
+    "m-minor-zero": {
+      "detail": "the pitch is too coarse for the diameter: the minor diameter would not be positive",
+      "kind": "invalid"
+    },
+    "mj-minor-zero": {
+      "detail": "the pitch is too coarse for the diameter: the minor diameter would not be positive",
+      "kind": "invalid"
+    },
+    "diameters-collapse": {
+      "detail": "the pitch is too fine for the diameter: the basic diameters would not be in order",
+      "kind": "invalid"
+    },
+    "zero": {
+      "above": 0.0,
+      "kind": "out_of_range",
+      "parameter": "diameter",
+      "up_to": 10000.0,
+      "value": 0.0
+    },
+    "too-large": {
+      "above": 0.0,
+      "kind": "out_of_range",
+      "parameter": "diameter",
+      "up_to": 10000.0,
+      "value": 10000.01
+    },
+    "pitch-too-large": {
+      "above": 0.0,
+      "kind": "out_of_range",
+      "parameter": "pitch",
+      "up_to": 10000.0,
+      "value": 10000.01
+    },
+    "nonfinite": {
+      "kind": "nonfinite",
+      "parameter": "pitch"
+    }
+  },
+  "observations": {}
+}

@@ -1,0 +1,245 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "sphere-before": [
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      2.0,
+      1.0,
+      1e-05,
+      1.0
+    ],
+    "sphere-at": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "sphere-past": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "box-before": [
+      1.0,
+      6.0,
+      12.0,
+      8.0,
+      2.0,
+      1.0,
+      1e-05,
+      1.0
+    ],
+    "box-at": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "box-past": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "thin-box-before": [
+      1.0,
+      6.0,
+      12.0,
+      8.0,
+      2.0,
+      1.0,
+      1e-05,
+      1.0
+    ],
+    "thin-box-at": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "thin-box-past": [
+      -1.0
+    ],
+    "short-cylinder-before": [
+      1.0,
+      3.0,
+      3.0,
+      2.0,
+      2.0,
+      1.0,
+      1e-05,
+      1.0
+    ],
+    "short-cylinder-at": [
+      -1.0
+    ],
+    "short-cylinder-past": [
+      -1.0
+    ],
+    "tall-cylinder-before": [
+      1.0,
+      3.0,
+      3.0,
+      2.0,
+      2.0,
+      1.0,
+      1e-05,
+      1.0
+    ],
+    "tall-cylinder-at": [
+      -1.0
+    ],
+    "tall-cylinder-past": [
+      -1.0
+    ],
+    "thin-box-second-at": [
+      -1.0
+    ],
+    "thin-box-second-past": [
+      -1.0
+    ],
+    "thin-box-all-at": [
+      -1.0
+    ],
+    "thin-box-all-past": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "two-short-box-at": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "two-short-box-past": [
+      -1.0
+    ],
+    "two-long-box-at": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "two-long-box-past": [
+      -1.0
+    ],
+    "sphere-within-tolerance": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "sphere-below-tolerance": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0009765625,
+      0.0
+    ],
+    "sphere-at-tolerance": [
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      2.0,
+      1.0,
+      0.0009765625,
+      0.0
+    ],
+    "sphere-above-tolerance": [
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      2.0,
+      1.0,
+      0.0009765625,
+      1.0
+    ],
+    "sphere-below-creation-tolerance": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.009765625,
+      1.0
+    ],
+    "sphere-at-creation-tolerance": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.009765625,
+      1.0
+    ],
+    "thin-box-positive-sliver": [
+      -1.0
+    ],
+    "sphere-center-unextended": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1e-05,
+      1.0
+    ],
+    "sphere-portable-at": [
+      0.0,
+      1.0
+    ]
+  }
+}

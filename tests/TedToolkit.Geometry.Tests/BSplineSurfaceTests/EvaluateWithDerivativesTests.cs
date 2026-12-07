@@ -1,5 +1,3 @@
-using static TedToolkit.Geometry.Tests.SmlibReference;
-
 namespace TedToolkit.Geometry.Tests.BSplineSurfaceTests;
 
 internal sealed class EvaluateWithDerivativesTests
@@ -28,9 +26,9 @@ internal sealed class EvaluateWithDerivativesTests
 
         var (point, du, dv) = surface.EvaluateWithDerivatives(0.5, 0.5);
 
-        await AssertTriplet(new Vector3d(point.X, point.Y, point.Z), [11.0 / 14, 10.0 / 14, 8.0 / 14], "rational point");
-        await AssertTriplet(du, [33.0 / 49, 2.0 / 49, 24.0 / 49], "rational dU");
-        await AssertTriplet(dv, [2.0 / 49, 40.0 / 49, 32.0 / 49], "rational dV");
+        await Assert.That(point.OffsetFrom(new(11.0 / 14, 10.0 / 14, 8.0 / 14)).Length).IsLessThan(1e-12);
+        await Assert.That(du.Subtract(new(33.0 / 49, 2.0 / 49, 24.0 / 49)).Length).IsLessThan(1e-12);
+        await Assert.That(dv.Subtract(new(2.0 / 49, 40.0 / 49, 32.0 / 49)).Length).IsLessThan(1e-12);
     }
 
     /// <summary>Uses the right U span at an interior crease while the V derivative remains continuous.</summary>
@@ -52,66 +50,10 @@ internal sealed class EvaluateWithDerivativesTests
         await Assert.That(dv).IsEqualTo(new Vector3d(0, 0, 1));
     }
 
-    /// <summary>Compares surface points and both partials with the pinned C++ SMLib results.</summary>
-    [Test]
-    public async Task Should_match_the_pinned_smlib_surface_corpus()
+    private static async Task AssertTriplet(Vector3d actual, double[] expected, string location)
     {
-        var (fixtures, samples) = await LoadAsync<SurfaceFixture, SmlibSample>(
-            "surfaces", "TEDTOOLKIT_GEOMETRY_SMLIB_SURFACE_REFERENCE");
-        var surfaces = fixtures.ToDictionary(fixture => fixture.Id, fixture => fixture.CreateSurface());
-        var counts = samples.CountBy(sample => sample.SurfaceId).ToDictionary();
-
-        await Assert.That(counts.Count).IsEqualTo(surfaces.Count);
-        await Assert.That(samples.Select(sample => (sample.SurfaceId, sample.U, sample.V)).Distinct().Count())
-            .IsEqualTo(samples.Length);
-        foreach (var fixture in fixtures)
-        {
-            var surface = surfaces[fixture.Id];
-            await Assert.That(surface.DomainU).IsEqualTo((fixture.KnotsU[0], fixture.KnotsU[^1]));
-            await Assert.That(surface.DomainV).IsEqualTo((fixture.KnotsV[0], fixture.KnotsV[^1]));
-            await Assert.That(counts[fixture.Id]).IsEqualTo(
-                (8 * (fixture.KnotsU.Length - 1) + 1) * (8 * (fixture.KnotsV.Length - 1) + 1));
-        }
-
-        var maxPointError = 0.0;
-        var maxDuError = 0.0;
-        var maxDvError = 0.0;
-        foreach (var sample in samples)
-        {
-            var surface = surfaces[sample.SurfaceId];
-            var (point, du, dv) = surface.EvaluateWithDerivatives(sample.U, sample.V);
-            var location = FormattableString.Invariant($"{sample.SurfaceId} at ({sample.U:R}, {sample.V:R})");
-            await Assert.That(surface.Evaluate(sample.U, sample.V)).IsEqualTo(point).Because(location);
-            maxPointError = Math.Max(maxPointError,
-                await AssertTriplet(new Vector3d(point.X, point.Y, point.Z), sample.Point, $"{location} point"));
-            maxDuError = Math.Max(maxDuError, await AssertTriplet(du, sample.DerivativeU, $"{location} dU"));
-            maxDvError = Math.Max(maxDvError, await AssertTriplet(dv, sample.DerivativeV, $"{location} dV"));
-        }
-
-        Console.WriteLine(FormattableString.Invariant(
-            $"Compared {samples.Length} samples from {surfaces.Count} surfaces. Maximum absolute component errors: point {maxPointError:E3}, dU {maxDuError:E3}, dV {maxDvError:E3}."));
+        await GeometryAssert.Close(actual.X, expected[0], $"{location} X");
+        await GeometryAssert.Close(actual.Y, expected[1], $"{location} Y");
+        await GeometryAssert.Close(actual.Z, expected[2], $"{location} Z");
     }
-
-    private static async Task<double> AssertTriplet(Vector3d actual, double[] expected, string location)
-    {
-        var x = await AssertClose(actual.X, expected[0], $"{location} X");
-        var y = await AssertClose(actual.Y, expected[1], $"{location} Y");
-        var z = await AssertClose(actual.Z, expected[2], $"{location} Z");
-        return Math.Max(x, Math.Max(y, z));
-    }
-
-    private sealed record SurfaceFixture(
-        string Id, int DegreeU, int DegreeV, double[][] ControlPoints, double[] KnotsU, double[] KnotsV,
-        int[] MultiplicitiesU, int[] MultiplicitiesV, double[]? Weights)
-    {
-        public BSplineSurface CreateSurface() => new(
-            DegreeU, DegreeV, Array.ConvertAll(ControlPoints, point => new Point3d(point[0], point[1], point[2])),
-            Expand(KnotsU, MultiplicitiesU), Expand(KnotsV, MultiplicitiesV), Weights);
-
-        private static double[] Expand(double[] knots, int[] multiplicities) =>
-            knots.SelectMany((knot, index) => Enumerable.Repeat(knot, multiplicities[index])).ToArray();
-    }
-
-    private sealed record SmlibSample(
-        string SurfaceId, double U, double V, double[] Point, double[] DerivativeU, double[] DerivativeV);
 }

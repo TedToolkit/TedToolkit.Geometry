@@ -1,0 +1,68 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "support-hulls": [
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "affine-revolution": [
+      13.5,
+      -5.25,
+      9.68465843842649
+    ],
+    "add-spline": [
+      1.0,
+      0.0
+    ],
+    "add-wrong-side": [
+      0.0
+    ],
+    "add-flat-span": [
+      0.0
+    ],
+    "add-fully-above": [
+      1.0,
+      0.0
+    ],
+    "reject-tolerance": [
+      0.0
+    ],
+    "cut-contact": [
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0,
+      2.0
+    ],
+    "cut-no-contact": [
+      1.0,
+      0.0
+    ],
+    "cut-opening-contact": [
+      0.0
+    ],
+    "cut-double-contact": [
+      0.0
+    ],
+    "cut-protrudes": [
+      0.0
+    ],
+    "cut-closed-spline": [
+      0.0
+    ],
+    "reject-edge-budget": [
+      0.0
+    ]
+  }
+}

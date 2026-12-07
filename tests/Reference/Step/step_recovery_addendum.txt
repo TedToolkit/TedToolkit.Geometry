@@ -1,0 +1,8 @@
+#9010=ORIENTED_FACE('',*,#1037,.T.);
+#9011=CLOSED_SHELL('Oriented face use',(#9010,#1058,#1073,#1085,#1097,#1106));
+#9012=BREP_WITH_VOIDS('Oriented use with cavity',#9011,(#40));
+#9013=ORIENTED_FACE('',*,#99999,.F.);
+#9014=CLOSED_SHELL('Unknown face',(#9013,#1058,#1073,#1085,#1097,#1106));
+#9015=MANIFOLD_SOLID_BREP('Unknown face',#9014);
+#9016=CLOSED_SHELL('Free boundary',(#1058,#1073,#1085,#1097,#1106));
+#9017=MANIFOLD_SOLID_BREP('Free boundary',#9016);

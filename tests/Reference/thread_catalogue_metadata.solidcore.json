@@ -1,0 +1,835 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "groups": [
+      {
+        "id": "Fastener",
+        "items": [
+          "IsoMetricCoarse",
+          "IsoMetricFine",
+          "Mj",
+          "Unc",
+          "Unf",
+          "Unef",
+          "UnConstantPitch",
+          "Uns",
+          "Unj"
+        ],
+        "name": "1. Metric and unified fastener threads"
+      },
+      {
+        "id": "Pipe",
+        "items": [
+          "Npt",
+          "Nptf",
+          "Npsm",
+          "Npsl",
+          "Npsh",
+          "BsppG",
+          "BsptR",
+          "Pg"
+        ],
+        "name": "2. Pipe and sealing threads"
+      },
+      {
+        "id": "Power",
+        "items": [
+          "Acme",
+          "StubAcme",
+          "Trapezoidal",
+          "Square",
+          "ButtressMetric",
+          "ButtressInch"
+        ],
+        "name": "3. Power transmission and motion threads"
+      },
+      {
+        "id": "Speciality",
+        "items": [
+          "WhitworthBsw",
+          "WhitworthBsf",
+          "Ba",
+          "Knuckle",
+          "StiInch",
+          "StiMetric"
+        ],
+        "name": "4. Speciality and legacy threads"
+      },
+      {
+        "id": "Custom",
+        "items": [
+          "Custom"
+        ],
+        "name": "5. Custom threads"
+      }
+    ],
+    "families": [
+      {
+        "id": "Acme",
+        "items": [
+          "Acme",
+          "StubAcme"
+        ],
+        "name": "acme"
+      },
+      {
+        "id": "Buttress",
+        "items": [
+          "ButtressMetric",
+          "ButtressInch"
+        ],
+        "name": "buttress"
+      },
+      {
+        "id": "Custom",
+        "items": [
+          "Custom"
+        ],
+        "name": "custom"
+      },
+      {
+        "id": "Hose",
+        "items": [
+          "Npsh"
+        ],
+        "name": "hose"
+      },
+      {
+        "id": "Knuckle",
+        "items": [
+          "Knuckle"
+        ],
+        "name": "knuckle"
+      },
+      {
+        "id": "Metric",
+        "items": [
+          "IsoMetricCoarse",
+          "IsoMetricFine",
+          "Mj"
+        ],
+        "name": "metric"
+      },
+      {
+        "id": "Pg",
+        "items": [
+          "Pg"
+        ],
+        "name": "pg"
+      },
+      {
+        "id": "Pipe",
+        "items": [
+          "Npt",
+          "Nptf",
+          "Npsm",
+          "Npsl",
+          "BsppG",
+          "BsptR"
+        ],
+        "name": "pipe"
+      },
+      {
+        "id": "Square",
+        "items": [
+          "Square"
+        ],
+        "name": "square"
+      },
+      {
+        "id": "Sti",
+        "items": [
+          "StiInch",
+          "StiMetric"
+        ],
+        "name": "sti"
+      },
+      {
+        "id": "Trapezoidal",
+        "items": [
+          "Trapezoidal"
+        ],
+        "name": "trapezoidal"
+      },
+      {
+        "id": "Unified",
+        "items": [
+          "Unc",
+          "Unf",
+          "Unef",
+          "UnConstantPitch",
+          "Uns"
+        ],
+        "name": "unified"
+      },
+      {
+        "id": "Unj",
+        "items": [
+          "Unj"
+        ],
+        "name": "unj"
+      },
+      {
+        "id": "Whitworth",
+        "items": [
+          "WhitworthBsw",
+          "WhitworthBsf",
+          "Ba"
+        ],
+        "name": "whitworth"
+      }
+    ],
+    "related": [
+      {
+        "id": "IsoMetric",
+        "items": [
+          "IsoMetricCoarse",
+          "IsoMetricFine"
+        ]
+      },
+      {
+        "id": "Unified",
+        "items": [
+          "Unc",
+          "Unf",
+          "Unef",
+          "UnConstantPitch",
+          "Uns"
+        ]
+      }
+    ],
+    "items": [
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Metric",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "IsoMetricCoarse",
+        "included": 60.0,
+        "internal": true,
+        "name": "ISO metric coarse (M)",
+        "offList": true,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "IsoMetric",
+        "taper": null,
+        "tip": "Iso4753",
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Metric",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "IsoMetricFine",
+        "included": 60.0,
+        "internal": true,
+        "name": "ISO metric fine (M)",
+        "offList": true,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "IsoMetric",
+        "taper": null,
+        "tip": "Iso4753",
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Metric",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Mj",
+        "included": 60.0,
+        "internal": true,
+        "name": "MJ",
+        "offList": true,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unified",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Unc",
+        "included": 60.0,
+        "internal": true,
+        "name": "UNC",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "Unified",
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unified",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Unf",
+        "included": 60.0,
+        "internal": true,
+        "name": "UNF",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "Unified",
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unified",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Unef",
+        "included": 60.0,
+        "internal": true,
+        "name": "UNEF",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "Unified",
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unified",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "UnConstantPitch",
+        "included": 60.0,
+        "internal": true,
+        "name": "UN constant pitch",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "Unified",
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unified",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Uns",
+        "included": 60.0,
+        "internal": true,
+        "name": "UNS special sizes",
+        "offList": true,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": "Unified",
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Unj",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Fastener",
+        "id": "Unj",
+        "included": 60.0,
+        "internal": true,
+        "name": "UNJ",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Pipe",
+        "id": "Npt",
+        "included": 60.0,
+        "internal": true,
+        "name": "NPT",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": 0.0625,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Pipe",
+        "id": "Nptf",
+        "included": 60.0,
+        "internal": true,
+        "name": "NPTF",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": 0.0625,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Pipe",
+        "id": "Npsm",
+        "included": 60.0,
+        "internal": true,
+        "name": "NPSM",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Pipe",
+        "id": "Npsl",
+        "included": 60.0,
+        "internal": true,
+        "name": "NPSL",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Hose",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Pipe",
+        "id": "Npsh",
+        "included": 60.0,
+        "internal": true,
+        "name": "NPSH",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          27.5,
+          27.5
+        ],
+        "group": "Pipe",
+        "id": "BsppG",
+        "included": 55.0,
+        "internal": true,
+        "name": "BSPP (G)",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pipe",
+        "flanks": [
+          27.5,
+          27.5
+        ],
+        "group": "Pipe",
+        "id": "BsptR",
+        "included": 55.0,
+        "internal": true,
+        "name": "BSPT (R, Rp, Rc)",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": 0.0625,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Pg",
+        "flanks": [
+          40.0,
+          40.0
+        ],
+        "group": "Pipe",
+        "id": "Pg",
+        "included": 80.0,
+        "internal": true,
+        "name": "Pg",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Acme",
+        "flanks": [
+          14.5,
+          14.5
+        ],
+        "group": "Power",
+        "id": "Acme",
+        "included": 29.0,
+        "internal": true,
+        "name": "Acme",
+        "offList": true,
+        "profileId": "Trapezoidal",
+        "profileName": "trapezoidal",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Acme",
+        "flanks": [
+          14.5,
+          14.5
+        ],
+        "group": "Power",
+        "id": "StubAcme",
+        "included": 29.0,
+        "internal": true,
+        "name": "Stub Acme",
+        "offList": true,
+        "profileId": "Trapezoidal",
+        "profileName": "trapezoidal",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Trapezoidal",
+        "flanks": [
+          15.0,
+          15.0
+        ],
+        "group": "Power",
+        "id": "Trapezoidal",
+        "included": 30.0,
+        "internal": true,
+        "name": "Trapezoidal (Tr)",
+        "offList": true,
+        "profileId": "Trapezoidal",
+        "profileName": "trapezoidal",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Square",
+        "flanks": null,
+        "group": "Power",
+        "id": "Square",
+        "included": null,
+        "internal": true,
+        "name": "Square",
+        "offList": false,
+        "profileId": "Square",
+        "profileName": "square",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Buttress",
+        "flanks": [
+          3.0,
+          30.0
+        ],
+        "group": "Power",
+        "id": "ButtressMetric",
+        "included": 33.0,
+        "internal": true,
+        "name": "Buttress, metric (DIN 513)",
+        "offList": true,
+        "profileId": "Buttress",
+        "profileName": "buttress",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Buttress",
+        "flanks": [
+          7.0,
+          45.0
+        ],
+        "group": "Power",
+        "id": "ButtressInch",
+        "included": 52.0,
+        "internal": true,
+        "name": "Buttress, inch (ANSI B1.9)",
+        "offList": true,
+        "profileId": "Buttress",
+        "profileName": "buttress",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Whitworth",
+        "flanks": [
+          27.5,
+          27.5
+        ],
+        "group": "Speciality",
+        "id": "WhitworthBsw",
+        "included": 55.0,
+        "internal": true,
+        "name": "Whitworth BSW",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Whitworth",
+        "flanks": [
+          27.5,
+          27.5
+        ],
+        "group": "Speciality",
+        "id": "WhitworthBsf",
+        "included": 55.0,
+        "internal": true,
+        "name": "Whitworth BSF",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Whitworth",
+        "flanks": [
+          23.75,
+          23.75
+        ],
+        "group": "Speciality",
+        "id": "Ba",
+        "included": 47.5,
+        "internal": true,
+        "name": "BA",
+        "offList": false,
+        "profileId": "RoundedV",
+        "profileName": "rounded V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": true,
+        "family": "Knuckle",
+        "flanks": [
+          15.0,
+          15.0
+        ],
+        "group": "Speciality",
+        "id": "Knuckle",
+        "included": 30.0,
+        "internal": true,
+        "name": "Knuckle (Rd, DIN 405)",
+        "offList": false,
+        "profileId": "Round",
+        "profileName": "round",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": true,
+        "external": false,
+        "family": "Sti",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Speciality",
+        "id": "StiInch",
+        "included": 60.0,
+        "internal": true,
+        "name": "STI, inch",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Inch"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Sti",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Speciality",
+        "id": "StiMetric",
+        "included": 60.0,
+        "internal": true,
+        "name": "STI, metric",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      },
+      {
+        "countsTpi": false,
+        "external": true,
+        "family": "Custom",
+        "flanks": [
+          30.0,
+          30.0
+        ],
+        "group": "Custom",
+        "id": "Custom",
+        "included": 60.0,
+        "internal": true,
+        "name": "Custom",
+        "offList": false,
+        "profileId": "V",
+        "profileName": "V",
+        "seriesFamily": null,
+        "taper": null,
+        "tip": null,
+        "unit": "Millimetre"
+      }
+    ]
+  },
+  "observations": {}
+}

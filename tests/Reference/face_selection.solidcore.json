@@ -1,0 +1,60 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "empty": [
+      0.0
+    ],
+    "box-top": [
+      1.0,
+      0.5,
+      0.5,
+      1.0
+    ],
+    "box-top-offset": [
+      1.0,
+      0.5,
+      0.5,
+      1.0
+    ],
+    "box-side": [
+      1.0,
+      0.0,
+      0.5,
+      0.5
+    ],
+    "box-edge": [
+      1.0,
+      1.0,
+      0.5,
+      0.5
+    ],
+    "box-corner": [
+      1.0,
+      0.5,
+      1.0,
+      0.5
+    ],
+    "vertex-narrow": [
+      0.0
+    ],
+    "vertex-wide": [
+      1.0,
+      0.5,
+      0.5,
+      1.0
+    ],
+    "holed-interior": [
+      1.0,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "holed-cutout": [
+      0.0
+    ],
+    "holed-wide-band": [
+      0.0
+    ]
+  }
+}

@@ -1,0 +1,670 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "m-basic-external": {
+      "class": null,
+      "diameter": 8.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 1.25,
+      "result": {
+        "crestDiameter": 8.0,
+        "faceRadius": 4.012,
+        "groove": {
+          "basic_depth": 0.6765823467065926,
+          "crest_flat": 0.15625,
+          "crest_r": 4.0,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.3234176532934074,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.3234176532934074,
+            -0.1562500000000001
+          ],
+          [
+            4.0745,
+            -0.589887595054627
+          ],
+          [
+            4.0745,
+            0.589887595054627
+          ],
+          [
+            3.3234176532934074,
+            0.1562500000000001
+          ]
+        ],
+        "width": 1.1797751901092537
+      }
+    },
+    "m-basic-internal": {
+      "class": null,
+      "diameter": 8.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.25,
+      "result": {
+        "crestDiameter": 6.646835306586815,
+        "faceRadius": 3.3134474003335272,
+        "groove": {
+          "basic_depth": 0.6765823467065926,
+          "crest_flat": 0.31250000000000017,
+          "crest_r": 3.3234176532934074,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.0,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.1884474003335272,
+            -0.5466751118789785
+          ],
+          [
+            4.0,
+            -0.078125
+          ],
+          [
+            4.0,
+            0.078125
+          ],
+          [
+            3.1884474003335272,
+            0.5466751118789785
+          ]
+        ],
+        "width": 1.093350223757957
+      }
+    },
+    "m-modelled-external": {
+      "class": {
+        "name": "6g",
+        "side": "external"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 1.25,
+      "result": {
+        "crestDiameter": 7.866,
+        "faceRadius": 3.9447989999999993,
+        "groove": {
+          "basic_depth": 0.6095823467065924,
+          "crest_flat": 0.1833270440699365,
+          "crest_r": 3.933,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.25,
+          "root_r": 3.279867061317363,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.279867061317363,
+            -0.15625000000000017
+          ],
+          [
+            4.007299,
+            -0.5762330256155518
+          ],
+          [
+            4.007299,
+            0.5762330256155518
+          ],
+          [
+            3.279867061317363,
+            0.15625000000000017
+          ]
+        ],
+        "width": 1.1524660512311036
+      }
+    },
+    "m-modelled-internal": {
+      "class": {
+        "name": "6H",
+        "side": "internal"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.25,
+      "result": {
+        "crestDiameter": 6.7795000000000005,
+        "faceRadius": 3.37958075,
+        "groove": {
+          "basic_depth": 0.6102499999999997,
+          "crest_flat": 0.34296439350086827,
+          "crest_r": 3.3897500000000003,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.25,
+          "root_r": 4.039949408023956,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.25458075,
+            -0.5315578061232258
+          ],
+          [
+            4.039949408023956,
+            -0.07812499999999972
+          ],
+          [
+            4.039949408023956,
+            0.07812499999999972
+          ],
+          [
+            3.25458075,
+            0.5315578061232258
+          ]
+        ],
+        "width": 1.0631156122464516
+      }
+    },
+    "m-modelled-positive-deviation": {
+      "class": {
+        "name": "6G",
+        "side": "internal"
+      },
+      "diameter": 10.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.5,
+      "result": {
+        "crestDiameter": 8.558,
+        "faceRadius": 4.266163,
+        "groove": {
+          "basic_depth": 0.7210000000000001,
+          "crest_flat": 0.4093633411781209,
+          "crest_r": 4.279,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5,
+          "root_r": 5.061139289628747,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            4.116162999999999,
+            -0.639332315194971
+          ],
+          [
+            5.061139289628747,
+            -0.09375000000000006
+          ],
+          [
+            5.061139289628747,
+            0.09375000000000006
+          ],
+          [
+            4.116162999999999,
+            0.639332315194971
+          ]
+        ],
+        "width": 1.278664630389942
+      }
+    },
+    "m-fine-unlisted": {
+      "class": {
+        "name": "6g",
+        "side": "external"
+      },
+      "diameter": 44.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 1.0,
+      "result": {
+        "crestDiameter": 43.884,
+        "faceRadius": 22.007825999999998,
+        "groove": {
+          "basic_depth": 0.48326587736527316,
+          "crest_flat": 0.14059945742945668,
+          "crest_r": 21.942,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 21.41424364905389,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            21.41424364905389,
+            -0.12500000000000067
+          ],
+          [
+            22.057826,
+            -0.4965724435644283
+          ],
+          [
+            22.057826,
+            0.4965724435644283
+          ],
+          [
+            21.41424364905389,
+            0.12500000000000067
+          ]
+        ],
+        "width": 0.9931448871288566
+      }
+    },
+    "m-off-table-internal": {
+      "class": {
+        "name": "6H",
+        "side": "internal"
+      },
+      "diameter": 7.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 0.9,
+      "result": {
+        "crestDiameter": 6.138,
+        "faceRadius": 3.059793,
+        "groove": {
+          "basic_depth": 0.43100000000000005,
+          "crest_flat": 0.24965945659120015,
+          "crest_r": 3.069,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.9,
+          "root_r": 3.534783573777248,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.969793,
+            -0.38244745985989503
+          ],
+          [
+            3.534783573777248,
+            -0.05624999999999991
+          ],
+          [
+            3.534783573777248,
+            0.05624999999999991
+          ],
+          [
+            2.969793,
+            0.38244745985989503
+          ]
+        ],
+        "width": 0.7648949197197901
+      }
+    },
+    "m-restored": {
+      "class": {
+        "name": "3h4h",
+        "side": "external"
+      },
+      "diameter": 120.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 8.0,
+      "result": {
+        "crestDiameter": 119.775,
+        "faceRadius": 60.067162499999995,
+        "groove": {
+          "basic_depth": 4.217627018922194,
+          "crest_flat": 1.0809170389772458,
+          "crest_r": 59.8875,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 8.0,
+          "root_r": 55.62744919243112,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            55.62744919243112,
+            -1.0000000000000013
+          ],
+          [
+            60.46716249999999,
+            -3.7942097809255033
+          ],
+          [
+            60.46716249999999,
+            3.7942097809255033
+          ],
+          [
+            55.62744919243112,
+            1.0000000000000013
+          ]
+        ],
+        "width": 7.588419561851007
+      }
+    },
+    "mj-basic-external": {
+      "class": null,
+      "diameter": 6.0,
+      "form": "MJ",
+      "internal": false,
+      "pitch": 1.0,
+      "result": {
+        "crestDiameter": 6.0,
+        "faceRadius": 3.0089999999999995,
+        "groove": {
+          "basic_depth": 0.48713928962874675,
+          "crest_flat": 0.125,
+          "crest_r": 3.0,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 2.4226497308103743,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4226497308103743,
+            -0.10416666666666669
+          ],
+          [
+            3.0589999999999993,
+            -0.47156366588218745
+          ],
+          [
+            3.0589999999999993,
+            0.47156366588218745
+          ],
+          [
+            2.4226497308103743,
+            0.10416666666666669
+          ]
+        ],
+        "width": 0.943127331764375
+      }
+    },
+    "mj-basic-internal": {
+      "class": null,
+      "diameter": 6.0,
+      "form": "MJ",
+      "internal": true,
+      "pitch": 1.0,
+      "result": {
+        "crestDiameter": 5.0257214207425065,
+        "faceRadius": 2.5053221282401394,
+        "groove": {
+          "basic_depth": 0.48713928962874675,
+          "crest_flat": 0.3125,
+          "crest_r": 2.5128607103712532,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 3.0,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4053221282401394,
+            -0.4058374293416693
+          ],
+          [
+            3.0,
+            -0.0625
+          ],
+          [
+            3.0,
+            0.0625
+          ],
+          [
+            2.4053221282401394,
+            0.4058374293416693
+          ]
+        ],
+        "width": 0.8116748586833386
+      }
+    },
+    "mj-modelled-external": {
+      "class": {
+        "name": "4h6h",
+        "side": "external"
+      },
+      "diameter": 6.0,
+      "form": "MJ",
+      "internal": false,
+      "pitch": 1.0,
+      "result": {
+        "crestDiameter": 5.91,
+        "faceRadius": 2.9638649999999997,
+        "groove": {
+          "basic_depth": 0.4421392896287468,
+          "crest_flat": 0.15618791469757765,
+          "crest_r": 2.955,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.0,
+          "root_r": 2.3897500000000003,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.3897500000000003,
+            -0.09555880299177533
+          ],
+          [
+            3.0138649999999996,
+            -0.4558917662470582
+          ],
+          [
+            3.0138649999999996,
+            0.4558917662470582
+          ],
+          [
+            2.3897500000000003,
+            0.09555880299177533
+          ]
+        ],
+        "width": 0.9117835324941164
+      }
+    },
+    "mj-modelled-small-internal": {
+      "class": {
+        "name": "4H6H",
+        "side": "internal"
+      },
+      "diameter": 5.0,
+      "form": "MJ",
+      "internal": true,
+      "pitch": 0.8,
+      "result": {
+        "crestDiameter": 4.321,
+        "faceRadius": 2.1540185,
+        "groove": {
+          "basic_depth": 0.33950000000000014,
+          "crest_flat": 0.2851072964312646,
+          "crest_r": 2.1605,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.8,
+          "root_r": 2.5198076211353313,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.0740184999999998,
+            -0.3073764690892904
+          ],
+          [
+            2.5198076211353313,
+            -0.050000000000000044
+          ],
+          [
+            2.5198076211353313,
+            0.050000000000000044
+          ],
+          [
+            2.0740184999999998,
+            0.3073764690892904
+          ]
+        ],
+        "width": 0.6147529381785808
+      }
+    },
+    "mj-modelled-large-internal": {
+      "class": {
+        "name": "4H5H",
+        "side": "internal"
+      },
+      "diameter": 6.0,
+      "form": "MJ",
+      "internal": true,
+      "pitch": 1.0,
+      "result": {
+        "crestDiameter": 5.121,
+        "faceRadius": 2.5528185000000003,
+        "groove": {
+          "basic_depth": 0.4394999999999998,
+          "crest_flat": 0.3403626505690688,
+          "crest_r": 2.5605,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.0,
+          "root_r": 3.0235095264191645,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.4528185000000002,
+            -0.3919886177272083
+          ],
+          [
+            3.0235095264191645,
+            -0.0625
+          ],
+          [
+            3.0235095264191645,
+            0.0625
+          ],
+          [
+            2.4528185000000002,
+            0.3919886177272083
+          ]
+        ],
+        "width": 0.7839772354544166
+      }
+    },
+    "mj-class-not-offered": {
+      "class": {
+        "name": "4H6H",
+        "side": "internal"
+      },
+      "diameter": 6.0,
+      "form": "MJ",
+      "internal": true,
+      "pitch": 1.0,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "m-wrong-side": {
+      "class": {
+        "name": "6g",
+        "side": "external"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.25,
+      "result": {
+        "refusal": "Invalid"
+      }
+    },
+    "m-class-not-offered": {
+      "class": {
+        "name": "9H",
+        "side": "internal"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.25,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "m-not-recommended-for-groove": {
+      "class": {
+        "name": "5H6H",
+        "side": "internal"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": true,
+      "pitch": 1.25,
+      "result": {
+        "refusal": "NotFound"
+      }
+    },
+    "m-class-not-canonical": {
+      "class": {
+        "name": "6g6g",
+        "side": "external"
+      },
+      "diameter": 8.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 1.25,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "m-invalid-shape": {
+      "class": null,
+      "diameter": 1.0,
+      "form": "M",
+      "internal": false,
+      "pitch": 2.0,
+      "result": {
+        "refusal": "Invalid"
+      }
+    }
+  },
+  "observations": {}
+}

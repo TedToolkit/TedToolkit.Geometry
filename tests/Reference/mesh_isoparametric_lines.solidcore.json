@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "isoparms-box": [
+      4.0,
+      4.0,
+      4.0,
+      4.0,
+      6.0,
+      6.0,
+      6.0,
+      6.0,
+      10.0,
+      10.0,
+      10.0,
+      10.0
+    ],
+    "isoparms-sphere": [
+      8.0,
+      5.0,
+      3.0
+    ],
+    "isoparms-limits": [
+      0.0,
+      1.0
+    ]
+  }
+}

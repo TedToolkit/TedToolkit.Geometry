@@ -1,0 +1,3631 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "edges-repeat": [
+      0.0,
+      5.0,
+      5.0
+    ],
+    "edges-ambiguous": [
+      2.0,
+      1.0
+    ],
+    "edges-miss": [
+      1.0,
+      1.0
+    ],
+    "edge-exact-reach": [
+      0.0,
+      5.0
+    ],
+    "edge-tight-pair": [
+      0.0,
+      9.0
+    ],
+    "edges-empty": [
+      0.0
+    ],
+    "vertices-corners": [
+      0.0,
+      2.0,
+      4.0
+    ],
+    "vertices-ambiguous": [
+      2.0,
+      1.0
+    ],
+    "vertices-miss": [
+      1.0,
+      0.0
+    ],
+    "vertex-tight-pair": [
+      0.0,
+      6.0
+    ],
+    "face-interior": [
+      5.0
+    ],
+    "face-within": [
+      5.0
+    ],
+    "face-outside": [
+      -1.0
+    ],
+    "face-just-outside": [
+      5.0
+    ],
+    "face-on-edge": [
+      -1.0
+    ],
+    "face-on-vertex": [
+      -1.0
+    ],
+    "face-in-solid": [
+      -1.0
+    ],
+    "invalid-picks": [
+      1.0
+    ],
+    "custom-edge-ambiguity": [
+      2.0,
+      0.0
+    ],
+    "custom-edge-one-reached": [
+      0.0,
+      9.0
+    ],
+    "custom-vertex-ambiguity": [
+      2.0,
+      0.0
+    ],
+    "custom-vertex-outside-ambiguity": [
+      0.0,
+      6.0
+    ],
+    "cylinder-rim": [
+      0.0,
+      2.0
+    ],
+    "cylinder-face": [
+      0.0
+    ],
+    "cylinder-rim-face": [
+      -1.0
+    ],
+    "cylinder-cap": [
+      1.0
+    ]
+  },
+  "records": {
+    "box": {
+      "version": 4,
+      "tolerance": 2e-05,
+      "regions": [
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        },
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        }
+      ],
+      "shells": [
+        {
+          "kind": "faces",
+          "faces": [
+            {
+              "face": 0,
+              "forward": true
+            },
+            {
+              "face": 1,
+              "forward": true
+            },
+            {
+              "face": 2,
+              "forward": true
+            },
+            {
+              "face": 3,
+              "forward": true
+            },
+            {
+              "face": 4,
+              "forward": true
+            },
+            {
+              "face": 5,
+              "forward": true
+            }
+          ],
+          "wires": []
+        }
+      ],
+      "faces": [
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "v_axis": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              30.0
+            ],
+            [
+              0.0,
+              10.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 0,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 1,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        30.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 2,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        10.0
+                      ],
+                      [
+                        30.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 3,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              10.0
+            ],
+            [
+              0.0,
+              30.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 4,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 5,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 6,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        10.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 7,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        30.0
+                      ],
+                      [
+                        10.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "v_axis": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              30.0
+            ],
+            [
+              0.0,
+              20.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 4,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 8,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        30.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 0,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        20.0
+                      ],
+                      [
+                        30.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 9,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "v_axis": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              20.0
+            ],
+            [
+              0.0,
+              10.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 9,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 3,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        20.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 10,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        10.0
+                      ],
+                      [
+                        20.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 5,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              20.0
+            ],
+            [
+              0.0,
+              30.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 6,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 10,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 2,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        20.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 11,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        30.0
+                      ],
+                      [
+                        20.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "u_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              10.0
+            ],
+            [
+              0.0,
+              20.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 8,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 7,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 11,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        10.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 1,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        20.0
+                      ],
+                      [
+                        10.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            0,
+            1
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            },
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            1,
+            2
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            3,
+            2
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            0,
+            3
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            5
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            },
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            6
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            6,
+            7
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            5,
+            7
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            5,
+            1
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            0
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            6,
+            3
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            7,
+            2
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            }
+          ]
+        }
+      ],
+      "vertices": [
+        {
+          "point": [
+            0.0,
+            20.0,
+            0.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            0.0,
+            20.0,
+            30.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            10.0,
+            20.0,
+            30.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            10.0,
+            20.0,
+            0.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            0.0,
+            0.0,
+            30.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            10.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            10.0,
+            0.0,
+            30.0
+          ],
+          "tolerance": 2e-05
+        }
+      ]
+    },
+    "custom": {
+      "version": 4,
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        },
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        }
+      ],
+      "shells": [
+        {
+          "kind": "faces",
+          "faces": [
+            {
+              "face": 0,
+              "forward": true
+            },
+            {
+              "face": 1,
+              "forward": true
+            },
+            {
+              "face": 2,
+              "forward": true
+            },
+            {
+              "face": 3,
+              "forward": true
+            },
+            {
+              "face": 4,
+              "forward": true
+            },
+            {
+              "face": 5,
+              "forward": true
+            }
+          ],
+          "wires": []
+        }
+      ],
+      "faces": [
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "v_axis": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              30.0
+            ],
+            [
+              0.0,
+              10.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 0,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 1,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        30.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 2,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        10.0
+                      ],
+                      [
+                        30.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 3,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              10.0
+            ],
+            [
+              0.0,
+              30.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 4,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 5,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 6,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        10.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 7,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        30.0
+                      ],
+                      [
+                        10.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "v_axis": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              30.0
+            ],
+            [
+              0.0,
+              20.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 4,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 8,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        30.0,
+                        0.0
+                      ],
+                      [
+                        30.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 0,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        20.0
+                      ],
+                      [
+                        30.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 9,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "v_axis": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              20.0
+            ],
+            [
+              0.0,
+              10.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 9,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 3,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        20.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 10,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        10.0
+                      ],
+                      [
+                        20.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 5,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        10.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "u_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              20.0
+            ],
+            [
+              0.0,
+              30.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 6,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 10,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 2,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        20.0,
+                        0.0
+                      ],
+                      [
+                        20.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 11,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        30.0
+                      ],
+                      [
+                        20.0,
+                        30.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "u_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              10.0
+            ],
+            [
+              0.0,
+              20.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 8,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 7,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 11,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        10.0,
+                        0.0
+                      ],
+                      [
+                        10.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 1,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        20.0
+                      ],
+                      [
+                        10.0,
+                        20.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            0,
+            1
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            },
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            1,
+            2
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            3,
+            2
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              20.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            0,
+            3
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            5
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            },
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            6
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            6,
+            7
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              0.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            5,
+            7
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            5,
+            1
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              0.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            4,
+            0
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              0.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            6,
+            3
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 3,
+              "loop": 0,
+              "position": 2,
+              "upper": true
+            },
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              10.0,
+              0.0,
+              30.0
+            ],
+            "end": [
+              10.0,
+              20.0,
+              30.0
+            ]
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            7,
+            2
+          ],
+          "tolerance": 0.002,
+          "uses": [
+            {
+              "face": 4,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 5,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            }
+          ]
+        }
+      ],
+      "vertices": [
+        {
+          "point": [
+            0.0,
+            20.0,
+            0.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            0.0,
+            20.0,
+            30.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            10.0,
+            20.0,
+            30.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            10.0,
+            20.0,
+            0.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            0.0,
+            0.0,
+            30.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            10.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 0.002
+        },
+        {
+          "point": [
+            10.0,
+            0.0,
+            30.0
+          ],
+          "tolerance": 0.002
+        }
+      ]
+    },
+    "cylinder": {
+      "version": 4,
+      "tolerance": 2e-05,
+      "regions": [
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        },
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        }
+      ],
+      "shells": [
+        {
+          "kind": "faces",
+          "faces": [
+            {
+              "face": 0,
+              "forward": true
+            },
+            {
+              "face": 1,
+              "forward": true
+            },
+            {
+              "face": 2,
+              "forward": true
+            }
+          ],
+          "wires": []
+        }
+      ],
+      "faces": [
+        {
+          "surface": {
+            "kind": "cylinder",
+            "frame": {
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ]
+            },
+            "radius": 3.0
+          },
+          "nurbs": {
+            "kind": "rational_spline",
+            "u_knots": [
+              0.0,
+              0.0,
+              0.0,
+              4.7123889803846915,
+              4.7123889803846915,
+              9.424777960769383,
+              9.424777960769383,
+              14.137166941154074,
+              14.137166941154074,
+              18.84955592153876,
+              18.84955592153876,
+              18.84955592153876
+            ],
+            "v_knots": [
+              0.0,
+              0.0,
+              7.0,
+              7.0
+            ],
+            "homogeneous": [
+              [
+                [
+                  3.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                [
+                  3.0,
+                  0.0,
+                  7.0,
+                  1.0
+                ]
+              ],
+              [
+                [
+                  2.121320343559643,
+                  2.121320343559643,
+                  0.0,
+                  0.7071067811865476
+                ],
+                [
+                  2.121320343559643,
+                  2.121320343559643,
+                  4.949747468305833,
+                  0.7071067811865476
+                ]
+              ],
+              [
+                [
+                  1.8369701987210297e-16,
+                  3.0,
+                  0.0,
+                  1.0
+                ],
+                [
+                  1.8369701987210297e-16,
+                  3.0,
+                  7.0,
+                  1.0
+                ]
+              ],
+              [
+                [
+                  -2.121320343559643,
+                  2.121320343559643,
+                  0.0,
+                  0.7071067811865476
+                ],
+                [
+                  -2.121320343559643,
+                  2.121320343559643,
+                  4.949747468305833,
+                  0.7071067811865476
+                ]
+              ],
+              [
+                [
+                  -3.0,
+                  3.6739403974420594e-16,
+                  0.0,
+                  1.0
+                ],
+                [
+                  -3.0,
+                  3.6739403974420594e-16,
+                  7.0,
+                  1.0
+                ]
+              ],
+              [
+                [
+                  -2.121320343559643,
+                  -2.1213203435596424,
+                  0.0,
+                  0.7071067811865476
+                ],
+                [
+                  -2.121320343559643,
+                  -2.1213203435596424,
+                  4.949747468305833,
+                  0.7071067811865476
+                ]
+              ],
+              [
+                [
+                  -5.51091059616309e-16,
+                  -3.0,
+                  0.0,
+                  1.0
+                ],
+                [
+                  -5.51091059616309e-16,
+                  -3.0,
+                  7.0,
+                  1.0
+                ]
+              ],
+              [
+                [
+                  2.121320343559642,
+                  -2.1213203435596433,
+                  0.0,
+                  0.7071067811865476
+                ],
+                [
+                  2.121320343559642,
+                  -2.1213203435596433,
+                  4.949747468305833,
+                  0.7071067811865476
+                ]
+              ],
+              [
+                [
+                  3.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                [
+                  3.0,
+                  0.0,
+                  7.0,
+                  1.0
+                ]
+              ]
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              18.84955592153876
+            ],
+            [
+              0.0,
+              7.0
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 0,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      7.0,
+                      7.0
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        0.0,
+                        7.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 1,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      18.84955592153876,
+                      18.84955592153876
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        0.0
+                      ],
+                      [
+                        18.84955592153876,
+                        0.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 0,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      7.0,
+                      7.0
+                    ],
+                    "points": [
+                      [
+                        18.84955592153876,
+                        0.0
+                      ],
+                      [
+                        18.84955592153876,
+                        7.0
+                      ]
+                    ]
+                  }
+                },
+                {
+                  "edge": 2,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      18.84955592153876,
+                      18.84955592153876
+                    ],
+                    "points": [
+                      [
+                        0.0,
+                        7.0
+                      ],
+                      [
+                        18.84955592153876,
+                        7.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              4.666904755831214,
+              -4.666904755831215,
+              7.000000000000002
+            ],
+            "u_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "v_axis": [
+              -1.0,
+              0.0,
+              -3.806284748324303e-16
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              9.333809511662428
+            ],
+            [
+              0.0,
+              9.333809511662428
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 2,
+                  "forward": true,
+                  "pcurve": {
+                    "kind": "rational_spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      4.7123889803846915,
+                      4.7123889803846915,
+                      9.424777960769383,
+                      9.424777960769383,
+                      14.137166941154074,
+                      14.137166941154074,
+                      18.84955592153876,
+                      18.84955592153876,
+                      18.84955592153876
+                    ],
+                    "homogeneous": [
+                      [
+                        4.666904755831215,
+                        1.6669047558312142,
+                        1.0
+                      ],
+                      [
+                        5.421320343559644,
+                        1.1786796564403579,
+                        0.7071067811865476
+                      ],
+                      [
+                        7.666904755831215,
+                        4.666904755831214,
+                        1.0
+                      ],
+                      [
+                        5.421320343559644,
+                        5.4213203435596435,
+                        0.7071067811865476
+                      ],
+                      [
+                        4.666904755831215,
+                        7.666904755831213,
+                        1.0
+                      ],
+                      [
+                        1.178679656440359,
+                        5.4213203435596435,
+                        0.7071067811865476
+                      ],
+                      [
+                        1.6669047558312151,
+                        4.666904755831215,
+                        1.0
+                      ],
+                      [
+                        1.1786796564403579,
+                        1.178679656440359,
+                        0.7071067811865476
+                      ],
+                      [
+                        4.666904755831215,
+                        1.6669047558312142,
+                        1.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "surface": {
+            "kind": "plane",
+            "origin": [
+              4.666904755831214,
+              -4.666904755831215,
+              0.0
+            ],
+            "u_axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "v_axis": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          "domain": [
+            [
+              0.0,
+              9.333809511662428
+            ],
+            [
+              0.0,
+              9.333809511662428
+            ]
+          ],
+          "loops": [
+            {
+              "kind": "edges",
+              "edges": [
+                {
+                  "edge": 1,
+                  "forward": false,
+                  "pcurve": {
+                    "kind": "rational_spline",
+                    "knots": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      4.7123889803846915,
+                      4.7123889803846915,
+                      9.424777960769383,
+                      9.424777960769383,
+                      14.137166941154074,
+                      14.137166941154074,
+                      18.84955592153876,
+                      18.84955592153876,
+                      18.84955592153876
+                    ],
+                    "homogeneous": [
+                      [
+                        1.6669047558312142,
+                        4.666904755831215,
+                        1.0
+                      ],
+                      [
+                        1.1786796564403579,
+                        5.421320343559644,
+                        0.7071067811865476
+                      ],
+                      [
+                        4.666904755831214,
+                        7.666904755831215,
+                        1.0
+                      ],
+                      [
+                        5.4213203435596435,
+                        5.421320343559644,
+                        0.7071067811865476
+                      ],
+                      [
+                        7.666904755831213,
+                        4.666904755831215,
+                        1.0
+                      ],
+                      [
+                        5.4213203435596435,
+                        1.178679656440359,
+                        0.7071067811865476
+                      ],
+                      [
+                        4.666904755831215,
+                        1.6669047558312151,
+                        1.0
+                      ],
+                      [
+                        1.178679656440359,
+                        1.1786796564403579,
+                        0.7071067811865476
+                      ],
+                      [
+                        1.6669047558312142,
+                        4.666904755831215,
+                        1.0
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "curve": {
+            "kind": "line",
+            "start": [
+              3.0,
+              0.0,
+              0.0
+            ],
+            "end": [
+              3.0,
+              0.0,
+              1.0
+            ]
+          },
+          "interval": [
+            0.0,
+            7.0
+          ],
+          "vertices": [
+            0,
+            1
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            },
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 2,
+              "upper": false
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "circle",
+            "frame": {
+              "origin": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ]
+            },
+            "radius": 3.0
+          },
+          "nurbs": {
+            "kind": "rational_spline",
+            "knots": [
+              0.0,
+              0.0,
+              0.0,
+              4.7123889803846915,
+              4.7123889803846915,
+              9.424777960769383,
+              9.424777960769383,
+              14.137166941154074,
+              14.137166941154074,
+              18.84955592153876,
+              18.84955592153876,
+              18.84955592153876
+            ],
+            "homogeneous": [
+              [
+                3.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              [
+                2.121320343559643,
+                2.121320343559643,
+                0.0,
+                0.7071067811865476
+              ],
+              [
+                1.8369701987210297e-16,
+                3.0,
+                0.0,
+                1.0
+              ],
+              [
+                -2.121320343559643,
+                2.121320343559643,
+                0.0,
+                0.7071067811865476
+              ],
+              [
+                -3.0,
+                3.6739403974420594e-16,
+                0.0,
+                1.0
+              ],
+              [
+                -2.121320343559643,
+                -2.1213203435596424,
+                0.0,
+                0.7071067811865476
+              ],
+              [
+                -5.51091059616309e-16,
+                -3.0,
+                0.0,
+                1.0
+              ],
+              [
+                2.121320343559642,
+                -2.1213203435596433,
+                0.0,
+                0.7071067811865476
+              ],
+              [
+                3.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "interval": [
+            0.0,
+            18.84955592153876
+          ],
+          "vertices": [
+            0,
+            0
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 1,
+              "upper": false
+            },
+            {
+              "face": 2,
+              "loop": 0,
+              "position": 0,
+              "upper": true
+            }
+          ]
+        },
+        {
+          "curve": {
+            "kind": "circle",
+            "frame": {
+              "origin": [
+                0.0,
+                0.0,
+                7.0
+              ],
+              "x_axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "y_axis": [
+                0.0,
+                1.0,
+                0.0
+              ]
+            },
+            "radius": 3.0
+          },
+          "nurbs": {
+            "kind": "rational_spline",
+            "knots": [
+              0.0,
+              0.0,
+              0.0,
+              4.7123889803846915,
+              4.7123889803846915,
+              9.424777960769383,
+              9.424777960769383,
+              14.137166941154074,
+              14.137166941154074,
+              18.84955592153876,
+              18.84955592153876,
+              18.84955592153876
+            ],
+            "homogeneous": [
+              [
+                3.0,
+                0.0,
+                7.0,
+                1.0
+              ],
+              [
+                2.121320343559643,
+                2.121320343559643,
+                4.949747468305833,
+                0.7071067811865476
+              ],
+              [
+                1.8369701987210297e-16,
+                3.0,
+                7.0,
+                1.0
+              ],
+              [
+                -2.121320343559643,
+                2.121320343559643,
+                4.949747468305833,
+                0.7071067811865476
+              ],
+              [
+                -3.0,
+                3.6739403974420594e-16,
+                7.0,
+                1.0
+              ],
+              [
+                -2.121320343559643,
+                -2.1213203435596424,
+                4.949747468305833,
+                0.7071067811865476
+              ],
+              [
+                -5.51091059616309e-16,
+                -3.0,
+                7.0,
+                1.0
+              ],
+              [
+                2.121320343559642,
+                -2.1213203435596433,
+                4.949747468305833,
+                0.7071067811865476
+              ],
+              [
+                3.0,
+                0.0,
+                7.0,
+                1.0
+              ]
+            ]
+          },
+          "interval": [
+            0.0,
+            18.84955592153876
+          ],
+          "vertices": [
+            1,
+            1
+          ],
+          "tolerance": 2e-05,
+          "uses": [
+            {
+              "face": 0,
+              "loop": 0,
+              "position": 3,
+              "upper": true
+            },
+            {
+              "face": 1,
+              "loop": 0,
+              "position": 0,
+              "upper": false
+            }
+          ]
+        }
+      ],
+      "vertices": [
+        {
+          "point": [
+            3.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 2e-05
+        },
+        {
+          "point": [
+            3.0,
+            0.0,
+            7.0
+          ],
+          "tolerance": 2e-05
+        }
+      ]
+    }
+  }
+}

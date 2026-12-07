@@ -1,0 +1,5811 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "G": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              6.561,
+              6.843
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 6.561,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          6.561,
+          6.561
+        ],
+        "drills": [],
+        "name": "G 1/16"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.566,
+              8.848
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.8,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.566,
+          8.8
+        ],
+        "drills": [
+          {
+            "diameter_mm": 8.8,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 8.8,
+              "diameter_mm": 8.8,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              11.445,
+              11.89
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 11.8,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          11.445,
+          11.8
+        ],
+        "drills": [
+          {
+            "diameter_mm": 11.8,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 11.8,
+              "diameter_mm": 11.8,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.95,
+              15.395
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 15.25,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.95,
+          15.25
+        ],
+        "drills": [
+          {
+            "diameter_mm": 15.25,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 15.25,
+              "diameter_mm": 15.25,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 3/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              18.631,
+              19.172
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 19.0,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.631,
+          19.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 19.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 19.0,
+              "diameter_mm": 19.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              20.587,
+              21.128
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 21.0,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          20.587,
+          21.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 21.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 21.0,
+              "diameter_mm": 21.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 5/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              24.117,
+              24.658
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 24.5,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          24.117,
+          24.5
+        ],
+        "drills": [
+          {
+            "diameter_mm": 24.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 24.5,
+              "diameter_mm": 24.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              27.877,
+              28.418
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 28.25,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          27.877,
+          28.25
+        ],
+        "drills": [
+          {
+            "diameter_mm": 28.25,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 28.25,
+              "diameter_mm": 28.25,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 7/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              30.291,
+              30.931
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 30.75,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          30.291,
+          30.75
+        ],
+        "drills": [
+          {
+            "diameter_mm": 30.75,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 30.75,
+              "diameter_mm": 30.75,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              34.939,
+              35.579
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 34.939,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          34.939,
+          34.939
+        ],
+        "drills": [],
+        "name": "G 1 1/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              38.952,
+              39.592
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 39.5,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          38.952,
+          39.5
+        ],
+        "drills": [
+          {
+            "diameter_mm": 39.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 39.5,
+              "diameter_mm": 39.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              44.845,
+              45.485
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 45.0,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          44.845,
+          45.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 45.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 45.0,
+              "diameter_mm": 45.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              50.788,
+              51.428
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 51.0,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          50.788,
+          51.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 51.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 51.0,
+              "diameter_mm": 51.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 1 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              56.656,
+              57.296
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 57.0,
+          "from_table": "g",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          56.656,
+          57.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 57.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 57.0,
+              "diameter_mm": 57.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "g",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "G 2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              62.752,
+              63.392
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 62.752,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          62.752,
+          62.752
+        ],
+        "drills": [],
+        "name": "G 2 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              72.226,
+              72.866
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 72.226,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          72.226,
+          72.226
+        ],
+        "drills": [],
+        "name": "G 2 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              78.576,
+              79.216
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 78.576,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          78.576,
+          78.576
+        ],
+        "drills": [],
+        "name": "G 2 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              84.926,
+              85.566
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 84.926,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          84.926,
+          84.926
+        ],
+        "drills": [],
+        "name": "G 3"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              97.372,
+              98.012
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 97.372,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          97.372,
+          97.372
+        ],
+        "drills": [],
+        "name": "G 3 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              110.072,
+              110.712
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 110.072,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          110.072,
+          110.072
+        ],
+        "drills": [],
+        "name": "G 4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              122.772,
+              123.412
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 122.772,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          122.772,
+          122.772
+        ],
+        "drills": [],
+        "name": "G 4 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              135.472,
+              136.112
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 135.472,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          135.472,
+          135.472
+        ],
+        "drills": [],
+        "name": "G 5"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              148.172,
+              148.812
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 148.172,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          148.172,
+          148.172
+        ],
+        "drills": [],
+        "name": "G 5 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              160.872,
+              161.512
+            ]
+          },
+          {
+            "class": {
+              "name": "A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "B",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 160.872,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          160.872,
+          160.872
+        ],
+        "drills": [],
+        "name": "G 6"
+      }
+    ],
+    "R": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 6.155,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          6.155,
+          6.561
+        ],
+        "drills": [],
+        "name": "R 1/16"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.6,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.566,
+          8.6
+        ],
+        "drills": [
+          {
+            "diameter_mm": 8.6,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 8.6,
+              "diameter_mm": 8.6,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 11.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          11.445,
+          11.5
+        ],
+        "drills": [
+          {
+            "diameter_mm": 11.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 11.5,
+              "diameter_mm": 11.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 15.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.95,
+          15.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 15.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 15.0,
+              "diameter_mm": 15.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 3/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 18.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.5,
+          18.631
+        ],
+        "drills": [
+          {
+            "diameter_mm": 18.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 18.5,
+              "diameter_mm": 18.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 24.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          24.0,
+          24.117
+        ],
+        "drills": [
+          {
+            "diameter_mm": 24.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 24.0,
+              "diameter_mm": 24.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 30.25,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          30.25,
+          30.291
+        ],
+        "drills": [
+          {
+            "diameter_mm": 30.25,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 30.25,
+              "diameter_mm": 30.25,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 39.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          38.952,
+          39.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 39.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 39.0,
+              "diameter_mm": 39.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 45.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          44.845,
+          45.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 45.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 45.0,
+              "diameter_mm": 45.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 1 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 56.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          56.5,
+          56.656
+        ],
+        "drills": [
+          {
+            "diameter_mm": 56.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 56.5,
+              "diameter_mm": 56.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": true,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "R 2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 70.557,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          70.557,
+          72.226
+        ],
+        "drills": [],
+        "name": "R 2 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 83.064,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          83.064,
+          84.926
+        ],
+        "drills": [],
+        "name": "R 3"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 107.835,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          107.835,
+          110.072
+        ],
+        "drills": [],
+        "name": "R 4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 132.966,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          132.966,
+          135.472
+        ],
+        "drills": [],
+        "name": "R 5"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          },
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 158.366,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          158.366,
+          160.872
+        ],
+        "drills": [],
+        "name": "R 6"
+      }
+    ],
+    "Rc": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              6.155,
+              6.561
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 6.155,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          6.155,
+          6.561
+        ],
+        "drills": [],
+        "name": "Rc 1/16"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.16,
+              8.566
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.16,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.16,
+          8.566
+        ],
+        "drills": [],
+        "name": "Rc 1/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              10.839,
+              11.445
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 10.839,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          10.839,
+          11.445
+        ],
+        "drills": [],
+        "name": "Rc 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.319,
+              14.95
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 14.319,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.319,
+          14.95
+        ],
+        "drills": [],
+        "name": "Rc 3/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              17.806,
+              18.631
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 17.806,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          17.806,
+          18.631
+        ],
+        "drills": [],
+        "name": "Rc 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              23.211,
+              24.117
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 23.211,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          23.211,
+          24.117
+        ],
+        "drills": [],
+        "name": "Rc 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              29.241,
+              30.291
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 29.241,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          29.241,
+          30.291
+        ],
+        "drills": [],
+        "name": "Rc 1"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              37.758,
+              38.952
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 37.758,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          37.758,
+          38.952
+        ],
+        "drills": [],
+        "name": "Rc 1 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              43.651,
+              44.845
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 43.651,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          43.651,
+          44.845
+        ],
+        "drills": [],
+        "name": "Rc 1 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              55.194,
+              56.656
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 55.194,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          55.194,
+          56.656
+        ],
+        "drills": [],
+        "name": "Rc 2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              70.557,
+              72.226
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 70.557,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          70.557,
+          72.226
+        ],
+        "drills": [],
+        "name": "Rc 2 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              83.064,
+              84.926
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 83.064,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          83.064,
+          84.926
+        ],
+        "drills": [],
+        "name": "Rc 3"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              107.835,
+              110.072
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 107.835,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          107.835,
+          110.072
+        ],
+        "drills": [],
+        "name": "Rc 4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              132.966,
+              135.472
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 132.966,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          132.966,
+          135.472
+        ],
+        "drills": [],
+        "name": "Rc 5"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              158.366,
+              160.872
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 158.366,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          158.366,
+          160.872
+        ],
+        "drills": [],
+        "name": "Rc 6"
+      }
+    ],
+    "Rp": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              6.49,
+              6.632
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 6.561,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          6.561,
+          6.561
+        ],
+        "drills": [],
+        "name": "Rp 1/16"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.495,
+              8.637
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.6,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.566,
+          8.6
+        ],
+        "drills": [
+          {
+            "diameter_mm": 8.6,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 8.6,
+              "diameter_mm": 8.6,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              11.341,
+              11.549
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 11.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          11.445,
+          11.5
+        ],
+        "drills": [
+          {
+            "diameter_mm": 11.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 11.5,
+              "diameter_mm": 11.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.846,
+              15.054
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 15.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.95,
+          15.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 15.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 15.0,
+              "diameter_mm": 15.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 3/8"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              18.489,
+              18.773
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 18.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.5,
+          18.631
+        ],
+        "drills": [
+          {
+            "diameter_mm": 18.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 18.5,
+              "diameter_mm": 18.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              23.975,
+              24.259
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 24.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          24.0,
+          24.117
+        ],
+        "drills": [
+          {
+            "diameter_mm": 24.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 24.0,
+              "diameter_mm": 24.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 3/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              30.111,
+              30.471
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 30.25,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          30.25,
+          30.291
+        ],
+        "drills": [
+          {
+            "diameter_mm": 30.25,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 30.25,
+              "diameter_mm": 30.25,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              38.772,
+              39.132
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 39.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          38.952,
+          39.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 39.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 39.0,
+              "diameter_mm": 39.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1 1/4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              44.665,
+              45.025
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 45.0,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          44.845,
+          45.0
+        ],
+        "drills": [
+          {
+            "diameter_mm": 45.0,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 45.0,
+              "diameter_mm": 45.0,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": false,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 1 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              56.476,
+              56.836
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 56.5,
+          "from_table": "rp",
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          56.5,
+          56.656
+        ],
+        "drills": [
+          {
+            "diameter_mm": 56.5,
+            "drill": {
+              "class": "iso_2306",
+              "diameter": 56.5,
+              "diameter_mm": 56.5,
+              "editions": null,
+              "fraction": null,
+              "kept_as_printed": [],
+              "not_in_iso_r_235": true,
+              "percent_at_probable_hole": null,
+              "percent_of_thread": null,
+              "probable_hole": null,
+              "probable_hole_mm": null,
+              "probable_oversize": null,
+              "unit": "millimetre"
+            },
+            "from": {
+              "table": "rp",
+              "type": "table"
+            }
+          }
+        ],
+        "name": "Rp 2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              72.01,
+              72.442
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 72.226,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          72.226,
+          72.226
+        ],
+        "drills": [],
+        "name": "Rp 2 1/2"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              84.71,
+              85.142
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 84.926,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          84.926,
+          84.926
+        ],
+        "drills": [],
+        "name": "Rp 3"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              109.856,
+              110.288
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 110.072,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          110.072,
+          110.072
+        ],
+        "drills": [],
+        "name": "Rp 4"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              135.256,
+              135.688
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 135.472,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          135.472,
+          135.472
+        ],
+        "drills": [],
+        "name": "Rp 5"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              160.656,
+              161.088
+            ]
+          }
+        ],
+        "default": {
+          "diameter_mm": 160.872,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          160.872,
+          160.872
+        ],
+        "drills": [],
+        "name": "Rp 6"
+      }
+    ],
+    "NPT": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              5.975,
+              6.389379407407407
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 5.975,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          5.975,
+          6.389379407407407
+        ],
+        "drills": [],
+        "name": "1/16-27 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.318,
+              8.736847407407407
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.318,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.318,
+          8.736847407407407
+        ],
+        "drills": [],
+        "name": "1/8-27 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              10.721,
+              11.35851311111111
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 10.721,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          10.721,
+          11.35851311111111
+        ],
+        "drills": [],
+        "name": "1/4-18 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.15,
+              14.797165111111111
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 14.15,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.15,
+          14.797165111111111
+        ],
+        "drills": [],
+        "name": "3/8-18 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              17.473,
+              18.320693428571428
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 17.473,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          17.473,
+          18.320693428571428
+        ],
+        "drills": [],
+        "name": "1/2-14 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              22.8,
+              23.665869428571426
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 22.8,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          22.8,
+          23.665869428571426
+        ],
+        "drills": [],
+        "name": "3/4-14 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              28.61,
+              29.694245478260864
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 28.61,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          28.61,
+          29.694245478260864
+        ],
+        "drills": [],
+        "name": "1-11 1/2 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              37.329,
+              38.45089547826087
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 37.329,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          37.329,
+          38.45089547826087
+        ],
+        "drills": [],
+        "name": "1-1/4-11 1/2 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              43.372,
+              44.52047947826087
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 43.372,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          43.372,
+          44.52047947826087
+        ],
+        "drills": [],
+        "name": "1-1/2-11 1/2 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              55.357,
+              56.55830147826086
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 55.357,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          55.357,
+          56.55830147826086
+        ],
+        "drills": [],
+        "name": "2-11 1/2 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              65.813,
+              67.618864
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 65.813,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          65.813,
+          67.618864
+        ],
+        "drills": [],
+        "name": "2-1/2-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              81.623,
+              83.52789999999999
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 81.623,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          81.623,
+          83.52789999999999
+        ],
+        "drills": [],
+        "name": "3-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              94.251,
+              96.23577399999999
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 94.251,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          94.251,
+          96.23577399999999
+        ],
+        "drills": [],
+        "name": "3-1/2-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              106.829,
+              108.89284800000001
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 106.829,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          106.829,
+          108.89284800000001
+        ],
+        "drills": [],
+        "name": "4-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              133.639,
+              135.87196600000001
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 133.639,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          133.639,
+          135.87196600000001
+        ],
+        "drills": [],
+        "name": "5-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              160.311,
+              162.711638
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 160.311,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          160.311,
+          162.711638
+        ],
+        "drills": [],
+        "name": "6-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              210.642,
+              213.36076200000002
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 210.642,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          210.642,
+          213.36076200000002
+        ],
+        "drills": [],
+        "name": "8-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              264.176,
+              267.231876
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 264.176,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          264.176,
+          267.231876
+        ],
+        "drills": [],
+        "name": "10-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              314.579,
+              317.952374
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 314.579,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          314.579,
+          317.952374
+        ],
+        "drills": [],
+        "name": "12-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              346.253,
+              349.824548
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 346.253,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          346.253,
+          349.824548
+        ],
+        "drills": [],
+        "name": "14-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              396.815,
+              400.70405
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 396.815,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          396.815,
+          400.70405
+        ],
+        "drills": [],
+        "name": "16-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              447.278,
+              451.48499999999996
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 447.278,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          447.278,
+          451.48499999999996
+        ],
+        "drills": [],
+        "name": "18-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              497.641,
+              502.1658739999999
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 497.641,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          497.641,
+          502.1658739999999
+        ],
+        "drills": [],
+        "name": "20-8 NPT"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              598.369,
+              603.5278759999999
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 598.369,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          598.369,
+          603.5278759999999
+        ],
+        "drills": [],
+        "name": "24-8 NPT"
+      }
+    ],
+    "NPTF": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              5.975,
+              6.389379407407407
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 5.975,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          5.975,
+          6.389379407407407
+        ],
+        "drills": [],
+        "name": "1/16-27 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.318,
+              8.736847407407407
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.318,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.318,
+          8.736847407407407
+        ],
+        "drills": [],
+        "name": "1/8-27 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              10.721,
+              11.35851311111111
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 10.721,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          10.721,
+          11.35851311111111
+        ],
+        "drills": [],
+        "name": "1/4-18 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.15,
+              14.797165111111111
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 14.15,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.15,
+          14.797165111111111
+        ],
+        "drills": [],
+        "name": "3/8-18 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              17.473,
+              18.320693428571428
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 17.473,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          17.473,
+          18.320693428571428
+        ],
+        "drills": [],
+        "name": "1/2-14 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              22.8,
+              23.665869428571426
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 22.8,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          22.8,
+          23.665869428571426
+        ],
+        "drills": [],
+        "name": "3/4-14 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              28.61,
+              29.694245478260864
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 28.61,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          28.61,
+          29.694245478260864
+        ],
+        "drills": [],
+        "name": "1-11 1/2 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              37.329,
+              38.45089547826087
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 37.329,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          37.329,
+          38.45089547826087
+        ],
+        "drills": [],
+        "name": "1-1/4-11 1/2 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              43.372,
+              44.52047947826087
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 43.372,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          43.372,
+          44.52047947826087
+        ],
+        "drills": [],
+        "name": "1-1/2-11 1/2 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              55.357,
+              56.55830147826086
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 55.357,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          55.357,
+          56.55830147826086
+        ],
+        "drills": [],
+        "name": "2-11 1/2 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              65.813,
+              67.618864
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 65.813,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          65.813,
+          67.618864
+        ],
+        "drills": [],
+        "name": "2-1/2-8 NPTF"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              81.623,
+              83.52789999999999
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 81.623,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          81.623,
+          83.52789999999999
+        ],
+        "drills": [],
+        "name": "3-8 NPTF"
+      }
+    ],
+    "NPSM": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              9.0932,
+              9.2456
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.737,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.736847407407407,
+          8.737
+        ],
+        "drills": [],
+        "name": "1/8-27 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              11.8872,
+              12.2174
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 11.359,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          11.35851311111111,
+          11.359
+        ],
+        "drills": [],
+        "name": "1/4-18 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              15.3162,
+              15.5448
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 14.797,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.797,
+          14.797165111111111
+        ],
+        "drills": [],
+        "name": "3/8-18 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              18.9738,
+              19.2786
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 18.321,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.320693428571428,
+          18.321
+        ],
+        "drills": [],
+        "name": "1/2-14 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              24.3332,
+              24.638
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 23.666,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          23.665869428571426,
+          23.666
+        ],
+        "drills": [],
+        "name": "3/4-14 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              30.5054,
+              30.7594
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 29.694,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          29.694,
+          29.694245478260864
+        ],
+        "drills": [],
+        "name": "1-11 1/2 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              39.2684,
+              39.497
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 38.451,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          38.45089547826087,
+          38.451
+        ],
+        "drills": [],
+        "name": "1-1/4-11 1/2 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              45.339,
+              45.5676
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 44.52,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          44.52,
+          44.52047947826087
+        ],
+        "drills": [],
+        "name": "1-1/2-11 1/2 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              57.3786,
+              57.6072
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 56.558,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          56.558,
+          56.55830147826086
+        ],
+        "drills": [],
+        "name": "2-11 1/2 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              68.7832,
+              69.2658
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 67.619,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          67.618864,
+          67.619
+        ],
+        "drills": [],
+        "name": "2-1/2-8 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              84.6836,
+              85.1662
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 83.528,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          83.52789999999999,
+          83.528
+        ],
+        "drills": [],
+        "name": "3-8 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              97.409,
+              97.7392
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 96.236,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          96.23577399999999,
+          96.236
+        ],
+        "drills": [],
+        "name": "3-1/2-8 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              110.0582,
+              110.3884
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 108.893,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          108.89284800000001,
+          108.893
+        ],
+        "drills": [],
+        "name": "4-8 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              137.033,
+              137.3632
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 135.872,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          135.87196600000001,
+          135.872
+        ],
+        "drills": [],
+        "name": "5-8 NPSM"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "2B",
+              "side": "internal"
+            },
+            "result": [
+              163.8808,
+              164.1856
+            ]
+          },
+          {
+            "class": {
+              "name": "2A",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 162.712,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          162.711638,
+          162.712
+        ],
+        "drills": [],
+        "name": "6-8 NPSM"
+      }
+    ],
+    "NPSL": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              8.736847407407407,
+              8.737
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 8.737,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          8.736847407407407,
+          8.737
+        ],
+        "drills": [],
+        "name": "1/8-27 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              11.35851311111111,
+              11.359
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 11.359,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          11.35851311111111,
+          11.359
+        ],
+        "drills": [],
+        "name": "1/4-18 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              14.797,
+              14.797165111111111
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 14.797,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          14.797,
+          14.797165111111111
+        ],
+        "drills": [],
+        "name": "3/8-18 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              18.320693428571428,
+              18.321
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 18.321,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.320693428571428,
+          18.321
+        ],
+        "drills": [],
+        "name": "1/2-14 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              23.665869428571426,
+              23.666
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 23.666,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          23.665869428571426,
+          23.666
+        ],
+        "drills": [],
+        "name": "3/4-14 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              29.694,
+              29.694245478260864
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 29.694,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          29.694,
+          29.694245478260864
+        ],
+        "drills": [],
+        "name": "1-11 1/2 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              38.45089547826087,
+              38.451
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 38.451,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          38.45089547826087,
+          38.451
+        ],
+        "drills": [],
+        "name": "1-1/4-11 1/2 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              44.52,
+              44.52047947826087
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 44.52,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          44.52,
+          44.52047947826087
+        ],
+        "drills": [],
+        "name": "1-1/2-11 1/2 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              56.558,
+              56.55830147826086
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 56.558,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          56.558,
+          56.55830147826086
+        ],
+        "drills": [],
+        "name": "2-11 1/2 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              67.618864,
+              67.619
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 67.619,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          67.618864,
+          67.619
+        ],
+        "drills": [],
+        "name": "2-1/2-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              83.52789999999999,
+              83.528
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 83.528,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          83.52789999999999,
+          83.528
+        ],
+        "drills": [],
+        "name": "3-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              96.23577399999999,
+              96.236
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 96.236,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          96.23577399999999,
+          96.236
+        ],
+        "drills": [],
+        "name": "3-1/2-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              108.89284800000001,
+              108.893
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 108.893,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          108.89284800000001,
+          108.893
+        ],
+        "drills": [],
+        "name": "4-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              135.87196600000001,
+              135.872
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 135.872,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          135.87196600000001,
+          135.872
+        ],
+        "drills": [],
+        "name": "5-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              162.711638,
+              162.712
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 162.712,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          162.711638,
+          162.712
+        ],
+        "drills": [],
+        "name": "6-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              213.36076200000002,
+              213.361
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 213.361,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          213.36076200000002,
+          213.361
+        ],
+        "drills": [],
+        "name": "8-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              267.231876,
+              267.232
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 267.232,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          267.231876,
+          267.232
+        ],
+        "drills": [],
+        "name": "10-8 NPSL"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "internal",
+              "side": "internal"
+            },
+            "result": [
+              317.952,
+              317.952374
+            ]
+          },
+          {
+            "class": {
+              "name": "external",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 317.952,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          317.952,
+          317.952374
+        ],
+        "drills": [],
+        "name": "12-8 NPSL"
+      }
+    ],
+    "NPSH": [
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              18.7833,
+              19.1389
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 18.783,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          18.783,
+          18.7833
+        ],
+        "drills": [],
+        "name": "1/2-14NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              24.13,
+              24.4856
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 24.13,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          24.13,
+          24.13
+        ],
+        "drills": [],
+        "name": "3/4-14NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              30.2793,
+              30.7111
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 30.279,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          30.279,
+          30.279339999999998
+        ],
+        "drills": [],
+        "name": "1-11 1/2NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              39.0373,
+              39.4691
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 39.037,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          39.037,
+          39.037259999999996
+        ],
+        "drills": [],
+        "name": "1 1/4-11 1/2NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              45.1053,
+              45.5371
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 45.105,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          45.105,
+          45.10532
+        ],
+        "drills": [],
+        "name": "1 1/2-11 1/2NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": [
+              57.1449,
+              57.5767
+            ]
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "Invalid"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 57.145,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          57.14492,
+          57.145
+        ],
+        "drills": [],
+        "name": "2-11 1/2NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 68.097,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          68.097,
+          68.0974
+        ],
+        "drills": [],
+        "name": "2 1/2-8NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 84.005,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          84.005,
+          84.00542
+        ],
+        "drills": [],
+        "name": "3-8NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 96.713,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          96.713,
+          96.71303999999999
+        ],
+        "drills": [],
+        "name": "3 1/2-8NPSH"
+      },
+      {
+        "classes": [
+          {
+            "class": {
+              "name": "coupling",
+              "side": "internal"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          },
+          {
+            "class": {
+              "name": "nipple",
+              "side": "external"
+            },
+            "result": {
+              "refusal": "ClassNotOffered"
+            }
+          }
+        ],
+        "default": {
+          "diameter_mm": 109.37,
+          "from_table": null,
+          "unit": "millimetre"
+        },
+        "defaultRange": [
+          109.36986,
+          109.37
+        ],
+        "drills": [],
+        "name": "4-8NPSH"
+      }
+    ]
+  },
+  "observations": {}
+}

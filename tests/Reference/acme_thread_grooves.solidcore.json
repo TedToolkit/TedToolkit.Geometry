@@ -1,0 +1,578 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "basic-external": {
+      "class": null,
+      "designation": "1/4-16 ACME",
+      "diameter": 0.25,
+      "internal": false,
+      "result": {
+        "crestDiameter": 6.35,
+        "faceRadius": 3.1845249999999994,
+        "groove": {
+          "basic_depth": 0.7937500000000002,
+          "crest_flat": 0.588472292417512,
+          "crest_r": 3.175,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.5875,
+          "root_r": 2.25425,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.25425,
+            -0.26139171299555797
+          ],
+          [
+            3.2638999999999996,
+            -0.5225049570404825
+          ],
+          [
+            3.2638999999999996,
+            0.5225049570404825
+          ],
+          [
+            2.25425,
+            0.26139171299555797
+          ]
+        ],
+        "width": 1.045009914080965
+      },
+      "series": "Acme",
+      "tpi": 16.0
+    },
+    "basic-internal": {
+      "class": null,
+      "designation": "1/4-16 ACME",
+      "diameter": 0.25,
+      "internal": true,
+      "result": {
+        "crestDiameter": 4.762499999999999,
+        "faceRadius": 2.3741062499999996,
+        "groove": {
+          "basic_depth": 0.7937500000000002,
+          "crest_flat": 0.588472292417512,
+          "crest_r": 2.3812499999999996,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.5875,
+          "root_r": 3.3019999999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            2.2153562499999997,
+            -0.5424168946759839
+          ],
+          [
+            3.3019999999999996,
+            -0.26139171299555797
+          ],
+          [
+            3.3019999999999996,
+            0.26139171299555797
+          ],
+          [
+            2.2153562499999997,
+            0.5424168946759839
+          ]
+        ],
+        "width": 1.084833789351968
+      },
+      "series": "Acme",
+      "tpi": 16.0
+    },
+    "general-external": {
+      "class": {
+        "name": "2G",
+        "side": "external"
+      },
+      "designation": "1/2-10 ACME",
+      "diameter": 0.5,
+      "internal": false,
+      "result": {
+        "crestDiameter": 12.636499999999998,
+        "faceRadius": 6.337204749999998,
+        "groove": {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.8755383571094915,
+          "crest_r": 6.318249999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.69519,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            4.69519,
+            -0.41247896498058334
+          ],
+          [
+            6.464204749999998,
+            -0.8699772863155218
+          ],
+          [
+            6.464204749999998,
+            0.8699772863155218
+          ],
+          [
+            4.69519,
+            0.41247896498058334
+          ]
+        ],
+        "width": 1.7399545726310437
+      },
+      "series": "Acme",
+      "tpi": 10.0
+    },
+    "general-internal": {
+      "class": {
+        "name": "4G",
+        "side": "internal"
+      },
+      "designation": "1/2-10 ACME",
+      "diameter": 0.5,
+      "internal": true,
+      "result": {
+        "crestDiameter": 10.223500000000001,
+        "faceRadius": 5.096414750000001,
+        "groove": {
+          "basic_depth": 1.238249999999999,
+          "crest_flat": 0.9428694451965478,
+          "crest_r": 5.111750000000001,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.731,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            4.842414750000001,
+            -0.8682201091386157
+          ],
+          [
+            6.731,
+            -0.37979875393345097
+          ],
+          [
+            6.731,
+            0.37979875393345097
+          ],
+          [
+            4.842414750000001,
+            0.8682201091386157
+          ]
+        ],
+        "width": 1.7364402182772314
+      },
+      "series": "Acme",
+      "tpi": 10.0
+    },
+    "centralizing-low": {
+      "class": {
+        "name": "2C",
+        "side": "external"
+      },
+      "designation": "1/2-10 ACME",
+      "diameter": 0.5,
+      "internal": false,
+      "result": {
+        "crestDiameter": 12.66825,
+        "faceRadius": 6.353127375,
+        "groove": {
+          "basic_depth": 1.2541250000000002,
+          "crest_flat": 0.8673272488061914,
+          "crest_r": 6.334125,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.54,
+          "root_r": 4.69519,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            4.69519,
+            -0.4124789649805833
+          ],
+          [
+            6.4801273749999995,
+            -0.8740951571296269
+          ],
+          [
+            6.4801273749999995,
+            0.8740951571296269
+          ],
+          [
+            4.69519,
+            0.4124789649805833
+          ]
+        ],
+        "width": 1.7481903142592539
+      },
+      "series": "Acme",
+      "tpi": 10.0
+    },
+    "centralizing-retained-root": {
+      "class": {
+        "name": "5C",
+        "side": "external"
+      },
+      "designation": "3 1/2-2 ACME",
+      "diameter": 3.5,
+      "internal": false,
+      "result": {
+        "crestDiameter": 87.67571999999998,
+        "faceRadius": 43.96937357999999,
+        "groove": {
+          "basic_depth": 5.737859999999998,
+          "crest_flat": 4.568846386848273,
+          "crest_r": 43.83785999999999,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 12.7,
+          "root_r": 37.108129999999996,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            37.108129999999996,
+            -2.325150290608499
+          ],
+          [
+            44.60437357999999,
+            -4.263810697011447
+          ],
+          [
+            44.60437357999999,
+            4.263810697011447
+          ],
+          [
+            37.108129999999996,
+            2.325150290608499
+          ]
+        ],
+        "width": 8.527621394022894
+      },
+      "series": "Acme",
+      "tpi": 2.0
+    },
+    "centralizing-misprint": {
+      "class": {
+        "name": "6C",
+        "side": "internal"
+      },
+      "designation": "5-2 ACME",
+      "diameter": 5.0,
+      "internal": true,
+      "result": {
+        "crestDiameter": 114.46763999999999,
+        "faceRadius": 57.06211853999999,
+        "groove": {
+          "basic_depth": 6.266180000000006,
+          "crest_flat": 5.080562656309897,
+          "crest_r": 57.233819999999994,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 12.7,
+          "root_r": 62.846585,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            55.79211853999999,
+            -4.182568020792613
+          ],
+          [
+            62.846585,
+            -2.3581589459877623
+          ],
+          [
+            62.846585,
+            2.3581589459877623
+          ],
+          [
+            55.79211853999999,
+            4.182568020792613
+          ]
+        ],
+        "width": 8.365136041585226
+      },
+      "series": "Acme",
+      "tpi": 2.0
+    },
+    "stub-basic": {
+      "class": null,
+      "designation": "1/2-10 Stub ACME",
+      "diameter": 0.5,
+      "internal": true,
+      "result": {
+        "crestDiameter": 11.176,
+        "faceRadius": 5.571236,
+        "groove": {
+          "basic_depth": 0.7619999999999996,
+          "crest_flat": 1.072933400720812,
+          "crest_r": 5.588,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 2.54,
+          "root_r": 6.603999999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            5.317235999999999,
+            -0.8035576312501325
+          ],
+          [
+            6.603999999999999,
+            -0.47077783393400974
+          ],
+          [
+            6.603999999999999,
+            0.47077783393400974
+          ],
+          [
+            5.317235999999999,
+            0.8035576312501325
+          ]
+        ],
+        "width": 1.607115262500265
+      },
+      "series": "Stub Acme",
+      "tpi": 10.0
+    },
+    "stub-class": {
+      "class": {
+        "name": "2G",
+        "side": "external"
+      },
+      "designation": "5/8-8 Stub ACME",
+      "diameter": 0.625,
+      "internal": false,
+      "result": {
+        "crestDiameter": 15.79626,
+        "faceRadius": 7.921824389999999,
+        "groove": {
+          "basic_depth": 0.9131299999999998,
+          "crest_flat": 1.2695658864962427,
+          "crest_r": 7.89813,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.175,
+          "root_r": 6.63321,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            6.63321,
+            -0.6255865019484259
+          ],
+          [
+            8.080574389999999,
+            -0.9999003841729623
+          ],
+          [
+            8.080574389999999,
+            0.9999003841729623
+          ],
+          [
+            6.63321,
+            0.6255865019484259
+          ]
+        ],
+        "width": 1.9998007683459245
+      },
+      "series": "Stub Acme",
+      "tpi": 8.0
+    },
+    "sanitary-basic": {
+      "class": null,
+      "designation": "1.462-8 Acme form, sanitary fitting 1",
+      "diameter": 1.462,
+      "internal": false,
+      "result": {
+        "refusal": "NotFound"
+      },
+      "series": "sanitary fitting",
+      "tpi": 8.0
+    },
+    "sanitary-class": {
+      "class": {
+        "name": "sanitary",
+        "side": "internal"
+      },
+      "designation": "1.462-8 Acme form, sanitary fitting 1",
+      "diameter": 1.462,
+      "internal": true,
+      "result": {
+        "refusal": "NotFound"
+      },
+      "series": "sanitary fitting",
+      "tpi": 8.0
+    },
+    "unlisted-class": {
+      "class": {
+        "name": "3C",
+        "side": "internal"
+      },
+      "designation": "1.3500-5 ACME",
+      "diameter": 1.35,
+      "internal": true,
+      "result": {
+        "crestDiameter": 29.845,
+        "faceRadius": 14.877732499999999,
+        "groove": {
+          "basic_depth": 2.2225,
+          "crest_flat": 2.0161312902494912,
+          "crest_r": 14.9225,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 5.08,
+          "root_r": 17.186275,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            14.369732499999998,
+            -1.6748897504356994
+          ],
+          [
+            17.186275,
+            -0.9464823328499992
+          ],
+          [
+            17.186275,
+            0.9464823328499992
+          ],
+          [
+            14.369732499999998,
+            1.6748897504356994
+          ]
+        ],
+        "width": 3.349779500871399
+      },
+      "series": "Acme",
+      "tpi": 5.0
+    },
+    "fractional-count": {
+      "class": null,
+      "designation": "1.3100-5.5 ACME",
+      "diameter": 1.31,
+      "internal": false,
+      "result": {
+        "crestDiameter": 33.274,
+        "faceRadius": 16.686911,
+        "groove": {
+          "basic_depth": 2.3090909090909104,
+          "crest_flat": 1.7119193961236716,
+          "crest_r": 16.637,
+          "flank_hi": 0.2530727415391778,
+          "flank_lo": 0.2530727415391778,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 4.618181818181818,
+          "root_r": 14.07390909090909,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            14.07390909090909,
+            -0.7902708316354394
+          ],
+          [
+            16.91782009090909,
+            -1.5257562245785832
+          ],
+          [
+            16.91782009090909,
+            1.5257562245785832
+          ],
+          [
+            14.07390909090909,
+            0.7902708316354394
+          ]
+        ],
+        "width": 3.0515124491571664
+      },
+      "series": "Acme",
+      "tpi": 5.5
+    },
+    "wrong-class-family": {
+      "class": {
+        "name": "3G",
+        "side": "internal"
+      },
+      "designation": "1/2-10 Stub ACME",
+      "diameter": 0.5,
+      "internal": true,
+      "result": {
+        "refusal": "ClassNotOffered"
+      },
+      "series": "Stub Acme",
+      "tpi": 10.0
+    },
+    "centralizing-below-half": {
+      "class": {
+        "name": "2C",
+        "side": "internal"
+      },
+      "designation": "1/4-16 ACME",
+      "diameter": 0.25,
+      "internal": true,
+      "result": {
+        "refusal": "ClassNotOffered"
+      },
+      "series": "Acme",
+      "tpi": 16.0
+    },
+    "too-fine-for-flats": {
+      "class": null,
+      "designation": "1-150 ACME",
+      "diameter": 1.0,
+      "internal": false,
+      "result": {
+        "refusal": "Invalid"
+      },
+      "series": "Acme",
+      "tpi": 150.0
+    }
+  },
+  "observations": {}
+}

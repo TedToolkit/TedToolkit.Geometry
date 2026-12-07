@@ -1,0 +1,9 @@
+#9001=STYLED_ITEM('',(),#63);
+#9002=PRESENTATION_LAYER_ASSIGNMENT('','',(#9005));
+#9003=INVISIBILITY((#9006));
+#9004=OPEN_SHELL('represented',(#9007));
+#9005=OPEN_SHELL('unlisted',(#9008));
+#9006=ADVANCED_FACE('unlisted',(#1036),#1034,.T.);
+#9007=ADVANCED_FACE('represented',(#1057),#1055,.T.);
+#9008=ADVANCED_FACE('shell member',(#1072),#1070,.T.);
+#9009=SHAPE_REPRESENTATION('named',(#50,#9004),$);

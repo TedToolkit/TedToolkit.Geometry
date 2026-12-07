@@ -1,0 +1,328 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "rel-same": [
+      1.0
+    ],
+    "rel-shares": [
+      2.0
+    ],
+    "rel-touch": [
+      2.0
+    ],
+    "rel-touch-slack": [
+      2.0
+    ],
+    "rel-apart": [
+      0.0
+    ],
+    "rel-blind-apart": [
+      0.0
+    ],
+    "rel-blind-shares": [
+      2.0
+    ],
+    "rel-blind-same": [
+      1.0
+    ],
+    "rel-blind-touch": [
+      0.0
+    ],
+    "rel-blind-short": [
+      0.0
+    ],
+    "rel-mixed-same-axis": [
+      0.0
+    ],
+    "rel-mixed-side": [
+      2.0
+    ],
+    "rel-near-coaxial": [
+      1.0
+    ],
+    "rel-past-coaxial": [
+      2.0
+    ],
+    "rel-slanted": [
+      0.0
+    ],
+    "rel-opposed": [
+      1.0
+    ],
+    "sense-same": [
+      1.0
+    ],
+    "sense-opposed": [
+      -1.0
+    ],
+    "sense-skew": [
+      0.0
+    ],
+    "sense-zero": [
+      0.0
+    ],
+    "sense-tiny": [
+      0.0
+    ],
+    "sense-within": [
+      1.0
+    ],
+    "sense-beyond": [
+      0.0
+    ],
+    "sense-anti-within": [
+      -1.0
+    ],
+    "sense-anti-beyond": [
+      0.0
+    ],
+    "axis-levels": [
+      18.0,
+      -18.0,
+      5.0,
+      10.295630140987
+    ],
+    "extent-wall": [
+      1.0,
+      -1.0,
+      9.0,
+      2.0
+    ],
+    "extent-all-reversed": [
+      1.0,
+      -9.0,
+      1.0,
+      3.0
+    ],
+    "extent-none": [
+      0.0
+    ],
+    "extent-missing": [
+      0.0
+    ],
+    "loops-wall": [
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    "loops-wall-group": [
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0
+    ],
+    "loops-wall-all": [
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0
+    ],
+    "loops-cap": [
+      1.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "loops-missing": [
+      0.0
+    ],
+    "extent-point": [
+      0.0
+    ],
+    "loops-point": [
+      1.0
+    ],
+    "loops-invalid-edge": [
+      0.0
+    ],
+    "extent-invalid-edge": [
+      0.0
+    ],
+    "extent-invalid-vertex": [
+      0.0
+    ],
+    "loops-split-neighbors": [
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      2.0,
+      0.0
+    ],
+    "loops-split-multi": [
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      2.0,
+      1.0,
+      0.0
+    ],
+    "split-line": [
+      1.0,
+      0.4
+    ],
+    "split-zero": [
+      0.0
+    ],
+    "split-invalid": [
+      0.0
+    ],
+    "split-tolerance": [
+      0.0
+    ],
+    "split-stations": [
+      3.0,
+      0.4,
+      0.52,
+      0.8
+    ],
+    "split-reversed": [
+      3.0,
+      0.2,
+      0.48,
+      0.6
+    ],
+    "path-enter": [
+      1.0
+    ],
+    "path-single": [
+      1.0
+    ],
+    "path-boundary": [
+      0.0
+    ],
+    "path-single-boundary": [
+      0.0
+    ],
+    "path-corner": [
+      0.0
+    ],
+    "path-sliver": [
+      0.0
+    ],
+    "path-hole": [
+      0.0
+    ],
+    "path-frame": [
+      1.0
+    ],
+    "path-thin": [
+      1.0
+    ],
+    "path-thin-split": [
+      1.0
+    ],
+    "path-thin-seam": [
+      1.0
+    ],
+    "path-thin-start": [
+      0.0
+    ],
+    "path-thin-end": [
+      0.0
+    ],
+    "path-empty": [
+      0.0
+    ],
+    "path-across-two": [
+      0.0
+    ],
+    "drill-along": [
+      0.0
+    ],
+    "drill-across": [
+      1.0
+    ],
+    "drill-short-width": [
+      1.0
+    ],
+    "drill-round-touch": [
+      1.0
+    ],
+    "drill-round-clear": [
+      0.0
+    ],
+    "drill-corner-touch": [
+      1.0
+    ],
+    "drill-corner-clear": [
+      0.0
+    ],
+    "drill-middle-crosses": [
+      1.0
+    ],
+    "drill-center-clear": [
+      0.0
+    ],
+    "drill-position-invalid": [
+      0.0
+    ],
+    "drill-size-negative": [
+      0.0
+    ],
+    "drill-angle-invalid": [
+      0.0
+    ],
+    "drill-zero": [
+      1.0
+    ],
+    "drill-zero-width": [
+      0.0
+    ],
+    "wall-straight": [
+      1.0
+    ],
+    "wall-end": [
+      1.0
+    ],
+    "wall-chord": [
+      1.0
+    ],
+    "wall-outside": [
+      0.0
+    ],
+    "wall-invalid": [
+      0.0
+    ],
+    "wall-side-sag": [
+      1.0
+    ],
+    "wall-side-no-sag": [
+      0.0
+    ],
+    "wall-side-no-points": [
+      0.0
+    ],
+    "wall-side-invalid": [
+      0.0
+    ],
+    "drill-directions": [
+      0.0,
+      1.5707963267948966,
+      3.141592653589793,
+      0.0,
+      0.0
+    ]
+  }
+}

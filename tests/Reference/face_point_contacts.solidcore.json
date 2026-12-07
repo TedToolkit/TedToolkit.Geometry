@@ -1,0 +1,52 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "two-ordered": [
+      2.0,
+      1.0,
+      0.01,
+      0.0,
+      0.07
+    ],
+    "equal-distance": [
+      2.0,
+      0.0,
+      0.04,
+      1.0,
+      0.04
+    ],
+    "hole": [
+      1.0,
+      1.0,
+      0.05
+    ],
+    "near-hole-rim": [
+      2.0,
+      1.0,
+      0.02,
+      0.0,
+      0.06
+    ],
+    "outside-spatial-radius": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "outside-outer-trim": [
+      2.0,
+      0.0,
+      0.03,
+      1.0,
+      0.05
+    ],
+    "outside-all": [
+      0.0
+    ],
+    "exact-interior": [
+      1.0,
+      0.0,
+      0.0
+    ]
+  }
+}

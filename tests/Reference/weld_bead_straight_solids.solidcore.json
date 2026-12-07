@@ -1,0 +1,333 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "flat-asymmetric-weld": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 568.238075793812,
+            "closed": true,
+            "faces": 5,
+            "volume": 299.99999999999994
+          }
+        ]
+      },
+      "sagitta": 0.0,
+      "spans": [],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "convex-weld": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 587.9574605133671,
+            "closed": true,
+            "faces": 5,
+            "volume": 434.38856423921914
+          }
+        ]
+      },
+      "sagitta": 0.85,
+      "spans": [],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "concave-weld": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 568.8747307239918,
+            "closed": true,
+            "faces": 5,
+            "volume": 221.79854813697247
+          }
+        ]
+      },
+      "sagitta": -0.5,
+      "spans": [],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "overhanging-weld-face": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        4.0,
+        4.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 771.5690958552293,
+            "closed": true,
+            "faces": 5,
+            "volume": 959.6808588322132
+          }
+        ]
+      },
+      "sagitta": 3.4,
+      "spans": [],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "two-disjoint-spans": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 106.65513305717182,
+            "closed": true,
+            "faces": 5,
+            "volume": 65.15828463588285
+          },
+          {
+            "area": 151.9541756412844,
+            "closed": true,
+            "faces": 5,
+            "volume": 99.90936977502037
+          }
+        ]
+      },
+      "sagitta": 0.85,
+      "spans": [
+        [
+          0.1,
+          0.25
+        ],
+        [
+          0.6,
+          0.83
+        ]
+      ],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "touching-spans-merged": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "beads": [
+          {
+            "area": 180.9714227381436,
+            "closed": true,
+            "faces": 5,
+            "volume": 89.99999999999999
+          }
+        ]
+      },
+      "sagitta": 0.0,
+      "spans": [
+        [
+          0.1,
+          0.25
+        ],
+        [
+          0.25,
+          0.4
+        ]
+      ],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "overlapping-spans": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        3.0,
+        5.0
+      ],
+      "result": {
+        "refusal": "spans"
+      },
+      "sagitta": 0.0,
+      "spans": [
+        [
+          0.1,
+          0.3
+        ],
+        [
+          0.25,
+          0.4
+        ]
+      ],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "sagitta-past-limit": {
+      "end": [
+        40.0,
+        3.0,
+        10.0
+      ],
+      "legs": [
+        4.0,
+        4.0
+      ],
+      "result": {
+        "fit": 1.1715728752538097,
+        "refusal": "blend::weld_bead: fillet_too_large: BeadCutsFace at edge 26; the sagitta that builds is 1.1715728752538097"
+      },
+      "sagitta": -3.0,
+      "spans": [],
+      "start": [
+        0.0,
+        3.0,
+        10.0
+      ],
+      "support1": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "support2": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "observations": {}
+}

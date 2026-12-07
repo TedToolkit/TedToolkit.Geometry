@@ -1,0 +1,202 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "v60": {
+      "default": {
+        "diameter_mm": 8.376,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 8.376,
+      "drills": [
+        {
+          "diameter_mm": 8.376,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        8.376,
+        8.376202367904177
+      ]
+    },
+    "tr": {
+      "default": {
+        "diameter_mm": 17.5,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 17.5,
+      "drills": [
+        {
+          "diameter_mm": 17.5,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        17.5,
+        17.5
+      ]
+    },
+    "acme": {
+      "default": {
+        "diameter_mm": 26.0,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 26.0,
+      "drills": [
+        {
+          "diameter_mm": 26.0,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        26.0,
+        26.0
+      ]
+    },
+    "metric-buttress": {
+      "default": {
+        "diameter_mm": 17.25,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 17.25,
+      "drills": [
+        {
+          "diameter_mm": 17.25,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        17.25,
+        17.25
+      ]
+    },
+    "inch-buttress": {
+      "default": {
+        "diameter_mm": 27.0,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 27.0,
+      "drills": [
+        {
+          "diameter_mm": 27.0,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        27.0,
+        27.0
+      ]
+    },
+    "square": {
+      "default": {
+        "diameter_mm": 0.125,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 0.125,
+      "drills": [
+        {
+          "diameter_mm": 0.125,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        0.125,
+        0.125
+      ]
+    },
+    "rounds-down": {
+      "default": {
+        "diameter_mm": 1.5,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 1.5,
+      "drills": [
+        {
+          "diameter_mm": 1.5,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        1.5,
+        1.50049
+      ]
+    },
+    "rounds-up": {
+      "default": {
+        "diameter_mm": 1.501,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 1.501,
+      "drills": [
+        {
+          "diameter_mm": 1.501,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        1.5005100000000002,
+        1.501
+      ]
+    },
+    "half-thousandth": {
+      "default": {
+        "diameter_mm": 1.001,
+        "from_table": null,
+        "unit": "millimetre"
+      },
+      "drill_diameter": 1.001,
+      "drills": [
+        {
+          "diameter_mm": 1.001,
+          "drill": null,
+          "from": {
+            "type": "basic_minor"
+          }
+        }
+      ],
+      "range": [
+        1.0005000000000002,
+        1.001
+      ]
+    },
+    "rounds-to-zero": {
+      "type": "invalid",
+      "why": "the tap drill would not be a diameter above zero"
+    }
+  },
+  "observations": {}
+}

@@ -1,0 +1,67 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "spine-distinct": [
+      0.0,
+      1.0,
+      3.0,
+      6.0
+    ],
+    "spine-paired": [
+      1.0,
+      2.0,
+      3.0,
+      2.0,
+      0.0,
+      4.0,
+      2.0,
+      3.0,
+      1.0
+    ],
+    "spine-separated": [
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      0.0,
+      2.0,
+      2.0,
+      0.0,
+      1.0
+    ],
+    "spine-searched": [
+      1.0,
+      2.0,
+      3.0,
+      2.0,
+      0.0,
+      4.0,
+      2.0,
+      3.0,
+      1.0
+    ],
+    "nonspine": [
+      0.0,
+      1.0,
+      1.0,
+      2.0
+    ],
+    "exterior-sheet": [
+      1.0,
+      1.0
+    ],
+    "exterior-box": [
+      1.0,
+      1.0
+    ],
+    "exterior-reversed": [
+      0.0,
+      1.0
+    ],
+    "exterior-cylinder": [
+      1.0,
+      1.0
+    ]
+  }
+}

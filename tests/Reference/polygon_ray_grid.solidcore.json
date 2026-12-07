@@ -1,0 +1,122 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "contains-inside": [
+      1.0
+    ],
+    "contains-notch": [
+      0.0
+    ],
+    "contains-hole": [
+      0.0
+    ],
+    "contains-hole-edge": [
+      1.0
+    ],
+    "contains-outer-edge": [
+      1.0
+    ],
+    "contains-notch-corner": [
+      1.0
+    ],
+    "contains-loop-vertex": [
+      1.0
+    ],
+    "contains-tolerant-edge": [
+      1.0
+    ],
+    "contains-outside-edge": [
+      0.0
+    ],
+    "ray-nearest": [
+      1.0,
+      1.0,
+      3.5,
+      2.5,
+      5.0,
+      6.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "ray-behind": [
+      1.0,
+      0.0,
+      2.0,
+      2.5,
+      5.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "ray-short": [
+      0.0
+    ],
+    "ray-at-limit": [
+      0.0
+    ],
+    "ray-outside": [
+      0.0
+    ],
+    "ray-parallel": [
+      0.0
+    ],
+    "ray-notch": [
+      1.0,
+      0.0,
+      7.5,
+      5.0,
+      5.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "ray-hole": [
+      1.0,
+      0.0,
+      7.5,
+      3.2,
+      3.2,
+      2.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "ray-hole-edge": [
+      1.0,
+      1.0,
+      3.5,
+      3.0,
+      3.2,
+      6.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "ray-reversed": [
+      1.0,
+      2.0,
+      1.5,
+      8.5,
+      3.0,
+      8.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "ray-any": [
+      1.0,
+      0.0,
+      2.0,
+      2.5,
+      5.0,
+      2.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  }
+}

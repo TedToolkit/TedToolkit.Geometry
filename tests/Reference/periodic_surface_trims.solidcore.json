@@ -1,0 +1,25 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "away": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      0.0,
+      0.0,
+      5.585053606381856,
+      1.0
+    ],
+    "crossing": [
+      0.0
+    ],
+    "single-side-hole": [
+      0.0
+    ],
+    "crossed-hole": [
+      0.0
+    ]
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "far": [
+      1.0,
+      1.0
+    ],
+    "gap": [
+      1.0,
+      1.0
+    ],
+    "flush": [
+      1.0,
+      1.0
+    ],
+    "overlap": [
+      0.0,
+      0.0
+    ],
+    "slab": [
+      0.0,
+      0.0
+    ],
+    "same": [
+      0.0,
+      0.0
+    ],
+    "nested": [
+      0.0,
+      0.0
+    ],
+    "corner": [
+      1.0,
+      1.0
+    ],
+    "crossing-bars": [
+      0.0,
+      0.0
+    ],
+    "hollow-overlap": [
+      0.0,
+      0.0
+    ],
+    "hollow-free": [
+      1.0,
+      1.0
+    ],
+    "slot-flush": [
+      1.0,
+      1.0
+    ],
+    "slot-overlap": [
+      0.0,
+      0.0
+    ],
+    "slot-fine": [
+      0.0,
+      0.0
+    ],
+    "slot-subzone": [
+      0.0,
+      0.0
+    ],
+    "window-flush": [
+      1.0,
+      1.0
+    ],
+    "window-overlap": [
+      0.0,
+      0.0
+    ],
+    "drilled-flush": [
+      1.0,
+      1.0
+    ],
+    "drilled-slab": [
+      -1.0,
+      -1.0
+    ],
+    "matching-pin": [
+      1.0,
+      1.0
+    ],
+    "oversized-pin": [
+      -1.0,
+      -1.0
+    ],
+    "eccentric-pin": [
+      -1.0,
+      -1.0
+    ],
+    "tangent-pin": [
+      1.0,
+      1.0
+    ],
+    "biting-pin": [
+      -1.0,
+      -1.0
+    ],
+    "curved-undetermined": [
+      -1.0,
+      -1.0
+    ],
+    "ops-flush": [
+      1.0
+    ]
+  }
+}

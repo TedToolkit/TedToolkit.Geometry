@@ -1,0 +1,112 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "project-interior": [
+      2.0,
+      18.0,
+      -2.0,
+      3.0,
+      5.0
+    ],
+    "project-before": [
+      1.0,
+      14.0,
+      -2.0,
+      3.0,
+      6.4031242374328485
+    ],
+    "project-after": [
+      3.0,
+      22.0,
+      -2.0,
+      3.0,
+      6.4031242374328485
+    ],
+    "project-on-line": [
+      2.0,
+      18.0,
+      -2.0,
+      3.0,
+      0.0
+    ],
+    "invert-interior": [
+      2.0,
+      1.0
+    ],
+    "invert-endpoint": [
+      3.0,
+      1.0
+    ],
+    "invert-scaled-close": [
+      2.0,
+      1.0
+    ],
+    "invert-away": [
+      2.0,
+      0.0
+    ],
+    "invert-outside": [
+      4.0,
+      0.0
+    ],
+    "step-farthest": [
+      1.0,
+      1.0,
+      4.0
+    ],
+    "step-farthest-tie": [
+      2.0,
+      3.0,
+      6.4031242374328485,
+      1.0,
+      6.4031242374328485
+    ],
+    "step-normal-outside": [
+      0.0
+    ],
+    "step-intersect-close": [
+      1.0,
+      2.0,
+      0.125
+    ],
+    "step-intersect-away": [
+      0.0
+    ],
+    "cross": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "touch": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "overlap": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "within": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "at-tolerance": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "apart": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "skew-apart": [
+      1.0,
+      1.0,
+      0.0
+    ]
+  }
+}

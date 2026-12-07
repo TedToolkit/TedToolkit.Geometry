@@ -1,0 +1,5050 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "G": [
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            7.723,
+            7.142,
+            6.561
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              7.509,
+              7.723,
+              7.035,
+              7.142,
+              null,
+              6.561
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              7.509,
+              7.723,
+              6.928,
+              7.142,
+              null,
+              6.561
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              7.723,
+              null,
+              7.142,
+              7.249,
+              6.561,
+              6.843
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1/16",
+        "size": 1
+      },
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            9.728,
+            9.147,
+            8.566
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              9.514,
+              9.728,
+              9.04,
+              9.147,
+              null,
+              8.566
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              9.514,
+              9.728,
+              8.933,
+              9.147,
+              null,
+              8.566
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              9.728,
+              null,
+              9.147,
+              9.254,
+              8.566,
+              8.848
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1/8",
+        "size": 2
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            13.157,
+            12.301,
+            11.445
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              12.907,
+              13.157,
+              12.176,
+              12.301,
+              null,
+              11.445
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              12.907,
+              13.157,
+              12.051,
+              12.301,
+              null,
+              11.445
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              13.157,
+              null,
+              12.301,
+              12.426,
+              11.445,
+              11.89
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1/4",
+        "size": 4
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            16.662,
+            15.806,
+            14.95
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              16.412,
+              16.662,
+              15.681,
+              15.806,
+              null,
+              14.95
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              16.412,
+              16.662,
+              15.556,
+              15.806,
+              null,
+              14.95
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              16.662,
+              null,
+              15.806,
+              15.931,
+              14.95,
+              15.395
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 3/8",
+        "size": 6
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            20.955,
+            19.793,
+            18.631
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              20.671,
+              20.955,
+              19.651,
+              19.793,
+              null,
+              18.631
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              20.671,
+              20.955,
+              19.509,
+              19.793,
+              null,
+              18.631
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              20.955,
+              null,
+              19.793,
+              19.935,
+              18.631,
+              19.172
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1/2",
+        "size": 8
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            22.911,
+            21.749,
+            20.587
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              22.627,
+              22.911,
+              21.607,
+              21.749,
+              null,
+              20.587
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              22.627,
+              22.911,
+              21.465,
+              21.749,
+              null,
+              20.587
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              22.911,
+              null,
+              21.749,
+              21.891,
+              20.587,
+              21.128
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 5/8",
+        "size": 10
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            26.441,
+            25.279,
+            24.117
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              26.157,
+              26.441,
+              25.137,
+              25.279,
+              null,
+              24.117
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              26.157,
+              26.441,
+              24.995,
+              25.279,
+              null,
+              24.117
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              26.441,
+              null,
+              25.279,
+              25.421,
+              24.117,
+              24.658
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 3/4",
+        "size": 12
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            30.201,
+            29.039,
+            27.877
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              29.917,
+              30.201,
+              28.897,
+              29.039,
+              null,
+              27.877
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              29.917,
+              30.201,
+              28.755,
+              29.039,
+              null,
+              27.877
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              30.201,
+              null,
+              29.039,
+              29.181,
+              27.877,
+              28.418
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 7/8",
+        "size": 14
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            33.249,
+            31.77,
+            30.291
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              32.889,
+              33.249,
+              31.59,
+              31.77,
+              null,
+              30.291
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              32.889,
+              33.249,
+              31.41,
+              31.77,
+              null,
+              30.291
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              33.249,
+              null,
+              31.77,
+              31.95,
+              30.291,
+              30.931
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1",
+        "size": 16
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            37.897,
+            36.418,
+            34.939
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              37.537,
+              37.897,
+              36.238,
+              36.418,
+              null,
+              34.939
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              37.537,
+              37.897,
+              36.058,
+              36.418,
+              null,
+              34.939
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              37.897,
+              null,
+              36.418,
+              36.598,
+              34.939,
+              35.579
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1 1/8",
+        "size": 18
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            41.91,
+            40.431,
+            38.952
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              41.55,
+              41.91,
+              40.251,
+              40.431,
+              null,
+              38.952
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              41.55,
+              41.91,
+              40.071,
+              40.431,
+              null,
+              38.952
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              41.91,
+              null,
+              40.431,
+              40.611,
+              38.952,
+              39.592
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1 1/4",
+        "size": 20
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            47.803,
+            46.324,
+            44.845
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              47.443,
+              47.803,
+              46.144,
+              46.324,
+              null,
+              44.845
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              47.443,
+              47.803,
+              45.964,
+              46.324,
+              null,
+              44.845
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              47.803,
+              null,
+              46.324,
+              46.504,
+              44.845,
+              45.485
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1 1/2",
+        "size": 24
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            53.746,
+            52.267,
+            50.788
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              53.386,
+              53.746,
+              52.087,
+              52.267,
+              null,
+              50.788
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              53.386,
+              53.746,
+              51.907,
+              52.267,
+              null,
+              50.788
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              53.746,
+              null,
+              52.267,
+              52.447,
+              50.788,
+              51.428
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 1 3/4",
+        "size": 28
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            59.614,
+            58.135,
+            56.656
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              59.254,
+              59.614,
+              57.955,
+              58.135,
+              null,
+              56.656
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              59.254,
+              59.614,
+              57.775,
+              58.135,
+              null,
+              56.656
+            ],
+            "internal": false,
+            "kept": [],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              59.614,
+              null,
+              58.135,
+              58.315,
+              56.656,
+              57.296
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": null
+          }
+        ],
+        "name": "G 2",
+        "size": 32
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            65.71,
+            64.231,
+            62.752
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              65.276,
+              65.71,
+              64.014,
+              64.231,
+              null,
+              62.752
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              65.276,
+              65.71,
+              63.797,
+              64.231,
+              null,
+              62.752
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              65.71,
+              null,
+              64.231,
+              64.448,
+              62.752,
+              63.392
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 2 1/4",
+        "size": 36
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            75.184,
+            73.705,
+            72.226
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              74.75,
+              75.184,
+              73.488,
+              73.705,
+              null,
+              72.226
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              74.75,
+              75.184,
+              73.271,
+              73.705,
+              null,
+              72.226
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              75.184,
+              null,
+              73.705,
+              73.922,
+              72.226,
+              72.866
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 2 1/2",
+        "size": 40
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            81.534,
+            80.055,
+            78.576
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              81.1,
+              81.534,
+              79.838,
+              80.055,
+              null,
+              78.576
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              81.1,
+              81.534,
+              79.621,
+              80.055,
+              null,
+              78.576
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              81.534,
+              null,
+              80.055,
+              80.272,
+              78.576,
+              79.216
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 2 3/4",
+        "size": 44
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            87.884,
+            86.405,
+            84.926
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              87.45,
+              87.884,
+              86.188,
+              86.405,
+              null,
+              84.926
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              87.45,
+              87.884,
+              85.971,
+              86.405,
+              null,
+              84.926
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              87.884,
+              null,
+              86.405,
+              86.622,
+              84.926,
+              85.566
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 3",
+        "size": 48
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            100.33,
+            98.851,
+            97.372
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              99.896,
+              100.33,
+              98.634,
+              98.851,
+              null,
+              97.372
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              99.896,
+              100.33,
+              98.417,
+              98.851,
+              null,
+              97.372
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              100.33,
+              null,
+              98.851,
+              99.068,
+              97.372,
+              98.012
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 3 1/2",
+        "size": 56
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            113.03,
+            111.551,
+            110.072
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              112.596,
+              113.03,
+              111.334,
+              111.551,
+              null,
+              110.072
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              112.596,
+              113.03,
+              111.117,
+              111.551,
+              null,
+              110.072
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              113.03,
+              null,
+              111.551,
+              111.768,
+              110.072,
+              110.712
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 4",
+        "size": 64
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            125.73,
+            124.251,
+            122.772
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              125.296,
+              125.73,
+              124.034,
+              124.251,
+              null,
+              122.772
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              125.296,
+              125.73,
+              123.817,
+              124.251,
+              null,
+              122.772
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              125.73,
+              null,
+              124.251,
+              124.468,
+              122.772,
+              123.412
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 4 1/2",
+        "size": 72
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            138.43,
+            136.951,
+            135.472
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              137.996,
+              138.43,
+              136.734,
+              136.951,
+              null,
+              135.472
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              137.996,
+              138.43,
+              136.517,
+              136.951,
+              null,
+              135.472
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              138.43,
+              null,
+              136.951,
+              137.168,
+              135.472,
+              136.112
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 5",
+        "size": 80
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            151.13,
+            149.651,
+            148.172
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              150.696,
+              151.13,
+              149.434,
+              149.651,
+              null,
+              148.172
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              150.696,
+              151.13,
+              149.217,
+              149.651,
+              null,
+              148.172
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              151.13,
+              null,
+              149.651,
+              149.868,
+              148.172,
+              148.812
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 5 1/2",
+        "size": 88
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            163.83,
+            162.351,
+            160.872
+          ]
+        },
+        "classes": [
+          "internal",
+          "A",
+          "B"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "class": "A",
+            "diameters": [
+              163.396,
+              163.83,
+              162.134,
+              162.351,
+              null,
+              160.872
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "class": "B",
+            "diameters": [
+              163.396,
+              163.83,
+              161.917,
+              162.351,
+              null,
+              160.872
+            ],
+            "internal": false,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              163.83,
+              null,
+              162.351,
+              162.568,
+              160.872,
+              161.512
+            ],
+            "internal": true,
+            "kept": [
+              "KeptAsPrinted { what: \"ISO 228-1 internal pitch diameter tolerance TD2 of the sizes above 2 (11 threads per inch)\", printed: \"0,217\", value: 0.217, construction: 0.216, why: \"the table prints 0,217 for sizes 2 1/4 to 6 where its own sentence (TD2 = ISO 7-1's diametral tolerance, 1 1/2 turns x P/16) gives 0,216; the class A and B and the major diameter tolerances are built on 0,217\" }"
+            ],
+            "tolerance": null
+          }
+        ],
+        "name": "G 6",
+        "size": 96
+      }
+    ],
+    "R": [
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            7.723,
+            7.142,
+            6.561
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 2.5,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 28,
+              "values": [
+                0.907,
+                0.9071428571428571,
+                0.581,
+                7.723,
+                7.142,
+                6.561
+              ]
+            },
+            "internal": false,
+            "length": [
+              4.0,
+              3.1,
+              4.9
+            ],
+            "toleranceMm": 0.9,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              6.5,
+              5.6,
+              7.4
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1/16",
+        "size": 1
+      },
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            9.728,
+            9.147,
+            8.566
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 2.5,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 28,
+              "values": [
+                0.907,
+                0.9071428571428571,
+                0.581,
+                9.728,
+                9.147,
+                8.566
+              ]
+            },
+            "internal": false,
+            "length": [
+              4.0,
+              3.1,
+              4.9
+            ],
+            "toleranceMm": 0.9,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              6.5,
+              5.6,
+              7.4
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1/8",
+        "size": 2
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            13.157,
+            12.301,
+            11.445
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 3.7,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 19,
+              "values": [
+                1.337,
+                1.3368421052631578,
+                0.856,
+                13.157,
+                12.301,
+                11.445
+              ]
+            },
+            "internal": false,
+            "length": [
+              6.0,
+              4.7,
+              7.3
+            ],
+            "toleranceMm": 1.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              9.7,
+              8.4,
+              11.0
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1/4",
+        "size": 4
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            16.662,
+            15.806,
+            14.95
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 3.7,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 19,
+              "values": [
+                1.337,
+                1.3368421052631578,
+                0.856,
+                16.662,
+                15.806,
+                14.95
+              ]
+            },
+            "internal": false,
+            "length": [
+              6.4,
+              5.1,
+              7.7
+            ],
+            "toleranceMm": 1.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              10.1,
+              8.8,
+              11.4
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 3/8",
+        "size": 6
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            20.955,
+            19.793,
+            18.631
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 5.0,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 14,
+              "values": [
+                1.814,
+                1.8142857142857143,
+                1.162,
+                20.955,
+                19.793,
+                18.631
+              ]
+            },
+            "internal": false,
+            "length": [
+              8.2,
+              6.4,
+              10.0
+            ],
+            "toleranceMm": 1.8,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              13.2,
+              11.4,
+              15.0
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1/2",
+        "size": 8
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            26.441,
+            25.279,
+            24.117
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 5.0,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 14,
+              "values": [
+                1.814,
+                1.8142857142857143,
+                1.162,
+                26.441,
+                25.279,
+                24.117
+              ]
+            },
+            "internal": false,
+            "length": [
+              9.5,
+              7.7,
+              11.3
+            ],
+            "toleranceMm": 1.8,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              14.5,
+              12.7,
+              16.3
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 3/4",
+        "size": 12
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            33.249,
+            31.77,
+            30.291
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 6.4,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                33.249,
+                31.77,
+                30.291
+              ]
+            },
+            "internal": false,
+            "length": [
+              10.4,
+              8.1,
+              12.7
+            ],
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              16.8,
+              14.5,
+              19.1
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1",
+        "size": 16
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            41.91,
+            40.431,
+            38.952
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 6.4,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                41.91,
+                40.431,
+                38.952
+              ]
+            },
+            "internal": false,
+            "length": [
+              12.7,
+              10.4,
+              15.0
+            ],
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              19.1,
+              16.8,
+              21.4
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1 1/4",
+        "size": 20
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            47.803,
+            46.324,
+            44.845
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 6.4,
+            "allowanceQuarterTurns": 11,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                47.803,
+                46.324,
+                44.845
+              ]
+            },
+            "internal": false,
+            "length": [
+              12.7,
+              10.4,
+              15.0
+            ],
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              19.1,
+              16.8,
+              21.4
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 1 1/2",
+        "size": 24
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            59.614,
+            58.135,
+            56.656
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 7.5,
+            "allowanceQuarterTurns": 13,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                59.614,
+                58.135,
+                56.656
+              ]
+            },
+            "internal": false,
+            "length": [
+              15.9,
+              13.6,
+              18.2
+            ],
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 4,
+            "useful": [
+              23.4,
+              21.1,
+              25.7
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 2",
+        "size": 32
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            75.184,
+            73.705,
+            72.226
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 9.2,
+            "allowanceQuarterTurns": 16,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                75.184,
+                73.705,
+                72.226
+              ]
+            },
+            "internal": false,
+            "length": [
+              17.5,
+              14.0,
+              21.0
+            ],
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": [
+              26.7,
+              23.2,
+              30.2
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 2 1/2",
+        "size": 40
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            87.884,
+            86.405,
+            84.926
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 9.2,
+            "allowanceQuarterTurns": 16,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                87.884,
+                86.405,
+                84.926
+              ]
+            },
+            "internal": false,
+            "length": [
+              20.6,
+              17.1,
+              24.1
+            ],
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": [
+              29.8,
+              26.3,
+              33.3
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 3",
+        "size": 48
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            113.03,
+            111.551,
+            110.072
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 10.4,
+            "allowanceQuarterTurns": 18,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                113.03,
+                111.551,
+                110.072
+              ]
+            },
+            "internal": false,
+            "length": [
+              25.4,
+              21.9,
+              28.9
+            ],
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": [
+              35.8,
+              32.3,
+              39.3
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 4",
+        "size": 64
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            138.43,
+            136.951,
+            135.472
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 11.5,
+            "allowanceQuarterTurns": 20,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                138.43,
+                136.951,
+                135.472
+              ]
+            },
+            "internal": false,
+            "length": [
+              28.6,
+              25.1,
+              32.1
+            ],
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": [
+              40.1,
+              36.6,
+              43.6
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 5",
+        "size": 80
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            163.83,
+            162.351,
+            160.872
+          ]
+        },
+        "classes": [
+          "external"
+        ],
+        "gauge": [
+          {
+            "allowanceMm": 11.5,
+            "allowanceQuarterTurns": 20,
+            "behindFace": null,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                163.83,
+                162.351,
+                160.872
+              ]
+            },
+            "internal": false,
+            "length": [
+              28.6,
+              25.1,
+              32.1
+            ],
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": [
+              40.1,
+              36.6,
+              43.6
+            ]
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          }
+        ],
+        "name": "R 6",
+        "size": 96
+      }
+    ],
+    "Rc": [
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            7.723,
+            7.142,
+            6.561
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.45357142857142857,
+            "diameters": {
+              "tpi": 28,
+              "values": [
+                0.907,
+                0.9071428571428571,
+                0.581,
+                7.723,
+                7.142,
+                6.561
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 1.1,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1/16",
+        "size": 1
+      },
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            9.728,
+            9.147,
+            8.566
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.45357142857142857,
+            "diameters": {
+              "tpi": 28,
+              "values": [
+                0.907,
+                0.9071428571428571,
+                0.581,
+                9.728,
+                9.147,
+                8.566
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 1.1,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1/8",
+        "size": 2
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            13.157,
+            12.301,
+            11.445
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.6684210526315789,
+            "diameters": {
+              "tpi": 19,
+              "values": [
+                1.337,
+                1.3368421052631578,
+                0.856,
+                13.157,
+                12.301,
+                11.445
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 1.7,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1/4",
+        "size": 4
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            16.662,
+            15.806,
+            14.95
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.6684210526315789,
+            "diameters": {
+              "tpi": 19,
+              "values": [
+                1.337,
+                1.3368421052631578,
+                0.856,
+                16.662,
+                15.806,
+                14.95
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 1.7,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 3/8",
+        "size": 6
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            20.955,
+            19.793,
+            18.631
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.9071428571428571,
+            "diameters": {
+              "tpi": 14,
+              "values": [
+                1.814,
+                1.8142857142857143,
+                1.162,
+                20.955,
+                19.793,
+                18.631
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1/2",
+        "size": 8
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            26.441,
+            25.279,
+            24.117
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 0.9071428571428571,
+            "diameters": {
+              "tpi": 14,
+              "values": [
+                1.814,
+                1.8142857142857143,
+                1.162,
+                26.441,
+                25.279,
+                24.117
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.3,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 3/4",
+        "size": 12
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            33.249,
+            31.77,
+            30.291
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                33.249,
+                31.77,
+                30.291
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.9,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1",
+        "size": 16
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            41.91,
+            40.431,
+            38.952
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                41.91,
+                40.431,
+                38.952
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.9,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1 1/4",
+        "size": 20
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            47.803,
+            46.324,
+            44.845
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                47.803,
+                46.324,
+                44.845
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.9,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 1 1/2",
+        "size": 24
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            59.614,
+            58.135,
+            56.656
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                59.614,
+                58.135,
+                56.656
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 2.9,
+            "toleranceQuarterTurns": 5,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 2",
+        "size": 32
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            75.184,
+            73.705,
+            72.226
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                75.184,
+                73.705,
+                72.226
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 2 1/2",
+        "size": 40
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            87.884,
+            86.405,
+            84.926
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                87.884,
+                86.405,
+                84.926
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 3",
+        "size": 48
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            113.03,
+            111.551,
+            110.072
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                113.03,
+                111.551,
+                110.072
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 4",
+        "size": 64
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            138.43,
+            136.951,
+            135.472
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                138.43,
+                136.951,
+                135.472
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 5",
+        "size": 80
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            163.83,
+            162.351,
+            160.872
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "allowanceMm": null,
+            "allowanceQuarterTurns": null,
+            "behindFace": 1.1545454545454545,
+            "diameters": {
+              "tpi": 11,
+              "values": [
+                2.309,
+                2.309090909090909,
+                1.479,
+                163.83,
+                162.351,
+                160.872
+              ]
+            },
+            "internal": true,
+            "length": null,
+            "toleranceMm": 3.5,
+            "toleranceQuarterTurns": 6,
+            "useful": null
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a taper pipe thread has no limits of size; it is toleranced by gauging (Thread::taper)"
+          }
+        ],
+        "name": "Rc 6",
+        "size": 96
+      }
+    ],
+    "Rp": [
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            7.723,
+            7.142,
+            6.561
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              7.071,
+              7.213,
+              6.49,
+              6.632
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.071
+          }
+        ],
+        "name": "Rp 1/16",
+        "size": 1
+      },
+      {
+        "basic": {
+          "tpi": 28,
+          "values": [
+            0.907,
+            0.9071428571428571,
+            0.581,
+            9.728,
+            9.147,
+            8.566
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              9.076,
+              9.218,
+              8.495,
+              8.637
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.071
+          }
+        ],
+        "name": "Rp 1/8",
+        "size": 2
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            13.157,
+            12.301,
+            11.445
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              12.197,
+              12.405,
+              11.341,
+              11.549
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.104
+          }
+        ],
+        "name": "Rp 1/4",
+        "size": 4
+      },
+      {
+        "basic": {
+          "tpi": 19,
+          "values": [
+            1.337,
+            1.3368421052631578,
+            0.856,
+            16.662,
+            15.806,
+            14.95
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              15.702,
+              15.91,
+              14.846,
+              15.054
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.104
+          }
+        ],
+        "name": "Rp 3/8",
+        "size": 6
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            20.955,
+            19.793,
+            18.631
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              19.651,
+              19.935,
+              18.489,
+              18.773
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.142
+          }
+        ],
+        "name": "Rp 1/2",
+        "size": 8
+      },
+      {
+        "basic": {
+          "tpi": 14,
+          "values": [
+            1.814,
+            1.8142857142857143,
+            1.162,
+            26.441,
+            25.279,
+            24.117
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              25.137,
+              25.421,
+              23.975,
+              24.259
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.142
+          }
+        ],
+        "name": "Rp 3/4",
+        "size": 12
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            33.249,
+            31.77,
+            30.291
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              31.59,
+              31.95,
+              30.111,
+              30.471
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.18
+          }
+        ],
+        "name": "Rp 1",
+        "size": 16
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            41.91,
+            40.431,
+            38.952
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              40.251,
+              40.611,
+              38.772,
+              39.132
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.18
+          }
+        ],
+        "name": "Rp 1 1/4",
+        "size": 20
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            47.803,
+            46.324,
+            44.845
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              46.144,
+              46.504,
+              44.665,
+              45.025
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.18
+          }
+        ],
+        "name": "Rp 1 1/2",
+        "size": 24
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            59.614,
+            58.135,
+            56.656
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              57.955,
+              58.315,
+              56.476,
+              56.836
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.18
+          }
+        ],
+        "name": "Rp 2",
+        "size": 32
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            75.184,
+            73.705,
+            72.226
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              73.489,
+              73.921,
+              72.01,
+              72.442
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.216
+          }
+        ],
+        "name": "Rp 2 1/2",
+        "size": 40
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            87.884,
+            86.405,
+            84.926
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              86.189,
+              86.621,
+              84.71,
+              85.142
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.216
+          }
+        ],
+        "name": "Rp 3",
+        "size": 48
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            113.03,
+            111.551,
+            110.072
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              111.335,
+              111.767,
+              109.856,
+              110.288
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.216
+          }
+        ],
+        "name": "Rp 4",
+        "size": 64
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            138.43,
+            136.951,
+            135.472
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              136.735,
+              137.167,
+              135.256,
+              135.688
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.216
+          }
+        ],
+        "name": "Rp 5",
+        "size": 80
+      },
+      {
+        "basic": {
+          "tpi": 11,
+          "values": [
+            2.309,
+            2.309090909090909,
+            1.479,
+            163.83,
+            162.351,
+            160.872
+          ]
+        },
+        "classes": [
+          "internal"
+        ],
+        "gauge": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "invalid": "a parallel pipe thread has limits of size, not a taper tolerance (Thread::limits)"
+          }
+        ],
+        "limits": [
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "notFound": "class of this pipe thread"
+          },
+          {
+            "class": "internal",
+            "diameters": [
+              null,
+              null,
+              162.135,
+              162.567,
+              160.656,
+              161.088
+            ],
+            "internal": true,
+            "kept": [],
+            "tolerance": 0.216
+          }
+        ],
+        "name": "Rp 6",
+        "size": 96
+      }
+    ],
+    "g-no-space": {
+      "designation": "G1/2",
+      "found": "G 1/2"
+    },
+    "g-case": {
+      "designation": "g 1/2",
+      "found": null
+    },
+    "rc-case": {
+      "designation": "RC 1/4",
+      "found": null
+    },
+    "rp-spaces": {
+      "designation": " Rp  1  1/4 ",
+      "found": "Rp 1 1/4"
+    },
+    "rp-hyphen": {
+      "designation": "Rp1-1/4",
+      "found": "Rp 1 1/4"
+    },
+    "g-unreduced": {
+      "designation": "G 2/4",
+      "found": null
+    },
+    "g-external-class-in-designation": {
+      "designation": "G 1/2 A",
+      "found": null
+    },
+    "r-g-only": {
+      "designation": "R 5/8",
+      "found": null
+    },
+    "g-only": {
+      "designation": "G 5/8",
+      "found": "G 5/8"
+    },
+    "g-max": {
+      "designation": "G 6",
+      "found": "G 6"
+    },
+    "g-unlisted": {
+      "designation": "G 7",
+      "found": null
+    },
+    "numeric-0": {
+      "basic": {
+        "notFound": "ISO pipe thread size"
+      },
+      "quarterTurns": {
+        "notFound": "ISO 7-1 pipe thread size"
+      },
+      "size": 0
+    },
+    "numeric-1": {
+      "basic": {
+        "tpi": 28,
+        "values": [
+          0.907,
+          0.9071428571428571,
+          0.581,
+          7.723,
+          7.142,
+          6.561
+        ]
+      },
+      "quarterTurns": 5,
+      "size": 1
+    },
+    "numeric-8": {
+      "basic": {
+        "tpi": 14,
+        "values": [
+          1.814,
+          1.8142857142857143,
+          1.162,
+          20.955,
+          19.793,
+          18.631
+        ]
+      },
+      "quarterTurns": 5,
+      "size": 8
+    },
+    "numeric-10": {
+      "basic": {
+        "tpi": 14,
+        "values": [
+          1.814,
+          1.8142857142857143,
+          1.162,
+          22.911,
+          21.749,
+          20.587
+        ]
+      },
+      "quarterTurns": {
+        "notFound": "ISO 7-1 pipe thread size"
+      },
+      "size": 10
+    },
+    "numeric-96": {
+      "basic": {
+        "tpi": 11,
+        "values": [
+          2.309,
+          2.309090909090909,
+          1.479,
+          163.83,
+          162.351,
+          160.872
+        ]
+      },
+      "quarterTurns": 6,
+      "size": 96
+    },
+    "numeric-97": {
+      "basic": {
+        "notFound": "ISO pipe thread size"
+      },
+      "quarterTurns": {
+        "notFound": "ISO 7-1 pipe thread size"
+      },
+      "size": 97
+    },
+    "groove-g-basic-screw": {
+      "class": null,
+      "designation": "G 1/2",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 10.4775,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.3155,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.3155,
+            -0.15112197220086432
+          ],
+          [
+            10.568214285714285,
+            -0.8032437530991873
+          ],
+          [
+            10.568214285714285,
+            0.8032437530991873
+          ],
+          [
+            9.3155,
+            0.15112197220086432
+          ]
+        ],
+        "width": 1.6064875061983745
+      }
+    },
+    "groove-g-basic-hole": {
+      "class": null,
+      "designation": "G 1/2",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 9.3155,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 10.4775,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.170348696204753,
+            -0.8315818710424252
+          ],
+          [
+            10.4775,
+            -0.15112197220086432
+          ],
+          [
+            10.4775,
+            0.15112197220086432
+          ],
+          [
+            9.170348696204753,
+            0.8315818710424252
+          ]
+        ],
+        "width": 1.6631637420848504
+      }
+    },
+    "groove-g-class-a": {
+      "class": {
+        "name": "A",
+        "side": "external"
+      },
+      "designation": "G 1/2",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.0909999999999993,
+          "crest_flat": 0.3392042049909033,
+          "crest_r": 10.4065,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.280000000000001,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.280000000000001,
+            -0.15112197220086432
+          ],
+          [
+            10.497214285714286,
+            -0.7847636228045999
+          ],
+          [
+            10.497214285714286,
+            0.7847636228045999
+          ],
+          [
+            9.280000000000001,
+            0.15112197220086432
+          ]
+        ],
+        "width": 1.5695272456091998
+      }
+    },
+    "groove-g-class-b": {
+      "class": {
+        "name": "B",
+        "side": "external"
+      },
+      "designation": "G 3",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.3704999999999998,
+          "crest_flat": 0.3846267867794223,
+          "crest_r": 43.8335,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 2.309090909090909,
+          "root_r": 42.3545,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            42.3545,
+            -0.1923133933897111
+          ],
+          [
+            43.94895454545455,
+            -1.0223338933558095
+          ],
+          [
+            43.94895454545455,
+            1.0223338933558095
+          ],
+          [
+            42.3545,
+            0.1923133933897111
+          ]
+        ],
+        "width": 2.044667786711619
+      }
+    },
+    "groove-g-class-internal": {
+      "class": {
+        "name": "internal",
+        "side": "internal"
+      },
+      "designation": "G 1/16",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 0.5105,
+          "crest_flat": 0.1966715891241418,
+          "crest_r": 3.351,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 0.9071428571428571,
+          "root_r": 3.8882499999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            3.2602857142857142,
+            -0.40245850216655177
+          ],
+          [
+            3.8882499999999998,
+            -0.0755609861004321
+          ],
+          [
+            3.8882499999999998,
+            0.0755609861004321
+          ],
+          [
+            3.2602857142857142,
+            0.40245850216655177
+          ]
+        ],
+        "width": 0.8049170043331035
+      }
+    },
+    "groove-r": {
+      "class": null,
+      "designation": "R 1/2",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 10.4775,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 8.2,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.3155,
+          "taper": 0.0625,
+          "thread_length": 13.2
+        },
+        "section": [
+          [
+            9.3155,
+            -0.15112197220086432
+          ],
+          [
+            10.543514723992296,
+            -0.7903859751036504
+          ],
+          [
+            10.593730747665461,
+            0.8165267824376266
+          ],
+          [
+            9.3155,
+            0.15112197220086432
+          ]
+        ],
+        "width": 1.606912757541277
+      }
+    },
+    "groove-rc": {
+      "class": null,
+      "designation": "Rc 1/2",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 9.3155,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 8.2,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 10.4775,
+          "taper": 0.0625,
+          "thread_length": 13.2
+        },
+        "section": [
+          [
+            9.143932023694234,
+            -0.8453335203366176
+          ],
+          [
+            10.4775,
+            -0.15112197220086432
+          ],
+          [
+            10.4775,
+            0.15112197220086432
+          ],
+          [
+            9.195919648573135,
+            0.8182704757882173
+          ]
+        ],
+        "width": 1.6636039961248348
+      }
+    },
+    "groove-rp": {
+      "class": {
+        "name": "internal",
+        "side": "internal"
+      },
+      "designation": "Rp 1/2",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 9.3155,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 10.4775,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.170348696204753,
+            -0.8315818710424252
+          ],
+          [
+            10.4775,
+            -0.15112197220086432
+          ],
+          [
+            10.4775,
+            0.15112197220086432
+          ],
+          [
+            9.170348696204753,
+            0.8315818710424252
+          ]
+        ],
+        "width": 1.6631637420848504
+      }
+    },
+    "groove-r-class": {
+      "class": {
+        "name": "external",
+        "side": "external"
+      },
+      "designation": "R 1/2",
+      "internal": false,
+      "result": {
+        "refusal": "Invalid"
+      }
+    },
+    "groove-r-wrong-side": {
+      "class": null,
+      "designation": "R 1/2",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 9.3155,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 8.2,
+          "internal": true,
+          "pitch": 1.8142857142857143,
+          "root_r": 10.4775,
+          "taper": 0.0625,
+          "thread_length": 13.2
+        },
+        "section": [
+          [
+            9.143932023694234,
+            -0.8453335203366176
+          ],
+          [
+            10.4775,
+            -0.15112197220086432
+          ],
+          [
+            10.4775,
+            0.15112197220086432
+          ],
+          [
+            9.195919648573135,
+            0.8182704757882173
+          ]
+        ],
+        "width": 1.6636039961248348
+      }
+    },
+    "groove-rc-wrong-side": {
+      "class": null,
+      "designation": "Rc 1/2",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.161999999999999,
+          "crest_flat": 0.3022439444017285,
+          "crest_r": 10.4775,
+          "flank_hi": 0.4799655442984406,
+          "flank_lo": 0.4799655442984406,
+          "gauge_length": 8.2,
+          "internal": false,
+          "pitch": 1.8142857142857143,
+          "root_r": 9.3155,
+          "taper": 0.0625,
+          "thread_length": 13.2
+        },
+        "section": [
+          [
+            9.3155,
+            -0.15112197220086432
+          ],
+          [
+            10.543514723992296,
+            -0.7903859751036504
+          ],
+          [
+            10.593730747665461,
+            0.8165267824376266
+          ],
+          [
+            9.3155,
+            0.15112197220086432
+          ]
+        ],
+        "width": 1.606912757541277
+      }
+    },
+    "groove-g-wrong-class-side": {
+      "class": {
+        "name": "A",
+        "side": "external"
+      },
+      "designation": "G 1/2",
+      "internal": true,
+      "result": {
+        "refusal": "Invalid"
+      }
+    }
+  },
+  "observations": {}
+}

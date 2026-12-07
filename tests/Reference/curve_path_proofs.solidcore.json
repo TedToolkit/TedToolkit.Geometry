@@ -1,0 +1,37 @@
+{
+  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "parabola-bounds": [
+      2.2360679774997916,
+      2.0000000000000204
+    ],
+    "rational-bounds": [
+      8.000000000000012,
+      9.730403364047227
+    ],
+    "corner-bounds": [
+      4.0000000000000036,
+      -1.0
+    ],
+    "corner-left-bounds": [
+      4.0000000000000036,
+      2.8421709430404045e-14
+    ],
+    "reverse": [
+      1.0
+    ],
+    "reparameterized": [
+      1.0
+    ],
+    "bowed": [
+      0.0
+    ],
+    "corner": [
+      1.0
+    ],
+    "rational": [
+      1.0
+    ]
+  }
+}

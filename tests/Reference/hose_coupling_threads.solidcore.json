@@ -1,0 +1,2082 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "NPSH": [
+      {
+        "basic": {
+          "allowance": 0.0075,
+          "coupling": [
+            0.7395,
+            0.7859,
+            0.8323
+          ],
+          "hose": 8,
+          "values": [
+            14.0,
+            0.07142857142857142,
+            0.04639421428571429,
+            0.8248,
+            0.7784,
+            0.732
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.0075,
+            "class": "nipple",
+            "diameters": [
+              0.8108,
+              0.8248,
+              0.7714,
+              0.7784,
+              0.7147,
+              0.732
+            ],
+            "kept": null,
+            "pitchTolerance": 0.007,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.0075,
+            "class": "coupling",
+            "diameters": [
+              0.8323,
+              0.8496,
+              0.7859,
+              0.7929,
+              0.7395,
+              0.7535
+            ],
+            "kept": null,
+            "pitchTolerance": 0.007,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1/2-14NPSH",
+        "pipe": 8,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 28,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.0075,
+            0.007,
+            0.014,
+            0.002
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.0075,
+          "coupling": [
+            0.95,
+            0.9964,
+            1.0428
+          ],
+          "hose": 12,
+          "values": [
+            14.0,
+            0.07142857142857142,
+            0.04639421428571429,
+            1.0353,
+            0.9889,
+            0.9425
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.0075,
+            "class": "nipple",
+            "diameters": [
+              1.0213,
+              1.0353,
+              0.9819,
+              0.9889,
+              0.9252,
+              0.9425
+            ],
+            "kept": null,
+            "pitchTolerance": 0.007,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.0075,
+            "class": "coupling",
+            "diameters": [
+              1.0428,
+              1.0601,
+              0.9964,
+              1.0034,
+              0.95,
+              0.964
+            ],
+            "kept": null,
+            "pitchTolerance": 0.007,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "3/4-14NPSH",
+        "pipe": 12,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 28,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.0075,
+            0.007,
+            0.014,
+            0.002
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            1.1921,
+            1.2486,
+            1.3051
+          ],
+          "hose": 16,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.2951,
+            1.2386,
+            1.1821
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.2781,
+              1.2951,
+              1.2301,
+              1.2386,
+              1.1611,
+              1.1821
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.3051,
+              1.3261,
+              1.2486,
+              1.2571,
+              1.1921,
+              1.2091
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1-11 1/2NPSH",
+        "pipe": 16,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            1.5369,
+            1.5934,
+            1.6499
+          ],
+          "hose": 20,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.6399,
+            1.5834,
+            1.5269
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.6229,
+              1.6399,
+              1.5749,
+              1.5834,
+              1.5059,
+              1.5269
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.6499,
+              1.6709,
+              1.5934,
+              1.6019,
+              1.5369,
+              1.5539
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1 1/4-11 1/2NPSH",
+        "pipe": 20,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            1.7758,
+            1.8323,
+            1.8888
+          ],
+          "hose": 24,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.8788,
+            1.8223,
+            1.7658
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.8618,
+              1.8788,
+              1.8138,
+              1.8223,
+              1.7448,
+              1.7658
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.8888,
+              1.9098,
+              1.8323,
+              1.8408,
+              1.7758,
+              1.7928
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1 1/2-11 1/2NPSH",
+        "pipe": 24,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            2.2498,
+            2.3063,
+            2.3628
+          ],
+          "hose": 32,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            2.3528,
+            2.2963,
+            2.2398
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              2.3358,
+              2.3528,
+              2.2878,
+              2.2963,
+              2.2188,
+              2.2398
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              2.3628,
+              2.3838,
+              2.3063,
+              2.3148,
+              2.2498,
+              2.2668
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "2-11 1/2NPSH",
+        "pipe": 32,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": null,
+          "coupling": null,
+          "hose": 40,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            2.8434,
+            2.7622,
+            2.681
+          ]
+        },
+        "classes": [],
+        "limits": [
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          },
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          }
+        ],
+        "name": "2 1/2-8NPSH",
+        "pipe": 40,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "notFound": "tolerances for this hose thread"
+        }
+      },
+      {
+        "basic": {
+          "allowance": null,
+          "coupling": null,
+          "hose": 48,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            3.4697,
+            3.3885,
+            3.3073
+          ]
+        },
+        "classes": [],
+        "limits": [
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          },
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          }
+        ],
+        "name": "3-8NPSH",
+        "pipe": 48,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "notFound": "tolerances for this hose thread"
+        }
+      },
+      {
+        "basic": {
+          "allowance": null,
+          "coupling": null,
+          "hose": 56,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            3.97,
+            3.8888,
+            3.8076
+          ]
+        },
+        "classes": [],
+        "limits": [
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          },
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          }
+        ],
+        "name": "3 1/2-8NPSH",
+        "pipe": 56,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "notFound": "tolerances for this hose thread"
+        }
+      },
+      {
+        "basic": {
+          "allowance": null,
+          "coupling": null,
+          "hose": 64,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            4.4683,
+            4.3871,
+            4.3059
+          ]
+        },
+        "classes": [],
+        "limits": [
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          },
+          {
+            "notFound": "limits for this hose thread (tables X.2 and X.3 stop at 2 in for NPSH)"
+          }
+        ],
+        "name": "4-8NPSH",
+        "pipe": 64,
+        "service": "PipeConnections",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "notFound": "tolerances for this hose thread"
+        }
+      }
+    ],
+    "NH": [
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            0.9595,
+            1.016,
+            1.0725
+          ],
+          "hose": 8,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.0625,
+            1.006,
+            0.9495
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.0455,
+              1.0625,
+              0.9975,
+              1.006,
+              0.9285,
+              0.9495
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.0725,
+              1.0935,
+              1.016,
+              1.0245,
+              0.9595,
+              0.9765
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1/2-11 1/2NH",
+        "pipe": null,
+        "service": "GardenHose",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            0.9595,
+            1.016,
+            1.0725
+          ],
+          "hose": 10,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.0625,
+            1.006,
+            0.9495
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.0455,
+              1.0625,
+              0.9975,
+              1.006,
+              0.9285,
+              0.9495
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.0725,
+              1.0935,
+              1.016,
+              1.0245,
+              0.9595,
+              0.9765
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "5/8-11 1/2NH",
+        "pipe": null,
+        "service": "GardenHose",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.01,
+          "coupling": [
+            0.9595,
+            1.016,
+            1.0725
+          ],
+          "hose": 12,
+          "values": [
+            11.5,
+            0.08695652173913043,
+            0.05647991304347826,
+            1.0625,
+            1.006,
+            0.9495
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.01,
+            "class": "nipple",
+            "diameters": [
+              1.0455,
+              1.0625,
+              0.9975,
+              1.006,
+              0.9285,
+              0.9495
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.01,
+            "class": "coupling",
+            "diameters": [
+              1.0725,
+              1.0935,
+              1.016,
+              1.0245,
+              0.9595,
+              0.9765
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0085,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "3/4-11 1/2NH",
+        "pipe": null,
+        "service": "GardenHose",
+        "threadsPerInchHalves": 23,
+        "tolerances": {
+          "angle": [
+            1,
+            52
+          ],
+          "values": [
+            0.01,
+            0.0085,
+            0.017,
+            0.0025
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.012,
+          "coupling": [
+            1.2246,
+            1.3058,
+            1.387
+          ],
+          "hose": 12,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            1.375,
+            1.2938,
+            1.2126
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.012,
+            "class": "nipple",
+            "diameters": [
+              1.3528,
+              1.375,
+              1.2827,
+              1.2938,
+              1.1835,
+              1.2126
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.012,
+            "class": "coupling",
+            "diameters": [
+              1.387,
+              1.4161,
+              1.3058,
+              1.3169,
+              1.2246,
+              1.2468
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "3/4-8NH",
+        "pipe": null,
+        "service": "ChemicalEngineAndBoosterHose",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "angle": [
+            1,
+            42
+          ],
+          "values": [
+            0.012,
+            0.0111,
+            0.0222,
+            0.0032
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.012,
+          "coupling": [
+            1.2246,
+            1.3058,
+            1.387
+          ],
+          "hose": 16,
+          "values": [
+            8.0,
+            0.125,
+            0.081189875,
+            1.375,
+            1.2938,
+            1.2126
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.012,
+            "class": "nipple",
+            "diameters": [
+              1.3528,
+              1.375,
+              1.2827,
+              1.2938,
+              1.1835,
+              1.2126
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.012,
+            "class": "coupling",
+            "diameters": [
+              1.387,
+              1.4161,
+              1.3058,
+              1.3169,
+              1.2246,
+              1.2468
+            ],
+            "kept": null,
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1-8NH",
+        "pipe": null,
+        "service": "ChemicalEngineAndBoosterHose",
+        "threadsPerInchHalves": 16,
+        "tolerances": {
+          "angle": [
+            1,
+            42
+          ],
+          "values": [
+            0.012,
+            0.0111,
+            0.0222,
+            0.0032
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.012,
+          "coupling": [
+            1.8577,
+            1.9298,
+            2.002
+          ],
+          "hose": 24,
+          "values": [
+            9.0,
+            0.1111111111111111,
+            0.07216877777777778,
+            1.99,
+            1.9178,
+            1.8457
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.012,
+            "class": "nipple",
+            "diameters": [
+              1.9678,
+              1.99,
+              1.9067,
+              1.9178,
+              1.8185,
+              1.8457
+            ],
+            "kept": [
+              1.8457,
+              1.8456
+            ],
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.012,
+            "class": "coupling",
+            "diameters": [
+              2.002,
+              2.0291,
+              1.9298,
+              1.9409,
+              1.8577,
+              1.8799
+            ],
+            "kept": [
+              1.8457,
+              1.8456
+            ],
+            "pitchTolerance": 0.0111,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "1 1/2-9NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 18,
+        "tolerances": {
+          "angle": [
+            1,
+            54
+          ],
+          "values": [
+            0.012,
+            0.0111,
+            0.0222,
+            0.0032
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.015,
+          "coupling": [
+            2.9104,
+            2.997,
+            3.0836
+          ],
+          "hose": 40,
+          "values": [
+            7.5,
+            0.13333333333333333,
+            0.08660253333333333,
+            3.0686,
+            2.982,
+            2.8954
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.015,
+            "class": "nipple",
+            "diameters": [
+              3.0366,
+              3.0686,
+              2.966,
+              2.982,
+              2.8602,
+              2.8954
+            ],
+            "kept": null,
+            "pitchTolerance": 0.016,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.015,
+            "class": "coupling",
+            "diameters": [
+              3.0836,
+              3.1188,
+              2.997,
+              3.013,
+              2.9104,
+              2.9424
+            ],
+            "kept": null,
+            "pitchTolerance": 0.016,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "2 1/2-7 1/2NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 15,
+        "tolerances": {
+          "angle": [
+            2,
+            17
+          ],
+          "values": [
+            0.015,
+            0.016,
+            0.032,
+            0.0046
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.015,
+          "coupling": [
+            3.4223,
+            3.5306,
+            3.6389
+          ],
+          "hose": 48,
+          "values": [
+            6.0,
+            0.16666666666666666,
+            0.10825316666666666,
+            3.6239,
+            3.5156,
+            3.4073
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.015,
+            "class": "nipple",
+            "diameters": [
+              3.5879,
+              3.6239,
+              3.4976,
+              3.5156,
+              3.3653,
+              3.4073
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.015,
+            "class": "coupling",
+            "diameters": [
+              3.6389,
+              3.6809,
+              3.5306,
+              3.5486,
+              3.4223,
+              3.4583
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "3-6NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 12,
+        "tolerances": {
+          "angle": [
+            2,
+            4
+          ],
+          "values": [
+            0.015,
+            0.018,
+            0.036,
+            0.0052
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.02,
+          "coupling": [
+            4.0473,
+            4.1556,
+            4.2639
+          ],
+          "hose": 56,
+          "values": [
+            6.0,
+            0.16666666666666666,
+            0.10825316666666666,
+            4.2439,
+            4.1356,
+            4.0273
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.02,
+            "class": "nipple",
+            "diameters": [
+              4.2079,
+              4.2439,
+              4.1176,
+              4.1356,
+              3.9853,
+              4.0273
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.02,
+            "class": "coupling",
+            "diameters": [
+              4.2639,
+              4.3059,
+              4.1556,
+              4.1736,
+              4.0473,
+              4.0833
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "3 1/2-6NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 12,
+        "tolerances": {
+          "angle": [
+            2,
+            4
+          ],
+          "values": [
+            0.02,
+            0.018,
+            0.036,
+            0.0052
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.025,
+          "coupling": [
+            4.7111,
+            4.8735,
+            5.0359
+          ],
+          "hose": 64,
+          "values": [
+            4.0,
+            0.25,
+            0.16237975,
+            5.0109,
+            4.8485,
+            4.6861
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.025,
+            "class": "nipple",
+            "diameters": [
+              4.9609,
+              5.0109,
+              4.8235,
+              4.8485,
+              4.625,
+              4.6861
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.025,
+            "class": "coupling",
+            "diameters": [
+              5.0359,
+              5.097,
+              4.8735,
+              4.8985,
+              4.7111,
+              4.7611
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "4-4NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 8,
+        "tolerances": {
+          "angle": [
+            1,
+            55
+          ],
+          "values": [
+            0.025,
+            0.025,
+            0.05,
+            0.0072
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.025,
+          "coupling": [
+            5.4611,
+            5.6235,
+            5.7859
+          ],
+          "hose": 72,
+          "values": [
+            4.0,
+            0.25,
+            0.16237975,
+            5.7609,
+            5.5985,
+            5.4361
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.025,
+            "class": "nipple",
+            "diameters": [
+              5.7109,
+              5.7609,
+              5.5735,
+              5.5985,
+              5.375,
+              5.4361
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.025,
+            "class": "coupling",
+            "diameters": [
+              5.7859,
+              5.847,
+              5.6235,
+              5.6485,
+              5.4611,
+              5.5111
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "4 1/2-4NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 8,
+        "tolerances": {
+          "angle": [
+            1,
+            55
+          ],
+          "values": [
+            0.025,
+            0.025,
+            0.05,
+            0.0072
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.025,
+          "coupling": [
+            5.9602,
+            6.1226,
+            6.285
+          ],
+          "hose": 80,
+          "values": [
+            4.0,
+            0.25,
+            0.16237975,
+            6.26,
+            6.0976,
+            5.9352
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.025,
+            "class": "nipple",
+            "diameters": [
+              6.21,
+              6.26,
+              6.0726,
+              6.0976,
+              5.8741,
+              5.9352
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.025,
+            "class": "coupling",
+            "diameters": [
+              6.285,
+              6.3461,
+              6.1226,
+              6.1476,
+              5.9602,
+              6.0102
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "5-4NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 8,
+        "tolerances": {
+          "angle": [
+            1,
+            55
+          ],
+          "values": [
+            0.025,
+            0.025,
+            0.05,
+            0.0072
+          ]
+        }
+      },
+      {
+        "basic": {
+          "allowance": 0.025,
+          "coupling": [
+            6.7252,
+            6.8876,
+            7.05
+          ],
+          "hose": 96,
+          "values": [
+            4.0,
+            0.25,
+            0.16237975,
+            7.025,
+            6.8626,
+            6.7002
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.025,
+            "class": "nipple",
+            "diameters": [
+              6.975,
+              7.025,
+              6.8376,
+              6.8626,
+              6.6391,
+              6.7002
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.025,
+            "class": "coupling",
+            "diameters": [
+              7.05,
+              7.1111,
+              6.8876,
+              6.9126,
+              6.7252,
+              6.7752
+            ],
+            "kept": null,
+            "pitchTolerance": 0.025,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "6-4NH",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 8,
+        "tolerances": {
+          "angle": [
+            1,
+            55
+          ],
+          "values": [
+            0.025,
+            0.025,
+            0.05,
+            0.0072
+          ]
+        }
+      }
+    ],
+    "NH(SPL)": [
+      {
+        "basic": {
+          "allowance": 0.0201,
+          "coupling": [
+            4.7117,
+            4.82,
+            4.9283
+          ],
+          "hose": 64,
+          "values": [
+            6.0,
+            0.16666666666666666,
+            0.10825316666666666,
+            4.9082,
+            4.7999,
+            4.6916
+          ]
+        },
+        "classes": [
+          "nipple",
+          "coupling"
+        ],
+        "limits": [
+          {
+            "allowance": 0.0201,
+            "class": "nipple",
+            "diameters": [
+              4.8722,
+              4.9082,
+              4.7819,
+              4.7999,
+              4.6496,
+              4.6916
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          },
+          {
+            "allowance": 0.0201,
+            "class": "coupling",
+            "diameters": [
+              4.9283,
+              4.9703,
+              4.82,
+              4.838,
+              4.7117,
+              4.7477
+            ],
+            "kept": null,
+            "pitchTolerance": 0.018,
+            "provenance": "HandbookTable"
+          }
+        ],
+        "name": "4-6NH(SPL)",
+        "pipe": null,
+        "service": "FireHose",
+        "threadsPerInchHalves": 12,
+        "tolerances": {
+          "angle": [
+            2,
+            4
+          ],
+          "values": [
+            0.0201,
+            0.018,
+            0.036,
+            0.0052
+          ]
+        }
+      }
+    ],
+    "garden-nh": {
+      "found": "5/8-11 1/2NH",
+      "input": "5/8-11 1/2NH"
+    },
+    "chemical-nst": {
+      "found": "3/4-8NH",
+      "input": "3/4-8 NST"
+    },
+    "navy-special": {
+      "found": "4-6NH(SPL)",
+      "input": "4-6 NH (SPL)"
+    },
+    "pipe-mixed": {
+      "found": "1 1/4-11 1/2NPSH",
+      "input": "1-1/4-11.5 npsh"
+    },
+    "no-tpi": {
+      "found": null,
+      "input": "1/2 NPSH"
+    },
+    "over-max": {
+      "found": null,
+      "input": "5-8 NPSH"
+    },
+    "wrong-tpi": {
+      "found": null,
+      "input": "1/2-8 NH"
+    },
+    "nh-fire": {
+      "found": "2 1/2-7 1/2NH",
+      "input": "2 1/2-7 1/2NH"
+    },
+    "nh-garden": {
+      "found": "3/4-11 1/2NH",
+      "input": "3/4--11-1/2NH"
+    },
+    "custom-nh": {
+      "input": [
+        3.25,
+        6.0,
+        0.021
+      ],
+      "limits": [
+        {
+          "allowance": 0.021,
+          "class": "nipple",
+          "diameters": [
+            3.214,
+            3.25,
+            3.1237,
+            3.1417,
+            2.9914,
+            3.0334
+          ],
+          "kept": null,
+          "pitchTolerance": 0.018,
+          "provenance": "HandbookConstruction"
+        },
+        {
+          "allowance": 0.021,
+          "class": "coupling",
+          "diameters": [
+            3.271,
+            3.313,
+            3.1627,
+            3.1807,
+            3.0544,
+            3.0904
+          ],
+          "kept": null,
+          "pitchTolerance": 0.018,
+          "provenance": "HandbookConstruction"
+        }
+      ],
+      "tolerances": {
+        "angle": [
+          2,
+          4
+        ],
+        "values": [
+          0.021,
+          0.018,
+          0.036,
+          0.0052
+        ]
+      }
+    },
+    "custom-zero": {
+      "input": [
+        1.6,
+        9.0,
+        0.0
+      ],
+      "limits": [
+        {
+          "allowance": 0.0,
+          "class": "nipple",
+          "diameters": [
+            1.5778,
+            1.6,
+            1.5167,
+            1.5278,
+            1.4285,
+            1.4556
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        },
+        {
+          "allowance": 0.0,
+          "class": "coupling",
+          "diameters": [
+            1.6,
+            1.6271,
+            1.5278,
+            1.5389,
+            1.4556,
+            1.4778
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        }
+      ],
+      "tolerances": {
+        "angle": [
+          1,
+          54
+        ],
+        "values": [
+          0.0,
+          0.0111,
+          0.0222,
+          0.0032
+        ]
+      }
+    },
+    "coarse": {
+      "input": [
+        0.1,
+        4.0,
+        0.0
+      ],
+      "limits": [
+        {
+          "invalid": "a diameter is not positive (the pitch too coarse for the diameter)"
+        },
+        {
+          "invalid": "a diameter is not positive (the pitch too coarse for the diameter)"
+        }
+      ],
+      "tolerances": {
+        "angle": [
+          1,
+          55
+        ],
+        "values": [
+          0.0,
+          0.025,
+          0.05,
+          0.0072
+        ]
+      }
+    },
+    "bad-pitch": {
+      "input": [
+        2.0,
+        10.0,
+        0.01
+      ],
+      "limits": [
+        {
+          "notFound": "pitch diameter tolerance for this number of threads per inch (table X.6 has 4, 6, 7 1/2, 8, 9, 11 1/2 and 14)"
+        },
+        {
+          "notFound": "pitch diameter tolerance for this number of threads per inch (table X.6 has 4, 6, 7 1/2, 8, 9, 11 1/2 and 14)"
+        }
+      ],
+      "tolerances": {
+        "notFound": "pitch diameter tolerance for this number of threads per inch"
+      }
+    },
+    "negative-allowance": {
+      "input": [
+        2.0,
+        6.0,
+        -0.1
+      ],
+      "limits": [
+        {
+          "invalid": "the allowance is negative"
+        },
+        {
+          "invalid": "the allowance is negative"
+        }
+      ],
+      "tolerances": {
+        "invalid": "the allowance is negative"
+      }
+    },
+    "custom-npsh-3": {
+      "allowance": 0.02,
+      "limits": [
+        {
+          "allowance": 0.02,
+          "class": "nipple",
+          "diameters": [
+            3.4475,
+            3.4697,
+            3.3774,
+            3.3885,
+            3.2782,
+            3.3073
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        },
+        {
+          "allowance": 0.02,
+          "class": "coupling",
+          "diameters": [
+            3.4897,
+            3.5188,
+            3.4085,
+            3.4196,
+            3.3273,
+            3.3495
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        }
+      ],
+      "size": 48
+    },
+    "custom-npsh-6": {
+      "allowance": 0.025,
+      "limits": [
+        {
+          "allowance": 0.025,
+          "class": "nipple",
+          "diameters": [
+            6.565,
+            6.5872,
+            6.4949,
+            6.506,
+            6.3957,
+            6.4248
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        },
+        {
+          "allowance": 0.025,
+          "class": "coupling",
+          "diameters": [
+            6.6122,
+            6.6413,
+            6.531,
+            6.5421,
+            6.4498,
+            6.472
+          ],
+          "kept": null,
+          "pitchTolerance": 0.0111,
+          "provenance": "HandbookConstruction"
+        }
+      ],
+      "size": 96
+    },
+    "custom-npsh-wrong-pitch": {
+      "allowance": 0.025,
+      "limits": [
+        {
+          "notFound": "pitch diameter tolerance for this number of threads per inch (table X.6 has 4, 6, 7 1/2, 8, 9, 11 1/2 and 14)"
+        },
+        {
+          "notFound": "pitch diameter tolerance for this number of threads per inch (table X.6 has 4, 6, 7 1/2, 8, 9, 11 1/2 and 14)"
+        }
+      ],
+      "size": 4
+    },
+    "custom-npsh-absent": {
+      "allowance": 0.02,
+      "limits": [
+        {
+          "notFound": "NPT size"
+        },
+        {
+          "notFound": "NPT size"
+        }
+      ],
+      "size": 10
+    },
+    "npsh-screw": {
+      "class": null,
+      "designation": "1/2-14 NPSH",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 1.083309999999999,
+          "crest_flat": 0.22670092388673113,
+          "crest_r": 10.47496,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.296399999999998,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.296399999999998,
+            -0.11335046194336551
+          ],
+          [
+            10.565674285714286,
+            -0.8461663124759791
+          ],
+          [
+            10.565674285714286,
+            0.8461663124759791
+          ],
+          [
+            9.296399999999998,
+            0.11335046194336551
+          ]
+        ],
+        "width": 1.6923326249519584
+      }
+    },
+    "npsh-hole": {
+      "class": null,
+      "designation": "1/2-14 NPSH",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 1.083309999999999,
+          "crest_flat": 0.22670092388673113,
+          "crest_r": 9.39165,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.57021,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.293485620426344,
+            -0.8504676261711747
+          ],
+          [
+            10.57021,
+            -0.11335046194336662
+          ],
+          [
+            10.57021,
+            0.11335046194336662
+          ],
+          [
+            9.293485620426344,
+            0.8504676261711747
+          ]
+        ],
+        "width": 1.7009352523423493
+      }
+    },
+    "npsh-nipple": {
+      "class": {
+        "name": "nipple",
+        "side": "external"
+      },
+      "designation": "1/2-14 NPSH",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 0.9944100000000002,
+          "crest_flat": 0.27802736281768825,
+          "crest_r": 10.38606,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 1.814285714285714,
+          "root_r": 9.186544999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.186544999999999,
+            -0.0755888675870181
+          ],
+          [
+            10.476774285714287,
+            -0.8205030930105007
+          ],
+          [
+            10.476774285714287,
+            0.8205030930105007
+          ],
+          [
+            9.186544999999999,
+            0.0755888675870181
+          ]
+        ],
+        "width": 1.6410061860210015
+      }
+    },
+    "npsh-coupling": {
+      "class": {
+        "name": "coupling",
+        "side": "internal"
+      },
+      "designation": "1/2-14 NPSH",
+      "internal": true,
+      "result": {
+        "groove": {
+          "basic_depth": 0.9944100000000002,
+          "crest_flat": 0.27802736281768825,
+          "crest_r": 9.48055,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": true,
+          "pitch": 1.814285714285714,
+          "root_r": 10.680064999999999,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            9.360160620426344,
+            -0.837636016438435
+          ],
+          [
+            10.680064999999999,
+            -0.0755888675870191
+          ],
+          [
+            10.680064999999999,
+            0.0755888675870191
+          ],
+          [
+            9.360160620426344,
+            0.837636016438435
+          ]
+        ],
+        "width": 1.67527203287687
+      }
+    },
+    "npsh-larger": {
+      "class": null,
+      "designation": "3-8 NPSH",
+      "internal": false,
+      "result": {
+        "groove": {
+          "basic_depth": 2.0624799999999937,
+          "crest_flat": 0.3967266168017842,
+          "crest_r": 44.065189999999994,
+          "flank_hi": 0.5235987755982988,
+          "flank_lo": 0.5235987755982988,
+          "gauge_length": null,
+          "internal": false,
+          "pitch": 3.175,
+          "root_r": 42.00271,
+          "taper": null,
+          "thread_length": null
+        },
+        "section": [
+          [
+            42.00271,
+            -0.19836330840089222
+          ],
+          [
+            44.22393999999999,
+            -1.4807910468329597
+          ],
+          [
+            44.22393999999999,
+            1.4807910468329597
+          ],
+          [
+            42.00271,
+            0.19836330840089222
+          ]
+        ],
+        "width": 2.9615820936659194
+      }
+    },
+    "npsh-larger-class": {
+      "class": {
+        "name": "coupling",
+        "side": "internal"
+      },
+      "designation": "3-8 NPSH",
+      "internal": true,
+      "result": {
+        "refusal": "ClassNotOffered"
+      }
+    },
+    "nh-not-aggregate": {
+      "class": null,
+      "designation": "3/4-8NH",
+      "internal": false,
+      "result": {
+        "refusal": "NotFound"
+      }
+    }
+  },
+  "observations": {}
+}

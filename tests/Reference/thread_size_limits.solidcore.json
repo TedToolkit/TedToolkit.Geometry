@@ -1,0 +1,83 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "all": {
+      "refusal": null
+    },
+    "pitch-only": {
+      "refusal": null
+    },
+    "missing-pitch": {
+      "refusal": null
+    },
+    "single": {
+      "refusal": null
+    },
+    "zero-width": {
+      "refusal": null
+    },
+    "empty": {
+      "refusal": "no limit of size is given"
+    },
+    "zero": {
+      "refusal": "a limit would not be a finite number above zero"
+    },
+    "nonfinite": {
+      "refusal": "a limit would not be a finite number above zero"
+    },
+    "inverted": {
+      "refusal": "the largest limit of a diameter would be below its smallest"
+    },
+    "adjacent-overlap": {
+      "refusal": "the diameters would not be in order, minor below pitch below major"
+    },
+    "adjacent-touch": {
+      "refusal": "the diameters would not be in order, minor below pitch below major"
+    },
+    "missing-pitch-touch": {
+      "refusal": "the diameters would not be in order, minor below pitch below major"
+    },
+    "inch-rows": [
+      [
+        "major_max",
+        15.8344
+      ],
+      [
+        "major_min",
+        null
+      ],
+      [
+        "pitch_max",
+        null
+      ],
+      [
+        "pitch_min",
+        1.8542
+      ],
+      [
+        "minor_max",
+        0.0006
+      ],
+      [
+        "minor_min",
+        0.0004
+      ]
+    ],
+    "inch-out-of-range": true,
+    "round-2675": "40055c28f5c28f5c",
+    "round-even-down": "4000000000000000",
+    "round-even-up": "4010000000000000",
+    "round-half-four": "3f9ff2e48e8a71de",
+    "round-below-four": "3f9ff2e48e8a71de",
+    "round-above-four": "3fa0068db8bac711",
+    "negative-zero": "8000000000000000",
+    "twenty-two-digits": "3fbf9add3746f65e",
+    "round-whole": "44f0000000000000",
+    "round-over-precision": null,
+    "round-nonfinite": null
+  },
+  "observations": {}
+}

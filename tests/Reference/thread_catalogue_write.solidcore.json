@@ -1,0 +1,308 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "records": {
+    "coarse-listed": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0,
+      "pitch": 1.25,
+      "read": "M8",
+      "written": "M8"
+    },
+    "fine-listed": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "pitch": 1.0,
+      "read": "M8x1",
+      "written": "M8x1"
+    },
+    "coarse-fine-pitch": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0,
+      "pitch": 1.0,
+      "read": "M8x1",
+      "written": "M8x1"
+    },
+    "metric-off-list": {
+      "item": "IsoMetricCoarse",
+      "major": 8.5,
+      "pitch": 1.0,
+      "read": "M8.5x1",
+      "written": "M8.5x1"
+    },
+    "metric-six-decimals": {
+      "item": "IsoMetricFine",
+      "major": 8.500001,
+      "pitch": 1.000001,
+      "read": "M8.500001x1.000001",
+      "written": "M8.500001x1.000001"
+    },
+    "metric-within-nanometres": {
+      "item": "IsoMetricFine",
+      "major": 8.5000010005,
+      "pitch": 1.0,
+      "read": "M8.500001x1",
+      "written": "M8.500001x1"
+    },
+    "metric-not-nanometres": {
+      "item": "IsoMetricFine",
+      "major": 8.50000101,
+      "pitch": 1.0,
+      "read": null,
+      "written": null
+    },
+    "metric-missing-root": {
+      "item": "IsoMetricCoarse",
+      "major": 1.0,
+      "pitch": 0.99,
+      "read": null,
+      "written": null
+    },
+    "metric-diameter-too-big": {
+      "item": "IsoMetricCoarse",
+      "major": 10001.0,
+      "pitch": 1.0,
+      "read": null,
+      "written": null
+    },
+    "metric-zero-diameter": {
+      "item": "IsoMetricCoarse",
+      "major": 0.0,
+      "pitch": 1.0,
+      "read": null,
+      "written": null
+    },
+    "metric-nan-pitch": {
+      "item": "IsoMetricCoarse",
+      "major": 8.0,
+      "pitch": null,
+      "read": null,
+      "written": null
+    },
+    "metric-coarse-pitch-invalid": {
+      "item": "IsoMetricFine",
+      "major": 8.0,
+      "pitch": 8.1,
+      "read": null,
+      "written": null
+    },
+    "mj-off-list": {
+      "item": "Mj",
+      "major": 7.0,
+      "pitch": 0.9,
+      "read": "MJ7x0.9",
+      "written": "MJ7x0.9"
+    },
+    "trapezoidal-off-list": {
+      "item": "Trapezoidal",
+      "major": 25.0,
+      "pitch": 5.0,
+      "read": "Tr 25x5",
+      "written": "Tr 25x5"
+    },
+    "trapezoidal-pitch-off-plan": {
+      "item": "Trapezoidal",
+      "major": 25.0,
+      "pitch": 5.123,
+      "read": null,
+      "written": null
+    },
+    "buttress-metric": {
+      "item": "ButtressMetric",
+      "major": 25.0,
+      "pitch": 5.0,
+      "read": "S25x5",
+      "written": "S25x5"
+    },
+    "unc-listed": {
+      "item": "Unc",
+      "major": 6.35,
+      "pitch": 1.27,
+      "read": "1/4-20 UNC",
+      "written": "1/4-20 UNC"
+    },
+    "unc-unavailable": {
+      "item": "Unc",
+      "major": 6.35,
+      "pitch": 1.2095238095238094,
+      "read": null,
+      "written": null
+    },
+    "uns-off-list": {
+      "item": "Uns",
+      "major": 6.35,
+      "pitch": 1.2095238095238094,
+      "read": "1/4-21 UNS",
+      "written": "1/4-21 UNS"
+    },
+    "uns-cross-series": {
+      "item": "Uns",
+      "major": 6.35,
+      "pitch": 1.27,
+      "read": "1/4-20 UNC",
+      "written": "1/4-20 UNS"
+    },
+    "acme-decimal-spelling": {
+      "item": "Acme",
+      "major": 91.18599999999999,
+      "pitch": 3.7629629629629626,
+      "read": "3.5900-6.75 ACME",
+      "written": "3.5900-6.75 ACME"
+    },
+    "acme-mixed-fraction": {
+      "item": "Acme",
+      "major": 31.75,
+      "pitch": 3.9076923076923076,
+      "read": "1 1/4-6 1/2 ACME",
+      "written": "1 1/4-6 1/2 ACME"
+    },
+    "acme-inch-grid-reject": {
+      "item": "Acme",
+      "major": 31.7500508,
+      "pitch": 3.9076923076923076,
+      "read": null,
+      "written": null
+    },
+    "stub-pitch-grid-reject": {
+      "item": "StubAcme",
+      "major": 12.7,
+      "pitch": 4.063349864021756,
+      "read": null,
+      "written": null
+    },
+    "buttress-decimal-spelling": {
+      "item": "ButtressInch",
+      "major": 91.18599999999999,
+      "pitch": 3.7629629629629626,
+      "read": "3.590-6.75 BUTT",
+      "written": "3.590-6.75 BUTT"
+    },
+    "buttress-fraction": {
+      "item": "ButtressInch",
+      "major": 63.5,
+      "pitch": 3.6285714285714286,
+      "read": "2-1/2-7 BUTT",
+      "written": "2-1/2-7 BUTT"
+    },
+    "npt-listed": {
+      "item": "Npt",
+      "major": 21.336,
+      "pitch": 1.8142857142857143,
+      "read": "1/2-14 NPT",
+      "written": "1/2-14 NPT"
+    },
+    "iso-taper-listed": {
+      "item": "BsptR",
+      "major": 20.955,
+      "pitch": 1.8142857142857143,
+      "read": "R 1/2",
+      "written": "R 1/2"
+    },
+    "custom-no-size": {
+      "item": "Custom",
+      "major": 10.0,
+      "pitch": 1.5,
+      "read": null,
+      "written": null
+    },
+    "metric-class": {
+      "class": "6g",
+      "designation": "M8x1",
+      "leftHand": true,
+      "written": "M8x1-6g-LH"
+    },
+    "metric-alias": {
+      "class": null,
+      "designation": "m8x1.25",
+      "leftHand": false,
+      "written": "M8"
+    },
+    "unified-class": {
+      "class": "2A",
+      "designation": "1-1/8-7 UNC",
+      "leftHand": true,
+      "written": "1 1/8-7 UNC-2A-LH"
+    },
+    "typed-case-normalization": {
+      "class": "2B",
+      "designation": "1/4-20 unc-2a-lh",
+      "leftHand": false,
+      "written": "1/4-20 UNC-2B"
+    },
+    "pipe-mate": {
+      "class": null,
+      "designation": "rc1/2",
+      "leftHand": true,
+      "written": "Rc 1/2-LH"
+    },
+    "source-hand": {
+      "class": null,
+      "designation": "Acme 1/4-16 LH",
+      "leftHand": false,
+      "written": null
+    },
+    "strict-class-reject": {
+      "class": null,
+      "designation": "M8-5g",
+      "leftHand": true,
+      "written": null
+    },
+    "strict-symbol-reject": {
+      "class": null,
+      "designation": "1/4-20 UNF",
+      "leftHand": false,
+      "written": null
+    },
+    "strict-repeated-reject": {
+      "class": null,
+      "designation": "M8-6g6g",
+      "leftHand": false,
+      "written": null
+    },
+    "class-kept-verbatim": {
+      "class": " 6g ",
+      "designation": "M8",
+      "leftHand": false,
+      "written": "M8- 6g "
+    },
+    "empty-class": {
+      "class": "",
+      "designation": "M8",
+      "leftHand": false,
+      "written": "M8-"
+    },
+    "max-class-bytes": {
+      "class": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+      "designation": "M8",
+      "leftHand": true,
+      "written": "M8-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg-LH"
+    },
+    "over-class-bytes": {
+      "class": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+      "designation": "M8",
+      "leftHand": false,
+      "written": null
+    },
+    "unicode-class-over-limit": {
+      "class": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+      "designation": "M8",
+      "leftHand": false,
+      "written": null
+    },
+    "decimal-read-acme": {
+      "class": null,
+      "designation": "3.59-6.75 ACME",
+      "leftHand": false,
+      "written": "3.5900-6.75 ACME"
+    },
+    "decimal-read-buttress": {
+      "class": null,
+      "designation": "3.59-6.75 BUTT",
+      "leftHand": false,
+      "written": "3.590-6.75 BUTT"
+    }
+  },
+  "observations": {}
+}

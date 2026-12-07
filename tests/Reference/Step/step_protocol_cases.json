@@ -1,0 +1,21 @@
+{
+  "ap203-legacy": [" Config_Control_Design "],
+  "ap203-second": ["AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF { 1 0 10303 403 2 1 2 }"],
+  "ap203-interim": ["CONFIGURATION_CONTROL_3D_DESIGN_MIM_LF"],
+  "ap214": ["AUTOMOTIVE_DESIGN"],
+  "ap214-class2": ["Unknown", " automotive_design_cc2 "],
+  "ap242-first": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }"],
+  "ap242-second": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 3 1 4 }"],
+  "ap242-third": [" ap242_managed_model_based_3d_engineering_mim_lf { 1 0 10303\t442 4 1 4 } "],
+  "ap242-fourth": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 7 1 4 }"],
+  "ap242-fourth-alias": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF{+1 00 10303 442 5 1 4}"],
+  "first-known": ["UNKNOWN", "AUTOMOTIVE_DESIGN", "CONFIG_CONTROL_DESIGN"],
+  "missing-edition": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF", "AUTOMOTIVE_DESIGN"],
+  "unknown-edition": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 9 1 4 }"],
+  "overflowing-arc": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 999999999999 1 4 }"],
+  "unclosed": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4"],
+  "negative-zero": ["AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 -0 10303 442 1 1 4 }"],
+  "unknown": [" X_DESIGN "],
+  "empty": [],
+  "blank": ["  "]
+}
