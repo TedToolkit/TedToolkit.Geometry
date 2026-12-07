@@ -1,6 +1,6 @@
 # TedToolkit.Geometry
 
-- Write library code in C# and contributor documentation and code comments in English.
+- This is an English-language project. Write library code in C#, and write identifiers, code comments, contributor documentation, ledger entries, and commit messages in English, even when the conversation is in another language.
 - Maintain a managed geometry kernel and keep native reference tooling under `tests/Reference`.
 - Use Release builds and the TUnit executable through `dotnet run` for verification.
 - Group independent ports and their affected regressions in one Release run when practical. Reuse the build for that batch.
