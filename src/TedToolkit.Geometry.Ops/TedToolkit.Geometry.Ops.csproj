@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0-alpha.2</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
+    <ProjectReference Include="../TedToolkit.Geometry.Record/TedToolkit.Geometry.Record.csproj" />
+    <ProjectReference Include="../TedToolkit.Geometry.Convert/TedToolkit.Geometry.Convert.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
