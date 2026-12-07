@@ -3,5 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Sync conflict copies are preserved beside the source files for reconciliation. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/*.sync-conflict-*.cs</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

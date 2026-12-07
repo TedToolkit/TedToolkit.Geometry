@@ -1,7 +1,0 @@
-{
-  "repository": "https://github.com/NVIDIA-Omniverse/usd-brep",
-  "tag": "v1.0.2",
-  "wheelVersion": "1.0.2",
-  "commit": "9701dd0cf4b8f4fe379290b3032e9407deb220df",
-  "sourceArchiveSha256": "74891cdc3591ac666ba275ed0d5b777c581543860aaabb109d2dbbbada06c24c"
-}

@@ -1,0 +1,3 @@
+[submodule "solidcraft"]
+	path = externals/solidcraft
+	url = https://github.com/tangency-labs/solidcraft.git
