@@ -1,0 +1,1019 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "free-point-meets-an-open-natural-fit",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2
+      ],
+      "handles": [],
+      "fixed": true,
+      "periodic": false,
+      "incidence": 3,
+      "along": [],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -1.3322276607668997e-08,
+          5.00000000010002
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.655360407450774,
+          2.426231142638875
+        ],
+        [
+          1.8539906457070527,
+          3.637707485588797
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "open-fit-length-fractions-and-fraction-edit",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 7,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "handles": [],
+      "fixed": true,
+      "periodic": false,
+      "incidence": null,
+      "along": [
+        {
+          "point": 4,
+          "fraction": 0.19
+        },
+        {
+          "point": 5,
+          "fraction": 0.71
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          10,
+          -1
+        ],
+        [
+          0.6177575718429159,
+          2.4746883748613326
+        ],
+        [
+          6.74767381715147,
+          1.1640298049703839
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.7520301633062725,
+          2.7080964219045796
+        ],
+        [
+          6.407755203504364,
+          1.3828327289185482
+        ],
+        [
+          10,
+          -1
+        ]
+      ],
+      "edited": {
+        "fraction": 0.91,
+        "succeeded": true,
+        "positions": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            10,
+            -1
+          ],
+          [
+            8.994947915066046,
+            -0.3219016413973409
+          ],
+          [
+            6.74767381715147,
+            1.1640298049703839
+          ]
+        ]
+      }
+    },
+    {
+      "name": "incidence-drives-a-fit-site",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2
+      ],
+      "handles": [],
+      "fixed": false,
+      "periodic": false,
+      "incidence": 3,
+      "along": [],
+      "vertical": [
+        1,
+        3
+      ],
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          2.9152301464888344e-22,
+          5.999999999926033
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.6936087271551514,
+          2.834869583098747
+        ],
+        [
+          1.9122611760355637,
+          4.270862513993617
+        ],
+        [
+          3.9999999999999996,
+          9.992007221503228e-16
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "length-fraction-drives-a-fit-site",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2.2,
+          "y": 4.2,
+          "isFixed": false
+        },
+        {
+          "x": 7,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 1.0153719378983748,
+          "y": 3.754374739413258,
+          "isFixed": true
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2
+      ],
+      "handles": [],
+      "fixed": false,
+      "periodic": false,
+      "incidence": null,
+      "along": [
+        {
+          "point": 3,
+          "fraction": 0.32
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1.999999999985489,
+          4.999999999985927
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          1.0153719378983748,
+          3.754374739413258
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.5866614315441903,
+          2.48702014915217
+        ],
+        [
+          4.3794625570337535,
+          3.8782018265664164
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "open-tangent-handles-use-adjacent-chord-lengths",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 0.5,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 3,
+          "y": 3.4,
+          "isFixed": false
+        },
+        {
+          "x": 7.5,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 8,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2
+      ],
+      "handles": [
+        3,
+        4,
+        5
+      ],
+      "fixed": true,
+      "periodic": false,
+      "incidence": null,
+      "along": [
+        {
+          "point": 6,
+          "fraction": 0.22
+        },
+        {
+          "point": 7,
+          "fraction": 0.67
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          0.5,
+          1
+        ],
+        [
+          3,
+          3.4
+        ],
+        [
+          7.5,
+          2
+        ],
+        [
+          1.0473404184895942,
+          1.9835720964120618
+        ],
+        [
+          5.110973457936163,
+          2.6261263044631784
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.9936446107040506,
+          1.896903264588425
+        ],
+        [
+          5.207814272196175,
+          2.59403289575222
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "length-fraction-drives-a-tangent-handle",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": -0.3,
+          "isFixed": true
+        },
+        {
+          "x": 1.2820768476368485,
+          "y": 1.7271202797730054,
+          "isFixed": true
+        }
+      ],
+      "sites": [
+        0,
+        1
+      ],
+      "handles": [
+        2,
+        3
+      ],
+      "fixed": false,
+      "periodic": false,
+      "incidence": null,
+      "along": [
+        {
+          "point": 4,
+          "fraction": 0.3
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          1.5000000018717412,
+          4.200000000784941
+        ],
+        [
+          4,
+          -0.3
+        ],
+        [
+          1.2820768476368485,
+          1.7271202797730054
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.7409886416191568,
+          1.3521098835565555
+        ],
+        [
+          3.8396784817905223,
+          0.8318436435549537
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "periodic-natural-fit-closes-distinct-site-addresses",
+      "points": [
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": -1,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "handles": [],
+      "fixed": false,
+      "periodic": true,
+      "incidence": null,
+      "along": [
+        {
+          "point": 5,
+          "fraction": 0
+        },
+        {
+          "point": 6,
+          "fraction": 0.48
+        },
+        {
+          "point": 7,
+          "fraction": 1
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -3,
+          0
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          -3,
+          0
+        ],
+        [
+          -2.9999999998332934,
+          9.999714363571454e-11
+        ],
+        [
+          4.181167096012129,
+          3.579766660945449
+        ],
+        [
+          -2.9999999999000124,
+          0
+        ]
+      ],
+      "measurements": [
+        [
+          -3,
+          0
+        ],
+        [
+          1.309902292624536,
+          -1.280775285109654
+        ],
+        [
+          0.3619337711731476,
+          5.424165576024569
+        ],
+        [
+          -3,
+          0
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "periodic-fit-has-one-handle-per-nonrepeated-site",
+      "points": [
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": -2,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 3,
+          "y": -0.4,
+          "isFixed": false
+        },
+        {
+          "x": 3.2,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": -2,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "handles": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "fixed": true,
+      "periodic": true,
+      "incidence": null,
+      "along": [
+        {
+          "point": 9,
+          "fraction": 0.12
+        },
+        {
+          "point": 10,
+          "fraction": 0.88
+        }
+      ],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -3,
+          0
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          -3,
+          0
+        ],
+        [
+          -2,
+          -1
+        ],
+        [
+          3,
+          -0.4
+        ],
+        [
+          3.2,
+          5
+        ],
+        [
+          -2,
+          4
+        ],
+        [
+          -0.5933418418389914,
+          -1.0643982606021059
+        ],
+        [
+          -2.771152088786131,
+          2.4986443807943846
+        ]
+      ],
+      "measurements": [
+        [
+          -3,
+          0
+        ],
+        [
+          1.3897766850043776,
+          -1.1918810032175382
+        ],
+        [
+          0.2673425104662485,
+          5.397200380113017
+        ],
+        [
+          -3,
+          0
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "periodic-fit-refuses-a-collapsed-chord",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "handles": [],
+      "fixed": false,
+      "periodic": true,
+      "incidence": null,
+      "along": [],
+      "vertical": null,
+      "coincidence": [
+        0,
+        1
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          2.6467575682035434,
+          -0.3345299099855797
+        ],
+        [
+          -0.17646051372298716,
+          3.914270216906334
+        ],
+        [
+          -7.86132388500536e-16,
+          7.143222183971222e-16
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "contradictory-fixed-point-leaves-the-fit-alone",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": true
+        }
+      ],
+      "sites": [
+        0,
+        1,
+        2
+      ],
+      "handles": [],
+      "fixed": true,
+      "periodic": false,
+      "incidence": 3,
+      "along": [],
+      "vertical": null,
+      "coincidence": null,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.655360407450774,
+          2.426231142638875
+        ],
+        [
+          1.8539906457070527,
+          3.637707485588797
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "edited": null
+    }
+  ]
+}

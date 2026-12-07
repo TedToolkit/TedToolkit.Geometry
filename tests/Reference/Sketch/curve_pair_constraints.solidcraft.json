@@ -1,0 +1,4013 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "outside-line-gap-drives-free-circle-radius",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "LineRoundDistance",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "radii": [
+        3.9999999999260325
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.0000000000739675
+    },
+    {
+      "name": "inside-line-gap-with-reversed-operands",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "LineRoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "value": 2,
+          "inside": true,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "radii": [
+        4.99999999988905
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": true,
+        "gapKind": "Apart"
+      },
+      "measurement": 1.9999999998890496
+    },
+    {
+      "name": "line-gap-rotates-the-segment",
+      "points": [
+        {
+          "x": -2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0.2,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 4,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 1,
+          "second": 3
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "LineRoundDistance",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -2,
+          0
+        ],
+        [
+          2.000000000010367,
+          1.474068367319883
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "radii": [
+        2
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 1.9999999999756009
+    },
+    {
+      "name": "gap-to-the-line-extending-a-segment-and-an-arc",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 9,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": 11,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 9,
+          "y": 8,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 2,
+          "start": 3,
+          "end": 4
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Horizontal",
+          "first": 2,
+          "second": 3
+        },
+        {
+          "kind": "Vertical",
+          "first": 2,
+          "second": 4
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "LineRoundDistance",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          9,
+          6
+        ],
+        [
+          12.999999999040666,
+          6
+        ],
+        [
+          9,
+          9.999999998450313
+        ]
+      ],
+      "radii": [],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.000000000959334
+    },
+    {
+      "name": "separated-round-gap",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        4.999999999852064
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.000000000147936
+    },
+    {
+      "name": "crossing-round-gap",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 4,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2.5,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 1,
+          "inside": false,
+          "gapKind": "Crossing"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "radii": [
+        4,
+        2.999999999981508
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Crossing"
+      },
+      "measurement": 0.9999999999815081
+    },
+    {
+      "name": "nested-round-gap",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 8,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 4,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 1,
+          "inside": false,
+          "gapKind": "Nested"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "radii": [
+        8,
+        4.999999999963016
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 1.0000000000369837
+    },
+    {
+      "name": "contact-free-line-tangency",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "radii": [
+        5.999999999852066
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 1.4793410940683316e-10
+    },
+    {
+      "name": "contact-free-external-tangency",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        6.999999999778098
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.219016081994596e-10
+    },
+    {
+      "name": "contact-free-internal-tangency",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2.8,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "radii": [
+        5,
+        2.9999999999926033
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 7.396749879262643e-12
+    },
+    {
+      "name": "tangent-contact-through-a-coincident-chain",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 3,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Coincident",
+          "first": 1,
+          "second": 3
+        },
+        {
+          "kind": "Coincident",
+          "first": 3,
+          "second": 4
+        }
+      ],
+      "attachments": [
+        {
+          "kind": "OnCurve",
+          "point": 4,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          }
+        }
+      ],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 3
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "radii": [
+        3
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 0
+    },
+    {
+      "name": "tangent-arcs-sharing-a-fixed-endpoint",
+      "points": [
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0.3,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": -2,
+          "isFixed": false
+        }
+      ],
+      "segments": [],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        },
+        {
+          "center": 3,
+          "start": 1,
+          "end": 4
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 4
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [
+        {
+          "kind": "Radius",
+          "arc": 1,
+          "value": 2
+        }
+      ],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "second": {
+            "kind": "Arc",
+            "index": 1
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -3,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          -3,
+          3
+        ],
+        [
+          2.0000000000009326,
+          -1.5535565941901178e-12
+        ],
+        [
+          2.0000000000012377,
+          -2.000000000002901
+        ]
+      ],
+      "radii": [],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 0
+    },
+    {
+      "name": "slot-overall-length-drives-the-second-cap",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": -3,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "segments": [],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        },
+        {
+          "center": 3,
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 4
+        },
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 5
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "SlotOverallLength",
+          "first": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "second": {
+            "kind": "Arc",
+            "index": 1
+          },
+          "value": 12,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          -2.0000000004796736
+        ],
+        [
+          8,
+          2.000000000774848
+        ]
+      ],
+      "radii": [],
+      "measure": {
+        "kind": "SlotOverallLength",
+        "first": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 12.000000000479673
+    },
+    {
+      "name": "concentric-circle-and-arc-with-equal-radii",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [
+        {
+          "center": 1,
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Concentric",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        },
+        {
+          "kind": "EqualRadius",
+          "first": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "radii": [
+        2.9999999999630167
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 3.6983305307103365e-11
+    },
+    {
+      "name": "contradictory-round-gaps-retain-input-pose",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        },
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 3,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 6
+    },
+    {
+      "name": "opposite-arcs-lift-a-shared-center-in-curve-order",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        },
+        {
+          "center": 0,
+          "start": 2,
+          "end": 1
+        }
+      ],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [
+        {
+          "kind": "Radius",
+          "arc": 1,
+          "value": 12
+        },
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 12
+        }
+      ],
+      "pairs": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          -6.633249581228122
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          -10,
+          0
+        ]
+      ],
+      "radii": [],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 0
+    },
+    {
+      "name": "nonparallel-chords-lift-their-common-center",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 20,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        },
+        {
+          "center": 0,
+          "start": 2,
+          "end": 1
+        },
+        {
+          "center": 0,
+          "start": 3,
+          "end": 4
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 5,
+          "second": 3
+        },
+        {
+          "kind": "Vertical",
+          "first": 5,
+          "second": 4
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 12
+        },
+        {
+          "kind": "Radius",
+          "arc": 1,
+          "value": 12
+        },
+        {
+          "kind": "Radius",
+          "arc": 2,
+          "value": 9
+        }
+      ],
+      "pairs": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2.093907187716007e-17,
+          -6.633249581004995
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          -10,
+          0
+        ],
+        [
+          2.7822801101009236e-19,
+          -15.63324958101327
+        ],
+        [
+          -7.94410046671628e-20,
+          2.3667504189462143
+        ],
+        [
+          0,
+          20
+        ]
+      ],
+      "radii": [],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 2
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 3.0000000001543494
+    },
+    {
+      "name": "line-gap-starts-with-the-circle-center-on-the-line",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 3,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 2,
+          "second": 3
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 2,
+          "value": 4
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 3
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "LineRoundDistance",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "radii": [
+        3
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": -3
+    },
+    {
+      "name": "line-tangency-starts-with-the-circle-center-on-the-line",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "circles": [
+        {
+          "center": 2,
+          "radius": 3,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 2,
+          "second": 3
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 2,
+          "value": 2
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 3
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "radii": [
+        3
+      ],
+      "measure": {
+        "kind": "LineRoundDistance",
+        "first": {
+          "kind": "Segment",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": -3
+    },
+    {
+      "name": "separated-round-gap-starts-with-coincident-centers",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1
+        },
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 6
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 2
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2
+    },
+    {
+      "name": "crossing-gap-opens-toward-the-negative-axis",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": -1,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1
+        },
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 3
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 2
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 1,
+          "inside": false,
+          "gapKind": "Crossing"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          -1,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Crossing"
+      },
+      "measurement": 1
+    },
+    {
+      "name": "two-dimensional-round-gap-with-third-anchor",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 5
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 1,
+          "value": 5
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          6
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2
+    },
+    {
+      "name": "two-dimensional-round-gap-from-stationary-anchor-residuals",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 10
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 11.142135623730951,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10.000000000000002,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 11.142135623730953
+    },
+    {
+      "name": "two-dimensional-round-gap-with-mirrored-anchors",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 5
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": -3
+    },
+    {
+      "name": "two-dimensional-round-gap-with-tangent-anchor",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 5
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4.999999999998347,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "radii": [
+        2,
+        0.9999999999982203
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.000000000000127
+    },
+    {
+      "name": "two-dimensional-arc-gap-with-line-anchor",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": -6,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 9,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "circles": [
+        {
+          "center": 3,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 6,
+          "second": 3,
+          "value": 5
+        }
+      ],
+      "attachments": [
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          }
+        }
+      ],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          -6,
+          3
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          9,
+          3
+        ]
+      ],
+      "radii": [
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2
+    },
+    {
+      "name": "two-dimensional-crossing-gap-from-stationary-anchor-residuals",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 10,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 8,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 10
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 8
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 3.857864376269049,
+          "inside": false,
+          "gapKind": "Crossing"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10.000000000000002,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "radii": [
+        10,
+        8
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Crossing"
+      },
+      "measurement": 3.857864376269047
+    },
+    {
+      "name": "two-dimensional-gap-drives-the-center-of-a-dimensioned-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "arcs": [
+        {
+          "center": 1,
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 10
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [],
+      "arcDimensions": [
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 10
+        }
+      ],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "value": 2.142135623730951,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10.000000000000002,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "radii": [
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Arc",
+          "index": 0
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2.142135623730953
+    },
+    {
+      "name": "two-dimensional-gap-with-two-other-round-pair-anchors",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        },
+        {
+          "center": 2,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 3,
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 11.142135623730951,
+          "inside": false,
+          "gapKind": "Apart"
+        },
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 2
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 7,
+          "inside": false,
+          "gapKind": "Apart"
+        },
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 3
+          },
+          "value": 7,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10.000000000000002,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "radii": [
+        2,
+        1,
+        2,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 11.142135623730953
+    },
+    {
+      "name": "two-dimensional-gap-with-a-line-round-tangent-anchor",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2.5,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": -6,
+          "y": -1,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": -1,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 3,
+          "end": 4
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 6.5
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 2,
+          "inside": false,
+          "gapKind": "Apart"
+        },
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          2.220446049250313e-16
+        ],
+        [
+          2.5,
+          6
+        ],
+        [
+          -6,
+          -1
+        ],
+        [
+          6,
+          -1
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 2
+    },
+    {
+      "name": "two-dimensional-gap-with-indirectly-placed-round-and-point-anchors",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": false
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 14,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -4,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 14,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": -4,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 10,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 4,
+          "end": 5
+        },
+        {
+          "start": 6,
+          "end": 7
+        },
+        {
+          "start": 8,
+          "end": 9
+        },
+        {
+          "start": 10,
+          "end": 11
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 10
+        },
+        {
+          "kind": "Distance",
+          "first": 3,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "attachments": [
+        {
+          "kind": "OnCurve",
+          "point": 0,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 0,
+          "curve": {
+            "kind": "Segment",
+            "index": 1
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 2
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Segment",
+            "index": 1
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Segment",
+            "index": 3
+          }
+        }
+      ],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 2
+        },
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 11.142135623730951,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10.000000000000002,
+          10
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          14,
+          0
+        ],
+        [
+          0,
+          -4
+        ],
+        [
+          0,
+          14
+        ],
+        [
+          10,
+          -4
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          -4,
+          10
+        ],
+        [
+          4,
+          10
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": 11.142135623730953
+    },
+    {
+      "name": "two-dimensional-gap-with-ambiguous-indirect-anchors",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": false
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 14,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -4,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 14,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": -4,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 10,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 4,
+          "end": 5
+        },
+        {
+          "start": 6,
+          "end": 7
+        },
+        {
+          "start": 8,
+          "end": 9
+        },
+        {
+          "start": 10,
+          "end": 11
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        },
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "attachments": [
+        {
+          "kind": "OnCurve",
+          "point": 0,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 0,
+          "curve": {
+            "kind": "Segment",
+            "index": 1
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 2
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Segment",
+            "index": 1
+          }
+        },
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Segment",
+            "index": 3
+          }
+        }
+      ],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "value": 2
+        },
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 1
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 11.142135623730951,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          14,
+          0
+        ],
+        [
+          0,
+          -4
+        ],
+        [
+          0,
+          14
+        ],
+        [
+          10,
+          -4
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          -4,
+          10
+        ],
+        [
+          4,
+          10
+        ]
+      ],
+      "radii": [
+        2,
+        1
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": -3
+    },
+    {
+      "name": "nested-gap-opens-along-the-only-free-coordinate",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 6,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 1
+        },
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 2
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 2
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 1,
+          "inside": false,
+          "gapKind": "Nested"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "radii": [
+        6,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 1
+    },
+    {
+      "name": "internal-tangency-opens-along-the-only-free-coordinate",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "isFixed": true
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 6,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 1
+        },
+        {
+          "kind": "Distance",
+          "first": 2,
+          "second": 1,
+          "value": 3
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 2
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "Tangent",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 0,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "radii": [
+        6,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Nested"
+      },
+      "measurement": 0
+    },
+    {
+      "name": "coincident-centers-with-no-side-to-choose",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "segments": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "pointRelations": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1
+        }
+      ],
+      "attachments": [],
+      "circleDimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "value": 2
+        }
+      ],
+      "arcDimensions": [],
+      "pairs": [
+        {
+          "kind": "RoundDistance",
+          "first": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "second": {
+            "kind": "Circle",
+            "index": 1
+          },
+          "value": 1,
+          "inside": false,
+          "gapKind": "Apart"
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "radii": [
+        3,
+        2
+      ],
+      "measure": {
+        "kind": "RoundDistance",
+        "first": {
+          "kind": "Circle",
+          "index": 0
+        },
+        "second": {
+          "kind": "Circle",
+          "index": 1
+        },
+        "value": 0,
+        "inside": false,
+        "gapKind": "Apart"
+      },
+      "measurement": -5
+    }
+  ]
+}

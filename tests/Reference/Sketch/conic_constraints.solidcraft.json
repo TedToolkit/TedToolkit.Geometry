@@ -1,0 +1,442 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "free-point-projects-to-the-interior",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": false
+        }
+      ],
+      "rho": 0.5,
+      "fraction": null,
+      "verticalTo": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -4.4408032834402635e-09,
+          4.000000000066644
+        ]
+      ],
+      "measured": [
+        -2.289874072762669,
+        2.689119182722327
+      ],
+      "edited": null
+    },
+    {
+      "name": "incidence-coupled-to-a-vertical-alignment",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 9,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": -3,
+          "isFixed": false
+        }
+      ],
+      "rho": 0.27,
+      "fraction": null,
+      "verticalTo": 1,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          2.000000000000317,
+          1.3459614328740506
+        ]
+      ],
+      "measured": [
+        2.118409081949244,
+        1.3818363758674577
+      ],
+      "edited": null
+    },
+    {
+      "name": "incidence-at-the-bounded-start",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -6,
+          "y": -2,
+          "isFixed": false
+        }
+      ],
+      "rho": 0.5,
+      "fraction": null,
+      "verticalTo": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -4.000000000003985,
+          9.332669077682118e-10
+        ]
+      ],
+      "measured": [
+        -2.289874072762669,
+        2.689119182722327
+      ],
+      "edited": null
+    },
+    {
+      "name": "fixed-point-off-the-conic-rejects-the-solve",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "rho": 0.5,
+      "fraction": null,
+      "verticalTo": null,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "measured": [
+        -2.289874072762669,
+        2.689119182722327
+      ],
+      "edited": null
+    },
+    {
+      "name": "incidence-moves-the-apex",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "rho": 0.5,
+      "fraction": null,
+      "verticalTo": 1,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          1.9418631117723042e-22,
+          9.999999999998604
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "measured": [
+        -2.3800958488430957,
+        3.2297324219745063
+      ],
+      "edited": null
+    },
+    {
+      "name": "sampled-length-fraction-and-dimension-edit",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 9,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": -3,
+          "isFixed": false
+        }
+      ],
+      "rho": 0.72,
+      "fraction": 0.27,
+      "verticalTo": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          1.3910874934076685,
+          2.845059087181552
+        ]
+      ],
+      "measured": [
+        1.3910874933873711,
+        2.8450590873764074
+      ],
+      "edited": {
+        "fraction": 0.83,
+        "succeeded": true,
+        "positions": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            5
+          ],
+          [
+            9,
+            1
+          ],
+          [
+            7.254971847303221,
+            1.9785500901181996
+          ]
+        ]
+      }
+    },
+    {
+      "name": "conic-length-fraction-at-the-end",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 9,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": -3,
+          "isFixed": false
+        }
+      ],
+      "rho": 0.72,
+      "fraction": 1,
+      "verticalTo": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          8.99999999976669,
+          0.9999999998666915
+        ]
+      ],
+      "measured": [
+        1.3910874933873711,
+        2.8450590873764074
+      ],
+      "edited": null
+    },
+    {
+      "name": "conic-length-fraction-drives-the-apex",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2.7,
+          "y": 4.3,
+          "isFixed": false
+        },
+        {
+          "x": 9,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 1.3910874933873711,
+          "y": 2.8450590873764074,
+          "isFixed": true
+        }
+      ],
+      "rho": 0.72,
+      "fraction": 0.27,
+      "verticalTo": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2.0000000000094373,
+          5.000000000011575
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          1.3910874933873711,
+          2.8450590873764074
+        ]
+      ],
+      "measured": [
+        1.391087493389191,
+        2.845059087378042
+      ],
+      "edited": null
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "resize-preserves-attached-instance",
+      "succeeded": true,
+      "points": [
+        [
+          13,
+          3
+        ],
+        [
+          12.999999999999812,
+          6
+        ]
+      ],
+      "count": 3,
+      "retained": true,
+      "replaced": true,
+      "radius": 0
+    },
+    {
+      "name": "copies-share-defining-points-and-arc-sense",
+      "succeeded": true,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1.8369701987210297e-16,
+          3
+        ],
+        [
+          -3,
+          1.8369701987210297e-16
+        ],
+        [
+          -3,
+          -3
+        ],
+        [
+          -0.9999999999999996,
+          7
+        ]
+      ],
+      "count": 5,
+      "retained": true,
+      "replaced": true,
+      "radius": 3.9999999999260325
+    },
+    {
+      "name": "released-copies-keep-their-geometry",
+      "succeeded": true,
+      "points": [
+        [
+          -0.9999999999999998,
+          4
+        ],
+        [
+          -4,
+          -0.9999999999999996
+        ]
+      ],
+      "count": 0,
+      "retained": true,
+      "replaced": false,
+      "radius": 0
+    },
+    {
+      "name": "copies-follow-free-form-shape-and-defining-points",
+      "succeeded": true,
+      "points": [
+        [
+          1.8369701987210297e-16,
+          3
+        ],
+        [
+          -4,
+          2.4492935982947064e-16
+        ],
+        [
+          -1.8369701987210297e-16,
+          -3
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          -0.9999999999999999,
+          2
+        ],
+        [
+          -4,
+          -0.9999999999999998
+        ],
+        [
+          -1.0000000000000002,
+          -2
+        ]
+      ],
+      "count": 7,
+      "retained": true,
+      "replaced": true,
+      "radius": 1.7499999996125788
+    }
+  ]
+}

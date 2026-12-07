@@ -1,0 +1,400 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "axis-distances-through-zero",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              -10,
+              0
+            ]
+          ],
+          "radii": []
+        },
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              -10,
+              -4.999999999815082
+            ]
+          ],
+          "radii": []
+        },
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              0,
+              -5
+            ]
+          ],
+          "radii": []
+        },
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              -3.9999999998520654,
+              -5
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "aligned-horizontal-distance-through-zero",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              0,
+              0
+            ]
+          ],
+          "radii": []
+        },
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              -5.000000000004537,
+              -9.131449255003913e-15
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "aligned-vertical-distance-through-zero",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              0,
+              0
+            ]
+          ],
+          "radii": []
+        },
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              -5.136416750231768e-15,
+              -5.000000000001702
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "failed-edit-restores-an-independent-radius",
+      "steps": [
+        {
+          "kept": false,
+          "folded": false,
+          "directSucceeded": false,
+          "points": [
+            [
+              4,
+              0
+            ]
+          ],
+          "radii": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a-nested-edit-would-reverse-the-radii",
+      "steps": [
+        {
+          "kept": false,
+          "folded": true,
+          "directSucceeded": true,
+          "points": [
+            [
+              3,
+              0
+            ]
+          ],
+          "radii": [
+            4,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "name": "linkage-dimension-continuation",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": false,
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              54,
+              0
+            ],
+            [
+              42.76851851851852,
+              57.92109998723383
+            ],
+            [
+              18.099295959193633,
+              -27.593758094696913
+            ],
+            [
+              30.163430867208728,
+              -56.1499596790719
+            ],
+            [
+              91.53132078038298,
+              -8.004533233630788
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "signed-sweep-reverses-in-one-edit",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              2.4165855173345388e-14,
+              -5.00000000000004
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "edit-every-length-in-a-connected-chain",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              3.0625,
+              0
+            ],
+            [
+              6.1875,
+              0
+            ],
+            [
+              9.375,
+              0
+            ],
+            [
+              12.625,
+              0
+            ],
+            [
+              15.9375,
+              0
+            ],
+            [
+              19.3125,
+              0
+            ],
+            [
+              22.75,
+              0
+            ],
+            [
+              26.25,
+              0
+            ],
+            [
+              29.8125,
+              0
+            ],
+            [
+              33.4375,
+              0
+            ],
+            [
+              37.125,
+              0
+            ],
+            [
+              40.875,
+              0
+            ],
+            [
+              44.6875,
+              0
+            ],
+            [
+              48.5625,
+              0
+            ],
+            [
+              52.5,
+              0
+            ],
+            [
+              56.5,
+              0
+            ],
+            [
+              60.5625,
+              0
+            ],
+            [
+              64.6875,
+              0
+            ],
+            [
+              68.875,
+              0
+            ],
+            [
+              73.125,
+              0
+            ],
+            [
+              77.4375,
+              0
+            ],
+            [
+              81.8125,
+              0
+            ],
+            [
+              86.25,
+              0
+            ],
+            [
+              90.75,
+              0
+            ]
+          ],
+          "radii": []
+        }
+      ]
+    },
+    {
+      "name": "edit-round-gap-on-positive-branch",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              4.6875,
+              3.7453095666446585
+            ]
+          ],
+          "radii": [
+            2,
+            1
+          ]
+        },
+        {
+          "kept": false,
+          "folded": false,
+          "directSucceeded": false,
+          "points": [
+            [
+              4.6875,
+              3.7453095666446585
+            ]
+          ],
+          "radii": [
+            2,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "edit-round-gap-on-negative-branch",
+      "steps": [
+        {
+          "kept": true,
+          "folded": false,
+          "directSucceeded": true,
+          "points": [
+            [
+              4.6875,
+              -3.7453095666446585
+            ]
+          ],
+          "radii": [
+            2,
+            1
+          ]
+        },
+        {
+          "kept": false,
+          "folded": false,
+          "directSucceeded": false,
+          "points": [
+            [
+              4.6875,
+              -3.7453095666446585
+            ]
+          ],
+          "radii": [
+            2,
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

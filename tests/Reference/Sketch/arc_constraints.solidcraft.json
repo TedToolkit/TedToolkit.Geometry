@@ -1,0 +1,547 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "intrinsic-arc-end-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "isFixed": false,
+      "constraints": [],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          4.999999999963016
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        5,
+        10,
+        1.5707963267948966,
+        7.853981633974483
+      ]
+    },
+    {
+      "name": "fixed-long-counterclockwise-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": -10,
+          "isFixed": false
+        }
+      ],
+      "isFixed": true,
+      "constraints": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          -10
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": true
+      },
+      "dimensions": [
+        10,
+        20,
+        4.71238898038469,
+        47.12388980384689
+      ]
+    },
+    {
+      "name": "arc-diameter-drives-both-radial-handles",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Diameter",
+          "arc": 0,
+          "value": 10
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4.999999999953791,
+          0
+        ],
+        [
+          0,
+          4.999999999805922
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        4.999999999953791,
+        9.999999999907581,
+        1.5707963267948966,
+        7.853981633901897
+      ]
+    },
+    {
+      "name": "signed-sweep-rebinds-the-stored-span",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -10,
+          "isFixed": false
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Sweep",
+          "arc": 0,
+          "value": -1.5707963267948966
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          -10
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 2,
+        "end": 1,
+        "isReversed": true,
+        "isFixed": false
+      },
+      "dimensions": [
+        10,
+        20,
+        -1.5707963267948966,
+        15.707963267948966
+      ]
+    },
+    {
+      "name": "conflicting-sweep-restores-original-span",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": false
+        }
+      ],
+      "isFixed": true,
+      "constraints": [
+        {
+          "kind": "Sweep",
+          "arc": 0,
+          "value": -1.5707963267948966
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": true
+      },
+      "dimensions": [
+        10,
+        20,
+        1.5707963267948966,
+        15.707963267948966
+      ]
+    },
+    {
+      "name": "length-drives-the-arc-end",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Length",
+          "arc": 0,
+          "value": 7.853981633974483
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          -1.5663736518123459e-13,
+          5.000000000000277
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        5,
+        10,
+        1.5707963267949279,
+        7.853981633974639
+      ]
+    },
+    {
+      "name": "half-circle-radius-fixes-off-chord-freedom",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 10
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          -10,
+          0
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        10,
+        20,
+        3.141592653589793,
+        31.41592653589793
+      ]
+    },
+    {
+      "name": "half-circle-can-drive-a-longer-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -10,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 12
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2.437895775488999e-10,
+          -6.633249582426095
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          -10,
+          0
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        12.000000000745008,
+        24.000000001490015,
+        1.9702215664372558,
+        23.642658798714898
+      ]
+    },
+    {
+      "name": "zero-radius-dimension",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": false
+        }
+      ],
+      "isFixed": false,
+      "constraints": [
+        {
+          "kind": "Radius",
+          "arc": 0,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -3.060590675643546e-10,
+          0
+        ],
+        [
+          0,
+          1.2436569949549503e-10
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        3.060590675643546e-10,
+        6.121181351287092e-10,
+        4.71238898038469,
+        1.4422693773370779e-09
+      ]
+    },
+    {
+      "name": "coincident-end-directions",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "isFixed": false,
+      "constraints": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false,
+        "isFixed": false
+      },
+      "dimensions": [
+        5,
+        10,
+        0,
+        31.41592653589793
+      ]
+    }
+  ]
+}

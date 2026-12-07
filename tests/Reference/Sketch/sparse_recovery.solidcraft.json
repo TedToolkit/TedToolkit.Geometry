@@ -1,0 +1,49 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "dense-pivot-recovers-weak-direction",
+      "factored": false,
+      "succeeded": true,
+      "values": [
+        1,
+        -1
+      ]
+    },
+    {
+      "name": "a-truly-singular-normal-is-refused",
+      "factored": false,
+      "succeeded": false,
+      "values": []
+    },
+    {
+      "name": "the-next-well-scaled-step-stays-sparse",
+      "factored": true,
+      "succeeded": true,
+      "values": [
+        0.9997422529740944,
+        -0.999992188537338
+      ]
+    },
+    {
+      "name": "translate-a-short-pattern-rail",
+      "succeeded": true,
+      "unchanged": false,
+      "values": [
+        0.999999999736822,
+        0.999999999736822,
+        9.999999995805958e-05
+      ]
+    },
+    {
+      "name": "conflicting-short-rail",
+      "succeeded": false,
+      "unchanged": true,
+      "values": [
+        0,
+        0,
+        0.0001
+      ]
+    }
+  ]
+}

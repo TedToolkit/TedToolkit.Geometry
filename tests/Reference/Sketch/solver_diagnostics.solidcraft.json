@@ -1,0 +1,141 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "failed-residuals-in-independent-components",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "Point",
+          "index": 1
+        },
+        {
+          "family": "Point",
+          "index": 2
+        },
+        {
+          "family": "Segment",
+          "index": 0
+        },
+        {
+          "family": "Arc",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "fixed-anchors-with-an-unrelated-equality-branch",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "Point",
+          "index": 0
+        },
+        {
+          "family": "Point",
+          "index": 1
+        }
+      ]
+    },
+    {
+      "name": "radius-equality-path-and-locked-diameter",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "Circle",
+          "index": 0
+        },
+        {
+          "family": "Circle",
+          "index": 1
+        },
+        {
+          "family": "Circle",
+          "index": 2
+        }
+      ]
+    },
+    {
+      "name": "concentric-with-incompatible-fixed-centers",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "CurvePair",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "angle-of-a-line-collapsed-by-its-length",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "Segment",
+          "index": 1
+        }
+      ]
+    },
+    {
+      "name": "collapsed-round-tangency",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "CurvePair",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "multiple-residual-rows-have-one-owner",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "SegmentRelation",
+          "index": 0
+        },
+        {
+          "family": "PointCurve",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "exact-conflicts-with-independent-nonlinear-failures",
+      "succeeded": false,
+      "originalPoints": true,
+      "failing": [
+        {
+          "family": "Point",
+          "index": 0
+        },
+        {
+          "family": "Point",
+          "index": 1
+        },
+        {
+          "family": "Point",
+          "index": 2
+        },
+        {
+          "family": "Point",
+          "index": 3
+        },
+        {
+          "family": "Segment",
+          "index": 0
+        },
+        {
+          "family": "Circle",
+          "index": 0
+        }
+      ]
+    }
+  ]
+}

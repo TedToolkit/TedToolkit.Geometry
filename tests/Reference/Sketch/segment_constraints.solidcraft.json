@@ -1,0 +1,1476 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "axis-angle-with-length",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Angle",
+          "segment": 0,
+          "value": -0.5235987755982989
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 5
+        }
+      ],
+      "relations": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4.330127018922193,
+          -2.5
+        ]
+      ],
+      "axisAngles": [
+        5.759586531581287
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "axis-angle-moves-through-the-wrapped-branch",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0.1,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Angle",
+          "segment": 0,
+          "value": 4.71238898038469
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 5
+        }
+      ],
+      "relations": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -9.184850993605148e-16,
+          -5
+        ]
+      ],
+      "axisAngles": [
+        4.71238898038469
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "opposite-axis-angle-start",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Angle",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 5
+        }
+      ],
+      "relations": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "included-angle-measured-from-the-opposite-direction",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": -4,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 5
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Angle",
+          "first": 0,
+          "second": 1,
+          "value": 1.5707963267948966,
+          "flip": true
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          1.9999999999999991,
+          -5
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        4.71238898038469
+      ],
+      "includedAngles": [
+        4.71238898038469,
+        1.5707963267948966
+      ]
+    },
+    {
+      "name": "parallel-preserves-the-opposite-branch",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 7,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 4
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Parallel",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          3,
+          2.0000000000000004
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        9.42477796076938
+      ],
+      "includedAngles": [
+        3.141592653589793,
+        0
+      ]
+    },
+    {
+      "name": "perpendicular-and-typed-length",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 4
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Perpendicular",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          4,
+          5
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        7.853981633974483
+      ],
+      "includedAngles": [
+        1.5707963267948966,
+        4.71238898038469
+      ]
+    },
+    {
+      "name": "collinear-moves-both-endpoints",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Collinear",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          2,
+          1.109507790298839e-10
+        ],
+        [
+          5,
+          3.698360008023354e-11
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        6.28318530715493
+      ],
+      "includedAngles": [
+        6.28318530715493,
+        3.1415926535651373
+      ]
+    },
+    {
+      "name": "equal-length-keeps-direction-free",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "EqualLength",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          7.999999999963016
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        7.853981633974483
+      ],
+      "includedAngles": [
+        1.5707963267948966,
+        4.71238898038469
+      ]
+    },
+    {
+      "name": "locked-noncollinear-segments-conflict",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 4,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Collinear",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          5,
+          4
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        6.604935861576228
+      ],
+      "includedAngles": [
+        0.3217505543966422,
+        3.4633432079864352
+      ]
+    },
+    {
+      "name": "parallel-with-a-collapsed-second-segment",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Parallel",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        6.283185307179586
+      ],
+      "includedAngles": [
+        0,
+        3.141592653589793
+      ]
+    },
+    {
+      "name": "included-angle-with-a-short-reference",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1e-06,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 5,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 5
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Angle",
+          "first": 0,
+          "second": 1,
+          "value": 1.5707963267948966,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1e-06,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1.0000000000000002,
+          6
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        7.853981633974483
+      ],
+      "includedAngles": [
+        1.5707963267948966,
+        4.71238898038469
+      ]
+    },
+    {
+      "name": "fully-constrained-rectangle",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0.2,
+          "isFixed": false
+        },
+        {
+          "x": 4.1,
+          "y": 2.9,
+          "isFixed": false
+        },
+        {
+          "x": 0.1,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 1,
+          "end": 2
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 3,
+          "end": 0
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Angle",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 4
+        },
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 3
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Parallel",
+          "first": 0,
+          "second": 2,
+          "value": 0,
+          "flip": false
+        },
+        {
+          "kind": "Parallel",
+          "first": 1,
+          "second": 3,
+          "value": 0,
+          "flip": false
+        },
+        {
+          "kind": "Perpendicular",
+          "first": 0,
+          "second": 1,
+          "value": 0,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        7.853981633974483,
+        9.42477796076938,
+        4.71238898038469
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "mirror-rotates-a-free-line-without-shortening-it",
+      "points": [
+        {
+          "x": -4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 1.5,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "first": 0,
+          "second": 1,
+          "axis": 2
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          -4,
+          1
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          2.2779835166079225,
+          3.2960219778561037
+        ],
+        [
+          4.462016483392078,
+          0.3839780221438964
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "axisAngles": [
+        7.2104805251811985,
+        5.355890089177974,
+        7.853981633974483
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "mirror-keeps-the-length-about-an-anchored-end",
+      "points": [
+        {
+          "x": -4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 0.5,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "first": 0,
+          "second": 1,
+          "axis": 2
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          -4,
+          1
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          1.8159670332158449,
+          3.9120439557122073
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "axisAngles": [
+        7.2104805251811985,
+        5.355890089177974,
+        7.853981633974483
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "a-driving-length-overrides-the-authored-length",
+      "points": [
+        {
+          "x": -4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 0.5,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 7
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "first": 0,
+          "second": 1,
+          "axis": 2
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          1
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          -0.2000000000014689,
+          6.600000000001946
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "axisAngles": [
+        7.2104805251811985,
+        5.355890089177975,
+        7.853981633974483
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "two-fixed-mirrored-lines-set-the-axis-direction",
+      "points": [
+        {
+          "x": -1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 1.3,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Length",
+          "segment": 2,
+          "value": 6
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "first": 0,
+          "second": 1,
+          "axis": 2
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -1,
+          2
+        ],
+        [
+          -3,
+          5
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1.0000000000000209,
+          7.000000000005539
+        ]
+      ],
+      "axisAngles": [
+        8.44198423752205,
+        7.265979030426915,
+        7.853981633974479
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "incompatible-fixed-mirror-lines-fail-atomically",
+      "points": [
+        {
+          "x": -4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 2,
+          "end": 3
+        },
+        {
+          "start": 4,
+          "end": 5
+        }
+      ],
+      "constraints": [],
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "first": 0,
+          "second": 1,
+          "axis": 2
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          1
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          0,
+          -2
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "axisAngles": [
+        7.2104805251811985,
+        8.394401134245067,
+        7.853981633974483
+      ],
+      "includedAngles": []
+    },
+    {
+      "name": "small-horizontal-reference-holds-an-included-angle",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 6.36e-08,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 12,
+          "y": 10,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 0,
+          "end": 2
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Horizontal",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 12
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Angle",
+          "first": 0,
+          "second": 1,
+          "value": 0.5235987755982989,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          6.36e-08,
+          0
+        ],
+        [
+          10.392304845413264,
+          6
+        ]
+      ],
+      "axisAngles": [
+        6.283185307179586,
+        6.806784082777885
+      ],
+      "includedAngles": [
+        0.5235987755982988,
+        3.665191429188092
+      ]
+    },
+    {
+      "name": "small-vertical-reference-holds-an-included-angle",
+      "points": [
+        {
+          "x": 25,
+          "y": -17,
+          "isFixed": true
+        },
+        {
+          "x": 25,
+          "y": -16.9999999364,
+          "isFixed": false
+        },
+        {
+          "x": 15,
+          "y": -5,
+          "isFixed": false
+        }
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 0,
+          "end": 2
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Vertical",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 12
+        }
+      ],
+      "relations": [
+        {
+          "kind": "Angle",
+          "first": 0,
+          "second": 1,
+          "value": 0.5235987755982989,
+          "flip": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          25,
+          -17
+        ],
+        [
+          25,
+          -16.9999999364
+        ],
+        [
+          19,
+          -6.607695154586736
+        ]
+      ],
+      "axisAngles": [
+        7.853981633974483,
+        8.377580409572781
+      ],
+      "includedAngles": [
+        0.5235987755982988,
+        3.665191429188092
+      ]
+    }
+  ]
+}

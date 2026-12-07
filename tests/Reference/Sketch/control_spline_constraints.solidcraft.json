@@ -1,0 +1,768 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "interior-incidence-on-a-clamped-polynomial",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "controls": 3,
+      "degree": 2,
+      "fixed": true,
+      "periodic": false,
+      "knots": [],
+      "weights": [],
+      "fractions": [],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          4.000000000099969
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.7321639502836614,
+          2.133820037192595
+        ],
+        [
+          1.8809272241252835,
+          3.115528194386089
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "incidence-moves-an-open-control-point",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        }
+      ],
+      "controls": 3,
+      "degree": 2,
+      "fixed": false,
+      "periodic": false,
+      "knots": [],
+      "weights": [],
+      "fractions": [],
+      "verticalTo": 1,
+      "exactIncidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          1.9418631117723042e-22,
+          9.999999999998604
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          5
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.802135312285264,
+          2.546261778638384
+        ],
+        [
+          1.9836916028396416,
+          3.770302382756815
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "nonuniform-cubic-length-fractions-and-fraction-edit",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 12,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": -5,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "controls": 6,
+      "degree": 3,
+      "fixed": true,
+      "periodic": false,
+      "knots": [
+        2,
+        2,
+        2,
+        2,
+        3.5,
+        5.5,
+        9,
+        9,
+        9,
+        9
+      ],
+      "weights": [],
+      "fractions": [
+        0.19,
+        0.62
+      ],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          8,
+          -1
+        ],
+        [
+          12,
+          3
+        ],
+        [
+          1.1936034867016356,
+          3.2607416374536933
+        ],
+        [
+          6.24994146057873,
+          0.789648758392467
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          1.3837432237321423,
+          3.5739558101821647
+        ],
+        [
+          7.125652458421508,
+          0.15055307452215957
+        ],
+        [
+          12,
+          3
+        ]
+      ],
+      "edit": {
+        "fraction": 0.91,
+        "succeeded": true,
+        "positions": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            8,
+            -1
+          ],
+          [
+            12,
+            3
+          ],
+          [
+            10.801385479718668,
+            1.8668517915400693
+          ],
+          [
+            6.24994146057873,
+            0.789648758392467
+          ]
+        ]
+      }
+    },
+    {
+      "name": "weighted-quadratic-fractions-use-unit-end-weight-charts",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": -3,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 5,
+          "isFixed": false
+        }
+      ],
+      "controls": 4,
+      "degree": 2,
+      "fixed": true,
+      "periodic": false,
+      "knots": [
+        0,
+        0,
+        0,
+        0.38,
+        1,
+        1,
+        1
+      ],
+      "weights": [
+        0.9,
+        2.8,
+        0.5,
+        1.8
+      ],
+      "fractions": [
+        0.24,
+        0.77
+      ],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          0.6244573893392094,
+          3.0062469243532077
+        ],
+        [
+          5.5410086714810705,
+          2.6100194332529996
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.5418983306235106,
+          2.6320558878427547
+        ],
+        [
+          4.547002214495345,
+          3.1917050545080294
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "weighted-cubic-incidence-uses-the-exact-spline",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 2.046339475701023,
+          "y": 3.9212424584818506,
+          "isFixed": true
+        }
+      ],
+      "controls": 4,
+      "degree": 3,
+      "fixed": true,
+      "periodic": false,
+      "knots": [
+        3,
+        3,
+        3,
+        3,
+        11,
+        11,
+        11,
+        11
+      ],
+      "weights": [
+        1,
+        3,
+        0.53,
+        2
+      ],
+      "fractions": [],
+      "verticalTo": null,
+      "exactIncidence": 0.437,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          2.046339475701023,
+          3.9212424584818506
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          0.5269280463533883,
+          2.3706817959066213
+        ],
+        [
+          4.804147822469141,
+          2.8509028711247835
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "periodic-cubic-length-fractions-close-the-seam",
+      "points": [
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": -1,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "controls": 4,
+      "degree": 3,
+      "fixed": true,
+      "periodic": true,
+      "knots": [],
+      "weights": [],
+      "fractions": [
+        0,
+        0.37,
+        0.82,
+        1
+      ],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -3,
+          0
+        ],
+        [
+          2,
+          -1
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          1.4999999999500062,
+          0
+        ],
+        [
+          1.4237752432738702,
+          4.290235239303096
+        ],
+        [
+          -1.1391092108669165,
+          -0.03011129027924789
+        ],
+        [
+          1.5000000000166673,
+          6.666599596240829e-11
+        ]
+      ],
+      "measurements": [
+        [
+          1.5,
+          0
+        ],
+        [
+          2.998197614839386,
+          2.6756542566105863
+        ],
+        [
+          -1.9761017827772187,
+          1.7815876965675013
+        ],
+        [
+          1.5,
+          0
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "length-fraction-moves-an-asymmetric-control",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3.2,
+          "y": 4.1,
+          "isFixed": false
+        },
+        {
+          "x": 9,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2.183749648388976,
+          "y": 2.476180270550482,
+          "isFixed": true
+        }
+      ],
+      "controls": 3,
+      "degree": 2,
+      "fixed": false,
+      "periodic": false,
+      "knots": [],
+      "weights": [],
+      "fractions": [
+        0.32
+      ],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1.9999999972407976,
+          4.999999998762316
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          2.183749648388976,
+          2.476180270550482
+        ]
+      ],
+      "measurements": [
+        [
+          0,
+          0
+        ],
+        [
+          1.209067634436814,
+          1.8465454866091728
+        ],
+        [
+          5.9190330471092265,
+          2.4044402546696597
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "edit": null
+    },
+    {
+      "name": "contradictory-fixed-incidence-retains-all-controls",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "controls": 3,
+      "degree": 2,
+      "fixed": true,
+      "periodic": false,
+      "knots": [],
+      "weights": [],
+      "fractions": [],
+      "verticalTo": null,
+      "exactIncidence": null,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "measurements": [
+        [
+          -4,
+          0
+        ],
+        [
+          -2.7321639502836614,
+          2.133820037192595
+        ],
+        [
+          1.8809272241252835,
+          3.115528194386089
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "edit": null
+    }
+  ]
+}

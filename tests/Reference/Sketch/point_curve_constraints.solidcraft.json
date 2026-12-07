@@ -1,0 +1,856 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "point-on-a-finite-segments-supporting-line",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          8,
+          9.999714363571454e-11
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 9.999714363571454e-11
+    },
+    {
+      "name": "distance-keeps-the-negative-side",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": -3,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "LineDistance",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 5
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          -4.999999999926033
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 4.999999999926033
+    },
+    {
+      "name": "positive-line-distance-opens-from-the-axis",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "LineDistance",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 5
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          4.999999999815082
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 4.999999999815082
+    },
+    {
+      "name": "zero-distance-keeps-the-point-on-the-axis",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "LineDistance",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          1.109507790298839e-10
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 1.109507790298839e-10
+    },
+    {
+      "name": "linear-diameter-measures-twice-the-gap",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "LinearDiameter",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 10
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          4.999999999998843
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 4.999999999998843
+    },
+    {
+      "name": "segment-midpoint",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "Midpoint",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          2,
+          4
+        ]
+      ],
+      "quarter": [
+        1,
+        2
+      ],
+      "lineDistance": 0
+    },
+    {
+      "name": "point-at-quarter-of-a-segment",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "PointAlong",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0.25
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          1.0000000000333262,
+          1.9999999999666707
+        ]
+      ],
+      "quarter": [
+        1,
+        2
+      ],
+      "lineDistance": 4.471322053823502e-11
+    },
+    {
+      "name": "point-symmetry-about-a-fixed-axis",
+      "points": [
+        {
+          "x": 1,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "Symmetric",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": 3,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          -2,
+          1
+        ],
+        [
+          4,
+          1
+        ]
+      ],
+      "quarter": [
+        1,
+        1.25
+      ],
+      "lineDistance": 3
+    },
+    {
+      "name": "point-on-the-circle-supporting-an-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Arc",
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false
+      },
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 3,
+          "curve": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          -4.999999999933324,
+          0
+        ]
+      ],
+      "quarter": [
+        4.619397662556434,
+        1.913417161825449
+      ],
+      "lineDistance": null
+    },
+    {
+      "name": "midpoint-of-a-long-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -5,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Arc",
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false
+      },
+      "relations": [
+        {
+          "kind": "Midpoint",
+          "point": 3,
+          "curve": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          -5
+        ],
+        [
+          -3.5355339058815605,
+          3.535533905881561
+        ]
+      ],
+      "quarter": [
+        1.9134171618254492,
+        4.619397662556434
+      ],
+      "lineDistance": null
+    },
+    {
+      "name": "fraction-measures-the-stored-span-of-a-reversed-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "curveKind": "Arc",
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": true
+      },
+      "relations": [
+        {
+          "kind": "PointAlong",
+          "point": 3,
+          "curve": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0.25
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          4.6193976625024415,
+          1.9134171618283353
+        ]
+      ],
+      "quarter": [
+        4.619397662556434,
+        1.913417161825449
+      ],
+      "lineDistance": null
+    },
+    {
+      "name": "fixed-midpoint-drives-the-free-arc-end",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": 3.5355339059327378,
+          "y": 3.5355339059327378,
+          "isFixed": true
+        }
+      ],
+      "curveKind": "Arc",
+      "binding": {
+        "center": 0,
+        "start": 1,
+        "end": 2,
+        "isReversed": false
+      },
+      "relations": [
+        {
+          "kind": "Midpoint",
+          "point": 3,
+          "curve": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          5.212381896772376e-13,
+          5.000000000000046
+        ],
+        [
+          3.5355339059327378,
+          3.5355339059327378
+        ]
+      ],
+      "quarter": [
+        4.619397662556484,
+        1.9134171618253284
+      ],
+      "lineDistance": null
+    },
+    {
+      "name": "locked-point-off-the-line-is-a-conflict",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "quarter": [
+        1,
+        0
+      ],
+      "lineDistance": 3
+    },
+    {
+      "name": "fixed-midpoint-opens-a-collapsed-segment",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "curveKind": "Segment",
+      "binding": {
+        "start": 0,
+        "end": 1
+      },
+      "relations": [
+        {
+          "kind": "Midpoint",
+          "point": 2,
+          "curve": {
+            "kind": "Segment",
+            "index": 0
+          },
+          "otherPoint": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "quarter": [
+        1,
+        1.5
+      ],
+      "lineDistance": 0
+    }
+  ]
+}

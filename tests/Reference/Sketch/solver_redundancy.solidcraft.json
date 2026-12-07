@@ -1,0 +1,89 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "closing-equality-loop",
+      "degreesOfFreedom": 0,
+      "redundant": [
+        {
+          "family": "Point",
+          "index": 2
+        }
+      ]
+    },
+    {
+      "name": "point-first",
+      "degreesOfFreedom": 1,
+      "redundant": [
+        {
+          "family": "Segment",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "segment-first",
+      "degreesOfFreedom": 1,
+      "redundant": [
+        {
+          "family": "Point",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "one-row-of-coincidence-adds-rank",
+      "degreesOfFreedom": 0,
+      "redundant": [
+        {
+          "family": "Point",
+          "index": 2
+        }
+      ]
+    },
+    {
+      "name": "dependent-radius-and-diameter-rows",
+      "degreesOfFreedom": 0,
+      "redundant": [
+        {
+          "family": "Circle",
+          "index": 1
+        },
+        {
+          "family": "Circle",
+          "index": 3
+        }
+      ]
+    },
+    {
+      "name": "dependent-nonlinear-length-rows",
+      "degreesOfFreedom": 1,
+      "redundant": [
+        {
+          "family": "Segment",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "half-circle-dimension-precedes-alignment",
+      "degreesOfFreedom": 0,
+      "redundant": [
+        {
+          "family": "Point",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "large-component-skips-only-its-own-redundancy",
+      "degreesOfFreedom": 1,
+      "redundant": [
+        {
+          "family": "Segment",
+          "index": 0
+        }
+      ]
+    }
+  ]
+}

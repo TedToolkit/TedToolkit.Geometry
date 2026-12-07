@@ -1,0 +1,1319 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "unbound-tangent-line-to-a-conic-interior",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": -5,
+          "y": -10,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": -10,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Horizontal",
+          "first": 3,
+          "second": 4
+        },
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 5
+        },
+        {
+          "kind": "Vertical",
+          "first": 4,
+          "second": 6
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -4.999999999999997,
+          4.000000000577484
+        ],
+        [
+          6.000000000000003,
+          4.00000000061287
+        ],
+        [
+          -5,
+          -10
+        ],
+        [
+          6,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "unbound-tangent-line-to-a-fit-spline-at-a-knot",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 7,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 7,
+          "isFixed": false
+        },
+        {
+          "x": -5,
+          "y": -10,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": -10,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Segment",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "FitSpline",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Horizontal",
+          "first": 3,
+          "second": 4
+        },
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 5
+        },
+        {
+          "kind": "Vertical",
+          "first": 4,
+          "second": 6
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -4.999999999999997,
+          5.000000000577512
+        ],
+        [
+          6.000000000000003,
+          5.0000000006129
+        ],
+        [
+          -5,
+          -10
+        ],
+        [
+          6,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "unbound-tangency-drives-a-spline-control",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -10,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Vertical",
+          "first": 1,
+          "second": 5
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          7.999999999999302
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -5,
+          4
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          0,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "unbound-tangent-line-to-an-ellipse",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": -5,
+          "y": -10,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": -10,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Ellipse",
+          "indices": [
+            0,
+            1
+          ],
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            2,
+            3
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Horizontal",
+          "first": 2,
+          "second": 3
+        },
+        {
+          "kind": "Vertical",
+          "first": 2,
+          "second": 4
+        },
+        {
+          "kind": "Vertical",
+          "first": 3,
+          "second": 5
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          -4.999999999999999,
+          2.000000000288679
+        ],
+        [
+          6.000000000000001,
+          2.00000000030637
+        ],
+        [
+          -5,
+          -10
+        ],
+        [
+          6,
+          -10
+        ]
+      ]
+    },
+    {
+      "name": "unbound-circle-touches-an-ellipse-externally",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Ellipse",
+          "indices": [
+            0,
+            1
+          ],
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "kind": "Circle",
+          "indices": [
+            2
+          ],
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 2
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6.000000000479668,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-circle-touches-an-ellipse-internally",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0.8,
+          "isFixed": false
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Circle",
+          "indices": [
+            2
+          ],
+          "radius": 1,
+          "isFixed": false
+        },
+        {
+          "kind": "Ellipse",
+          "indices": [
+            0,
+            1
+          ],
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 2
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          -4.882917431574117e-27,
+          0.9999999999040662
+        ]
+      ]
+    },
+    {
+      "name": "unbound-conic-touches-an-arcs-supporting-circle",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Arc",
+          "indices": [
+            3,
+            4,
+            5
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          0,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "unbound-tangent-at-an-open-end",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -6,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          -6,
+          0
+        ],
+        [
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-fixed-line-crossing-is-rejected",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -6,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          -6
+        ],
+        [
+          0,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "unbound-intersecting-circle-and-ellipse-are-rejected",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Ellipse",
+          "indices": [
+            0,
+            1
+          ],
+          "radius": 2,
+          "isFixed": true
+        },
+        {
+          "kind": "Circle",
+          "indices": [
+            2
+          ],
+          "radius": 3,
+          "isFixed": true
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-conic-contact-drives-a-spline-control",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 9,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 9,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 10,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            3,
+            4,
+            5
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [
+        {
+          "kind": "Vertical",
+          "first": 4,
+          "second": 6
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          -5,
+          9
+        ],
+        [
+          -3.1390618341384056e-23,
+          -1.0000000000133664
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "unbound-fit-spline-touches-an-ellipse",
+      "points": [
+        {
+          "x": -6,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "FitSpline",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "Ellipse",
+          "indices": [
+            3,
+            4
+          ],
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -6,
+          8
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          5,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "unbound-closed-ellipses-touch-externally",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 11,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Ellipse",
+          "indices": [
+            2,
+            3
+          ],
+          "radius": 1,
+          "isFixed": true
+        },
+        {
+          "kind": "Ellipse",
+          "indices": [
+            0,
+            1
+          ],
+          "radius": 2,
+          "isFixed": true
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          11,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-two-free-form-endpoints-touch",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            3,
+            4,
+            5
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          -4,
+          2
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-parallel-separated-endpoints-are-rejected",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -5,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -1,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            3,
+            4,
+            5
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          -5,
+          2
+        ],
+        [
+          -3,
+          0
+        ],
+        [
+          -1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "unbound-a-crossing-spline-and-conic-are-rejected",
+      "points": [
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": -5,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 9,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "radius": 0,
+          "isFixed": false
+        },
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            3,
+            4,
+            5
+          ],
+          "radius": 0,
+          "isFixed": false
+        }
+      ],
+      "alignment": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          0,
+          -5
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          9
+        ]
+      ]
+    }
+  ]
+}

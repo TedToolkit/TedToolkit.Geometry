@@ -1,0 +1,98 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "exact-point-and-radius-groups",
+      "degreesOfFreedom": 4,
+      "points": [
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "curves": [
+        true,
+        false,
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "independent-partial-and-floating-variables",
+      "degreesOfFreedom": 4,
+      "points": [
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "curves": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "a-fixed-point-determines-a-circle-radius",
+      "degreesOfFreedom": 1,
+      "points": [
+        true,
+        true
+      ],
+      "curves": [
+        true,
+        false
+      ]
+    },
+    {
+      "name": "lifted-rank-determines-a-half-circle",
+      "degreesOfFreedom": 0,
+      "points": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "curves": [
+        true
+      ]
+    },
+    {
+      "name": "point-free-at-a-distance-turning-point",
+      "degreesOfFreedom": 4,
+      "points": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "curves": [
+        false,
+        false
+      ]
+    },
+    {
+      "name": "point-free-away-from-a-distance-turning-point",
+      "degreesOfFreedom": 4,
+      "points": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "curves": [
+        false,
+        false
+      ]
+    }
+  ]
+}

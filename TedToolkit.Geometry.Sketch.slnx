@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
+    <Project Path="src/TedToolkit.Geometry.Sketch/TedToolkit.Geometry.Sketch.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj" />
+  </Folder>
+  <Folder Name="/SolutionItems/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="docs/sketch/porting.md" />
+  </Folder>
+</Solution>

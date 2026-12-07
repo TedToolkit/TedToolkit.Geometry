@@ -1,0 +1,648 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "fixed-point-drives-free-circle-radius",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 6,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "radii": [
+        4.99999999988905
+      ],
+      "gap": 1.1095036001051994e-10,
+      "quarter": [
+        1.0000000000000002,
+        6.99999999988905
+      ]
+    },
+    {
+      "name": "point-follows-driven-radius",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 5
+        }
+      ],
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          5.999999999933343,
+          2
+        ]
+      ],
+      "radii": [
+        5
+      ],
+      "gap": -6.66569022200747e-11,
+      "quarter": [
+        1.0000000000000002,
+        7
+      ]
+    },
+    {
+      "name": "inside-gap-drives-free-radius",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "RoundDistance",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 2,
+          "inside": true
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          4,
+          2
+        ]
+      ],
+      "radii": [
+        4.999999999852065
+      ],
+      "gap": 1.999999999852065,
+      "quarter": [
+        1.0000000000000002,
+        6.999999999852065
+      ]
+    },
+    {
+      "name": "outside-gap-from-a-fixed-circle",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 2,
+          "isFixed": false
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 4,
+          "isFixed": true
+        }
+      ],
+      "arcs": [],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "RoundDistance",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 3,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          7.9999999999260325,
+          2
+        ]
+      ],
+      "radii": [
+        4
+      ],
+      "gap": 2.9999999999260325,
+      "quarter": [
+        1.0000000000000002,
+        6
+      ]
+    },
+    {
+      "name": "point-at-one-quarter-of-a-circle",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [
+        {
+          "kind": "Diameter",
+          "first": 0,
+          "second": -1,
+          "value": 10
+        }
+      ],
+      "relations": [
+        {
+          "kind": "PointAlong",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0.25,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          1.000000000099992,
+          6.999999999866686
+        ]
+      ],
+      "radii": [
+        5
+      ],
+      "gap": -1.333138044401494e-10,
+      "quarter": [
+        1.0000000000000002,
+        7
+      ]
+    },
+    {
+      "name": "fixed-fractional-point-drives-free-radius",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "PointAlong",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0.5,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          -4,
+          2
+        ]
+      ],
+      "radii": [
+        4.999999999926033
+      ],
+      "gap": 7.396661061420673e-11,
+      "quarter": [
+        1.0000000000000002,
+        6.999999999926033
+      ]
+    },
+    {
+      "name": "point-drives-the-radius-shared-by-two-circles",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 3,
+          "isFixed": false
+        },
+        {
+          "center": 1,
+          "radius": 4,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [
+        {
+          "kind": "EqualRadius",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          3
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "radii": [
+        4.999999999335838,
+        4.9999999989299795
+      ],
+      "gap": 6.641620586833596e-10,
+      "quarter": [
+        3.061616997461701e-16,
+        4.999999999335838
+      ]
+    },
+    {
+      "name": "inside-gap-from-the-circle-supporting-an-arc",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": -3,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "circles": [],
+      "arcs": [
+        {
+          "center": 0,
+          "start": 1,
+          "end": 2
+        }
+      ],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "RoundDistance",
+          "point": 3,
+          "curve": {
+            "kind": "Arc",
+            "index": 0
+          },
+          "value": 1,
+          "inside": true
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          -3.9999999999630163,
+          0
+        ]
+      ],
+      "radii": [],
+      "gap": 1.0000000000369837,
+      "quarter": [
+        4.619397662556434,
+        1.913417161825449
+      ]
+    },
+    {
+      "name": "conflicting-point-attachments-retain-both-authored-radii",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 5,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        },
+        {
+          "center": 3,
+          "radius": 4,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [
+        {
+          "kind": "Radius",
+          "first": 1,
+          "second": -1,
+          "value": 6
+        }
+      ],
+      "relations": [
+        {
+          "kind": "OnCurve",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false
+        },
+        {
+          "kind": "OnCurve",
+          "point": 2,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 0,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          10,
+          3
+        ]
+      ],
+      "radii": [
+        2,
+        4
+      ],
+      "gap": 1,
+      "quarter": [
+        1.2246467991473532e-16,
+        2
+      ]
+    },
+    {
+      "name": "outside-gap-requires-negative-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "arcs": [],
+      "dimensions": [],
+      "relations": [
+        {
+          "kind": "RoundDistance",
+          "point": 1,
+          "curve": {
+            "kind": "Circle",
+            "index": 0
+          },
+          "value": 3,
+          "inside": false
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "radii": [
+        1.999999999852065
+      ],
+      "gap": -0.999999999852065,
+      "quarter": [
+        1.224646799056769e-16,
+        1.999999999852065
+      ]
+    }
+  ]
+}

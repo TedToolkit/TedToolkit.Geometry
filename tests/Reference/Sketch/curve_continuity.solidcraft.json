@@ -1,0 +1,832 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "shared-conic-end-and-line-drive-the-apex",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 8,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Segment",
+          "indices": [
+            1,
+            0
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": [
+        2,
+        4
+      ],
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": false,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          2.0000000000000764,
+          -2.8382704198457657e-14
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          2,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "coincident-endpoints-locate-the-conic-tangent",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            5,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Segment",
+          "indices": [
+            1,
+            0
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": [
+        2,
+        4
+      ],
+      "horizontal": null,
+      "coincidence": [
+        0,
+        5
+      ],
+      "attachment": null,
+      "smooth": false,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          2.0000000000000764,
+          -2.8382704198457657e-14
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "on-curve-relation-assigns-a-circle-contact",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1.4,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Circle",
+          "indices": [
+            0
+          ],
+          "handles": [],
+          "radius": 1
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            1,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": [
+        2,
+        4
+      ],
+      "coincidence": null,
+      "attachment": [
+        1,
+        0
+      ],
+      "smooth": false,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1.0000000000064673,
+          2.000000000007795
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "line-and-control-spline-share-an-endpoint",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 8,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Segment",
+          "indices": [
+            1,
+            0
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "ControlSpline",
+          "indices": [
+            0,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": [
+        2,
+        4
+      ],
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": false,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          2.0000000000000764,
+          -2.8382704198457657e-14
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          2,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "line-and-fit-spline-drive-the-shared-tangent-handle",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1.3,
+          "y": 1.1,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 1.3,
+          "y": 8,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Segment",
+          "indices": [
+            1,
+            0
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "FitSpline",
+          "indices": [
+            0,
+            3
+          ],
+          "handles": [
+            2,
+            5
+          ],
+          "radius": 0
+        }
+      ],
+      "vertical": [
+        2,
+        4
+      ],
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": false,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          1.3000000000000735,
+          3.534299197350269e-13
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          1.3,
+          8
+        ],
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "smooth-conics-match-a-nonzero-curvature",
+      "points": [
+        {
+          "x": -4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2.4,
+          "y": 0.5,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            2,
+            3,
+            4
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": true,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          2
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1.999999999999995,
+          3.905055889620171e-15
+        ],
+        [
+          4,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "smooth-fit-and-conic-match-curvature-at-the-join",
+      "points": [
+        {
+          "x": -4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -2.6666666666666665,
+          "y": 0.6666666666666666,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2.4,
+          "y": 0.5,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -1.3333333333333333,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "FitSpline",
+          "indices": [
+            0,
+            2
+          ],
+          "handles": [
+            1,
+            5
+          ],
+          "radius": 0
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            2,
+            3,
+            4
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": true,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          -4,
+          2
+        ],
+        [
+          -2.6666666666666665,
+          0.6666666666666666
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1.9999999999999958,
+          3.904788617638088e-15
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          -1.3333333333333333,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "smooth-conics-reject-opposite-curvature",
+      "points": [
+        {
+          "x": -4,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": -2,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            2,
+            3,
+            4
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": true,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          -4,
+          2
+        ],
+        [
+          -2,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          4,
+          -2
+        ]
+      ]
+    },
+    {
+      "name": "smooth-round-spans-match-the-same-center-and-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Arc",
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Arc",
+          "indices": [
+            0,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": true,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          -2,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "shared-point-with-crossing-directions-is-not-tangent",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": -4,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "curves": [
+        {
+          "kind": "Segment",
+          "indices": [
+            1,
+            0
+          ],
+          "handles": [],
+          "radius": 0
+        },
+        {
+          "kind": "Conic",
+          "indices": [
+            0,
+            2,
+            3
+          ],
+          "handles": [],
+          "radius": 0
+        }
+      ],
+      "vertical": null,
+      "horizontal": null,
+      "coincidence": null,
+      "attachment": null,
+      "smooth": false,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          -4,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          4,
+          3
+        ]
+      ]
+    }
+  ]
+}

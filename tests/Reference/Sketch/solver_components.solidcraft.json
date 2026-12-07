@@ -1,0 +1,41 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "shared-fixed-anchor",
+      "count": 150,
+      "degreesOfFreedom": 150,
+      "maxError": 3.6983749396313215e-11
+    },
+    {
+      "name": "shared-free-radius",
+      "count": 80,
+      "degreesOfFreedom": 0,
+      "maxError": 1.8474111129762605e-13
+    },
+    {
+      "name": "shared-alignment-cancels-in-the-distance",
+      "count": 150,
+      "degreesOfFreedom": 1,
+      "maxError": 6.883382752675971e-13
+    },
+    {
+      "name": "constant-row-unmeasured-coordinate",
+      "count": 150,
+      "degreesOfFreedom": 0,
+      "maxError": 0
+    },
+    {
+      "name": "radius-only-rows-ignore-the-center",
+      "count": 80,
+      "degreesOfFreedom": 2,
+      "maxError": 0
+    },
+    {
+      "name": "component-conflict-rolls-back-all",
+      "count": 3,
+      "degreesOfFreedom": null,
+      "maxError": 0
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <ProjectReference Include="../../src/TedToolkit.Geometry.Sketch/TedToolkit.Geometry.Sketch.csproj" />
+    <None Include="../Reference/Sketch/point_constraints.solidcraft.json"
+          Link="Reference/point_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/circle_constraints.solidcraft.json"
+          Link="Reference/circle_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/arc_constraints.solidcraft.json"
+          Link="Reference/arc_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/segment_constraints.solidcraft.json"
+          Link="Reference/segment_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/point_curve_constraints.solidcraft.json"
+          Link="Reference/point_curve_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/round_point_constraints.solidcraft.json"
+          Link="Reference/round_point_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/curve_pair_constraints.solidcraft.json"
+          Link="Reference/curve_pair_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/conic_constraints.solidcraft.json"
+          Link="Reference/conic_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/ellipse_constraints.solidcraft.json"
+          Link="Reference/ellipse_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/control_spline_constraints.solidcraft.json"
+          Link="Reference/control_spline_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/fit_spline_constraints.solidcraft.json"
+          Link="Reference/fit_spline_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/curve_continuity.solidcraft.json"
+          Link="Reference/curve_continuity.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/freeform_tangency.solidcraft.json"
+          Link="Reference/freeform_tangency.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/solver_components.solidcraft.json"
+          Link="Reference/solver_components.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/solver_diagnostics.solidcraft.json"
+          Link="Reference/solver_diagnostics.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/solver_determination.solidcraft.json"
+          Link="Reference/solver_determination.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/solver_redundancy.solidcraft.json"
+          Link="Reference/solver_redundancy.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/solver_constraint_queries.solidcraft.json"
+          Link="Reference/solver_constraint_queries.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/dimension_edits.solidcraft.json"
+          Link="Reference/dimension_edits.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/point_targets.solidcraft.json"
+          Link="Reference/point_targets.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/wire_constraints.solidcraft.json"
+          Link="Reference/wire_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/link_refresh.solidcraft.json"
+          Link="Reference/link_refresh.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/link_rebuild.solidcraft.json"
+          Link="Reference/link_rebuild.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/pattern_constraints.solidcraft.json"
+          Link="Reference/pattern_constraints.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/pattern_instances.solidcraft.json"
+          Link="Reference/pattern_instances.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/offset_associations.solidcraft.json"
+          Link="Reference/offset_associations.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/offset_chains.solidcraft.json"
+          Link="Reference/offset_chains.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/convex_offset_topology.solidcraft.json"
+          Link="Reference/convex_offset_topology.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/freeform_offsets.solidcraft.json"
+          Link="Reference/freeform_offsets.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/freeform_chain_offsets.solidcraft.json"
+          Link="Reference/freeform_chain_offsets.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/large_components.solidcraft.json"
+          Link="Reference/large_components.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/Sketch/sparse_recovery.solidcraft.json"
+          Link="Reference/sparse_recovery.solidcraft.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

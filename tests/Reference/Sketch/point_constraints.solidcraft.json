@@ -1,0 +1,993 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "free-horizontal",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          0,
+          0.499999999997738
+        ],
+        [
+          10,
+          0.5000000000023642
+        ]
+      ]
+    },
+    {
+      "name": "free-vertical",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          4.999999986662887,
+          0
+        ],
+        [
+          4.99999998670915,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "free-coincidence",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Coincident",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          2.9999999997176765,
+          4.9999999995683275
+        ],
+        [
+          2.999999999726929,
+          4.999999999586833
+        ]
+      ]
+    },
+    {
+      "name": "fixed-coincidence",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Coincident",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "connected-anchor",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 6,
+          "y": 7,
+          "isFixed": false
+        },
+        {
+          "x": -4,
+          "y": 8,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Coincident",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        },
+        {
+          "kind": "Horizontal",
+          "first": 1,
+          "second": 2,
+          "value": 0
+        },
+        {
+          "kind": "Vertical",
+          "first": 1,
+          "second": 2,
+          "value": 0
+        },
+        {
+          "kind": "Vertical",
+          "first": 2,
+          "second": 0,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          -4,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "conflicting-anchors",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 6,
+          "isFixed": true
+        },
+        {
+          "x": 8,
+          "y": 9,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        },
+        {
+          "kind": "Horizontal",
+          "first": 1,
+          "second": 2,
+          "value": 0
+        },
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 3,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "name": "free-distance",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 6,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 1,
+          "value": 10
+        }
+      ],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          -0.5000000017629412,
+          1.336975047852487e-09
+        ],
+        [
+          5.500000001769091,
+          7.999999998659037
+        ]
+      ]
+    },
+    {
+      "name": "distance-on-horizontal",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Horizontal",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        },
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 1,
+          "value": 7
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          9,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "coupled-distances",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 2,
+          "value": 5
+        },
+        {
+          "kind": "Distance",
+          "first": 1,
+          "second": 2,
+          "value": 5
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "zero-distance",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 2,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "conflicting-fixed-distance",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 1,
+          "value": 8
+        },
+        {
+          "kind": "Vertical",
+          "first": 0,
+          "second": 2,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "free-negative-x-distance",
+      "points": [
+        {
+          "x": 6,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 2,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 8
+        }
+      ],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          7.99999999924967,
+          1
+        ],
+        [
+          -7.318244350355457e-10,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "collapsed-y-distance",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 7,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceY",
+          "first": 0,
+          "second": 1,
+          "value": 6
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          7,
+          8.999999999778096
+        ]
+      ]
+    },
+    {
+      "name": "zero-x-distance",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          2.000000000073968,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "zero-y-distance",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceY",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          2,
+          3
+        ],
+        [
+          4,
+          3.000000000147934
+        ]
+      ]
+    },
+    {
+      "name": "coupled-axis-and-euclidean-distances",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2.5,
+          "y": -3.5,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 3
+        },
+        {
+          "kind": "Distance",
+          "first": 0,
+          "second": 1,
+          "value": 5
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          -4
+        ]
+      ]
+    },
+    {
+      "name": "horizontal-segment-with-length",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Horizontal",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 5
+        }
+      ],
+      "segmentLengths": [
+        5
+      ]
+    },
+    {
+      "name": "segments-share-the-moving-end",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "isFixed": false
+        },
+        {
+          "x": 3,
+          "y": 3.5,
+          "isFixed": false
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        },
+        {
+          "start": 1,
+          "end": 2
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Horizontal",
+          "segment": 0,
+          "value": 0
+        },
+        {
+          "kind": "Vertical",
+          "segment": 1,
+          "value": 0
+        },
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 3
+        },
+        {
+          "kind": "Length",
+          "segment": 1,
+          "value": 4
+        }
+      ],
+      "segmentLengths": [
+        3,
+        4
+      ]
+    },
+    {
+      "name": "zero-segment-length",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 0
+        }
+      ],
+      "segmentLengths": [
+        0
+      ]
+    },
+    {
+      "name": "segment-length-measured-after-point-solve",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "isFixed": false
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 3
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2.999999999926033,
+          1
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [],
+      "segmentLengths": [
+        3.162277660098208
+      ]
+    },
+    {
+      "name": "conflicting-fixed-segment-length",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 3,
+          "y": 4,
+          "isFixed": true
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 6
+        }
+      ],
+      "segmentLengths": [
+        5
+      ]
+    },
+    {
+      "name": "free-segment-length",
+      "points": [
+        {
+          "x": 1,
+          "y": 2,
+          "isFixed": false
+        },
+        {
+          "x": 4,
+          "y": 6,
+          "isFixed": false
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          -0.5000000017629412,
+          1.336975047852487e-09
+        ],
+        [
+          5.500000001769091,
+          7.999999998659037
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 10
+        }
+      ],
+      "segmentLengths": [
+        9.999999999976868
+      ]
+    },
+    {
+      "name": "positive-segment-length-from-collapsed-endpoints",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "constraints": [],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "segments": [
+        {
+          "start": 0,
+          "end": 1
+        }
+      ],
+      "segmentConstraints": [
+        {
+          "kind": "Length",
+          "segment": 0,
+          "value": 5
+        }
+      ],
+      "segmentLengths": [
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "earlier-constraint-has-later-support",
+      "residual": 0,
+      "determining": [
+        {
+          "family": "Point",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "later-constraint-has-earlier-support",
+      "residual": 0,
+      "determining": [
+        {
+          "family": "Segment",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "coincidence-chain",
+      "residual": 0,
+      "determining": [
+        {
+          "family": "Point",
+          "index": 0
+        },
+        {
+          "family": "Point",
+          "index": 1
+        }
+      ]
+    },
+    {
+      "name": "unsolved-coincidence-with-a-free-row",
+      "residual": 4,
+      "determining": []
+    },
+    {
+      "name": "dependent-but-inconsistent-diameter",
+      "residual": 2,
+      "determining": [
+        {
+          "family": "Circle",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "alignment-of-a-sized-half-circle",
+      "residual": 0,
+      "determining": [
+        {
+          "family": "Arc",
+          "index": 0
+        }
+      ]
+    },
+    {
+      "name": "false-tangent-contact",
+      "residual": 1,
+      "determining": []
+    },
+    {
+      "name": "oversized-component",
+      "residual": 0,
+      "determining": []
+    },
+    {
+      "name": "unknown-constraint",
+      "residual": null,
+      "determining": []
+    }
+  ]
+}

@@ -1,0 +1,711 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "unconstrained-perpendicular-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": false
+        }
+      ],
+      "bindings": [],
+      "horizontal": null,
+      "equal": null,
+      "radius": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "radii": [
+        2
+      ],
+      "measurements": [
+        [
+          1.6061834239036035,
+          1.893997879989407
+        ],
+        [
+          -1.606183423903603,
+          1.893997879989407
+        ],
+        [
+          -3.1765935706050543,
+          -1.5445000893332772
+        ],
+        [
+          1.6061834239036001,
+          -1.8939978799894073
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "incidence-on-a-rotated-fixed-ellipse",
+      "points": [
+        {
+          "x": 2,
+          "y": -1,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": true
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": null
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": null,
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          2,
+          -1
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          5.000000012050041,
+          2.999999990962525
+        ]
+      ],
+      "radii": [
+        2
+      ],
+      "measurements": [
+        [
+          1.4485117503506364,
+          1.4213454671165269
+        ],
+        [
+          -0.47890835833368767,
+          -1.1485480111292385
+        ],
+        [
+          1.3296439291035906,
+          -4.46797491008401
+        ],
+        [
+          4.478908358333688,
+          -0.8514519888707617
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "incidence-drives-a-free-perpendicular-radius",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": false
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": null
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "radii": [
+        2.9999999999630167
+      ],
+      "measurements": [
+        [
+          1.7725021172958086,
+          2.8051675614321976
+        ],
+        [
+          -1.7725021172958078,
+          2.8051675614321976
+        ],
+        [
+          -3.438888242748416,
+          -2.1777642561311095
+        ],
+        [
+          1.7725021172958078,
+          -2.8051675614321976
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "radius-dimension-and-edit-keep-the-point-on-the-quarter",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": false
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": 0.25
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": {
+        "ellipse": 0,
+        "value": 3.1
+      },
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          -4.233039212424225e-16,
+          3.099999999958428
+        ]
+      ],
+      "radii": [
+        3.0999999999588397
+      ],
+      "measurements": [
+        [
+          1.7900318898364116,
+          2.8945293355093913
+        ],
+        [
+          -1.7900318898364134,
+          2.89452933550939
+        ],
+        [
+          -3.464074420018216,
+          -2.2354579901356466
+        ],
+        [
+          1.7900318898364134,
+          -2.89452933550939
+        ]
+      ],
+      "edited": {
+        "value": 1.25,
+        "succeeded": true,
+        "positions": [
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            -3.996827622852567e-15,
+            1.2500000000712106
+          ]
+        ],
+        "radii": [
+          1.2500000000705054
+        ]
+      }
+    },
+    {
+      "name": "length-fractions-across-a-rotated-ellipse",
+      "points": [
+        {
+          "x": 2,
+          "y": -1,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "isFixed": true
+        },
+        {
+          "x": -8,
+          "y": 9,
+          "isFixed": false
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 9,
+          "y": 8,
+          "isFixed": false
+        },
+        {
+          "x": 1,
+          "y": 5,
+          "isFixed": false
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "isFixed": false
+        },
+        {
+          "x": -2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 7,
+          "isFixed": true
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": 0
+        },
+        {
+          "point": 3,
+          "ellipse": 0,
+          "fraction": 0.18
+        },
+        {
+          "point": 4,
+          "ellipse": 0,
+          "fraction": 0.32
+        },
+        {
+          "point": 5,
+          "ellipse": 0,
+          "fraction": 0.61
+        },
+        {
+          "point": 6,
+          "ellipse": 0,
+          "fraction": 0.82
+        },
+        {
+          "point": 7,
+          "ellipse": 0,
+          "fraction": 1
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2,
+          -1
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          4.999999999566612,
+          3.0000000002000333
+        ],
+        [
+          -1.413509964899427,
+          4.62073674223804
+        ],
+        [
+          -4.351690062436519,
+          0.7031632787220797
+        ],
+        [
+          2.777991631906877,
+          -6.689846213347211
+        ],
+        [
+          8.351690062869743,
+          -2.703163278122133
+        ],
+        [
+          4.999999999766624,
+          3
+        ]
+      ],
+      "radii": [
+        7
+      ],
+      "measurements": [
+        [
+          -1.4135099649465472,
+          4.620736742392116
+        ],
+        [
+          -4.351690062881465,
+          0.7031632784788927
+        ],
+        [
+          2.7779916319661253,
+          -6.689846213736776
+        ],
+        [
+          8.351690062881465,
+          -2.7031632784788977
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "length-fraction-drives-a-rotating-axis",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 4,
+          "y": 0.8,
+          "isFixed": false
+        },
+        {
+          "x": 0.8798134992306551,
+          "y": 2.3949944148035027,
+          "isFixed": true
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": false
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": 0.18
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": {
+        "ellipse": 0,
+        "value": 2
+      },
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          4.999999999925261,
+          1.9999999999105673
+        ],
+        [
+          0.8798134992306551,
+          2.3949944148035027
+        ]
+      ],
+      "radii": [
+        2.000000000009644
+      ],
+      "measurements": [
+        [
+          0.8798134992286659,
+          2.394994414792732
+        ],
+        [
+          -2.2888266130684576,
+          1.127538369911613
+        ],
+        [
+          -2.5608488648710055,
+          -2.7010065083056967
+        ],
+        [
+          2.2888266130684563,
+          -1.1275383699116135
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "equal-ellipses-share-both-semiaxes",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": false
+        },
+        {
+          "x": 10,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 13,
+          "y": 0,
+          "isFixed": false
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": true
+        },
+        {
+          "center": 2,
+          "majorAxisEnd": 3,
+          "minorRadius": 1.4,
+          "isFixed": false
+        }
+      ],
+      "bindings": [],
+      "horizontal": [
+        2,
+        3
+      ],
+      "equal": [
+        0,
+        1
+      ],
+      "radius": null,
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          14.999999999926033,
+          0
+        ]
+      ],
+      "radii": [
+        2,
+        1.99999999997781
+      ],
+      "measurements": [
+        [
+          1.6061834239036035,
+          1.893997879989407
+        ],
+        [
+          -1.606183423903603,
+          1.893997879989407
+        ],
+        [
+          -3.1765935706050543,
+          -1.5445000893332772
+        ],
+        [
+          1.6061834239036001,
+          -1.8939978799894073
+        ]
+      ],
+      "edited": null
+    },
+    {
+      "name": "fixed-ellipse-refuses-a-contradictory-point",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 0,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "ellipses": [
+        {
+          "center": 0,
+          "majorAxisEnd": 1,
+          "minorRadius": 2,
+          "isFixed": true
+        }
+      ],
+      "bindings": [
+        {
+          "point": 2,
+          "ellipse": 0,
+          "fraction": null
+        }
+      ],
+      "horizontal": null,
+      "equal": null,
+      "radius": null,
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "radii": [
+        2
+      ],
+      "measurements": [
+        [
+          1.6061834239036035,
+          1.893997879989407
+        ],
+        [
+          -1.606183423903603,
+          1.893997879989407
+        ],
+        [
+          -3.1765935706050543,
+          -1.5445000893332772
+        ],
+        [
+          1.6061834239036001,
+          -1.8939978799894073
+        ]
+      ],
+      "edited": null
+    }
+  ]
+}

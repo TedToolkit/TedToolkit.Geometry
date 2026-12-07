@@ -1,0 +1,435 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "free-circle",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [],
+      "degreesOfFreedom": 3,
+      "positions": [
+        [
+          2,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          5,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "fixed-center-free-radius",
+      "points": [
+        {
+          "x": 2,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 5
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          2,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          5,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "diameter-and-center-dimension",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 3
+        }
+      ],
+      "circles": [
+        {
+          "center": 1,
+          "radius": 1,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Diameter",
+          "first": 0,
+          "second": -1,
+          "value": 8
+        }
+      ],
+      "degreesOfFreedom": 1,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          2.999999999926033,
+          4
+        ]
+      ],
+      "dimensions": [
+        [
+          4,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "concentric-and-equal-to-a-fixed-circle",
+      "points": [
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": true
+        },
+        {
+          "center": 1,
+          "radius": 3,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Concentric",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        },
+        {
+          "kind": "EqualRadius",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          5,
+          10
+        ],
+        [
+          5,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "equal-radii-with-free-centers",
+      "points": [
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": false
+        },
+        {
+          "x": 5,
+          "y": 7,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 2,
+          "isFixed": false
+        },
+        {
+          "center": 1,
+          "radius": 6,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "EqualRadius",
+          "first": 0,
+          "second": 1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 5,
+      "positions": [
+        [
+          1,
+          3
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "dimensions": [
+        [
+          3.9999999996211146,
+          7.999999999242229
+        ],
+        [
+          3.99999999963962,
+          7.99999999927924
+        ]
+      ]
+    },
+    {
+      "name": "conflicting-circle-dimensions-preserve-centers-and-radii",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "isFixed": true
+        },
+        {
+          "x": 1,
+          "y": 4,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [
+        {
+          "kind": "DistanceX",
+          "first": 0,
+          "second": 1,
+          "value": 3
+        }
+      ],
+      "circles": [
+        {
+          "center": 1,
+          "radius": 2,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 3
+        },
+        {
+          "kind": "Diameter",
+          "first": 0,
+          "second": -1,
+          "value": 10
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          4
+        ]
+      ],
+      "dimensions": [
+        [
+          2,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "fixed-circle-refuses-a-new-radius",
+      "points": [
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": false
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": true
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 3
+        }
+      ],
+      "degreesOfFreedom": null,
+      "positions": [
+        [
+          1,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          5,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "zero-radius-survives-at-the-minimum",
+      "points": [
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 0
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          1e-09,
+          2e-09
+        ]
+      ]
+    },
+    {
+      "name": "consistent-radius-and-diameter",
+      "points": [
+        {
+          "x": 1,
+          "y": 3,
+          "isFixed": true
+        }
+      ],
+      "pointConstraints": [],
+      "circles": [
+        {
+          "center": 0,
+          "radius": 5,
+          "isFixed": false
+        }
+      ],
+      "circleConstraints": [
+        {
+          "kind": "Radius",
+          "first": 0,
+          "second": -1,
+          "value": 3
+        },
+        {
+          "kind": "Diameter",
+          "first": 0,
+          "second": -1,
+          "value": 6
+        }
+      ],
+      "degreesOfFreedom": 0,
+      "positions": [
+        [
+          1,
+          3
+        ]
+      ],
+      "dimensions": [
+        [
+          3,
+          6
+        ]
+      ]
+    }
+  ]
+}

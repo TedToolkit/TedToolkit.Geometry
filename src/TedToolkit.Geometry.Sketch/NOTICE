@@ -1,0 +1,39 @@
+TedToolkit.Geometry.Sketch
+
+The planar point constraints adapt the constraint definitions and residuals
+in SolidCraft's crates/sketch/src/{model,solver}.rs. The solver's disjoint
+sets draw on crates/sketch/src/union_find.rs. The damped solve and rank
+analysis draw on crates/sketch/src/{solver,linalg}.rs. The horizontal alignment and
+coincidence cases adapt crates/sketch/src/tests.rs.
+The sparse Cholesky step and its ordering adapt crates/sketch/src/sparse.rs.
+Anchored round-center recovery draws on crates/sketch/src/loci.rs.
+Constructive seeds propagate fixed and held anchors and preserve the authored side
+following crates/sketch/src/construct.rs and crates/sketch/src/loci.rs.
+Planar rational quadratic bindings and length fractions draw on crates/sketch/src/{model,curves,solver}.rs.
+Ellipse incidence, semiaxes, and sampled length fractions draw on the same sources.
+Planar control spline bindings and length fractions draw on crates/sketch/src/{model,nurbs,curves,solver}.rs.
+Fit spline handle scaling, closure, and point relations draw on crates/sketch/src/{curves,periodic,solver}.rs.
+Designated tangency and curvature matching draw on crates/sketch/src/{model,solver}.rs.
+Automatic tangency follows the signed-gap extrema of crates/sketch/src/solver.rs and uses projection seeds
+adapted from crates/sketch/src/curves.rs.
+The feasible point motion draws on crates/sketch/src/cursor.rs.
+The spatial wire constraints and component solver draw on crates/sketch/src/wire_solve.rs.
+Spatial spline rebuilds also draw on crates/sketch/src/wire.rs and crates/geom/src/catmull_rom.rs.
+Planar link continuation draws on crates/sketch/src/solver.rs and crates/sketch/src/link.rs.
+Projected link identity, nested boundary classification, concentric pairing, and
+constraint rebinding follow crates/sketch/src/{link,link_loops,link_rebuild}.rs.
+Planar pattern placements, instance ownership and relations adapt crates/sketch/src/{pattern,solver}.rs.
+Free-form pattern shape and handle copies follow crates/sketch/src/pattern.rs.
+Numeric rectangular row spacing adapts crates/doc/src/eval.rs.
+Analytic offset refresh, chain joins, and its source and attachment solve adapt crates/sketch/src/offset.rs.
+Offset attachment continuation follows the held geometry walk in crates/sketch/src/{offset,solver}.rs.
+Convex offset geometry, the normal support certificate, and persistent roles adapt crates/sketch/src/offset_topology.rs.
+Free-form offset certificates, crossing trimming, and mixed-chain reconstruction
+adapt crates/sketch/src/freeform_offset.rs and crates/sketch/src/freeform_offset/trim.rs.
+
+SolidCraft
+Copyright (c) 2026 SolidCraft contributors.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option.
+The adaptations in this project are distributed under Apache-2.0.
+Source https://github.com/tangency-labs/solidcraft
+Commit 13a6beea21ffc0b256c746c4d794a2e9fa572c89

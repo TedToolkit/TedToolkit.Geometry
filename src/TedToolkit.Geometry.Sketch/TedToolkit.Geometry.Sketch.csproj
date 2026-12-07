@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0-alpha.1</Version>
+    <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TedToolkit.Geometry.Sketch.Tests" />
+    <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="NOTICE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

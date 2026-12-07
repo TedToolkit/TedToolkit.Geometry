@@ -1,0 +1,277 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "trimmed-edge-keeps-incidence-and-loses-extent",
+      "dropped": 2,
+      "kept": [
+        true,
+        false,
+        false
+      ],
+      "points": [
+        [
+          8,
+          10
+        ],
+        [
+          -8,
+          10
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "named-spline-becomes-the-same-reversed-arc",
+      "dropped": 0,
+      "kept": [
+        true
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "concentric-circles-follow-radius-rank",
+      "dropped": 0,
+      "kept": [
+        true,
+        true
+      ],
+      "points": [],
+      "radii": [
+        8,
+        6
+      ]
+    },
+    {
+      "name": "ambiguous-concentric-circle-is-unclaimed",
+      "dropped": 2,
+      "kept": [
+        false,
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "saved-halves-survive-a-whole-circle-projection",
+      "dropped": 0,
+      "kept": [
+        true,
+        true
+      ],
+      "points": [],
+      "radii": [
+        7,
+        7
+      ]
+    },
+    {
+      "name": "projected-spline-recovers-the-saved-arc",
+      "dropped": 0,
+      "kept": [
+        true
+      ],
+      "points": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "radii": [
+        0.9999999999999999
+      ]
+    },
+    {
+      "name": "arc-to-circle-keeps-round-and-endpoint-attachments",
+      "dropped": 1,
+      "kept": [
+        false,
+        true,
+        true
+      ],
+      "points": [
+        [
+          5,
+          0
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "duplicate-line-keeps-the-offset-source",
+      "dropped": 0,
+      "kept": [
+        true,
+        false
+      ],
+      "points": [
+        [
+          5,
+          3
+        ],
+        [
+          17,
+          3
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "nested-rectangles-keep-boundary-and-constraint-identity",
+      "dropped": 0,
+      "kept": [
+        true
+      ],
+      "points": [
+        [
+          -38,
+          -33
+        ],
+        [
+          -41,
+          -36
+        ],
+        [
+          -38,
+          -33
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "stationary-hole-keeps-the-shared-arc-center",
+      "dropped": 0,
+      "kept": [
+        true
+      ],
+      "points": [
+        [
+          20,
+          15
+        ],
+        [
+          25,
+          15
+        ],
+        [
+          15,
+          15
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "nested-rounded-boundaries-keep-their-arc-roles",
+      "dropped": 0,
+      "kept": [
+        true
+      ],
+      "points": [
+        [
+          37,
+          -32
+        ],
+        [
+          37,
+          -33
+        ],
+        [
+          38,
+          -32
+        ],
+        [
+          37,
+          -32
+        ],
+        [
+          37,
+          -36
+        ],
+        [
+          41,
+          -32
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "shared-corner-is-valid-but-overlap-is-refused",
+      "dropped": 0,
+      "kept": [
+        true,
+        true,
+        false
+      ],
+      "points": [
+        [
+          30,
+          25
+        ],
+        [
+          30.0000005,
+          25
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "siblings",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "touching",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "crossed",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "large-circle-crossing",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "large-line-crossing",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    },
+    {
+      "name": "nearby-bowtie-crossing",
+      "dropped": 0,
+      "kept": [
+        false
+      ],
+      "points": [],
+      "radii": []
+    }
+  ]
+}

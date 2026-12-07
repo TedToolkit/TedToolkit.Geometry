@@ -1,0 +1,188 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "point-stays-on-its-side-of-a-moving-line",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          0,
+          20
+        ],
+        [
+          80,
+          20
+        ],
+        [
+          40,
+          15
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "axis-distance-follows-a-moving-link",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          80,
+          20
+        ],
+        [
+          40,
+          15
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "corner-follows-two-moving-anchors",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          0,
+          -200
+        ],
+        [
+          80,
+          -200
+        ],
+        [
+          40,
+          -230
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "line-keeps-its-tangent-side-of-a-distant-circle",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          0,
+          2000
+        ],
+        [
+          -20,
+          2003
+        ],
+        [
+          20,
+          2003
+        ]
+      ],
+      "radii": [
+        3
+      ]
+    },
+    {
+      "name": "nested-circle-keeps-radius-order-after-source-growth",
+      "kept": true,
+      "walked": true,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "radii": [
+        50,
+        54.99999999907595
+      ]
+    },
+    {
+      "name": "linked-axis-turns-parallel-and-square-lines",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          0,
+          5
+        ],
+        [
+          -5,
+          3.061616997868383e-16
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "point-along-a-refreshed-arc",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          5.050252531620114,
+          24.94974746756897
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "tangent-to-a-reshaped-distant-arc",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          0,
+          100
+        ],
+        [
+          -20,
+          105
+        ],
+        [
+          20,
+          105
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "lost-and-frozen-links-use-stored-geometry",
+      "kept": true,
+      "walked": false,
+      "points": [
+        [
+          2,
+          3
+        ],
+        [
+          20,
+          30
+        ]
+      ],
+      "radii": [
+        5
+      ]
+    },
+    {
+      "name": "unreachable-corner-after-source-refresh",
+      "kept": false,
+      "walked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          0
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "radii": []
+    }
+  ]
+}

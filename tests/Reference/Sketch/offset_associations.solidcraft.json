@@ -1,0 +1,175 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "line-rotates-with-an-attached-point",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          -2,
+          1.2246467991473532e-16
+        ],
+        [
+          -1.9999999999999996,
+          8
+        ],
+        [
+          -2,
+          1.2246467991473532e-16
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "circle-shares-its-movable-center-and-driven-radius",
+      "succeeded": true,
+      "degrees": 1,
+      "points": [
+        [
+          6.99999999988905,
+          3
+        ]
+      ],
+      "radii": [
+        6,
+        9
+      ]
+    },
+    {
+      "name": "reversed-arc-follows-its-translated-source",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          4,
+          1
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          4,
+          8
+        ]
+      ],
+      "radii": [
+        7
+      ]
+    },
+    {
+      "name": "collapsed-circle-refuses-the-update",
+      "succeeded": false,
+      "degrees": 0,
+      "points": [],
+      "radii": [
+        3
+      ]
+    },
+    {
+      "name": "dependent-lines-follow-source-order",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          5,
+          -1
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "stale-offset-attachment-blocks-source-edit",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          12,
+          0
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          12,
+          2
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "tangent-keeps-its-side-on-a-turning-offset",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          -6.92820323027551,
+          3.9999999999999996
+        ],
+        [
+          -0.9999999999999999,
+          -1.7320508075688774
+        ],
+        [
+          -7.92820323027551,
+          2.2679491924311224
+        ],
+        [
+          -1.5,
+          -2.598076211353316
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "tangent-keeps-its-side-as-the-offset-distance-changes",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          6.123233995736766e-17,
+          7
+        ]
+      ],
+      "radii": []
+    },
+    {
+      "name": "tangent-line-follows-a-turning-offset-arc",
+      "succeeded": true,
+      "degrees": 0,
+      "points": [
+        [
+          -3.4641016151377553,
+          1.9999999999999996
+        ],
+        [
+          -1.9999999999999996,
+          -3.4641016151377553
+        ],
+        [
+          -4.964101615137928,
+          -0.5980762113535298
+        ]
+      ],
+      "radii": []
+    }
+  ]
+}

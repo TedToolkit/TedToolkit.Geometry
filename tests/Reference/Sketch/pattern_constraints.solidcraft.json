@@ -1,0 +1,245 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "full-turn-omits-duplicate",
+      "succeeded": true,
+      "points": [
+        [
+          1.0000000000000002,
+          5
+        ],
+        [
+          -2,
+          2.0000000000000004
+        ],
+        [
+          0.9999999999999994,
+          -1
+        ]
+      ],
+      "count": 3,
+      "radius": 0
+    },
+    {
+      "name": "partial-centered-reversed",
+      "succeeded": true,
+      "points": [
+        [
+          3.598076211353316,
+          0.5000000000000002
+        ],
+        [
+          3.598076211353316,
+          3.5
+        ],
+        [
+          2.5000000000000004,
+          -0.598076211353316
+        ],
+        [
+          2.5000000000000004,
+          4.598076211353316
+        ]
+      ],
+      "count": 4,
+      "radius": 0
+    },
+    {
+      "name": "largest-fixed-seed-pattern",
+      "succeeded": true,
+      "points": [
+        [
+          3.9997631326114482,
+          2.0376981196500576
+        ],
+        [
+          3.9997631326114482,
+          1.962301880349941
+        ]
+      ],
+      "count": 499,
+      "radius": 0
+    },
+    {
+      "name": "perpendicular-rows-follow-a-rotating-line",
+      "succeeded": true,
+      "points": [
+        [
+          -1.0000000000369837,
+          -2.999999999741116
+        ],
+        [
+          -4.399999999585787,
+          5.800000000059174
+        ],
+        [
+          -7.3999999996227706,
+          1.8000000003180578
+        ]
+      ],
+      "count": 3,
+      "radius": 0
+    },
+    {
+      "name": "evaluated-rows-and-circle-radius",
+      "succeeded": true,
+      "points": [
+        [
+          7,
+          5
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          11,
+          5
+        ],
+        [
+          -1,
+          5
+        ],
+        [
+          5,
+          2
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          -1,
+          2
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          11,
+          8
+        ],
+        [
+          -1,
+          8
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          11,
+          0
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          5,
+          10
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          3,
+          10
+        ],
+        [
+          11,
+          10
+        ],
+        [
+          -1,
+          10
+        ]
+      ],
+      "count": 24,
+      "radius": 3
+    },
+    {
+      "name": "fixed-copy-drives-a-live-direction",
+      "succeeded": true,
+      "points": [
+        [
+          -6.989501125729575e-13,
+          5.000000000000718
+        ]
+      ],
+      "count": 1,
+      "radius": 0
+    },
+    {
+      "name": "fixed-copy-drives-the-center",
+      "succeeded": true,
+      "points": [
+        [
+          1.0000000000046263,
+          1.9999999999907476
+        ]
+      ],
+      "count": 1,
+      "radius": 0
+    },
+    {
+      "name": "seed-dimension-repositions-the-copy",
+      "succeeded": true,
+      "points": [
+        [
+          9,
+          0
+        ],
+        [
+          5.51091059604986e-16,
+          8.999999999815083
+        ]
+      ],
+      "count": 1,
+      "radius": 0
+    },
+    {
+      "name": "incompatible-fixed-pattern",
+      "succeeded": false,
+      "points": [
+        [
+          1,
+          3
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "count": 1,
+      "radius": 0
+    }
+  ]
+}

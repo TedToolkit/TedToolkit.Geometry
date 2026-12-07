@@ -1,0 +1,161 @@
+{
+  "commit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "cases": [
+    {
+      "name": "joint-follows-a-distance-edit-and-carries-its-attachment",
+      "succeeded": true,
+      "points": [
+        [
+          0,
+          2
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "segment-to-arc-uses-the-nearest-support-intersection",
+      "succeeded": true,
+      "points": [
+        [
+          0,
+          0.5
+        ],
+        [
+          4.414213562373095,
+          0.5
+        ],
+        [
+          3,
+          1.5
+        ]
+      ]
+    },
+    {
+      "name": "equidistant-arc-crossings-choose-the-shortened-branches",
+      "succeeded": true,
+      "points": [
+        [
+          0,
+          -4
+        ],
+        [
+          3,
+          -2.6457513110645907
+        ],
+        [
+          6,
+          -4
+        ]
+      ]
+    },
+    {
+      "name": "a-bound-round-joins-the-two-offset-ends",
+      "succeeded": true,
+      "points": [
+        [
+          0,
+          -2
+        ],
+        [
+          10,
+          -2
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "closed-chain-joins-across-the-seam",
+      "succeeded": true,
+      "points": [
+        [
+          1,
+          1
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "name": "crossing-inset-keeps-the-earlier-closed-chain",
+      "succeeded": false,
+      "points": [
+        [
+          0.5,
+          0.5
+        ],
+        [
+          4.5,
+          0.5
+        ],
+        [
+          4.5,
+          2.5
+        ],
+        [
+          9.5,
+          2.5
+        ],
+        [
+          9.5,
+          0.5
+        ],
+        [
+          13.5,
+          0.5
+        ],
+        [
+          13.5,
+          5.5
+        ],
+        [
+          9.5,
+          5.5
+        ],
+        [
+          9.5,
+          3.5
+        ],
+        [
+          4.5,
+          3.5
+        ],
+        [
+          4.5,
+          5.5
+        ],
+        [
+          0.5,
+          5.5
+        ]
+      ]
+    }
+  ]
+}
