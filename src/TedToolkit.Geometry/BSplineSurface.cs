@@ -6,9 +6,9 @@
 namespace TedToolkit.Geometry;
 
 /// <summary>
-/// An immutable tensor-product B-spline surface, clamped and non-periodic in both directions.
+/// An immutable, non-periodic tensor-product B-spline surface.
 /// </summary>
-public sealed class BSplineSurface
+public sealed partial class BSplineSurface : ISurface3d
 {
     private readonly double[] _knotsU;
     private readonly double[] _knotsV;
@@ -34,6 +34,14 @@ public sealed class BSplineSurface
         ReadOnlySpan<double> knotsU,
         ReadOnlySpan<double> knotsV,
         ReadOnlySpan<double> weights = default)
+        : this(degreeU, degreeV, controlPoints, knotsU, knotsV, weights, requireClamped: true)
+    {
+    }
+
+    private BSplineSurface(
+        int degreeU, int degreeV, ReadOnlySpan<Point3d> controlPoints,
+        ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, ReadOnlySpan<double> weights,
+        bool requireClamped)
     {
         if (degreeU < 1 || knotsU.Length < 2L * degreeU + 2)
             throw new ArgumentOutOfRangeException(nameof(degreeU));
@@ -59,8 +67,8 @@ public sealed class BSplineSurface
                 throw new ArgumentException("Weights must be positive and finite.", nameof(weights));
         }
 
-        SplineBasis.ValidateKnots(knotsU, degreeU, countU, nameof(knotsU));
-        SplineBasis.ValidateKnots(knotsV, degreeV, countV, nameof(knotsV));
+        SplineBasis.ValidateKnots(knotsU, degreeU, countU, nameof(knotsU), requireClamped);
+        SplineBasis.ValidateKnots(knotsV, degreeV, countV, nameof(knotsV), requireClamped);
         DegreeU = degreeU;
         DegreeV = degreeV;
         _countV = countV;
@@ -70,17 +78,60 @@ public sealed class BSplineSurface
         _weights = weights.ToArray();
     }
 
+    /// <summary>Creates a polynomial or rational surface with knot vectors that may have unclamped ends.</summary>
+    /// <param name="degreeU">The positive polynomial degree in U.</param>
+    /// <param name="degreeV">The positive polynomial degree in V.</param>
+    /// <param name="controlPoints">Finite Cartesian controls, with V varying fastest.</param>
+    /// <param name="knotsU">The finite expanded U knots. The active range starts at the degree and ends at the U control count.</param>
+    /// <param name="knotsV">The finite expanded V knots. The active range starts at the degree and ends at the V control count.</param>
+    /// <param name="weights">Empty for a polynomial surface or one positive finite weight per control point.</param>
+    /// <exception cref="ArgumentException">The grid, degree, knot vector, or weights are invalid.</exception>
+    public static BSplineSurface CreateUnclamped(
+        int degreeU, int degreeV, ReadOnlySpan<Point3d> controlPoints,
+        ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, ReadOnlySpan<double> weights = default) =>
+        new(degreeU, degreeV, controlPoints, knotsU, knotsV, weights, requireClamped: false);
+
     /// <summary>Gets the polynomial degree in U.</summary>
     public int DegreeU { get; }
 
     /// <summary>Gets the polynomial degree in V.</summary>
     public int DegreeV { get; }
 
-    /// <summary>Gets the inclusive U domain.</summary>
-    public (double Start, double End) DomainU => (_knotsU[0], _knotsU[^1]);
+    /// <summary>Gets the control grid size in U.</summary>
+    public int ControlPointCountU => _controlPoints.Length / _countV;
 
-    /// <summary>Gets the inclusive V domain.</summary>
-    public (double Start, double End) DomainV => (_knotsV[0], _knotsV[^1]);
+    /// <summary>Gets the control grid size in V.</summary>
+    public int ControlPointCountV => _countV;
+
+    /// <summary>Gets the Cartesian control grid, with V varying fastest.</summary>
+    public ReadOnlySpan<Point3d> ControlPoints => _controlPoints;
+
+    /// <summary>Gets the expanded U knot vector, including any exterior knots.</summary>
+    public ReadOnlySpan<double> KnotsU => _knotsU;
+
+    /// <summary>Gets the expanded V knot vector, including any exterior knots.</summary>
+    public ReadOnlySpan<double> KnotsV => _knotsV;
+
+    /// <summary>Gets the weights in control grid order, or an empty span for a polynomial surface.</summary>
+    public ReadOnlySpan<double> Weights => _weights;
+
+    /// <summary>Gets the inclusive active U domain.</summary>
+    public (double Start, double End) DomainU => (_knotsU[DegreeU], _knotsU[ControlPointCountU]);
+
+    /// <summary>Gets the inclusive active V domain.</summary>
+    public (double Start, double End) DomainV => (_knotsV[DegreeV], _knotsV[_countV]);
+
+    /// <summary>Gets the U and V Greville abscissae of a control grid point.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">An index is outside the control grid.</exception>
+    public Point2d GetGrevilleCoordinates(int uIndex, int vIndex)
+    {
+        if ((uint)uIndex >= _controlPoints.Length / _countV)
+            throw new ArgumentOutOfRangeException(nameof(uIndex));
+        if ((uint)vIndex >= _countV)
+            throw new ArgumentOutOfRangeException(nameof(vIndex));
+        return new(SplineKnots.Average(_knotsU.AsSpan(uIndex + 1, DegreeU)),
+            SplineKnots.Average(_knotsV.AsSpan(vIndex + 1, DegreeV)));
+    }
 
     /// <summary>Evaluates the Cartesian position in the closed parameter domain.</summary>
     /// <param name="u">A finite parameter in the U domain.</param>
@@ -102,12 +153,31 @@ public sealed class BSplineSurface
     public (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateWithDerivatives(double u, double v) =>
         EvaluateCore(u, v, includeDerivatives: true);
 
-    private (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateCore(
-        double u, double v, bool includeDerivatives)
+    /// <summary>Evaluates the position and first partials from the specified side of each interior knot.</summary>
+    /// <param name="u">A finite parameter in the active U domain.</param>
+    /// <param name="v">A finite parameter in the active V domain.</param>
+    /// <param name="sideU">The U side to evaluate at an interior knot.</param>
+    /// <param name="sideV">The V side to evaluate at an interior knot.</param>
+    /// <returns>The point and unnormalized partials. At an endpoint only the interior side is used.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A parameter is outside its domain or a side is invalid.</exception>
+    /// <exception cref="ArithmeticException">The point or a partial could not be computed as a finite value.</exception>
+    public (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateWithDerivatives(
+        double u, double v, SplineKnotSide sideU, SplineKnotSide sideV)
     {
-        if (!(u >= _knotsU[0] && u <= _knotsU[^1]))
+        if (sideU is not (SplineKnotSide.Left or SplineKnotSide.Right))
+            throw new ArgumentOutOfRangeException(nameof(sideU));
+        if (sideV is not (SplineKnotSide.Left or SplineKnotSide.Right))
+            throw new ArgumentOutOfRangeException(nameof(sideV));
+        return EvaluateCore(u, v, includeDerivatives: true, sideU, sideV);
+    }
+
+    private (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateCore(
+        double u, double v, bool includeDerivatives,
+        SplineKnotSide sideU = SplineKnotSide.Right, SplineKnotSide sideV = SplineKnotSide.Right)
+    {
+        if (!(u >= DomainU.Start && u <= DomainU.End))
             throw new ArgumentOutOfRangeException(nameof(u));
-        if (!(v >= _knotsV[0] && v <= _knotsV[^1]))
+        if (!(v >= DomainV.Start && v <= DomainV.End))
             throw new ArgumentOutOfRangeException(nameof(v));
 
         var sizeU = DegreeU + 1;
@@ -121,8 +191,8 @@ public sealed class BSplineSurface
         var basisV = scratch.Slice(sizeU, sizeV);
         var partialU = includeDerivatives ? scratch.Slice(basisSize, sizeU) : Span<double>.Empty;
         var partialV = includeDerivatives ? scratch[(basisSize + sizeU)..] : Span<double>.Empty;
-        var startU = SplineBasis.Evaluate(_knotsU, u, basisU, partialU);
-        var startV = SplineBasis.Evaluate(_knotsV, v, basisV, partialV);
+        var startU = SplineBasis.Evaluate(_knotsU, u, basisU, partialU, sideU);
+        var startV = SplineBasis.Evaluate(_knotsV, v, basisV, partialV, sideV);
         var first = startU * _countV + startV;
 
         var rational = _weights.Length != 0;
@@ -157,6 +227,12 @@ public sealed class BSplineSurface
 
         return (new Point3d(position.X, position.Y, position.Z), du, dv);
     }
+
+    internal (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateForTrim(Point2d parameters) =>
+        parameters.X >= DomainU.Start && parameters.X <= DomainU.End &&
+        parameters.Y >= DomainV.Start && parameters.Y <= DomainV.End
+            ? EvaluateCore(parameters.X, parameters.Y, includeDerivatives: true)
+            : CertifiedSplinePartials.ContinueBoundary(new(this), parameters, includeDerivatives: true);
 
     private (double Total, double DerivativeU, double DerivativeV, double Scale) SumWeights(
         int first,

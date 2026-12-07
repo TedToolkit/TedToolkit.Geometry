@@ -1,0 +1,258 @@
+// Adapts the cylinder and rail-trimming paths in SolidCore's blend/fillet_solver/p2.rs,
+// blend/fillet_geom/p5.rs, and blend/fillet_executive/session/insertion. See NOTICE.
+
+using System.Diagnostics.CodeAnalysis;
+
+namespace TedToolkit.Geometry;
+
+public static partial class ExactRoundBuilder
+{
+    /// <summary>Replaces an open sharp edge with a constant-radius round.</summary>
+    /// <param name="body">The source solid.</param>
+    /// <param name="edge">The open edge shared by two distinct support faces.</param>
+    /// <param name="radius">The finite positive rolling-ball radius in model units.</param>
+    /// <param name="rounded">The solid with the inserted round on success.</param>
+    /// <param name="roundFace">The first face of the inserted round in the result.</param>
+    /// <param name="tolerance">The finite positive model-space tolerance for the cut and the retained trims.</param>
+    /// <returns>True when the round and its end cuts fit into the original boundary.</returns>
+    /// <remarks>Both endpoints are three-edge vertices. The ordinary straight-edge construction uses planar supports and planar, cylindrical, or conical end faces.
+    /// A tangent end on a cylinder or cone requires two adjoining isocurves in its chart.
+    /// A transverse conical end requires one cut joining the two adjacent boundary edges.
+    /// An orthogonal concave circular edge has one planar and one cylindrical support. Its planar end faces can
+    /// be tangent to the cylinder or pass through its axis, and the guide can lie on a cylindrical inner loop.
+    /// A straight edge along a cylinder ruling can round into a plane, extending an adjacent planar cap
+    /// along a circular section of the cylinder when the rail projects outside the cap.
+    /// A round can change supports at one tangent crossing. A straight round between planes or guide-parallel circular cylinders
+    /// can also continue onto neighboring supports along its full length. Planar end faces can extend to meet an exterior round section.
+    /// The cut must stay within the resulting support faces and clear unrelated faces.</remarks>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The edge ID, radius, or tolerance is invalid.</exception>
+    public static bool TryInsertOpenRound(Brep body, BrepEdgeId edge, double radius,
+        [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace, double tolerance = 1e-8) =>
+        TryInsertOpenBlend(body, edge, radius, nameof(radius), chamfer: false, out rounded, out roundFace, tolerance);
+
+    /// <summary>Replaces an open sharp edge with a chamfer of equal setbacks on its two supports.</summary>
+    /// <param name="body">The source solid.</param>
+    /// <param name="edge">The open edge shared by two distinct support faces.</param>
+    /// <param name="setback">The finite positive setback along either support in the section normal to the edge.</param>
+    /// <param name="chamfered">The solid with the inserted chamfer on success.</param>
+    /// <param name="chamferFace">The face ID of the chamfer in the result.</param>
+    /// <param name="tolerance">The finite positive model distance used to verify the cuts and adjoining trims.</param>
+    /// <returns>True when both rails and cuts fit in the solid's boundary.</returns>
+    /// <remarks>A straight edge uses a planar chamfer. An orthogonal concave circular edge between a plane and
+    /// cylinder with tangent planar ends uses a conical chamfer. Each endpoint has three incident edges.</remarks>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The edge ID, setback, or tolerance is invalid.</exception>
+    public static bool TryInsertOpenChamfer(Brep body, BrepEdgeId edge, double setback,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, double tolerance = 1e-8) =>
+        TryInsertOpenBlend(body, edge, setback, nameof(setback), chamfer: true, out chamfered, out chamferFace, tolerance);
+
+    private static bool TryInsertOpenBlendCore(Brep body, BrepEdgeId edge, double size, bool chamfer,
+        [NotNullWhen(true)] out Brep? rounded, double tolerance)
+    {
+        rounded = null;
+        var source = body.GetEdge(edge);
+        if (source.StartVertex is not { } start || source.EndVertex is not { } end || start == end)
+            return false;
+        try
+        {
+            var origin = body.GetVertex(start).Point;
+            var last = body.GetVertex(end).Point;
+            if (!FollowsBoxSegment(source, origin, last, tolerance))
+                return TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
+            if (!last.OffsetFrom(origin).TryNormalizeDirection(out var axis))
+                return false;
+            if (!TryReadTaperFaces(body, tolerance, out var faces))
+                return TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
+            var adjacent = faces.Where(face => face.Uses.Any(use => use.Edge == edge)).ToArray();
+            if (adjacent.Length != 2)
+                return false;
+            var (first, second) = (adjacent[0], adjacent[1]);
+            if (!TryReadPlanarRoundCap(body, faces, first, second, edge, start, out var capStart) ||
+                !TryReadPlanarRoundCap(body, faces, first, second, edge, end, out var capEnd) || capStart.Face.Id == capEnd.Face.Id)
+                return false;
+            var startOrientation = axis.Dot(capStart.Face.Inward);
+            var endOrientation = -axis.Dot(capEnd.Face.Inward);
+            if (Math.Abs(startOrientation) <= AngularRoundoff || Math.Abs(endOrientation) <= AngularRoundoff)
+                return false;
+
+            var side = ReadOpenRoundSide(first, second, capStart.FirstEnd, capStart.SecondEnd, origin);
+            if (side == 0 || ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) != side ||
+                !TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
+                return false;
+            // A cap facing the other way exchanges which side of its original corner is retained.
+            var startCorner = side * startOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
+            var endCorner = side * endOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
+            var firstCut = CutOpenRoundEnd(section, axis, capStart, origin);
+            var lastCut = CutOpenRoundEnd(section, axis, capEnd, last);
+            if (!FitsOpenRoundEnd(body, capStart, origin, firstCut, startCorner, tolerance) ||
+                !FitsOpenRoundEnd(body, capEnd, last, lastCut, endCorner, tolerance))
+                return false;
+
+            // Both cap arcs are affine projections of the same rational section.
+            // The end-to-end separation is positive over the whole section if it is positive at its controls.
+            var columns = section.ControlPoints.Length;
+            for (var i = 0; i < columns; i++)
+                if (!(lastCut.ControlPoints[i].OffsetFrom(firstCut.ControlPoints[i]).Dot(axis) > tolerance))
+                    return false;
+            var surface = new BSplineSurface(1, section.Degree, [.. firstCut.ControlPoints, .. lastCut.ControlPoints],
+                [0, 0, 1, 1], section.Knots, [.. section.Weights, .. section.Weights]);
+            var firstRail = surface.CreateIsoCurveAtV(surface.DomainV.Start);
+            var secondRail = surface.CreateIsoCurveAtV(surface.DomainV.End);
+            if (!FitsOpenRail(body, first, firstRail, capStart.FirstEdge, capEnd.FirstEdge, tolerance) ||
+                !FitsOpenRail(body, second, secondRail, capStart.SecondEdge, capEnd.SecondEdge, tolerance) ||
+                (label is CylinderFaceLabel cylindrical && !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylindrical.Frame, cylindrical.Radius))) ||
+                !ClearsPlanarFaces(faces, first, second, capStart, capEnd, surface, tolerance, body) ||
+                !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate))
+                return false;
+            rounded = candidate;
+            return true;
+        }
+        catch (ArithmeticException)
+        {
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryBuildStraightBlendSection(PlanarTaperFace first, PlanarTaperFace second, Point3d origin,
+        Point3d last, Vector3d axis, int side, double size, bool chamfer, double tolerance,
+        [NotNullWhen(true)] out BSplineCurve? section, out CylinderFaceLabel? label)
+    {
+        section = null;
+        label = null;
+        if (!chamfer)
+        {
+            if (!TryCreateStraightRound(PlaneForOpenRound(first, side, size), PlaneForOpenRound(second, side, size),
+                    origin, last, out var round, tolerance))
+                return false;
+            section = round.Surface.CreateIsoCurveAtU(round.Surface.DomainU.Start);
+            label = new(round.Cylinder.Frame, round.Cylinder.Radius);
+            return true;
+        }
+
+        if (!first.Inward.Cross(axis).TryNormalizeDirection(out var a) ||
+            !second.Inward.Cross(axis).TryNormalizeDirection(out var b))
+            return false;
+        var towardFirst = a.Dot(second.Inward);
+        var towardSecond = b.Dot(first.Inward);
+        if (Math.Abs(towardFirst) <= AngularRoundoff || Math.Abs(towardSecond) <= AngularRoundoff)
+            return false;
+        var p = origin.Along(a, Math.CopySign(size, side * towardFirst));
+        var q = origin.Along(b, Math.CopySign(size, side * towardSecond));
+        if (q.OffsetFrom(p).Length <= tolerance)
+            return false;
+        section = new LineSegment3d(p, q).ToBSplineCurve();
+        return true;
+    }
+
+    private static RollingBallSupport PlaneForOpenRound(PlanarTaperFace face, int side, double radius)
+    {
+        var frame = face.Chart.Frame;
+        var plane = new PlanarSurface3d(frame.Origin, frame.XAxis, frame.YAxis);
+        return new(plane, Math.CopySign(radius, side * frame.ZAxis.Dot(face.Inward)));
+    }
+
+    private static int ReadOpenRoundSide(PlanarTaperFace first, PlanarTaperFace second, Point3d firstEnd, Point3d secondEnd, Point3d vertex)
+    {
+        if (!firstEnd.OffsetFrom(vertex).TryNormalizeDirection(out var a) ||
+            !secondEnd.OffsetFrom(vertex).TryNormalizeDirection(out var b))
+            return 0;
+        var firstCrossing = a.Dot(second.Inward);
+        var secondCrossing = b.Dot(first.Inward);
+        return firstCrossing > AngularRoundoff && secondCrossing > AngularRoundoff ? 1 :
+            firstCrossing < -AngularRoundoff && secondCrossing < -AngularRoundoff ? -1 : 0;
+    }
+
+    private static BSplineCurve CutOpenRoundEnd(BSplineCurve circle, Vector3d axis, PlanarTaperCap cap, Point3d vertex)
+    {
+        var normal = cap.Face.Inward;
+        var cosine = axis.Dot(normal);
+        var controls = circle.ControlPoints.ToArray();
+        for (var i = 0; i < controls.Length; i++)
+        {
+            var station = vertex.OffsetFrom(controls[i]).Dot(normal) / cosine;
+            controls[i] = controls[i].Along(axis, station);
+        }
+        return new(circle.Degree, controls, circle.Knots, circle.Weights);
+    }
+
+    private static bool FitsOpenRoundEnd(Brep body, PlanarTaperCap cap, Point3d vertex, BSplineCurve cut,
+        BrepFacePointLocation corner, double tolerance)
+    {
+        var first = cut.ControlPoints[0];
+        var second = cut.ControlPoints[^1];
+        return IsOnSegment(first, vertex, cap.FirstEnd, tolerance) && IsOnSegment(second, vertex, cap.SecondEnd, tolerance) &&
+            FitsPlanarEndCut(body, cap.Face, vertex, first, second, cut, tolerance, corner);
+    }
+
+    private static bool FitsOpenRail(Brep body, PlanarTaperFace face, BSplineCurve rail, BrepEdgeId startCapEdge,
+        BrepEdgeId endCapEdge, double tolerance)
+    {
+        foreach (var point in rail.ControlPoints)
+            if (Math.Abs(face.Chart.Frame.ToLocal(point).Z) > tolerance)
+                return false;
+        var segment = new LineSegment3d(rail.ControlPoints[0], rail.ControlPoints[^1]);
+        var midpoint = face.Chart.ParametersOf(segment.Evaluate(.5));
+        if (body.ClassifyFaceUv(face.Id, midpoint, tolerance).Location != BrepFacePointLocation.Interior)
+            return false;
+        Span<Point3d> contacts = stackalloc Point3d[2];
+        for (var i = 0; i < face.Uses.Length; i++)
+        {
+            // A transverse cap edge meets the new rail at its verified end point.
+            var id = face.Uses[i].Edge;
+            if (id == startCapEdge || id == endCapEdge)
+                continue;
+            var edge = body.GetEdge(id);
+            var a = face.Corners[i];
+            var b = face.Corners[(i + 1) % face.Corners.Length];
+            var reversed = face.Uses[i].IsReversed;
+            if (!FollowsBoxSegment(edge, reversed ? b : a, reversed ? a : b, tolerance))
+            {
+                if (new Bounds3d(segment.Start, segment.End).MinimumDistanceTo(
+                        BrepCurveGeometry.GetBounds(edge, tight: false, Bounds3d.Empty)) <= tolerance)
+                    return false;
+                continue;
+            }
+            var boundary = new LineSegment3d(a, b);
+            if (segment.Intersect(boundary, contacts, tolerance) != 0)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool ClearsPlanarFaces(PlanarTaperFace[] faces, PlanarTaperFace first, PlanarTaperFace second,
+        PlanarTaperCap a, PlanarTaperCap b, BSplineSurface round, double tolerance, Brep? host = null)
+    {
+        var hull = round.GetControlNetBounds();
+        var hasProjection = OpenBlendProjection.TryCreate(round, out var projection);
+        var projectedRound = hasProjection ? projection.OfSurface(round) : default;
+        foreach (var face in faces)
+        {
+            if (face.Id == first.Id || face.Id == second.Id || face.Id == a.Face.Id || face.Id == b.Face.Id)
+                continue;
+            var bounds = Bounds3d.Empty;
+            foreach (var corner in face.Corners)
+                bounds = bounds.Include(corner);
+            if (hull.MinimumDistanceTo(bounds) > tolerance)
+                continue;
+            var low = double.PositiveInfinity;
+            var high = double.NegativeInfinity;
+            foreach (var control in round.ControlPoints)
+            {
+                var distance = control.OffsetFrom(face.Chart.Frame.Origin).Dot(face.Inward);
+                low = Math.Min(low, distance);
+                high = Math.Max(high, distance);
+            }
+            if (low <= tolerance && high >= -tolerance &&
+                (host is null || !hasProjection ||
+                    !OpenBlendProjection.HasGap(projectedRound, projection.OfBoundary(host, face), 2 * tolerance)))
+                return false;
+        }
+        return true;
+    }
+
+}

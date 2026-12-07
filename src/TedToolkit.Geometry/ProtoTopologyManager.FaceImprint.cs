@@ -1,0 +1,287 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// Adapts the two-sided edge definition imprint in topology/proto_topology/p2.rs.
+
+using System.Collections.Immutable;
+
+namespace TedToolkit.Geometry;
+
+internal sealed record ProtoFaceSectionImprint(Brep Body, IReadOnlyDictionary<(ProtoEdgeId Edge, bool IsSecond), BrepEdgeId> Edges,
+    IReadOnlyDictionary<ProtoVertexContactId, BrepVertexId> Vertices,
+    IReadOnlyDictionary<BrepFaceId, ImmutableArray<BrepFaceId>> FaceDescendants, BrepImprintEdits? Edits = null)
+{
+    internal IReadOnlyDictionary<(ProtoEdgeId Edge, bool IsSecond), ProtoOmittedSection>? OmittedSections { get; init; }
+}
+
+internal readonly record struct ProtoOmittedSection(BrepVertexId Vertex, double CaptureTolerance);
+
+internal readonly record struct SectionVertexPair(BrepVertexId? First, BrepVertexId? Second)
+{
+    internal BrepVertexId? OnSide(bool isSecond) => isSecond ? Second : First;
+}
+
+internal sealed record BrepImprintEdits(List<BrepProvenanceEdit> Faces, List<BrepProvenanceEdit> Edges)
+{
+    internal int GetFaceSource(int index) => GetSource(Faces, index);
+    internal int GetEdgeSource(int index) => GetSource(Edges, index);
+
+    private static int GetSource(List<BrepProvenanceEdit> splits, int index)
+    {
+        for (var i = splits.Count - 1; i >= 0; i--)
+            if (splits[i].Target == index)
+                index = splits[i].Source;
+        return index;
+    }
+}
+
+internal sealed partial class ProtoTopologyManager
+{
+    internal ProtoFaceSectionImprint ImprintFaceSections(Brep source, ReadOnlySpan<ProtoEdgeId> sections,
+        CancellationToken cancellationToken = default, bool trackProvenance = false) =>
+        ImprintFaceSections(source, sections, new SectionImprintPreparation(this, cancellationToken),
+            cancellationToken, trackProvenance);
+
+    internal (ProtoFaceSectionImprint First, ProtoFaceSectionImprint Second) ImprintFaceSections(Brep first, Brep second,
+        ReadOnlySpan<ProtoEdgeId> sections, CancellationToken cancellationToken = default, bool trackProvenance = false)
+    {
+        var preparation = new SectionImprintPreparation(this, cancellationToken);
+        preparation.Materialize(first, required: true);
+        preparation.Materialize(second, required: true);
+        return (ImprintFaceSections(first, sections, preparation, cancellationToken, trackProvenance),
+            ImprintFaceSections(second, sections, preparation, cancellationToken, trackProvenance));
+    }
+
+    private ProtoFaceSectionImprint ImprintFaceSections(Brep source, ReadOnlySpan<ProtoEdgeId> sections,
+        SectionImprintPreparation preparation, CancellationToken cancellationToken, bool trackProvenance)
+    {
+        var boundary = preparation.Materialize(source, required: true)!;
+        var body = boundary.Body;
+        var edits = trackProvenance ? new BrepImprintEdits([], []) : null;
+        if (edits is not null)
+        {
+            if (_lineVertexSplitOrigins?.TryGetValue(source, out var preclassified) == true)
+                AppendEdgeSplits(preclassified, edits);
+            AppendEdgeSplits(boundary.EdgePieces, edits);
+        }
+        var used = new Dictionary<(ProtoEdgeId Edge, bool IsSecond), BrepEdgeId>();
+        Dictionary<(ProtoEdgeId Edge, bool IsSecond), ProtoOmittedSection>? omitted = null;
+        var descendants = new Dictionary<BrepFaceId, List<BrepFaceId>>();
+        var visited = new HashSet<ProtoEdgeId>();
+        foreach (var id in sections)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!visited.Add(id))
+                continue;
+            var section = GetEdge(id);
+            var geometry = section.PrimaryCurve;
+            if (geometry.Definition is not { Sources: { } links } definition)
+                throw new InvalidOperationException("A section requires classified source contacts.");
+            if (!ReferenceEquals(source, links.First.Body) && !ReferenceEquals(source, links.Second.Body))
+                continue;
+            if (!section.OtherCurves.IsEmpty || geometry.IsReversed || geometry.Interval != section.Interval ||
+                !ReferenceEquals(geometry.Curve, section.Curve))
+                throw new NotSupportedException("Additional or independently parameterized section definitions require endpoint remapping.");
+            var originalCurve = section.Curve;
+            var prepared = preparation.ReadSection(id, section, links);
+            section = prepared.Edge;
+            definition = section.Definition!.Value;
+            ICurve3d? label = section.Curve is BSplineCurve spline ? definition.Conic?.ReadLabel(spline) : null;
+            if (originalCurve is Line3d or LineSegment3d && section.Curve is BSplineCurve)
+                label = new LineSegment3d(section.Curve.Evaluate(section.Interval.Min),
+                    section.Curve.Evaluate(section.Interval.Max, SplineKnotSide.Left));
+            Apply(id, prepared, links.First, definition.FirstTrim, definition.Tolerance, label, isSecond: false);
+            Apply(id, prepared, links.Second, definition.SecondTrim, definition.Tolerance, label, isSecond: true);
+        }
+        return new(body, used, boundary.Vertices, descendants.ToDictionary(pair => pair.Key, pair => pair.Value.ToImmutableArray()), edits)
+        {
+            OmittedSections = omitted,
+        };
+
+        static void AppendEdgeSplits(IReadOnlyDictionary<BrepEdgeId, BrepEdgeId[]> children, BrepImprintEdits edits)
+        {
+            foreach (var (parent, pieces) in children.OrderBy(entry => entry.Key.Index))
+            {
+                var sourceEdge = parent;
+                foreach (var piece in pieces.AsSpan(1))
+                {
+                    // The default Boolean namespace uses the edge's attribute key for its curve.
+                    // The curve split runs before the topology split and places the first value.
+                    var split = new BrepProvenanceEdit(BrepProvenanceEditKind.Split, sourceEdge.Index, piece.Index);
+                    edits.Edges.Add(split);
+                    edits.Edges.Add(split);
+                    // Each increasing cut of the remaining interval splits the previous child.
+                    sourceEdge = piece;
+                }
+            }
+        }
+
+        void Apply(ProtoEdgeId id, PreparedSection prepared, ProtoBoundaryContact contact, ICurve2d? trim, double tolerance,
+            ICurve3d? label, bool isSecond)
+        {
+            if (!ReferenceEquals(source, contact.Body))
+                return;
+            if (prepared.Start.OnSide(isSecond) is not { } start || prepared.End.OnSide(isSecond) is not { } end)
+                throw new NotSupportedException("Section endpoints need incident materialized vertices on this body.");
+            var section = prepared.Edge;
+
+            if (contact.Witness.Edge is { } original && contact.Witness.EdgeParameter is { } parameter)
+            {
+                var pieces = boundary.EdgePieces.TryGetValue(original, out var children) ? children : [original];
+                foreach (var piece in pieces)
+                {
+                    var candidate = body.GetEdge(piece);
+                    if (candidate.Interval.Contains(parameter) &&
+                        (candidate.StartVertex == start && candidate.EndVertex == end || candidate.StartVertex == end && candidate.EndVertex == start))
+                    {
+                        used.Add((id, isSecond), piece);
+                        return;
+                    }
+                }
+                // This side can already have one vertex in the zone of both ends of a short section.
+                if (start == end)
+                {
+                    var vertex = body.GetVertex(start);
+                    // A related vertex and its declared line drop own the same contact.
+                    // Their combined search zone is only used to certify an omitted section.
+                    var zone = _lineVertexPairZones?.GetValueOrDefault((source, start)) ?? 0;
+                    var limit = Math.Max(vertex.Tolerance, zone);
+                    if (SectionFitsVertex(section, vertex with { Tolerance = limit }, cancellationToken))
+                    {
+                        if (zone > 0)
+                            (omitted ??= new()).Add((id, isSecond), new(start, limit));
+                        return;
+                    }
+                }
+                throw new InvalidOperationException($"No part of edge {original.Index} connects section {id.Index}'s vertices {start.Index} and {end.Index}.");
+            }
+
+            if (contact.Witness.Face is not { } face || trim is not ICurve3d planar || !contact.IsOnFace)
+                throw new InvalidOperationException("A face section requires a face source and an authored UV trim.");
+            var incomingRim = KeepDistinctBooleanRims && section.Definition?.Sources is { } sources
+                ? ReadBooleanCapRim(section.Guide, isSecond ? sources.First : sources.Second) : null;
+            if (!descendants.TryGetValue(face, out var faces))
+                descendants.Add(face, faces = [face]);
+            var uv = trim.Evaluate(section.Interval.Midpoint);
+            var sites = faces.Select(candidate => (Face: candidate, Uv: body.ClassifyFaceUv(candidate, uv, tolerance))).ToArray();
+            var interiors = sites.Where(site => site.Uv.Location == BrepFacePointLocation.Interior).ToArray();
+            if (interiors.Length == 0 && start != end)
+            {
+                // A crossing can be discovered again from the face on the other side of an existing edge.
+                var matches = sites.Where(site => site.Uv.Edge.HasValue).Select(site => site.Uv.Edge!.Value)
+                    .Distinct().Where(ProvesSameEdge).ToArray();
+                if (matches.Length == 1)
+                {
+                    used.Add((id, isSecond), matches[0]);
+                    return;
+                }
+                interiors = sites.Where(site => body.ClassifyFaceUv(site.Face, uv, tolerance: 0).Location ==
+                    BrepFacePointLocation.Interior).ToArray();
+            }
+            if (interiors.Length != 1)
+                throw new InvalidOperationException($"Section {id.Index} does not enter a unique descendant of face {face.Index}.");
+            var selected = interiors[0].Face;
+            var inserted = body.InsertFaceSection(selected, new(section.Curve, section.Interval, start, end)
+                { Tolerance = tolerance, CurveLabel = label },
+                planar, tolerance, cancellationToken, fitSectionEndpoints: true, mergeEndpointRoundoff: CanMergeEndpointRoundoff());
+            if (inserted.NewFace is { } newFace)
+            {
+                faces.Add(newFace);
+                edits?.Faces.Add(new(BrepProvenanceEditKind.Split, selected.Index, newFace.Index));
+            }
+            used.Add((id, isSecond), inserted.Edge);
+            body = inserted.Body;
+
+            bool CanMergeEndpointRoundoff()
+            {
+                if (incomingRim is not { } rim)
+                    return false;
+                try
+                {
+                    var support = source.GetFace(face);
+                    return IsCylinderCapRim(rim, tolerance, cancellationToken) &&
+                        (support.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(support.Surface, relativeTolerance: 0) ??
+                            source.TryReadBooleanCylinderCapPlane(face, tolerance, cancellationToken)) is not null;
+                }
+                catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+                {
+                    return false;
+                }
+            }
+
+            bool ProvesSameEdge(BrepEdgeId edge)
+            {
+                var candidate = body.GetEdge(edge);
+                var reversed = candidate.StartVertex == end && candidate.EndVertex == start;
+                if (!reversed && !(candidate.StartVertex == start && candidate.EndVertex == end))
+                    return false;
+                var limit = Math.Max(tolerance, body.Tolerance) + candidate.Tolerance;
+                var guide = new ProtoEdgeCurve(candidate.Curve, candidate.Interval);
+                if (!HaveCertifiedSameRun(section.Guide, guide, reversed, limit, cancellationToken))
+                    return false;
+
+                if (incomingRim is not { } incoming)
+                    return true;
+
+                // A split rim keeps the original cap and cylinder as its support evidence.
+                foreach (var rim in source.GetFaceEdgeIds(face))
+                    if (boundary.EdgePieces.TryGetValue(rim, out var children) ? children.Contains(edge) : rim == edge)
+                        return !ProvesDistinctBooleanRimRuns(incoming, new(guide, source, rim, face), cancellationToken);
+                return true;
+            }
+        }
+    }
+
+    private readonly record struct PreparedSection(ProtoEdge Edge, SectionVertexPair Start, SectionVertexPair End);
+
+    private sealed class SectionImprintPreparation(ProtoTopologyManager owner, CancellationToken cancellationToken)
+    {
+        private readonly Dictionary<Brep, ProtoVertexImprint?> _bodies = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<ProtoEdgeId, PreparedSection> _sections = [];
+
+        internal ProtoVertexImprint? Materialize(Brep body, bool required = false)
+        {
+            if (_bodies.TryGetValue(body, out var prepared) && (!required || prepared is not null))
+                return prepared;
+            try
+            {
+                prepared = owner.ImprintBoundaryAndFaceVertices(body, cancellationToken);
+            }
+            catch (Exception error) when (!required && error is NotSupportedException or ArithmeticException or InvalidOperationException)
+            {
+                // A one-sided imprint can still insert its sections when the tool side cannot supply new vertices.
+                prepared = null;
+            }
+            _bodies[body] = prepared;
+            return prepared;
+        }
+
+        internal PreparedSection ReadSection(ProtoEdgeId id, ProtoEdge section, ProtoEdgeSources sources)
+        {
+            if (_sections.TryGetValue(id, out var prepared))
+                return prepared;
+            prepared = owner.PrepareSection(section, sources, this, cancellationToken);
+            _sections.Add(id, prepared);
+            return prepared;
+        }
+    }
+
+    private static bool SectionFitsVertex(ProtoEdge section, BrepVertex vertex, CancellationToken cancellationToken)
+    {
+        if (section.Curve is not CurveOnSurface lifted)
+            return AllPiecesInside([section.Guide], new(vertex.Point, vertex.Tolerance), null, null, cancellationToken);
+        if (lifted.UsesStoredUv || lifted.ContinuesEndSpans ||
+            !lifted.ParameterCurve.TryGetCertifiedPieceBounds(section.Interval, out var uv))
+            return false;
+        var support = lifted.Surface.ActiveSurfaceBounds;
+        var domain = lifted.SurfaceDomain;
+        var u = Pad(domain.U.Clamp(uv.Min.X), domain.U.Clamp(uv.Max.X), support.U);
+        var v = Pad(domain.V.Clamp(uv.Min.Y), domain.V.Clamp(uv.Max.Y), support.V);
+        if (!lifted.Surface.TryGetCertifiedPieceBounds(new(u, v), out var bounds))
+            return false;
+        var varyingPoint = new RoundedVector3d(new(bounds.Min.X, bounds.Max.X), new(bounds.Min.Y, bounds.Max.Y),
+            new(bounds.Min.Z, bounds.Max.Z));
+        return UpperDistance(new(vertex.Point), varyingPoint) <= vertex.Tolerance;
+
+        static ParameterInterval Pad(double minimum, double maximum, ParameterInterval domain) =>
+            new(domain.Clamp(Math.BitDecrement(minimum)), domain.Clamp(Math.BitIncrement(maximum)));
+    }
+}

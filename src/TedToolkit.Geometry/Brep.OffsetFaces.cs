@@ -1,0 +1,252 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-License-Identifier: Apache-2.0
+// Adapts the local support move and closed-wall cleanup in SolidCore's offset/offset_faces.rs.
+
+namespace TedToolkit.Geometry;
+
+public sealed partial class Brep
+{
+    /// <summary>Moves selected faces along their outward normals and extends or trims the adjoining faces.</summary>
+    /// <param name="faces">Distinct face IDs from this snapshot.</param>
+    /// <param name="distance">The signed nonzero distance in model units, with magnitude at most 1e6.</param>
+    /// <param name="tolerance">The positive modeling tolerance, or the body tolerance when positive.</param>
+    /// <param name="cancellationToken">Cancels clearance checks and construction.</param>
+    /// <returns>A new outward solid with the displaced supports.</returns>
+    /// <remarks>Supports convex planar solids, circular cylinders and frusta with disk caps, and parallel face
+    /// moves on planar solids where the adjoining supports extend along the move direction.
+    /// Moving only part of a partitioned planar support creates walls along the stationary fragments,
+    /// including bounded curved partitions inside a convex planar body.
+    /// Independent constant-radius rounds on a rectangular solid and a circular round on a moved
+    /// cylindrical wall follow the offset.
+    /// The source snapshot and its face IDs remain valid.</remarks>
+    /// <exception cref="ArgumentException">The selection is empty or repeated, or the body is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A face ID, distance or tolerance is invalid.</exception>
+    /// <exception cref="InvalidOperationException">There is no room, no selected face moves, or the result is invalid.</exception>
+    /// <exception cref="NotSupportedException">The neighboring support cannot be extended by this operation.</exception>
+    /// <exception cref="ArithmeticException">The move exceeds the available coordinate precision.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public Brep OffsetFaces(ReadOnlySpan<BrepFaceId> faces, double distance, double? tolerance = null,
+        CancellationToken cancellationToken = default) => OffsetFacesCore(faces, distance, tolerance, cancellationToken);
+
+    internal (Brep Body, int[][] Faces, int[][] Edges) OffsetFacesWithLineage(ReadOnlySpan<BrepFaceId> faces, double distance,
+        double? tolerance, CancellationToken cancellationToken)
+    {
+        var lineage = new SupportOffsetLineage();
+        var body = OffsetFacesCore(faces, distance, tolerance, cancellationToken, lineage);
+        if (lineage.Faces is null || lineage.Edges is null)
+            throw new NotSupportedException("This face-move construction does not report exact topology origins.");
+        return (body, lineage.Faces, lineage.Edges);
+    }
+
+    private Brep OffsetFacesCore(ReadOnlySpan<BrepFaceId> faces, double distance, double? tolerance,
+        CancellationToken cancellationToken, SupportOffsetLineage? lineage = null)
+    {
+        if (!(Math.Abs(distance) is > 0 and <= 1e6))
+            throw new ArgumentOutOfRangeException(nameof(distance));
+        var reach = tolerance ?? (Tolerance > 0 ? Tolerance : DefaultTolerance);
+        if (!(reach > 0 && double.IsFinite(reach)))
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        if (faces.IsEmpty)
+            throw new ArgumentException("Select at least one face.", nameof(faces));
+        var stationary = new bool[_faces.Length];
+        Array.Fill(stationary, true);
+        foreach (var face in faces)
+        {
+            if ((uint)face.Index >= stationary.Length)
+                throw new ArgumentOutOfRangeException(nameof(faces));
+            if (!stationary[face.Index])
+                throw new ArgumentException("A face may only be selected once.", nameof(faces));
+            stationary[face.Index] = false;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsManifoldSolid || GetMaterialCensus() != (1, 0))
+            throw new NotSupportedException("Offsetting faces requires one solid with a single exterior boundary.");
+
+        var conic = ReadCappedConic(reach, cancellationToken);
+        if (distance < 0)
+        {
+            var otherFaces = Enumerable.Range(0, stationary.Length).Where(index => stationary[index])
+                .Select(index => new BrepFaceId(index)).ToArray();
+            RequireInwardClearance(-distance, otherFaces, cancellationToken);
+        }
+        else if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+            throw new ArgumentException("Offsetting faces requires a valid outward solid.");
+
+        var moved = conic is null ? MoveWithPlanarRounds(faces, distance, reach, cancellationToken, lineage)
+                ?? MoveWithRingRound(faces, distance, reach, cancellationToken, lineage)
+                ?? TryMoveCurvedPartitions(faces, stationary, distance, reach, cancellationToken, lineage)
+                ?? OffsetPlanarFaces(faces, stationary, distance, reach, cancellationToken, lineage)
+            : BuildConicOffsetCell(conic, stationary, distance, reach).Transform(Transform3d.FromFrame(conic.Axis));
+        if (conic is not null)
+            lineage?.ReadConic(conic);
+        if (moved.GetMaterialCensus() != (1, 0) ||
+            !moved.HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+            throw new InvalidOperationException($"The displaced faces do not enclose one outward solid " +
+                $"({moved.CheckOutwardSolid(cancellationToken: cancellationToken).Status}).");
+        return moved;
+    }
+
+    private Brep OffsetPlanarFaces(ReadOnlySpan<BrepFaceId> faces, bool[] stationary, double distance, double tolerance,
+        CancellationToken cancellationToken, SupportOffsetLineage? lineage = null)
+    {
+        var (origin, resolution) = ReadPlanarCellFrame(distance, tolerance);
+        var supports = ReadPlanarFaceSupports(stationary, origin, resolution, cancellationToken, allowHoles: true);
+        if (Math.Abs(distance) <= resolution)
+            throw new InvalidOperationException("The selected displacement cannot be resolved.");
+        Brep result;
+        var groups = lineage is null ? null : new int[supports.Length];
+        if (IsConvexCell(supports, origin, resolution, cancellationToken) &&
+            GroupCoincidentSupports(supports, resolution, groups) is { } grouped)
+        {
+            List<int>? emittedSupports = lineage is null ? null : [];
+            result = BrepPrimitives.BuildPlanarCell(grouped, origin, distance, tolerance, resolution, cancellationToken, emittedSupports);
+            lineage?.ReadPlanar(this, result, groups!, emittedSupports!);
+        }
+        else
+        {
+            result = MoveParallelPlanarFaces(faces, supports, distance, tolerance, resolution, cancellationToken);
+        }
+
+        var resultSupports = result.ReadPlanarFaceSupports(new bool[result._faces.Length], origin, 4 * resolution, cancellationToken,
+            allowHoles: true);
+        foreach (var face in faces)
+        {
+            var target = supports[face.Index];
+            if (resultSupports.Any(found => found.Normal.Dot(target.Normal) > 0 &&
+                found.Normal.Cross(target.Normal).Length <= Math.ScaleB(1, -42) &&
+                Math.Abs(found.Level - (target.Level + distance)) <= 4 * resolution))
+            {
+                if (lineage is { Faces: null })
+                    ReadSweptPlanarLineage(result, supports, resultSupports, origin, distance, 4 * resolution, lineage, cancellationToken);
+                return result;
+            }
+        }
+        throw new InvalidOperationException("No selected face remains on its displaced support.");
+    }
+
+    private sealed class SupportOffsetLineage
+    {
+        internal int[][]? Faces { get; private set; }
+        internal int[][]? Edges { get; private set; }
+
+        internal SupportOffsetLineage() { }
+
+        internal SupportOffsetLineage(int[][] faces, int[][] edges) => (Faces, Edges) = (faces, edges);
+
+        internal void Set(int[][] faces, int[][] edges) => (Faces, Edges) = (faces, edges);
+
+        internal void ReadSelection(bool[] keep, Dictionary<BrepEdgeId, BrepEdgeId> edgeMap, int edgeCount,
+            BrepFaceId? temporaryCapSource)
+        {
+            Faces = [..Enumerable.Range(0, keep.Length).Where(i => keep[i])
+                .Select(i => new[] { i == keep.Length - 1 && temporaryCapSource is { } source ? source.Index : i })];
+            Edges = new int[edgeCount][];
+            foreach (var (before, after) in edgeMap)
+                Edges[after.Index] = [before.Index];
+        }
+
+        internal SupportOffsetLineage From(SupportOffsetLineage prior) =>
+            new(Expand(Faces!, prior.Faces!), Expand(Edges!, prior.Edges!));
+
+        private static int[][] Expand(int[][] indices, int[][] prior) =>
+            Array.ConvertAll(indices, sources => sources.SelectMany(i => prior[i]).Distinct().Order().ToArray());
+
+        internal void ReadConic(CappedConic source)
+        {
+            // CreateConicSolid emits the flank before the caps, and both rims before the seam.
+            Faces = [[source.Wall.Index], [source.Bottom.Index], [source.Top.Index]];
+            Edges = [[source.Band.ContactRim.Edge.Index], [source.Band.FarRim.Edge.Index], [source.Band.Seam.Index]];
+        }
+
+        internal void ReadPlanar(Brep source, Brep result, int[] groups, List<int> emittedSupports)
+        {
+            // A rebuilt edge is the intersection of the support groups of its incident faces.
+            var bySupport = new Dictionary<(int, int), List<int>>();
+            for (var i = 0; i < source._edges.Length; i++)
+            {
+                var uses = source.GetRadialEdgeUses(new(i));
+                if (uses.Length != 2)
+                    continue;
+                var a = groups[uses[0].Face.Index];
+                var b = groups[uses[1].Face.Index];
+                if (a == b)
+                    continue;
+                var key = Order(a, b);
+                if (!bySupport.TryGetValue(key, out var origins))
+                    bySupport.Add(key, origins = []);
+                origins.Add(i);
+            }
+
+            Faces = new int[result._faces.Length][];
+            var members = Enumerable.Range(0, groups.Length).ToLookup(id => groups[id]);
+            for (var i = 0; i < Faces.Length; i++)
+                Faces[i] = members[emittedSupports[i]].ToArray();
+            Edges = new int[result._edges.Length][];
+            for (var i = 0; i < Edges.Length; i++)
+            {
+                var uses = result.GetRadialEdgeUses(new(i));
+                Edges[i] = uses.Length == 2 && bySupport.TryGetValue(Order(emittedSupports[uses[0].Face.Index],
+                    emittedSupports[uses[1].Face.Index]), out var origins) ? origins.ToArray() : [];
+            }
+        }
+
+        private static (int, int) Order(int a, int b) => a < b ? (a, b) : (b, a);
+    }
+
+    private Brep MoveParallelPlanarFaces(ReadOnlySpan<BrepFaceId> faces, PlanarCellSupport[] supports, double distance,
+        double tolerance, double resolution, CancellationToken cancellationToken)
+    {
+        var axis = supports[faces[0].Index].Normal;
+        var angularNoise = Math.ScaleB(1, -40);
+        var groups = new List<(PlanarCellSupport Plane, List<BrepFaceId> Faces)>();
+        foreach (var face in faces)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var support = supports[face.Index];
+            if (support.Normal.Cross(axis).Length > angularNoise)
+                throw new NotSupportedException("The selected faces for a swept offset must have parallel supports.");
+            var index = groups.FindIndex(group => group.Plane.IsCoincidentWith(support, resolution));
+            if (index < 0)
+                groups.Add((support, [face]));
+            else
+                groups[index].Faces.Add(face);
+        }
+        // Retain the original selection in the footprints. The solid used for the Boolean need
+        // only keep its geometric boundaries, including any corners left by earlier steps.
+        var moved = RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+        foreach (var (plane, selected) in groups)
+        {
+            var perimeter = new Dictionary<BrepEdgeId, (BrepFaceId Face, BrepEdgeUse Use)>();
+            foreach (var face in selected)
+                foreach (var loop in GetFace(face).Loops)
+                    foreach (var use in GetLoop(loop).Edges)
+                        // A seam between two moved faces belongs to the interior of the footprint.
+                        if (!perimeter.Remove(use.Edge))
+                            perimeter.Add(use.Edge, (face, use));
+
+            var profile = new BSplineCurve[perimeter.Count];
+            var index = 0;
+            foreach (var (face, use) in perimeter.Values)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var edge = GetEdge(use.Edge);
+                foreach (var radial in GetRadialEdgeUses(use.Edge))
+                    if (radial.Face != face && Math.Abs(supports[radial.Face.Index].Normal.Dot(axis)) > angularNoise &&
+                        !plane.IsCoincidentWith(supports[radial.Face.Index], resolution))
+                        throw new NotSupportedException("A neighboring face cannot be continued by a parallel sweep.");
+                var from = GetVertex(edge.StartVertex!.Value).Point;
+                var to = GetVertex(edge.EndVertex!.Value).Point;
+                profile[index++] = (use.IsReversed ? new LineSegment3d(to, from) : new LineSegment3d(from, to)).ToBSplineCurve();
+            }
+            // Extrusion closes the gap at each stationary coplanar neighbor and follows the perpendicular supports.
+            var change = BrepPrimitives.CreateLinearSweep(profile, plane.Normal, distance, tolerance: tolerance)
+                .RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+            moved = Boolean(moved, change, distance > 0 ? BrepBooleanOperation.Union : BrepBooleanOperation.Difference,
+                tolerance, cancellationToken);
+        }
+        var compacted = moved.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+        var unslit = compacted.RemovePlanarOffsetSlits(cancellationToken);
+        return ReferenceEquals(compacted, unslit) ? compacted
+            : unslit.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+    }
+}
