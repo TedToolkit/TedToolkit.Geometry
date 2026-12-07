@@ -1,5 +1,986 @@
 TedToolkit.Geometry
 
+The Kernel, Record, Convert, Ops, and Tess roles and the shared-edge UV
+meshing path follow SolidCore's architecture. SolidCore is Copyright (c)
+2026 The solidcore contributors and is distributed under Apache-2.0.
+The Rust comparison probe uses its primitive, annulus extrusion, mass
+integrator, B-rep conversion, and tessellation APIs.
+Source https://github.com/tangency-labs/solidcore
+Commit 3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a
+See externals/solidcraft/solidcore/NOTICE and externals/solidcraft/solidcore/ATTRIBUTION.md.
+Spline intersection cell refinement and normal-cone tests adapt
+ssi/src/piece.rs. Preparing, placing, densifying, splitting, and fitting
+intersection traces follows ssi/src/{patch,invert,densify}.rs and
+solidcore-ssi/src/curves.rs.
+Frame and homogeneous knot operations are compared with ssi/src/geom3.rs.
+Affine and radial spline chart construction is compared with ssi/src/shapes.rs.
+Regular spline intersection search and intersection arc assembly follow
+ssi/src/intersect.rs and the spline dispatcher in solidcore-ssi/src/lib.rs.
+Cross-patch assembly and point ownership follow the public SSI collection solver.
+Patch search budgets and diagnostic counts follow the SSI search contract.
+Implicit analytic composition, Bernstein edge operations, monotone sections,
+and analytic feet follow ssi/src/{field,trace2d,surface3}.rs.
+Bounded spline closest-point queries and inversion seeding follow
+ssi/src/{surface3,invert}.rs.
+Implicit polynomial fitting, homogeneous composition, coefficient proof, and
+gradient projection follow ssi/src/algebraic.rs.
+Closed plane-sphere and plane-quadric sections follow ssi/src/quadric.rs.
+Critical-point counting, repeated zero edges, tangent and split valleys,
+higher-order contact, and cell subdivision follow ssi/src/trace2d.rs.
+Directional cell intersection, nearby witness refinement, polynomial
+separation, and local-field error bounds follow ssi/src/taylor.rs.
+Paired implicit intersection tracing, collapsed-edge emission, coincident
+boundary clipping, and geometric sampling follow ssi/src/{trace2d,coincide}.rs
+and solidcore-ssi/src/patch.rs.
+Selection and retry of fitted implicit equations follow ssi/src/intersect.rs.
+Cell-grid field planning adapts solidcore/src/cell_grid and its boundary
+distance tests. SolidCore credits the line and arc distance foundations to
+alfonsotames's SolidCraft sheet perforation geometry under Apache-2.0.
+Curve, edge, and isoparametric curvature sampling adapt
+solidcore/src/query/continuity.rs, including stations at closed-edge seams
+and the treatment of a vanishing tangent or surface normal.
+Geodesic curve offsets adapt solidcore/src/curve/geodesic_offset.rs and
+the portable one-face operation in solidcore-ops/src/curve.rs.
+Face untrimming adapts solidcore-ops/src/untrim.rs and the face creation and
+inner-loop deletion paths in solidcore/src/topology. Triangle mesh reduction
+and sampled deviation adapt solidcore-tess/src/simplify.rs and
+solidcore-tess/src/simplify/nearest.rs.
+Certified curve-to-surface gaps adapt solidcore/src/query/curve_surface_gap.rs
+and the conic and record adapters in solidcore-ops/src/curve_gap.rs.
+Surface control-net edits adapt solidcore/src/nurbs/b_spline_surface/net_ties.rs,
+the falloff and displacement in solidcore/src/nurbs/srf_basic.rs, and
+the coordinate and selection rules in solidcore-ops/src/surface_cvs.rs.
+Editable face conversion follows solidcore/src/topology/brep/sheet.rs,
+including the exact-form selection, the planar Coons boundary, and its
+interior orientation check.
+Polynomial surface deviation and uniform refitting follow
+solidcore/src/nurbs/srf_deviation.rs and the tensor fitting in
+solidcore-ops/src/surface_cvs.rs.
+Shared spline control correspondence follows solidcore/src/nurbs/srf_seam.rs,
+including oriented affine knot comparison and relative rational weights.
+Body control edits follow the spline-neighbor paths in
+solidcore-ops/src/surface_cvs.rs.
+Planar control-edit neighbors and moved straight edges follow the splice
+in solidcore-ops/src/surface_cvs.rs and its planar trim recovery.
+Mirror-plane surface matching follows solidcore/src/nurbs/srf_match.rs and
+the matching checks in solidcore-ops/src/surface_cvs.rs.
+Matching two spline boundaries follows the refinement, Greville
+interpolation, and second fundamental form in solidcore/src/nurbs/srf_match.rs.
+Spline sheet grids and exact reconstruction follow
+solidcore/src/topology/brep/sheet.rs and solidcore/src/nurbs/srf_tool/p3.rs.
+Free curve polyline sampling follows solidcore-tess/src/curve.rs and the
+shared subdivision of solidcore-tess/src/mesher/edges.rs.
+Outer-shell traversal and portable shell ordering follow
+solidcore/src/topology/brep/outer_shells.rs and solidcore-convert/src/brep/record.rs.
+Open sheet orientation follows solidcore/src/topology/brep/sheet.rs,
+solidcore/src/topology/face/p1.rs and solidcore-ops/src/body.rs.
+Mesh tolerance presets and normalization follow solidcore-tess/src/tolerance.rs.
+Planar mesh fills and the quality mesh entry point follow
+solidcore-tess/src/lib.rs, solidcore-tess/src/mesher/cdt.rs, and
+solidcore-tess/src/spec.rs.
+Rigid placement and face coverage of indexed meshes follow
+solidcore-tess/src/plan.rs. NURBS mesh grid estimates and midpoint refinement
+follow nurbs-grid-mesh/src/grid.rs and nurbs-grid-mesh/src/trim.rs.
+Trimmed NURBS face meshes, local surface feet, and sampled mesh deviation
+follow nurbs-grid-mesh/src/trim.rs, surface.rs, and deviation.rs.
+Indexed planar hole bridging and prism cut-part classification follow
+nurbs-grid-mesh/src/planar.rs and solidcore-ops/src/cap.rs.
+Projected outline normalization follows solidcore/src/eval/outline/pieces.rs
+and solidcore-ops/src/outline.rs. SolidCore attributes the original
+whole-body projection arithmetic to tangency-labs/solidcraft.
+Directional edge outline intervals follow solidcore/src/eval/outline.rs
+and solidcore-ops/src/query.rs.
+Analytic face silhouettes follow solidcore/src/hlr/silhouette.rs,
+solidcore/src/hlr.rs, and solidcore-ops/src/hlr.rs. SolidCore attributes
+the original silhouette implementation to tangency-labs/solidcraft.
+Ring torus silhouette tracing and chord refinement follow
+solidcore/src/hlr/surface.rs.
+Freeform projected silhouette contours follow solidcore/src/hlr/silhouette.rs.
+Projected track splitting follows the crossing and source cut rules in
+solidcore/src/hlr.rs.
+Orthographic occlusion follows the ray depth and interval classification
+in solidcore/src/hlr.rs.
+Orthographic analytic rays follow the quadratic and torus root searches
+in solidcore/src/hlr/surface.rs.
+Single-panel sheet development follows the neutral charts, embedding
+and boundary sampling in solidcore/src/develop/{chart,fold,seg,sheet}.rs.
+Connected sheet layout follows the planar rigid motions, graph placement,
+bend zones and trim bands in solidcore/src/develop/{rigid,layout,flat}.rs.
+Sheet reliefs follow the slot bands, torn-end spline fit and corner
+cut geometry in solidcore/src/develop/{layout,refusal}.rs.
+Sheet rip cutback distances follow Lap::cuts in solidcore/src/develop/sheet.rs.
+Sheet rip boundaries follow the surface metric, cutbacks and loop joins in
+solidcore/src/develop/{layout,fold,seg,refusal}.rs.
+Bounded Hermite curve approximation follows smooth spans, derivative
+bounds and interval bisection in solidcore/src/develop/hermite.rs.
+Spatial sheet folding follows the anchor placement and bend wrapping in
+solidcore/src/develop/fold.rs.
+Orthographic scene projection follows placement, seam and tangent edge
+classification, and source geometry collection in solidcore/src/hlr.rs.
+Coincident projected pieces follow chord sampling and coverage precedence
+in solidcore/src/hlr.rs.
+Excluded-face shadow intervals follow the projected box and visibility
+rules in solidcore/src/hlr.rs.
+Orthographic scene limits and shared silhouette tracing follow the
+placement, curve and ray budgets in solidcore/src/hlr.rs.
+Orthographic coordinate recentering follows the body anchor, scene centre
+and output shifts in solidcore/src/hlr.rs and the translation in
+solidcore/src/hlr/body.rs.
+Orthographic trim sampling follows the boundary chords and near-boundary
+tests in solidcore/src/hlr/trim.rs and solidcore/src/hlr/curve.rs.
+Orthographic parallel phases follow the ordered worker mapping and shared
+budgets in solidcore/src/hlr.rs.
+Geometric shell ordering follows solidcore/src/topology/brep/enclosing.rs and
+the shell boxes in solidcore/src/query/face/p1.rs.
+Boolean operand tolerance preparation follows
+solidcore/src/boolean/operand_tolerances.rs and the relative zone checks in
+solidcore/src/topology/brep/validation/pointers.rs.
+The body face-pair traversal and closed intersection imprints follow the face
+stages in solidcore/src/boolean/topology_intersector/p2.rs,
+solidcore/src/boolean/merge/p4.rs and solidcore/src/topology/proto_topology/p2.rs.
+Manifold fragment classification and boundary selection follow the common-edge
+and connected-face passes in solidcore/src/boolean/merge/p4.rs.
+Closed manifold Boolean results follow solidcore/src/boolean/api_brep.rs,
+solidcore/src/boolean/merge/p4.rs and solidcore-ops/src/boolean.rs.
+The portable entry points follow solidcore-ops/src/curve.rs and
+solidcore-ops/src/continuity.rs, including the conic interval conversion in
+solidcore/src/curve/from_parameters.rs.
+Face-side and principal-curvature queries adapt the projection and orientation
+rules of solidcore/src/query/continuity.rs and the trimmed-face selection in
+solidcore-ops/src/continuity.rs.
+Seam station measurements and fourth-order normal sections adapt
+solidcore/src/query/continuity.rs and solidcore/src/eval/normal_section.rs.
+Seam angle sampling follows the three windows and dot-product allowance in
+solidcore/src/query/continuity.rs. Record continuity reports and outward use
+selection follow solidcore-ops/src/continuity.rs and solidcore-ops/src/measure.rs.
+Curve overlap adapts the endpoint search and two-way distance proof of
+solidcore/src/curve/proximity.rs, including its directed proof with
+endpoint balls, tangent cones, crossing reach, and lateral departure.
+Independent sheet seam reports follow solidcore-ops/src/continuity.rs.
+Contact regions and coincidence tolerance adapt
+solidcore/src/topology/proto_topology/p1/proto.rs and solidcore/src/geom/tol.rs.
+Proto-topology vertex capture and merging adapt solidcore/src/query/face/p2.rs
+and solidcore/src/topology/proto_topology/p1/proto.rs. Intersection contact
+regions follow solidcore/src/topology/proto_topology/p3.rs.
+Proto-topology self-loop absorption and splitting follow
+solidcore/src/topology/proto_topology/p2.rs. Planar chord length and oriented
+tangent turn follow the sampled measurement in solidcore/src/curve/curve/p2.rs.
+Proto-edge lookup, definition selection, and relationship transfer adapt
+solidcore/src/topology/proto_topology/p1/proto.rs and p2.rs.
+Proto-edge and edge-definition splits, crossings, and overlap resolution adapt
+solidcore/src/topology/proto_topology/p3.rs.
+Certified arc-length bounds adapt solidcore/src/curve/length_bound.rs.
+Reuse of a proto vertex across a transverse edge-face crossing follows
+solidcore/src/topology/proto_topology/p3.rs.
+Classification of UV curve intervals on B-rep faces adapts
+solidcore/src/query/face/p2.rs and solidcore/src/intersect/curve_class/p9.rs.
+Full curve membership in a trimmed face adapts solidcore/src/topology/face/curve_on.rs
+and the tangent samples in solidcore/src/surface/surface/p6.rs.
+Spatial curve trimming adapts the 3D classification path in
+solidcore/src/topology/face/p2.rs.
+Extraction of oriented face boundaries and filling of UV-only gaps adapt
+solidcore/src/topology/face/p2.rs. Missing UV trim recovery follows the
+read-or-create step in solidcore/src/topology/edgeuse/p3.rs.
+Oriented edge tangents and binormals adapt solidcore/src/topology/edgeuse/p3.rs.
+Procedural edge frames and step-offs use the live surface definition from
+solidcore/src/surface/procedural_blend.rs.
+Normalized spatial and UV edge-use evaluation follows the same source's
+intrinsic tangent directions and missing-trim projection branches.
+Inward edge evaluation and radial sector tests adapt
+solidcore/src/topology/edgeuse/p1.rs, solidcore/src/topology/edgeuse/p2.rs,
+and the tangent-plane seed in solidcore/src/surface/surface/p7.rs.
+Radial sector angles adapt solidcore/src/topology/edgeuse/p3.rs and
+solidcore/src/geom/vector3d.rs. Loop gaps adapt
+solidcore/src/topology/edgeuse/p1.rs and solidcore/src/heal/gap.rs.
+Single-loop UV containment follows solidcore/src/query/loop.rs and the
+pole corner lookup in solidcore/src/topology/loopuse.rs.
+Classification of face and curve departures from an edge adapts
+solidcore/src/query/edge.rs, the certified plane-separation predicate in
+solidcore/src/query/face/p1.rs, and chord stepping in solidcore/src/curve/curve/p2.rs.
+Comparison of named analytic supports adapts
+solidcore/src/surface/surface/p8.rs and the analytic face comparison in
+solidcore/src/query/face/p1.rs.
+Sampled curve-to-surface, surface-to-surface, and edge-to-face gaps adapt
+solidcore/src/heal/gap.rs and solidcore/src/topology/edgeuse/p1.rs.
+Tangent-plane directions in UV units adapt solidcore/src/surface/surface/p1.rs
+and solidcore/src/geom/geom_utility/p1.rs.
+Construction of proto edges and vertices from paired face classifications
+follows solidcore/src/boolean/topology_intersector/p2.rs and
+solidcore/src/topology/proto_topology/p3.rs.
+Discovery of trimmed intersections between two faces adapts
+solidcore/src/topology/face/p3.rs.
+Face boundary edge traversal and lamina predicates adapt solidcore/src/topology/face/p3.rs,
+solidcore/src/topology/face/p4.rs, solidcore/src/topology/topology_traverser.rs,
+and solidcore/src/topology/edgeuse/p1.rs.
+Imprinting classified vertices on existing boundaries and subdividing their B-rep
+edges and trims adapts solidcore/src/topology/proto_topology/p2.rs and
+solidcore/src/topology/brep/p9.rs and p1.rs.
+Inserting a classified section edge into a face and forming two boundary loops
+adapts solidcore/src/topology/proto_topology/p2.rs and solidcore/src/topology/brep/p5.rs and p9.rs.
+Point imprints on faces and sections that join different loops adapt
+solidcore/src/intersect/point_class.rs and solidcore/src/topology/brep/p9.rs.
+Closed section imprints use the same-vertex face split in solidcore/src/topology/brep/p9.rs
+and the certified UV signed-area decision in solidcore/src/mass/loop_area.rs.
+UV loop orientation and splitting a noncollapsed inner loop adapt
+solidcore/src/topology/face/p3.rs and solidcore/src/topology/brep/p9.rs.
+Spatial loop orientation uses the projected edge walk in solidcore/src/topology/face/p3.rs
+and the seam continuation rule in solidcore/src/topology/face/p2.rs.
+Adding the missing natural seams of a doubly periodic face adapts the closed-surface
+branch of solidcore/src/topology/face/p1.rs and solidcore/src/topology/trimming_tools.rs.
+Splitting a wrapped face boundary at a periodic seam follows the contact classification
+and insertion in solidcore/src/topology/face/p4.rs and p1.rs. The same-face edge
+incidence query follows solidcore/src/topology/edge.rs.
+Retaining an existing boundary edge on the seam follows the merged-interval
+classification in solidcore/src/intersect/curve_class/p6.rs.
+The two-direction seam partition follows the U-first split of descendants in
+solidcore/src/topology/face/p1.rs.
+Lifting wrapped trim loops uses the whole-period UV continuation of
+solidcore/src/topology/face/p2.rs.
+Model-space seam contacts follow the interval-end and coincidence exclusions in
+solidcore/src/intersect/curve_class/p7.rs.
+Chamfer and order-one through order-four round extensions adapt the across-section
+branches of solidcore/src/surface/extend/blend.rs and
+solidcore/src/blend/fillet_section/continuation.rs. The managed departure
+bound uses the continued boundary knot span and outward weight intervals. The
+closed-form G² departure and long-request cases follow surface/extend/tests.rs.
+Spine continuation adapts the cubic strip joins, continued definition, Hermite
+seeds and bounded support checks in solidcore/src/surface/extend/blend.rs.
+Certification of continued face records follows the extrapolated section
+certificate in solidcore/src/blend/fillet_section/recertify.rs and record
+adoption in solidcore/src/surface/procedural_blend/convert.rs.
+Spline chamfer certification follows the chord branch of
+solidcore/src/blend/fillet_section/section.rs and its span certificate in
+certificate.rs, including unequal normal offsets on the two supports.
+Common curve planes follow the hull certificate in solidcore/src/curve/plane_of.rs.
+Vertex tolerance merging and member orientation follow query/vertex_meet.rs,
+query/member_turn.rs, and geom/vector3d.rs, with portable calls following
+the corresponding solidcore-ops curve_plane, vertex_meet, and member_turn modules.
+Continuation across adjacent analytic faces and ordered pick expansion
+follow query/faces_continue.rs and solidcore-ops/src/pick.rs.
+Spatial edge, vertex, and face picks follow solidcore-ops/src/pick.rs.
+The fixture tolerance conversion follows solidcore-convert/src/brep/record.rs.
+Cylindrical wall contact frames follow surface/cylinder_wall.rs and its Ops entry point.
+Spline joints follow nurbs/knots.rs and solidcore-ops/src/curve_knots.rs.
+Portable spline insertion and splitting follow solidcore-ops/src/curve_knots.rs
+and the domain-relative split in nurbs/crv_tool/p1.rs.
+Certified spline deviation follows the common Bézier partitions and rounding
+enclosure in nurbs/crv_deviation.rs. Portable knot removal and degree changes
+follow the acceptance rules in solidcore-ops/src/curve_knots.rs.
+Spline interval and interpolation certificates follow nurbs/crv_deviation.rs.
+The cubic-chain fit certificates follow solidcore-ops/src/curve_fit.rs.
+Certified edit-point interpolation and plane endpoint directions follow
+nurbs/crv_fit/end_directions.rs, the chord and averaging rules in crv_fit/p1.rs,
+and the fit entry points in solidcore-ops/src/curve_fit.rs. Closed control-point
+spline construction follows the periodic uniform knots in nurbs/knots.rs.
+Uniform curve rebuilds and free spline fits of trimmed edges follow
+solidcore-ops/src/curve_fit.rs, the approximation in nurbs/crv_fit/p1.rs,
+and the directed gap measurement in curve/curve/p6.rs.
+Control spline creation and periodic control edits follow solidcore-ops/src/curve.rs,
+the knot rules in nurbs/knots.rs, and the falloff in curve/stretch.rs.
+Point, normal, and local projection queries on a face's support adapt
+surface/face_evaluation.rs and solidcore-ops/src/face_surface.rs.
+Untrimmed surface feet and portable gap measurements adapt
+solidcore/src/query/face_surface.rs and solidcore-ops/src/measure.rs.
+Face and independent tool sections adapt solidcore/src/query/face_surface.rs
+and the paired trim processing of solidcore/src/topology/face/p3.rs.
+Planar tessellation follows boundary constraint, slit, and region
+classification in crates/solidcore-tess/src/mesher/cdt.rs. The orientation
+and incircle error filters follow robust 1.2.0, Copyright (c) 2017 The
+Spade Developers and Copyright (c) 2020 The GeoRust Project Developers,
+used under Apache-2.0. The C# implementation uses binary-integer
+determinants for the exact fallback.
+Adaptive shared edge samples follow sample_edge_sized and bisect_at in
+crates/solidcore-tess/src/mesher/edges.rs and the facet turn floor in
+mesher/size.rs.
+Face-driven edge lengths adapt extent, face_size, and for_curvature
+in mesher/size.rs and the incident face minimum in mesher/mod.rs.
+Curved-face subdivision follows constrained insertion in mesher/cdt.rs
+and compares residuals with the held shared positions as in mesher/sag.rs.
+Equilateral lattice seeding adapts lattice_scanned, scan, and Clearance
+in mesher/cdt.rs and its lattice_seeds_are_equilateral_and_clear_of_the_boundary regression.
+The sized chart metric and the spatial seed spacing adapt fastest and mesh_seeds in mesher/mod.rs.
+Local sizing adapts size::local, edges::sample_edge_sized, and the
+pointwise length rules in mesh_seeds, cdt::refine_sag, and shape::shape.
+The local-box regression follows mesher/mesh_tests.rs.
+Model-space Lawson flips, projected circumcenters and encroachment adapt
+mesher/shape.rs. Shared edge split rounds follow plan_at and on_edges in
+mesher/mod.rs. The box and cylinder fixtures adapt mesher/mesh_tests.rs.
+Sampled boundary intersection repair adapts events in mesher/tangle.rs,
+crossing_parameters in mesher/mod.rs, and insert_crossings in mesher/edges.rs.
+Persistent boundary contact repair adapts snap_touches, touch, inside_out,
+and the snapped-node chart pass in mesher/mod.rs, and snap in mesher/edges.rs.
+Winding periodic chart repair adapts drift, cut, clip, and seam_nodes in
+mesher/seam.rs and period alignment in mesher/mod.rs::boundary.
+Polar chart opening adapts open_at_pole, open_pole_to_pole, and the
+collapsed parameter copies in mesher/mod.rs::polygons.
+Periodic placement of holes adapts holes_beside_outer in mesher/mod.rs.
+Minimum loop sampling adapts split_thin_loops in mesher/mod.rs.
+The rivet sheet regression adapts chords_moved_by_the_shaping_rounds_are_untangled_on_the_mesh_path
+in mesher/mesh_tests.rs and uses solidcore-tess/tests/data/rig_rivet_flush_heads_sheet.json.gz.
+Mesh corner normals adapt solidcore-tess/src/plan.rs and pole.rs, with
+the directional expansion from solidcore/src/eval/pole.rs and the rounding
+bounds from the derivative nets and quotient in solidcore/src/eval/collapse.rs.
+Indexed triangle area, volume, and mass properties adapt the tetrahedron
+integrals and edge pairing in solidcore/src/query/poly_properties.rs.
+Polygon boundary snapshots and radial links adapt solidcore/src/query/poly.rs
+and solidcore/src/query/poly/copy.rs. Planar polygon triangulation reuses the
+constraint recovery and region fill from solidcore-tess/src/mesher/cdt.rs.
+Polygon area normals, vertex-plane deviation and winding-preserving transforms
+adapt solidcore/src/query/poly.rs.
+Composite polygon faces, ordered edge traversal, and tolerance-aware face and
+vertex bounds also adapt solidcore/src/query/poly.rs.
+Indexed polygon winding, radial retrace handling, and spatial edge checks adapt
+solidcore/src/query/poly.rs and reuse the segment witness API.
+UV edge degeneracy through a support and composite face deletion also adapt
+solidcore/src/query/poly.rs.
+The face deviation tolerance update and auxiliary corner normal transport
+adapt solidcore/src/query/poly.rs.
+The oriented point-set refinement and polygon body bounds adapt
+solidcore/src/geom/point_set.rs and solidcore/src/query/poly.rs.
+Ordered point-sequence area and winding and triangle measurements adapt
+solidcore/src/geom/point_set.rs and solidcore/src/geom/geom_utility/p1.rs.
+Certified comparisons and circular arc conversion and evaluation adapt
+solidcore/src/geom/certified.rs and solidcore/src/curve/{arc,arc_of}.rs.
+Record curve conversion for sweeps follows solidcore-ops/src/sweep/record.rs,
+including conic construction and trim interval handling from
+solidcore/src/curve/from_parameters.rs and
+solidcore/src/nurbs/{crv_common,b_spline_curve_n_lib}.rs.
+Arc joining, projected arc construction, and certified straight and circular
+sweep path queries adapt solidcore/src/curve/{arc,path}.rs.
+Certified mixed sweep paths and profile hull checks follow
+solidcore/src/curve/path.rs and its default normal in curve/curve/p3.rs.
+Rigid sweeps' start, midlength and end placements follow
+solidcore/src/sweep/segments.rs.
+Segmented sweeps reuse the exact extrusion and revolution wall routes in
+solidcore/src/sweep/api_brep.rs and the open sewing behavior in
+solidcore/src/topology/brep/p5.rs. The body comparisons exercise the
+segmented branch in solidcore-ops/src/sweep.rs.
+Placed sweep dispatch and exact translation use solidcore-ops/src/sweep.rs,
+solidcore/src/primitive/primitive_creation/p3/geometry.rs, and the
+translational branch in solidcore/src/nurbs/b_spline_surface_n_lib/p1.rs.
+Placed follow and upright sweeps use the frame sampling, upright projection,
+and distributed closing correction in solidcore/src/nurbs/srf_adv/{p4,p6}.rs.
+Swept wall labels follow the support classes in
+solidcore/src/sweep/analytic_revolution.rs and use the managed implicit
+surface certificate before attaching a label to the spline form.
+Spline direction queries also adapt the homogeneous isocurve classifier in
+solidcore/src/eval/collapse.rs and the ordinary mixed-partial rule in
+solidcore/src/eval/spline.rs. Regressions adapt eval/pole/tests.rs and
+eval/collapse/tests.rs.
+Placed revolution normals adapt the profile quotient, angular derivatives,
+affine reach bounds, and orientation of the Revolved cases in these files.
+Periodic spline evaluation adapts eval/spline.rs::EvalSurface::wrap and
+the closed-spline seam and projection regression in eval/uv.rs.
+Open-axis continuation follows the end-span selection for first partials
+and the higher-order onto_knots rule in eval/spline.rs.
+Off-range pole checks adapt collapse_near and onto_range in eval/collapse.rs,
+including the polynomial derivative strip and Bernstein growth bound.
+Polynomial strip bounds and pcurve repair adapt partial_bound and the
+polynomial branch of pcurve_onto_knots in the same file.
+Variable-weight support repair adapts bezier_piece, rational_partial_bound,
+and the rational branch of pcurve_onto_knots, with the STEP corner fixtures
+from eval/collapse/tests.rs.
+Pole fan layout, model-space ring spacing and boundary placement adapt
+pole_caps, cap_ring, cap_fan, and ring_off_boundary in mesher/mod.rs.
+Ring subdivision and off-center insertion follow split_ring and off_centre
+in mesher/shape.rs. The sphere and pole-run cases adapt mesher/mesh_tests.rs.
+Vertex tolerance and pole reach follow solidcore-record/src/brep.rs and
+solidcore-tess/src/mesher/mod.rs. The tapered-text sliver regression reads
+face 330 from solidcore-tess/tests/data/rig_tapered_text_cut_over_block_edge.json.gz.
+The curve record regression adapts all seven cases from
+crates/solidcore-convert/tests/round_trip.rs at the pinned SolidCore commit.
+Polyline evaluation follows CurveEval::leader in
+crates/solidcore/src/eval/curve.rs at that commit.
+Plane parameterization follows SurfaceEval::new and EvalSurface::derivs in
+crates/solidcore/src/eval/surface.rs and eval/spline.rs. The surface record
+regression uses the plane, plane-through-points, cylinder, cone, sphere,
+torus, ball-patch label, polynomial spline, rational spline, and both placed
+revolution cases from
+crates/solidcore-convert/tests/round_trip.rs.
+Cylinder, cone, sphere, and torus evaluation follows SurfaceEval::derivs in
+crates/solidcore/src/eval/surface.rs.
+Homogeneous surface evaluation follows the control-net contract of
+SurfaceEval::new in crates/solidcore/src/eval/surface.rs and reuses the
+managed scaled B-spline basis evaluation.
+Placed revolution follows EvalSurface::Revolved in
+crates/solidcore/src/eval/spline.rs and its profile closure rule in eval/uv.rs.
+Surface projection follows SurfaceEval::project_with and the Gauss-Newton
+search, starting grid, and closure rules in eval/surface.rs and eval/uv.rs.
+Its revolved-cylinder test uses the cases in projects_points_back_to_their_parameters
+from crates/solidcore/src/eval/uv.rs.
+The offset lift certificate adapts the offset branch of certified_lift
+in surface/surface/exact_pieces.rs and the partial and knot jump bounds
+in blend/fillet_section/offset_box.rs. The native observations replay
+its curved offset, rational arc join, and sharp crease regressions.
+The analytic lift extension uses the conic derivatives in exact_pieces.rs
+and the radial chart formulas in crates/solidcore/src/eval/surface.rs.
+The swept lift extension uses the exact extrusion and revolution branches
+of surface/surface/exact_pieces.rs, the original profile coordinates in
+surface/surf_of_extrusion/p1.rs, and the placed derivatives in eval/spline.rs.
+Nested lift certification follows the intermediate oriented normals in
+crates/solidcore-step/src/eval.rs and compares the algebraic nesting in
+crates/solidcore/src/surface/offset_surface.rs.
+Prepared spline offsets use the chart selection and growth rules in
+surface/offset_surface.rs and the staged G1R extension in nurbs/srf_adv/p1.rs.
+The analytic continuation ports rot_turn, generator_is_circle, and extend_as_itself
+from surface/offset_surface.rs, including the partial-cylinder closure regressions.
+Rolling-ball station search limits follow closed_turn and within_closed_turn in
+surface/offset_surface.rs and blend/fillet_standard_solver/p2.rs.
+Guided intersection evaluation follows Intersection::solve and
+Intersection::jet in crates/solidcore/src/eval/curve.rs. The geometric-jet
+and nested-intersection regressions adapt the cases in eval/tests.rs.
+Planar UV spline exchange follows Curve2 and the frame and sketch-plane rows
+of crates/solidcore-convert/tests/round_trip.rs. The planar evaluators reuse
+the managed spline evaluator, with differential references from eval/pcurve.rs.
+Face labels and modeled rectangles follow the face/NURBS convention of
+crates/solidcore-record/src/brep.rs and its degenerate cone and torus regression
+in brep/tests.rs.
+Direct planar faces retain the Plane and PlaneThrough charts of that record.
+The planar probe extends its sheet fixture with geometric UV trims for
+B-rep conversion, evaluation, and welded tessellation.
+Analytic edge labels and their spline intervals follow the edge/NURBS
+convention in crates/solidcore-record/src/brep.rs and the conversion in
+crates/solidcore-convert/src/brep.rs.
+Vertex loops and lower-dimensional shells follow the topology of
+sheet_with_lower_forms in crates/solidcore-record/src/brep/tests.rs.
+Radial occurrence and canonical traversal rules follow
+crates/solidcore-record/src/brep/topology.rs and its backwards-face test.
+Closed-shell membership and loop incidence follow the same topology
+module. The tetrahedron and bounded void fixtures extend the closed and
+hollow cases in crates/solidcore-record/src/brep/tests.rs with geometric
+UV charts.
+Periodic edge limits and pcurve interval agreement follow the interval
+checks in crates/solidcore-record/src/brep.rs and brep/topology.rs.
+Conic form validation adapts the Bernstein coefficients and angular
+subdivision in crates/solidcore/src/surface/implicit.rs and the
+conic_on_form contract in curve/from_parameters.rs. Its fixtures include
+the quartic backtracking form, unequal knots, and five-quarter domains
+from curve/from_parameters/tests.rs.
+Analytic curve form generation and the shared angle mapping follow
+crates/solidcore/src/eval/form.rs. The circle curvature and cut-arc cases
+are adapted from crates/solidcore/src/eval/tests.rs.
+The cylindrical, conical, spherical and toroidal tensor products and
+their quarter, own-arc and wound domains follow surface_on and face_arcs
+in crates/solidcore/src/eval/form.rs. The cylindrical isocurve trim
+fixture compares exact_pcurves in crates/solidcore/src/eval/pcurve.rs.
+Placed-revolution forms follow the PlacedRevolution branch and profile_nurbs
+in crates/solidcore/src/eval/form.rs. The long affine profile fixture
+adapts a_revolution_form_validates_its_angle_without_limiting_its_profile_parameter
+in crates/solidcore/src/eval/tests.rs.
+Surface chart alignment adapts the sweep and tube phase selection in
+crates/solidcore-step/src/assembly/frames.rs and on_frame, on_tube and
+tube_on_grid in crates/solidcore/src/eval/form.rs. The Rust comparison
+executes Assembly::finish for the shared-edge cylinder pair.
+Boundary parameter rectangles follow extent, extent_in, and pole_jump in
+crates/solidcore/src/eval/form.rs. Pole reach follows the analytic and
+isocurve rules in crates/solidcore/src/eval/surface.rs and eval/collapse.rs.
+The boundary regression fixtures adapt the extent cases in eval/tests.rs.
+Exact UV recovery follows On::exact, On::meridian, On::along and On::lifts
+in crates/solidcore/src/eval/pcurve.rs. The differential cases adapt the
+per-edge portions of crates/solidcore/src/eval/pcurve_tests.rs.
+Periodic trim assembly follows each_pcurve, own_pcurve, flat_patch,
+On::close, area, and move_by in crates/solidcore/src/eval/pcurve.rs.
+The loop probes adapt the seam, pole, and authored trim regressions
+in crates/solidcore/src/eval/pcurve_tests.rs.
+Multi-turn pcurves and strip placement follow pcurve, hermite_pieces,
+lift_bound, unwind, and inside in crates/solidcore-step/src/assembly/wound.rs.
+The derivative bounds adapt the Taylor enclosure and rational quotient
+from crates/solidcore/src/blend/fillet_section/certificate.rs. The Rust
+probe uses the helical regression geometry in wound.rs.
+Wound topology subdivision follows split_long_wound_edges, piece_ends,
+and split_edge in crates/solidcore-step/src/assembly.rs and its assembly
+submodules wound.rs and seams.rs.
+STEP boundary splits at analytic poles follow split_at_poles and through_at
+in crates/solidcore-step/src/assembly/seams.rs. The dome and authored
+meridian fixtures adapt the regressions in crates/solidcore-step/src/topology_tests.rs.
+Whole spheres drawn as partial slits adapt complete_slits, closed_at_poles,
+seated, on_meridian, and meridian_slit in crates/solidcore-step/src/assembly/seams.rs.
+Two-pole revolutions and U-closed spline slits adapt the remaining polar
+branches of those routines and spline_axis in the same file.
+Relocation of U-closed spline seams adapts restarted and
+start_splines_clear_of_faces in the same file.
+STEP shell quarter-grid alignment invokes the managed equivalents of
+assembly/frames.rs and kernel::form::edge_on before recovering the trims.
+STEP loop orientation adapts loop_area and face_pcurves in
+crates/solidcore-step/src/assembly.rs.
+Joining STEP bounds at shared vertices adapts assembly/touching.rs and
+its graph tests. The tangent bore and two-contact plate adapt the STEP
+regressions in topology_tests.rs.
+Completion of the sphere outside a shared rim adapts
+complete_sphere_outside and patch_beside in
+crates/solidcore-step/src/assembly/seams.rs.
+Ring-torus complements and authored seam placement adapt complete_outsides
+and seat_torus_seams in the same file.
+Ring tori drawn as slits adapt complete_slits and torus_slit in the same file.
+Pairing of repeated STEP edges adapts merge_twin_edges in
+crates/solidcore-step/src/assembly.rs and the duplicate-edge box
+regressions in crates/solidcore-step/src/topology_tests.rs.
+Joining STEP vertex aliases adapts meet, edge_between, and join_vertices
+in topology.rs and the closed circle and spline regressions in
+topology_tests.rs. The tolerance-ball test follows solidcore/src/query/vertex_meet.rs.
+STEP line support repair and conic endpoint angles follow edge, map_edge,
+and conic in topology.rs. Endpoint reach follows raise_vertex and
+VERTEX_GAP_MARGIN in assembly.rs.
+Removal of folded STEP walls adapts drop_hairpin_faces in
+crates/solidcore-step/src/assembly.rs and the box regression in assembly_tests.rs.
+Removal of independent interior STEP slits adapts drop_inner_slits and
+slit_path in crates/solidcore-step/src/assembly/seams.rs.
+Repair of near-collapsed spline boundary rows adapts poles_within in
+crates/solidcore-step/src/topology.rs and the fan and tetrahedron
+regressions in crates/solidcore-step/src/topology_tests.rs.
+Closure of near-coincident spline end control lines adapts closed_within
+in crates/solidcore-step/src/topology.rs and the associated regressions.
+Repair of short spline control-polygon reversals adapts unfold_line,
+unfolded_curve, and unfolded_surface in the same file and the block
+regression in crates/solidcore-step/src/topology_tests.rs.
+Missing trims follow the Trims request and exact-curve precedence in
+crates/solidcore-ops/src/pcurve.rs and crates/solidcore-step/src/assembly.rs.
+The quarter-line fixture adapts Projected and its regression in
+crates/solidcore-step/src/topology_tests.rs. The managed fallback reuses
+the existing SMLib-derived orthogonal drop for nonperiodic splines.
+Folded parameter curves follow the one-sided Hermite construction and
+regressions in crates/solidcore/src/eval/folded.rs, originally adapted
+there from SolidCraft's sew.rs (MIT OR Apache-2.0).
+Closed spline seam relocation follows restart_curve in
+crates/solidcore/src/eval/pcurve.rs and its regressions in pcurve_tests.rs.
+UV boundary flux intervals follow flux_pieces in
+crates/solidcore/src/eval/pcurve.rs, originally adapted there from
+SolidCraft's flux.rs (MIT OR Apache-2.0). The regression probes follow
+the interval and first-derivative tests in pcurve_tests.rs.
+STEP exchange parsing and analytic entity input follow
+crates/solidcore-record/src/step/p21.rs and crates/solidcore-step/src/units.rs
+and read.rs. These implementations come from SolidCraft's STEP crate
+(MIT OR Apache-2.0).
+STEP spline and trim input follows bspline_curve, bspline_surface,
+knots, implied_knots, and the trim branches in crates/solidcore-step/src/read.rs,
+with directed periodic ranges adapted from topology/swept.rs.
+STEP surface-associated curve input follows associated, curve_2d,
+param_kinds, and vector_scaled in crates/solidcore-step/src/read.rs.
+STEP Part 21 text output adapts Writer, real and string in
+crates/solidcore-step/src/write.rs. Its literal regressions follow
+geom_tests.rs and write/product.rs.
+STEP geometric entity output adapts GeomWriter in write.rs. Knot runs,
+spline flags and oriented plane normalization follow write/topology.rs.
+Authored curve and rectangle trims and signed offsets adapt the respective
+GeomWriter branches and their round-trip regressions in geom_tests.rs.
+STEP parameter and surface-associated curve output adapts the two-dimensional
+curve and representation-context branches of GeomWriter in write.rs.
+STEP curve replica and Cartesian operator output adapts the replica branch
+of GeomWriter and the corresponding round trips in geom_tests.rs.
+STEP placed-revolution output and its parameter map follow placed_curve,
+revolution and Map in crates/solidcore-step/src/write/topology.rs.
+STEP UV spline control mapping follows pcurve in the same module.
+STEP B-rep layout and output follow layout, brep and BrepWriter in
+crates/solidcore-step/src/write/topology.rs.
+Pole and apex output follows BrepWriter::face's spatial edge and vertex
+bounds. The C# writer checks the lift of its explicit collapsed UV trims
+before encoding those bounds.
+Analytic STEP face selection, face sense and spatial-edge output follow
+analytic_rounds, form_map and edge_geometry in the same module. Control
+circles and Bernstein containment follow control_circle, revolved_from_rows,
+torus_from_net and lies_on in crates/solidcore/src/surface/implicit.rs.
+Exact round definitions and their structural validation follow
+crates/solidcore-record/src/brep/blend.rs and
+crates/solidcore/src/surface/procedural_blend/record.rs. The field conversion
+follows crates/solidcore-convert/src/blend.rs.
+Straight-spine rounds follow line_spine and BlendQuadric::foot in
+crates/solidcore/src/blend/fillet_exact.rs and the cylinder builder in
+crates/solidcore/src/blend/fillet_solver/p2.rs.
+High-order sections and equal-area weights follow gn_form, gn_area_sum,
+and gn_equal_area_w_solve in crates/solidcore/src/blend/fillet_section.
+The planar references also use ProceduralBlend::evaluate_definition and
+the contact-order regressions in fillet_section/section.rs.
+High-order contact stations follow gn_solve_station_with and gn_top_jets
+in crates/solidcore/src/blend/fillet_section/station.rs, including the
+offset-surface equations and the pinned spline pieces.
+Procedural high-order evaluation follows evaluate_definition and
+gn_invert in the same module, with a first-order series along the leader
+carried through the radius coefficients.
+Circular-spine rounds follow coaxial, meridian, meridians_cross, and
+circle_spine_station in fillet_exact.rs and the torus section sweep in
+fillet_solver/p2.rs.
+Point-spine rounds follow classify_ball_on_collapsed_offset in
+fillet_exact.rs, ball_triangle_fillet_geom_parts in fillet_solver/p2.rs,
+and ball_triangle_patch in blend_corner/ball.rs. The reference fixture
+uses the two chain orders in crates/solidcore/tests/issue_2403_chain_over_end_curve.rs.
+Spherical ball corners follow planes_meet, ball_centre, ball_certified_root,
+ball_corner_edge_geom, and fan_centre in blend_corner/ball.rs and the interval
+contraction and Krawczyk operator in geom/krawczyk.rs.
+The apex constructions adapt crates/solidcore/tests/fork_smlib125_four_round_corners.rs.
+Uniform rounded boxes assemble these ball patches and cylindrical edge rounds.
+The reference probe rounds all twelve edges with crates/solidcore/src/blend/fillet_executive/session.rs.
+Selected box rounds use the same native session for planar end clips, mitre Turns,
+and Ball corners on rectangular solids. The per-edge fixtures invoke
+prepare_per_edge_constant_radius on disconnected groups with different sizes.
+Linear-radius rounds use the touch-circle construction of
+crates/solidcore/src/blend/fillet_section/definition.rs. The native replays adapt
+crates/solidcore/tests/wr646_variable_round_follows_law.rs to degree-one laws.
+Procedural circular definitions adapt the order-one branch of
+evaluate_definition in blend/fillet_section/definition.rs. The contact Jacobian
+solves the first two center derivatives, which define the moving touch circle
+and its first partials. The Rust reference evaluates both sides of a radius knot.
+Procedural chamfers adapt the chord branch of the same evaluator and the size
+conversions in surface/procedural_blend/chamfer.rs. The reference replays the
+native size checks and ruled-section jets, including both sides of a support knot.
+Procedural blend records and form maps adapt crates/solidcore-record/src/brep/blend.rs
+and surface/procedural_blend/convert.rs. The native fixture reconstructs the
+stored records before evaluating the definition and form in a swapped, reversed chart.
+Certified planar chamfer face adoption adapts chord_between_planes in
+blend/fillet_standard_solver/p2.rs and adopt_definitions in
+surface/procedural_blend/convert.rs. The interval proof uses the affine
+definition and the Bernstein residual described in blend/fillet_section/recertify.rs.
+The native probe reimports a chord sheet and checks a mismatched face chart.
+Constant-radius planar rounds use the rational quadratic circle in
+blend/fillet_section/definition.rs and the homogeneous net comparison in
+blend/fillet_section/recertify.rs. The reference builds and reimports the
+circular sheet using GnSectionFsg::build_given_ball.
+Planar G^n round forms specialize the radius series and rational weights
+in blend/fillet_section/{station,form,definition}.rs and use the same
+homogeneous deviation proof. Native sheet reimport covers fixed and
+equal-area weights of orders two through four.
+The affine-radius case specializes the moving touch circle of
+blend/fillet_section/definition.rs. The native reimport fixture passes a
+GnLawRound to build_given_ball and rejects an inconsistent face chart.
+Nonlinear planar radius spans use the same contact circle and positive
+homogeneous residual. The managed proof clears the denominator of the
+squared section weight, encloses its cubic fit error, and rechecks the
+form at import. Native comparison runs the quadratic-law sheet through
+build_given_ball and B-rep reimport. The multi-span replay preserves an
+interior C^1 radius-law knot and the managed import subdivides its proof
+at each such knot.
+Straight cylindrical blend certificates adapt the offset intersections
+in blend/fillet_exact.rs, the contact series in
+blend/fillet_section/station.rs, and the forms in
+blend/fillet_section/{definition,form}.rs. The native fixture builds and
+reimports unequal-offset chamfers and constant-radius G¹ through G⁴
+rounds for both branches of the plane-cylinder and parallel-cylinder
+support pairs.
+Straight cylindrical blends with a radius law also adapt the touch circle
+in blend/fillet_section/definition.rs. The managed Hermite form encloses
+its fourth-order homogeneous residual before applying the spline
+recertification bound. The native fixtures rebuild linear and multispan
+rational laws on the two support pairs.
+Spline-support round certification adapts the contact enclosure and
+implicit Taylor recurrences in blend/fillet_section/certificate.rs,
+including curved leaders and spline radius laws. Its fixtures rebuild
+six spline-supported sheets through blend/fillet_section/section.rs
+and recertify.rs.
+The edge continuity queries also adapt the circular definition partials
+in blend/fillet_section/definition_box.rs. The managed certificate uses
+the definition's bounded derivatives directly on the round. Contact
+boxes across low-continuity support knots use the cell continuations and
+common enclosure in blend/fillet_section/certificate.rs.
+Procedural support records preserve the authored analytic kind and use
+the degree-one support continuation and cone apex guard from that same
+certificate.
+The fixed-weight G² through G⁴ spline support certificate also adapts
+the mixed series in blend/fillet_section/{certificate,series}.rs and the
+section reparameterization in form.rs. Three additional Rust sheet
+fixtures exercise those sections and their reconstruction.
+The varying equal-area spline support certificate also adapts the wedge
+target, Simpson quadrature and implicit weight coefficients in
+blend/fillet_section/tay.rs, and the normalized section in form.rs.
+The equal-area spline round fixture exercises construction and reimport
+at orders two through four.
+Smooth support-knot crossing adapts the cell-by-cell enclosures in
+blend/fillet_section/certificate.rs. The native fixture locates the
+crossing and rebuilds a G² sheet using section.rs and recertify.rs.
+The lower-continuity crossing also adapts the bracketed station solve
+in section.rs with the incoming and outgoing cells pinned separately.
+Where the section tangent jumps, the managed fit shares the endpoint
+position and certifies the two sided tangent rows. Its evaluation checks
+the solved feet again as in blend/fillet_section/definition.rs.
+For a position jump the fit shares the outgoing row as in section.rs
+and accounts for its discrepancy from the incoming section during
+recertification, following recertify.rs.
+The C¹ crossing uses the hull of the one-sided offset Jacobians for
+contact enclosure and compares the stored net with both branch forms.
+The native fixture records the bounds returned by the two builds.
+Cubic radius laws use the same touch-circle geometry and the span-following
+regression from WR-646. Managed fitting bounds the rational section's middle
+weight by Bernstein polynomial residuals on each Bézier span of the radius law.
+Cubic round end clipping continues the end polynomial as in
+crates/solidcore/src/blend/fillet_executive/p1.rs and intersects the envelope
+with the end plane. The managed trim and spatial curve use a Bernstein enclosure
+of the surface-composition residual.
+Spline radius laws read positive rational or polynomial data as in SolidCore's
+`FilletLaw::bspline`. Managed fitting clears the radius denominator in the
+weight certificate and retains the projective contact rails in the surface.
+Radius law corners adapt the sphere zone and dip and peak construction in
+crates/solidcore/src/blend/law_corners.rs and fillet_executive/session/law_corners.rs.
+The managed straight-edge peak cut uses the common ball to obtain the crossing
+plane of the two cone envelopes. The native fixture replays WR-685.
+Nonlinear peaks solve the crossing in the common transverse ray and certify
+the shared spatial edge against both fitted envelopes.
+Perimeter variable rounds preserve the law radii at adjacent rail meetings
+as in crates/solidcore/src/blend/fillet_solver/p2.rs::rail_rail_intersect and
+the WR-300 regression. The managed path uses the signed distances to the
+support planes to trace both conic envelopes and bounds both trim lifts by
+Bernstein residuals. The original side planes give exact oblique conic cuts.
+At a skew perimeter corner the law station uses both signed side distances.
+Zero-radius linear rounds preserve the original tip as in
+crates/solidcore/tests/fillet_variable_radius_closes_onto_vertex.rs.
+The polynomial and rational tapers replay the mixed-convexity wedge from the
+same regression. Their STEP source retains the pinned native wedge and wall
+before rounding. The double-tip box probes combine the same singular end
+construction with the continuous envelope and the law-corner peak.
+Exact round removal follows collect_fillet_topology and calc_new_corner_vertices
+in crates/solidcore/src/blend/fillet_removal.rs. The native probe replays
+fork_5b0534b_exact_fillet_removal.rs.
+Ring removal follows the closed-rail and seam construction in
+crates/solidcore/src/blend/fillet_removal/ring.rs. The STEP sources and
+reference observations replay fork_52bfef0_ring_fillet_removal.rs.
+Homogeneous Coons ribbons and the derivative-constrained corner interpolant
+adapt crates/solidcore/src/blend/blend_corner/mixed/algebra.rs. The native
+probe captures the two corners in fork_9bebf34_tangent_end_cases.rs.
+The mixed corner's inflection conic follows calc_mixed_edge_geom in
+crates/solidcore/src/blend/blend_corner/mixed.rs.
+Mixed corner rail placement and trim tracing follow calc_mixed_vert_geom
+and calc_mixed_edge_geom in that file. The managed implementation solves
+the projected curve pairs and certifies both lifts of each fitted trim.
+The homogeneous trim image and transverse derivative adapt compose and
+srf_deriv_v in blend_corner/mixed/algebra.rs. The guide and companion
+curves use the common projective reparameterization from c1 in that file.
+Endpoint weight normalization follows unit_weights in the same module.
+The mixed corner's side geometry and coupled ribbon constraints follow
+calc_mixed_edge_geom, first_order, and twists. The managed solve uses
+singular values to apply the native rank cutoff.
+Mixed corner records and their recertification adapt MixedDefinition,
+MixedCornerRecord, and corner_rebuild in surface/procedural_blend in the
+same crate. The managed net check compares rational Bézier cells over the
+two forms' common parameter grid.
+The closed spline extrusion probes cover the plane and swept support
+configuration of wr605_ring_fillet_fixtures.rs using generated profiles.
+Bounded sphere-plane sections follow the exact piece semantics in
+crates/solidcore/src/surface/surface/exact_pieces.rs. Managed sphere
+lift certification composes rational Bézier patches with fitted UV
+spans and encloses the homogeneous residual.
+Sphere-pair sections follow intersect_with_sphere in
+crates/solidcore/src/surface/sphere.rs and share the exact section
+clipping and lift proof. The small-loop comparisons replay WR-79.
+Coaxial sphere-cylinder and sphere-cone sections follow intersect_with_cone
+in the same file and use the apex clamp covered by the SolidCore regression
+fork_1279539_cone_iso_circle_at_axial_height.rs (WR-704).
+Off-axis sphere-cylinder and sphere-cone sections apply the same
+line-sphere solve to individual generators. The bounded result follows
+the general intersector in crates/solidcore/src/surface/surface/p2.rs.
+The managed traces use both chart domains, split at seams and poles,
+and share the homogeneous lift proof used for other surface pairs.
+Cylinder-plane sections adapt the analytic cylinder branch in
+crates/solidcore/src/surface/cone/p3.rs and the rational cylinder trims
+of WR-680 in intersect/surface_drop_lib/cylinder_section.rs.
+Cone-plane sections use the analytic cases and tangent generator rule from
+crates/solidcore/src/surface/cone/p3.rs. The managed kernel also constructs
+exact rational parabolic and hyperbolic sections, with reference samples
+from SolidCore's general intersector.
+Circular torus-plane sections adapt Torus::intersect_with_plane in
+crates/solidcore/src/surface/torus.rs and the circular meridian preservation
+of WR-721 in surface/surf_of_revolution/p1.rs.
+General torus-plane sections use the bounded intersection result contract
+in surface/surface/p2.rs and the seam clipping and lift checks in
+surface/surface/exact_pieces.rs. The managed implementation traces the
+torus's tube-angle solutions over its sweep and fits them in its rational chart.
+Sphere-torus sections follow the bounded general intersector in the same
+SolidCore module. The managed kernel intersects the meridian circles with
+the sphere, preserves exact circular sections, and certifies both rational
+chart lifts for the traced branches.
+Torus-cylinder and torus-cone sections use the same bounded
+intersection contract. The managed kernel preserves common isocircles
+and traces the roots of the radial implicit equation along the torus
+meridians. Its clipping and chart lift checks use the same rational
+surface forms as the other section solvers.
+Coaxial torus-pair sections follow the same bounded contract. The
+managed kernel computes the latitudes from circular meridians and
+certifies the corresponding UV curves in both torus charts.
+Parallel offset torus pairs use the same contract with transverse circular
+crossings, polynomial height cuts, and certified chart lift bounds.
+Nonparallel torus pairs use the implicit torus residual in
+surface/implicit.rs. Equal centered tori reduce to the two axis
+bisectors, and the general solver traces the quartic meridian roots.
+Spline-plane sections follow the bounded general intersection contract
+in surface/surface/p2.rs and the coincident section boundary conventions
+in topology/brep/planar_section.rs. The managed implementation isolates
+roots of the plane equation over extracted rational Bernstein nets.
+The regular repeated-root comparison replays the quartic contact in
+tests/wr75_ssi_tangent_curves.rs.
+Spline pair sections follow the bounded paired-pcurve contract in
+intersect/surface_intersector/p4.rs and p5.rs. The managed solver uses
+  Bézier cell exclusion, local continuation, and certified paired lifts.
+  Verified separable projections reduce tangency and overlap to the zero
+  set of a common height field.
+  The ruled surface solver replays contact nodes from
+  tests/wr75_ssi_tangent_curves.rs and recovers the ruling parameters
+  from the common height of the two profiles.
+  The parallel ruled solver replays the internal and external tangent
+  generators from tests/issue_395_tangential_contact_corpus.rs. It
+  intersects projected profiles and clips the common ruling intervals.
+  The coaxial revolution and affine plane reductions replay that
+  corpus's sphere-cylinder and torus-plane tangencies on the raw
+  spline supports.
+  The same corpus supplies the isolated point, tangent line, quartic
+  circle, and quadratic saddle regressions. The managed solver verifies
+  the saddle's two line factors in the original Bernstein control net.
+Point-to-spline distance bounds follow the priority search and two
+convex-hull bounds in solidcore/src/query/distance_bound.rs. The
+managed implementation uses outward interval arithmetic for both
+Bézier extraction and bisection.
+Trimmed-face bounds use the UV trim enclosure from
+solidcore/src/query/contact.rs. Certified projections and chord winding
+verify where an entire patch can be excluded from the distance search.
+Boundary distance and body contact use the paired hull search and
+separate material classification in the same source. The native
+comparison replays tests/contact_between_bodies.rs and the portable
+queries in solidcore-ops/src/contact.rs.
+Portable B-rep sewing and the shared-edge material-side checks adapt
+solidcore-ops/src/stitch.rs.
+Portable face merging also adapts the redundant topology removal in
+solidcore/src/topology/brep/p5.rs and its edge and vertex checks.
+Trim witnesses use certified Bernstein controls from the authored
+lines, splines, and analytic conics. Their lifted enclosures bound
+the distances evaluated on the original face charts.
+Composite trim intervals follow the WR-34 segment mapping in
+solidcore/src/curve/composite_curve/p1.rs. The distance bound to an
+affine plane deducts a certified corner error from its spline form,
+following the definition allowance in solidcore/src/query/distance_bound.rs.
+Radial and swept surface distance queries follow the same source's
+surface form selection and nearest-first hull refinement. The managed
+forms enclose the original angular and profile windows with interval
+controls, including cuts at a profile seam or knot.
+Ball-patch validation and concentric offsets adapt
+solidcore/src/surface/ball_patch.rs and solidcore/src/eval/sphere.rs.
+The pinned comparisons exercise queries and the relevant WR-697
+certification, scaling, and offset cases.
+Ball-patch Record adoption uses the full spatial boundary forms and
+the spline fallback from solidcore/src/surface/face_surface.rs and
+solidcore-convert/src/brep.rs.
+Homogeneous and periodic spline bounds use the same hull certificate,
+with seam wrapping and endpoint span continuation from
+solidcore/src/eval/uv.rs and solidcore/src/eval/spline.rs.
+Plane-plane sections follow the ordered normal cross product in
+crates/solidcore/src/surface/plane/p2.rs and the two-domain clipping in
+surface/surface/exact_pieces.rs. Coplanar rectangles are clipped as a
+convex polygon in their supplied affine coordinates.
+Parallel cylinder sections follow Cone::intersect_with_cone in
+crates/solidcore/src/surface/cone/p3.rs, including generator clipping via
+the common axial interval. Coaxial cylinder and cone pairs use the linear
+radius profiles to determine section heights and coincident regions.
+The managed circular trims use rational half-angle chart transitions
+and bound both lifts against the spatial curve.
+Equal-radius cylinders with crossing axes adapt the paired ellipse
+branch of Cone::intersect_with_cone and parallelogram_cross_vectors
+in crates/solidcore/src/geom/geom_utility/p1.rs. The managed kernel
+clips both ellipses to the original domains and returns certified
+rational UV trims in both charts.
+General cylinder pairs follow the classified and bounded intersection
+contract of crates/solidcore/src/surface/surface/p2.rs after the analytic
+dispatch in surface/cone/p3.rs. The managed kernel traces the two
+generator solutions directly and certifies the two lifted trims in the
+quadratic-by-linear cylinder charts.
+Noncoaxial cone and cylinder-cone sections follow the same bounded
+intersection contract. The managed kernel solves the implicit quadric
+on each generator, clips both charts, and preserves exact shared
+generators and distinct limiting chart coordinates at an apex.
+The WR-300 retry cases in crates/solidcore/tests/wr300_variable_rounds_meet_at_law_radii.rs
+cover linear laws meeting an existing cylinder. The managed junction traces
+the cone envelope on the cylinder and retains the analytic exit arc.
+Single-part STEP AP242 export follows bodies_with_face_ids, accuracy,
+context and the representation runs in crates/solidcore-step/src/write/product.rs.
+STEP AP242 assembly export follows products_with_face_ids, walk_tree,
+and rigid_frame in the same module.
+The authored analytic STEP definitions and numeric reader adapt
+crates/solidcore-record/src/step/geom.rs and read.rs. The neutral records
+retain optional axes, source direction ratios, and vector magnitude and scale.
+The authored STEP spline and trim records adapt the same files' distinct
+knots, implied knot layouts, form and logical flags, and trim-unit handling.
+The authored STEP parameter curve, sweep, and offset records adapt their
+association and dependent-geometry definitions, retaining source references,
+axis ratios, vector factors, signed distances, and logical flags.
+STEP file topology adapts the body and incidence model from
+crates/solidcore-record/src/step/model.rs and root discovery, reference
+diagnostics, and orientation mapping from crates/step-export/src/map.rs.
+The STEP file unit fallback and authored parameter-curve index adapt
+the same mapper's unit resolution, map_pcurves, edge_pcurves, and curve_2d.
+The managed index represents angular coordinates and conic parameters in radians.
+STEP file spatial mapping adapts the curve and surface branches, polygon
+geometry, and edge_params in crates/step-export/src/map.rs. Its frame
+construction and spline endpoint search follow crates/step-export/src/geom.rs.
+The post-mapping parameter index and fallback to standalone sheets follow
+map_file, map_pcurves and map_loose_faces in crates/step-export/src/map.rs.
+B-rep export incidence follows crates/step-export/src/brep_to_model.rs.
+The managed export model retains oriented shell and face uses, directed
+edge occurrences, and the original trim of each occurrence.
+Elementary analytic STEP trims adapt the sampling in the same converter
+and the degree-one pcurve serialization in crates/step-export/src/lib.rs.
+STEP curve-on-surface fitting follows approximate_crv_on_surf and the
+edge interval and tolerance selection in crates/step-export/src/brep_to_model.rs.
+Revolved and extruded STEP face supports and their parameter curves adapt
+surface, step_angles, reverses_normal, and the swept regressions in the
+same file. The managed exporter reuses the kernel's inverse spline maps.
+Exact face and edge lineage adapts solidcore-record/src/brep/history.rs.
+Application provenance dispatch follows solidcore-ops/src/provenance.rs
+and the application handlers in solidcore/src/geom/attribute.rs.
+Provenance during redundant topology cleanup follows the face merge notification
+in solidcore/src/topology/brep/p4.rs and the edge merge notification and
+keep-list processing in solidcore/src/topology/brep/p5.rs.
+Face removal carries surviving values as in solidcore-ops/src/trim.rs
+and solidcore/src/topology/brep/p5.rs. Selected-face extraction and independent
+offsets follow the application-preserving copy in solidcore-ops/src/offset/surface.rs
+and solidcore/src/topology/brep/p7.rs, followed by the sewing notifications.
+Vertex application values follow solidcore/src/topology.rs. Sewing merges
+through solidcore/src/topology/brep/p5.rs and short-edge contraction
+through solidcore/src/topology/brep/p3.rs carry the removed vertex's value.
+Conical offset application values follow edge and vertex copy notifications in
+solidcore/src/offset/offset_executive/p1.rs and the vertex cap construction in
+that file and solidcore/src/offset/offset_executive/p2.rs.
+Conical trim reconstruction carries application values through the clipped face
+and boundary-use mappings in solidcore/src/offset/offset_executive/p1.rs.
+Transverse Boolean splits dispatch application values through
+solidcore/src/geom/a_object.rs and solidcore/src/topology/brep/p9.rs.
+The curve and edge notification sequence follows the shared identity in
+solidcore/src/boolean/merge/p4/notification_keys.rs.
+The typed metadata exchange follows solidcore-record/src/brep/envelope.rs.
+Thickening, shell and local offset history follow the roles in
+solidcore-ops/src/history.rs and its offset_history.rs regressions.
+Managed snapshots carry face and edge lineage through the construction
+and compaction of the result.
+Independent offsets and sewn edges follow attribute propagation in
+solidcore-ops/src/offset/surface.rs and solidcore-ops/src/stitch.rs,
+with results read by recorded_into in solidcore-ops/src/history.rs.
+Faceted STEP output adapts weld_vertices and faceted_shell in
+crates/step-export/src/lib.rs, including the strict and open-shell modes
+and the cube welding and incidence regressions.
+STEP sweep and offset input follows crates/solidcore-step/src/read.rs.
+Linear extrusion and signed surface offsets follow the coordinate
+rules in crates/solidcore-step/src/eval.rs. The offset's analytic
+normal partials share the SMLib-derived B-spline calculation.
+Cylindrical and ring-toroidal sweep supports, circular profile recognition,
+and analytic surface offsets in STEP face assembly follow spline_circle,
+canonical, and offset in crates/solidcore-step/src/topology/swept.rs.
+Nearly planar cones follow flat_cone in the same file and the box and
+steeper cone regression in crates/solidcore-step/src/assembly_tests.rs.
+Bounded STEP extrusions follow planar_param, span, bounded, extrusion,
+and extruded in the same file and the boundary stations in assembly.rs::extent.
+Bounded STEP revolutions follow revolution_of, conic_side_arc, clip_form,
+and crossing in topology/swept.rs. Revolution meridian seams share the
+band_seam and pole_seam construction from assembly/seams.rs.
+Horn and spindle torus face supports adapt torus_revolved and conic_side_arc
+in topology/swept.rs, including patches bounded without a winding rim.
+The ring cases of torus_revolved use the equivalent positive-radius chart
+for STEP face assembly.
+STEP Cartesian operators and curve replicas follow read.rs and geom.rs
+in crates/solidcore-step/src. Signed toroidal charts and their branch
+metadata follow read.rs and eval.rs in the same crate.
+STEP analytic edge bounds and oriented uses follow topology.rs in that
+crate. Replica edge geometry shares the kernel's B-rep curve transform.
+STEP polyline edge bounds follow map_edge and open_or_closed in
+topology.rs, using the same degree-one seam restart as the spline edges.
+Circular recognition of rational STEP spline edges follows circle_edge
+in topology.rs and spline_circle in topology/swept.rs.
+Open-conic edge bounds and piecewise rational quadratic hyperbola forms
+follow topology.rs::open_conic and topology/swept.rs::hyperbola_spline.
+STEP planar face bounds and their orientation follow topology.rs, with
+the existing exact UV projection for the converted edge records.
+
 The spline evaluators contain C# adaptations of the basis recurrence,
 first-derivative calculations, and rational basis conversion from SMLib,
 published by NVIDIA as part of USD BRep under Apache-2.0.
@@ -23,3 +1004,938 @@ an explicit C# parameter contract, and a first-order evaluator.
 docs/geometry-model.md adapts vocabulary and geometric contracts from the upstream
 .agents/docs/OVERVIEW.md and .agents/operations/dev_topology.md, with C# kernel scope
 and evaluator behavior documented for TedToolkit.Geometry.
+
+The parameter interval adapts source/SMLib/inc/SmExtent1d.h and
+source/SMLib/src/SmExtent1d.cpp. Its TUnit counterpart traces to the upstream
+my_test_extent1d routine in tests/prog_test/src/smCurveTest.cpp.
+
+The coordinate frame adapts source/SMLib/inc/SmAxis2Placement.h,
+source/SMLib/src/SmAxis2Placement.cpp, and the vector operations in SmVector3d.h
+and SmVector3d.cpp. Its test traces to my_test_axis2placement in the same
+upstream test file.
+
+The general transform adapts source/SMLib/inc/SmTransform.h,
+source/SMLib/src/SmTransform.cpp, and the inverse and determinant routines in
+SmGeomUtility.cpp. Its affine regression traces to TestSmTransform in
+tests/SM_API_test/src/TestSmGeneral.cpp.
+
+The periodic parameter interval adapts source/SMLib/inc/SmPeriodicExtent1d.h and
+source/SMLib/src/SmPeriodicExtent1d.cpp. Its differential probe calls the
+corresponding native methods from the pinned SMLib library.
+
+Two-dimensional bounds adapt source/SMLib/inc/SmExtent2d.h and
+source/SMLib/src/SmExtent2d.cpp, including the angle computation used by
+SmVector2d.cpp. Their TUnit counterpart traces to my_test_extent2d in
+tests/prog_test/src/smCurveTest.cpp. The XY projection and lifted sampling
+bounds also adapt the corresponding constructor and accessors in SmExtent3d.
+
+Three-dimensional bounds adapt source/SMLib/inc/SmExtent3d.h and
+source/SMLib/src/SmExtent3d.cpp. Their TUnit counterpart traces to
+my_test_extent3d in tests/prog_test/src/smCurveTest.cpp.
+
+Pseudoboxes adapt source/SMLib/inc/SmPseudoBox.h and
+source/SMLib/src/SmPseudoBox.cpp, axis-aligned circumscription in SmExtent3d.cpp,
+projection formulas in SmVector3d.h, plane intersection in SmGeomUtility.cpp,
+and the quadratic root routine in SmPolynomial.cpp. Their TUnit counterpart
+traces to my_test_pseudobox in tests/prog_test/src/smCurveTest.cpp.
+
+The polynomial root solver adapts source/SMLib/inc/SmPolynomial.h and
+source/SMLib/src/SmPolynomial.cpp. Its TUnit counterpart traces to
+my_test_polynomial in tests/prog_test/src/smCurveTest.cpp.
+
+The dense matrix, LU, row reduction, eigensystem, and SVD operations adapt
+source/SMLib/inc/SmMatrix.h and source/SMLib/src/SmMatrix.cpp. Their TUnit
+counterparts trace to my_test_matrix in tests/prog_test/src/smCurveTest.cpp and
+SmMatrix::UnitTest in source/SMLib/src/SmMatrix.cpp.
+
+The fixed Gauss–Legendre quadrature rules adapt source/SMLib/inc/SmGauss.h,
+source/SMLib/inc/NL_Gauss.h, source/SMLib/src/SmGauss.cpp and
+source/SMLib/src/NL_Gauss.cpp.
+
+The scalar integration, ODE stepping, polynomial interpolation, and
+extrapolation operations adapt source/SMLib/inc/SmIntegrator.h and
+source/SMLib/src/SmIntegrator.cpp.
+
+The scalar local solving operations adapt source/SMLib/inc/SmLocalSolve1d.h
+and source/SMLib/src/SmLocalSolve1d.cpp.
+
+The multidimensional solver, parameter domain, and finite-difference Jacobian
+adapt source/SMLib/inc/SmLocalSolveNd.h, source/SMLib/src/SmLocalSolveNd.cpp,
+source/SMLib/inc/SmExtentNd.h, and source/SMLib/src/SmExtentNd.cpp.
+
+The spatial hierarchy and item index adapt source/SMLib/inc/SmTree.h and
+source/SMLib/src/SmTree.cpp.
+
+The surface subdivision relationships and trim-state propagation adapt
+source/SMLib/src/SmTree.cpp and the SmBezierAux2d fields in
+source/SMLib/inc/SmSurfaceCache.h.
+
+The directional enclosure and its documentation adapt SmPolarBox.h and
+SmPolarBox.cpp in source/SMLib. Its TUnit counterpart traces to
+SmPolarBox::TestTransform in source/SMLib/src/SmPolarBox.cpp.
+
+The global solver traversal and bounding predicates adapt
+source/SMLib/inc/SmGlobalSolver.h, source/SMLib/inc/SmCoreTypes.h,
+source/SMLib/inc/SmVector3d.h, and source/SMLib/src/SmGlobalSolver.cpp.
+The reference probe calls the shared traversal in the pinned C++ library.
+
+Solver solution representation and result accumulation adapt
+source/SMLib/inc/SmSolutionArray.h, source/SMLib/src/SmSolutionArray.cpp,
+and source/SMLib/src/SmGlobalSolver.cpp. The TUnit cases trace to
+SmSolutionArray::SelfTest and tests/prog_test/src/smCurveTest.cpp's
+my_test_solution.
+
+The line, segment, and plane queries adapt
+source/SMLib/src/SmGeomUtility.cpp and source/SMLib/inc/SmVector3d.h.
+Their standalone probes compare with the pinned native functions.
+
+The triangle and planar geometry queries adapt
+source/SMLib/src/SmGeomUtility.cpp. Their standalone probes cover
+projected area, parameter decomposition, triangle distance, and plane bounds.
+
+Point-set fitting adapts the point, line, and plane fitting routines in
+source/SMLib/src/SmGeomUtility.cpp. The standalone probes compare with
+the pinned C++ fits and verify the least-squares residuals.
+
+Plane intersections and point-set sphere construction adapt
+source/SMLib/src/SmGeomUtility.cpp. The standalone probes compare the four
+native constructions and record the corrected coincidence and enclosure cases.
+
+Circle and arc construction and projection adapt source/SMLib/src/SmGeomUtility.cpp.
+The native probe also compiles that file's smgu_CircleFrom3Points from the pinned
+source archive.
+
+Line and plane intersections with spheres and conics adapt the corresponding
+line-sphere, projected line-circle, projected line-ellipse, and circle-plane
+routines in source/SMLib/src/SmGeomUtility.cpp.
+
+Projected and spherical circle-pair intersections adapt
+smgu_CircleCoPlanarCircleIntersect and smgu_SphereCircleSphereCircleIntersect
+from source/SMLib/src/SmGeomUtility.cpp.
+
+Circle silhouettes, sampled circle gaps, and approximate tangent arc fits
+adapt smgu_CircleFindSilhouettePoints, smgu_CircleCircleApproxMaxGap, and
+smgu_BestFitCircleFromPointsTangents from source/SMLib/src/SmGeomUtility.cpp.
+
+Signed curvature, Frenet frames, and derivative continuity adapt
+smgu_SignedCurvature, smgu_FrenetFromDerivatives, and
+smgu_EvaluateCurveContinuity from source/SMLib/src/SmGeomUtility.cpp.
+
+Surface and volume directional derivatives adapt smgu_DirectionalDerivs,
+smgu_2ndDirectionalDerivs, and smgu_VolDirectionalDerivs from
+source/SMLib/src/SmGeomUtility.cpp. The native probe compiles the first
+routine from the pinned source archive.
+
+Curve contact, polyline bend, and directional cone predicates adapt
+smgu_ClassifyTolerantIntersection, smgu_IsDogLeg, and
+smgu_ConesAreDisjointPerpen from source/SMLib/src/SmGeomUtility.cpp.
+
+Knot distribution and Greville abscissae adapt smgu_InsertKnotsIntoKnotVector
+and smgu_GetGrevilleAbscissa from source/SMLib/src/SmGeomUtility.cpp.
+
+Curve knot insertion adapts N_CrvRefine in source/SMLib/src/NL_CrvTool.cpp
+and the corresponding SmBSplineCurve insertion and refinement methods
+in SmBSplineCurve.cpp and SmBSplineCurveNLib.cpp.
+
+Curve knot removal adapts N_CrvRemoveKnot in source/SMLib/src/NL_CrvTool.cpp
+and the basis maximum and derivative routines in NL_BasisBasic.cpp.
+Its TUnit counterpart traces to TestSmRemoveOneKnotLargeRange in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+Multi-knot simplification follows N_CrvRemoveKnotsDerivConstraints in
+source/SMLib/src/NL_CrvAdv.cpp, sm_CrvRemoveKnots in SmNurbsCrv.cpp, and their
+RemoveKnots and RemoveExtraKnots wrappers. Its TUnit checks adapt
+TestSmRemoveCurveKnots in tests/SM_API_test/src/TestSmCurves.cpp and the
+knot insertion, refinement, and removal blocks of my_test_bsplinecurve_nlib
+in tests/prog_test/src/smCurveTest.cpp.
+
+Curve refitting adapts SmBSplineCurve::Refine and ApproximateRefit in
+source/SMLib/src/SmBSplineCurveNLib.cpp. The squared-distance model, sampling
+update, fixed-point basis constraints, and cubic length and bending penalties
+adapt N_FitCrvApproxPts, N_CrvFitToPt, and ST_findStep in
+source/SMLib/src/NL_CrvNurb.cpp.
+
+Ordered point approximation adapts SmBSplineCurve::ApproximatePoints in
+source/SMLib/src/SmBSplineCurveNLib.cpp, N_FitCrvApproxTangents,
+N_FitCrvApproxClosed, N_FitCrvApproxKnotsAndTangentsTol, and N_FitCrvApprox
+in source/SMLib/src/NL_CrvFit.cpp, and N_CrvClosestPt in
+source/SMLib/src/NL_CrvGeom.cpp. Its TUnit case extends the existing
+my_test_bsplinecurve_nlib mapping from tests/prog_test/src/smCurveTest.cpp.
+
+Local C1 cubic interpolation adapts SmBSplineCurve::C1NonRationalCubicInterpolate
+in source/SMLib/src/SmBSplineCurveNLib.cpp and N_FitCrvCubic in
+source/SMLib/src/NL_CrvFit.cpp. The original interpolation fixture comes
+from my_test_bsplinecurve_nlib in tests/prog_test/src/smCurveTest.cpp.
+
+Piecewise circular arc interpolation adapts SmBSplineCurve::PiecewiseArcInterpolate
+in source/SMLib/src/SmBSplineCurveNLib.cpp and N_FitCrvArcs,
+N_FitArcToEndPtsAndTangents, and ST_CalcCPtsCircle in source/SMLib/src/NL_CrvFit.cpp.
+Its original fixture follows my_test_bsplinecurve_nlib in tests/prog_test/src/smCurveTest.cpp.
+
+Knot spacing refinement adapts SmBSplineCurve::DampenKnotSpacing in
+source/SMLib/src/SmBSplineCurveNLib.cpp and uses the N_CrvRefine-derived
+insertion routine.
+
+Curve degree reduction adapts SmBSplineCurve::DegreeReduction in
+source/SMLib/src/SmBSplineCurveNLib.cpp, N_CrvReduceDegree and
+N_CrvReduceDegreeOnce in source/SMLib/src/NL_CrvTool.cpp, and
+N_BezReduceDegree in source/SMLib/src/NL_Bezier.cpp.
+
+Local point interpolation adapts SmBSplineCurve::ForceThroughPoint in
+source/SMLib/src/SmBSplineCurveNLib.cpp and the minimum-change control
+update in N_CrvFitToPt in source/SMLib/src/NL_CrvNurb.cpp.
+
+Standalone curve endpoint deformation adapts DeformToEndPointTargets
+in SmBSplineCurveNLib.cpp, SmLine.cpp, and SmCurve.cpp under source/SMLib/src.
+Its regression inputs and edit sequence trace to my_test_bsplinecurve_nlib
+in tests/prog_test/src/smCurveTest.cpp.
+
+Homogeneous curve control-net access follows SmBSplineCurve::SetExpert,
+GetControlPointsExpert, and GetKnotsExpert in source/SMLib/src/SmBSplineCurve.cpp.
+Evaluation adapts the rational quotient used by N_CrvEval and N_CrvDerivs
+in source/SMLib/src/NL_CrvNurb.cpp. The TUnit round-trip and length cases
+trace to my_test_methods in tests/prog_test/src/smCurveTest.cpp.
+
+Homogeneous curve editing shares the knot traversal adapted from
+N_CrvInsertKnot, N_CrvRefine, and N_CrvSplit in source/SMLib/src/NL_CrvTool.cpp,
+and the reversal adapted from N_CrvReverse in source/SMLib/src/NL_CrvNurb.cpp
+and NI_ReverseKnots in source/SMLib/inc/NLI_Math.h. The original checks
+extend the existing insertion, split, and reverse TUnit mappings.
+
+Homogeneous curve extraction and elevation extend the existing ports of
+N_CrvExtractCrvSeg and N_CrvElevateDegree in source/SMLib/src/NL_CrvTool.cpp
+and N_BezElevateDegree in source/SMLib/src/NL_Bezier.cpp. The extraction
+checks extend my_test_curve_interface in the pinned program tests.
+
+Homogeneous curve knot removal and degree reduction adapt N_CrvRemoveKnot,
+N_CrvReduceDegreeOnce, and N_CrvReduceDegree in source/SMLib/src/NL_CrvTool.cpp,
+and N_BezReduceDegree in source/SMLib/src/NL_Bezier.cpp. The knot removal
+regression extends TestSmRemoveOneKnotLargeRange in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Homogeneous multi-knot simplification adapts N_CrvRemoveKnotMaxErr and
+N_CrvRemoveKnots in source/SMLib/src/NL_CrvTool.cpp and
+N_CrvRemoveKnotsDerivConstraints in source/SMLib/src/NL_CrvAdv.cpp.
+The TUnit checks extend TestSmRemoveCurveKnots and my_test_bsplinecurve_nlib.
+
+Homogeneous curve arc length follows the span decomposition of N_CrvArcLength
+in source/SMLib/src/NL_CrvGeom.cpp. The circle and line length checks extend
+my_test_methods in tests/prog_test/src/smCurveTest.cpp.
+
+Curve knot insertion by distance adapts SmBSplineCurve::InsertKnotsByDistance
+in source/SMLib/src/SmBSplineCurveNLib.cpp and the chord estimate in
+SmCurve::ApproximateLength in source/SMLib/src/SmCurve.cpp.
+
+Signed curve travel adapts the span traversal of SmCurve::FindParameterAtArcLength
+in source/SMLib/src/SmCurve.cpp.
+Sampled spatial curve length adapts SmCurve::ApproximateLength in
+source/SMLib/src/SmCurve.cpp.
+
+Spline plane projection adapts SmBSplineCurve::CreatePlaneProjection in
+source/SMLib/src/SmBSplineCurve.cpp and N_CrvProjectOntoPlane in
+source/SMLib/src/NL_CrvNurb.cpp. The normal projection part of the original
+circle regression traces to my_test_methods in tests/prog_test/src/smCurveTest.cpp.
+
+Spatial curve approximation adapts SmCurve::ApproximateCurve and its
+sm_TestSpanAccuracy, sm_AddToCurve, and sm_FlushCrv helpers in
+source/SMLib/src/SmCurve.cpp. The projected circle approximation in TUnit
+traces to my_test_methods in tests/prog_test/src/smCurveTest.cpp.
+
+Cubic Hermite curve evaluation, Bézier conversion, control enclosures,
+polygon measurements, and the planar offset approximation adapt
+source/SMLib/src/SmHermiteCurve.cpp and source/SMLib/inc/SmHermiteCurve.h.
+
+Composite curve segment metadata, concatenated intervals and knots,
+editing, and joined-spline conversion adapt SmCompositeCurve.cpp and
+SmCompositeCurve.h in source/SMLib.
+Composite segment fitting and interval enclosures also adapt
+SmCompositeCurve::ApproximateCurve and SmCompositeCurve::CalculateBoundingBox
+in source/SMLib/src/SmCompositeCurve.cpp.
+Unordered assembly adapts SmCompositeCurve::BuildCompositesFromCurves and
+sm_FlushCrv in that source. The C++ probe includes the four dormant
+my_test_cp_analy inputs in tests/prog_test/src/smCurveTest.cpp.
+
+Directional curve offsets adapt source/SMLib/src/SmOffsetCurve.cpp and
+SmOffsetCurve.h. The sampled degeneracy check adapts SmCurve::IsDegenerate
+in source/SMLib/src/SmCurve.cpp.
+Simple spline offsets adapt SmBSplineCurve::CreateSimpleOffset and the
+single-curve case of SmCurve::ComputeCrvsNormal in source/SMLib/src,
+as well as SmApiOffsetCurve in source/SM_API/src/SmApiCurves.cpp.
+The TUnit regression adapts TestSmOffsetCurve in tests/SM_API_test/src/TestSmCurves.cpp.
+Composite offset pieces, provenance, and outside corners adapt
+SmCompositeCurve::CreateOffsetsOfManyCurves and sm_CreateCorner in
+source/SMLib/src/SmCompositeCurve.cpp.
+Offset intersection splitting adapts the break collection and endpoint
+overlap handling of SmCompositeCurve::IntersectAndTrimOffsets in the same file.
+Trimmed offset classification and open-end cuts adapt sm_CurveClassify,
+sm_CheckBowTies, and sm_FixBowTie.
+The full native regression probe executes my_test_cci_self and its curve
+factories from tests/prog_test/src/smCurveTest.cpp. One TUnit method adapts
+that original trimmed offset and reassembly workflow.
+Single-spline offsets and their end caps adapt SmCompositeCurve::CreateOffsetsOfCurve
+in source/SMLib/src/SmCompositeCurve.cpp.
+
+Bounded spline-pair intersections adapt SmCurve::GlobalCurveIntersect and
+SmCurve::GlobalCoincidenceChecker in source/SMLib/src/SmCurve.cpp. The advanced
+TUnit regression adapts my_test_cci_adv in tests/prog_test/src/smAdvancedTest.cpp,
+including the spline data from TestFiles/pt_TestFiles/cci_bug_rhino1.smp
+and TestFiles/pt_TestFiles/cci_torus_cone_rim.smp.
+The tangent, tolerance, and NURBS regressions adapt my_test_cci_tangent,
+my_test_cci_tol, and my_test_cci_nurb, including their spline factories from
+tests/prog_test/src/smCurveTest.cpp.
+
+Bounded spline self-intersection adapts SmCurve::GlobalCurveSelfIntersect
+and the same-curve branch of SmCurve::GlobalCurveIntersect in
+source/SMLib/src/SmCurve.cpp.
+Curve list deduplication adapts SmCurve::RemoveDuplicateCurves in the same file.
+Directed curve gaps adapt SmCurve::CurveMaxDistanceBetween in the same file.
+Directed curve-to-surface gaps adapt SmCurve::SurfaceMaxDistanceBetween in
+the same file, using the bounded spline-surface point drop for each sample.
+Curve and surface intersections adapt SmSurface::GlobalCurveIntersect in
+source/SMLib/src/SmSurface.cpp and the point and interval result mapping
+of SmApiIntersectCurveSurface in source/SM_API/src/SmApiIntersectors.cpp.
+The TUnit regression replays TestSmIntersectCurveSurface from
+tests/SM_API_test/src/TestSmIntersectors.cpp.
+Curve and B-rep intersections adapt SmApiIntersectCurveFace and
+SmApiIntersectCurveBrep in source/SM_API/src/SmApiIntersectors.cpp and UV trim
+classification in source/SMLib/src/SmFace.cpp and source/SMLib/src/SmLoop.cpp.
+The TUnit regressions replay TestSmIntersectCurveFace and TestSmIntersectCurveBrep
+from tests/SM_API_test/src/TestSmIntersectors.cpp.
+B-rep ray firing adapts SmBrep::RayFire and SmBrep::LocalCurveSector in
+source/SMLib/src/SmBrep.cpp and the radial sector rules in
+SmEdge::FindRadialSectorOfCurve in source/SMLib/src/SmEdge.cpp.
+The TUnit comparison uses a source probe that calls SmBrep::RayFire.
+B-rep ray and point witnesses adapt SmBrep::RayIntersection in
+source/SMLib/src/SmBrep.cpp, SmTopologySolver::BrepPointSolve in
+source/SMLib/src/SmTopologySolver.cpp, and the ray solution selection in
+source/SMLib/src/SmGlobalSolver.cpp. The source probe calls SmBrep::RayIntersection.
+B-rep closest point queries adapt SmApiBrepClosestPoint and
+SmApiBrepClosestPointAll in source/SM_API/src/SmApiQueries.cpp and the
+minimizing variant of SmTopologySolver::BrepPointSolve in
+source/SMLib/src/SmTopologySolver.cpp. Both C APIs and the topology solver
+are exercised in the pinned source probe.
+B-rep point classification adapts SmBrep::Point3DClassify in
+source/SMLib/src/SmBrep.cpp. Its axial ray retries use the coincident
+span insertion of SmCPGlobalSolver::LocalSolve in source/SMLib/src/SmCurve.cpp
+and the radial sector and vertex voting rules of SmBrep::LocalCurveSector
+and SmEdge::RadialSectorOfCurveClassify in source/SMLib/src/SmEdge.cpp.
+The source probe calls both Point3DClassify and RayFire for the retry cases.
+Trimmed-face point queries adapt SmApiFaceClassifyUV, SmApiFaceInternalPoint, and
+SmApiFaceClosestPoint in source/SM_API/src/SmApiQueries.cpp. The implementation uses
+SmFace::PointClassify and SmFace::CalculateAnInternalPoint in source/SMLib/src/SmFace.cpp,
+SmLoop::ContainsUVPoint in source/SMLib/src/SmLoop.cpp, SmTol::MapTo2d in
+source/SMLib/src/SmTol.cpp, and SmTopologySolver::ShapePointSolve in
+source/SMLib/src/SmTopologySolver.cpp. The source probe calls each of the three C APIs.
+Single-edge queries adapt SmApiEdgeParameterRange, SmApiEdgeClassifyParameter,
+SmApiEdgeClosestPoint, and SmApiEdgeTangent in source/SM_API/src/SmApiQueries.cpp
+and SmEdge::ClosestPoint in source/SMLib/src/SmEdge.cpp. The native probe also
+replays the null-edge tangent case from tests/SM_API_test/src/TestSmErrorCodes.cpp.
+Edge bounds and length adapt SmApiEdgeBoundingBox and SmApiEdgeComputeLength
+in source/SM_API/src/SmApiQueries.cpp, the edge enclosure paths in
+source/SMLib/src/SmEdge.cpp, the spline control enclosure in
+source/SMLib/src/SmBSplineCurve.cpp, and the extrema and arc-length routines
+in source/SMLib/src/SmCurve.cpp.
+Face and body bounds adapt SmApiFaceBoundingBox and SmApiBrepBoundingBox in
+source/SM_API/src/SmApiQueries.cpp and the enclosure paths in
+source/SMLib/src/SmFace.cpp, source/SMLib/src/SmBrep.cpp, and
+source/SMLib/src/SmBSplineSurface.cpp. The probes replay bounds cases in
+tests/SM_API_test/src/TestSmBrep.cpp, TestSmPrimitives.cpp, TestSmIntersectors.cpp,
+and TestSmErrorCodes.cpp.
+Face area and centroid adapt SmApiFaceComputeArea and SmApiFaceComputeCentroid
+in source/SM_API/src/SmApiQueries.cpp and the oriented-boundary area integrals
+in SmFace::ComputePreciseProperties and its ODE evaluators in
+source/SMLib/src/SmFace.cpp. The probe reproduces TestSmFaceAreaTinyTrimSpans
+and cases from TestSmPrecisePropertySelection in tests/SM_API_test/src/TestSmBrep.cpp.
+Body area and enclosed volume adapt SmApiBrepComputeArea and SmApiBrepComputeVolume
+in source/SM_API/src/SmApiQueries.cpp, the material-side selection in
+SmBrep::ComputePreciseProperties in source/SMLib/src/SmBrep.cpp, and the
+oriented face integral in source/SMLib/src/SmFace.cpp.
+Mass properties adapt SmApiBrepComputeMassProperties in
+source/SM_API/src/SmApiQueries.cpp and the volume moment integrands in
+source/SMLib/src/SmFace.cpp. The probe reproduces the far-origin and
+aliased-output cases from TestSmMassPropertiesFarOrigin in
+tests/SM_API_test/src/TestSmBrep.cpp.
+Entity mass attributes adapt SM_AI_MASS_PROPERTIES and the sheet, wire,
+and isolated-vertex volume branches in source/SMLib/src/SmBrep.cpp,
+SmFace.cpp, SmEdge.cpp, and SmVertex.cpp. Attribute replacement and removal
+correspond to the entity attributes in source/SMLib/src/SmAObject.cpp.
+B-rep material census adapts SmApiBrepMaterialCensus and its material-region
+condition for SmApiBrepIsManifoldSolid in source/SM_API/src/SmApiQueries.cpp.
+The test replays TestSmMaterialCensus in tests/SM_API_test/src/TestSmBrep.cpp.
+B-rep copying adapts SmApiBrepCopy in source/SM_API/src/SmApiQueries.cpp.
+The test replays TestSmBrepCopyRepresentation in
+tests/SM_API_test/src/TestSmBrepCopy.cpp.
+B-rep transformations adapt SmBrep::Transform in source/SMLib/src/SmBrep.cpp
+and the B-rep branches of SmApiTransform, SmApiTranslate, SmApiRotate,
+SmApiScale and SmApiScaleByPt in source/SM_API/src/SmApiGeneral.cpp.
+The C++ probe replays the four transform regressions in
+tests/SM_API_test/src/TestSmGeneral.cpp.
+Coincident section trimming adapts SmCurve::RemoveCoincidentSections in
+source/SMLib/src/SmCurve.cpp and endpoint snapping from SmBSplineCurve::Trim in
+source/SMLib/src/SmBSplineCurveNLib.cpp.
+Projected curve-pair minima adapt SM_SO_PROJECTED_MINIMIZE in
+SmCurve::GlobalCurveSolve and SmCCGlobalSolver in source/SMLib/src/SmCurve.cpp.
+The TUnit regression adapts both scenarios from my_test_crv_projected_min in
+tests/prog_test/src/smCurveTest.cpp.
+Projected curve-pair maxima adapt SM_SO_PROJECTED_MAXIMIZE in
+SmCurve::GlobalCurveSolve and SmCCGlobalSolver in source/SMLib/src/SmCurve.cpp.
+Certified affine and monotone projected maximum sets follow
+solidcore/src/curve/curve/{projected_pair,projected_pair_all,projected_pair_monotone}.rs.
+The whole-domain single projected maximum follows the parameter-box
+certificate in solidcore/src/curve/curve/projected_pair.rs.
+Certified open ellipse maximum sets follow the corner, edge-root and
+major-axis certificates in solidcore/src/curve/curve/projected_pair_ellipse.rs.
+Spatial curve-pair extrema adapt SM_SO_MINIMIZE and SM_SO_MAXIMIZE from the
+same solver. The TUnit methods adapt the spatial extremum scenarios from
+my_test_cc_nurb and my_test_cc_analy in tests/prog_test/src/smCurveTest.cpp.
+Spatial common normals adapt SM_SO_NORMALIZE from the same solver.
+The my_test_cc_nurb TUnit method includes the original 81-pair scenario.
+Spatial fixed-distance pairs adapt SM_SO_AT_DISTANCE from the same solver
+and its SmFindCCNormalENFO evaluator. The my_test_cc_nurb and my_test_cc_analy
+TUnit methods include the original fixed-distance scenarios.
+Signed pivot minima adapt SM_SO_SIGNED_PIVOT_MINIMIZE,
+SmFindCCNormalENFO, and sm_GetProjSignedAngle in source/SMLib/src/SmCurve.cpp.
+One TUnit method maps all six scenarios from my_test_signed_pivot_min
+in tests/prog_test/src/smCurveTest.cpp.
+Signed connector angle minima adapt SM_SO_SIGNED_ANGLE_MINIMIZE and
+sm_SolveMinSignedAngle in source/SMLib/src/SmCurve.cpp. One TUnit method
+maps my_test_crv_signed_angle_min in tests/prog_test/src/smCurveTest.cpp.
+Spatial signed directed minima adapt SM_SO_3D_SIGNED_DIRECTED_MINIMIZE
+and its projected-intersection and coplanar paths in the same solver.
+One TUnit method maps the three executed scenarios of my_test_cp_analy
+in tests/prog_test/src/smCurveTest.cpp.
+Orthogonal projected intersections adapt SM_SO_PROJECTED_INTERSECT in
+SmCurve::GlobalCurveSolve and SmCCIGlobalSolver in source/SMLib/src/SmCurve.cpp.
+One TUnit method maps the executed scenario of my_test_cci_projection
+in tests/prog_test/src/smCurveTest.cpp.
+Rotated-plane curve intersections adapt SM_SO_ROTATED_PROJECTED_INTERSECT
+in SmCurve::GlobalCurveSolve and RotateProjectPointToPlane in
+source/SMLib/inc/SmVector3d.h.
+Perspective projected intersections adapt SM_SO_PERSPECTIVE_INTERSECT in
+SmCurve::GlobalCurveSolve and use the homogeneous projection from
+N_CrvProjectOntoPlane in source/SMLib/src/NL_CrvNurb.cpp. The reference
+exercises the native straight-segment dispatch and general spline solver.
+Projected bitangents adapt SM_SO_PROJECTED_TANGENCY in SmCurve::GlobalCurveSolve
+and the tangent-cone rejection in SmCCGlobalSolver in source/SMLib/src/SmCurve.cpp.
+The TUnit regression adapts my_test_crv_projected_tangency in
+tests/prog_test/src/smCurveTest.cpp.
+Directed curve-pair minima adapt SM_SO_DIRECTED_MINIMIZE in
+SmCurve::GlobalCurveSolve in source/SMLib/src/SmCurve.cpp. The TUnit
+regression adapts the enabled scenario of my_test_crv_directed_min in
+tests/prog_test/src/smCurveTest.cpp.
+Directed curve-pair maxima adapt SM_SO_DIRECTED_MAXIMIZE in the same solver.
+One TUnit regression adapts both scenarios from my_test_crv_directed_max in
+tests/prog_test/src/smCurveTest.cpp.
+Signed directed curve-pair minima adapt SM_SO_SIGNED_DIRECTED_MINIMIZE in
+the same solver. One TUnit regression adapts both scenarios from
+my_test_crv_signed_directed_min in tests/prog_test/src/smCurveTest.cpp.
+
+Curve reparameterization by arc length adapts N_SrfReparamMultKnots in
+source/SMLib/src/NL_CrvAdv.cpp and SmBSplineCurve::ReparametrizeWithArcLength
+in source/SMLib/src/SmBSplineCurveNLib.cpp.
+
+Curve chord sampling adapts N_CrvEvalEvenSpacedPts in source/SMLib/src/NL_CrvAdv.cpp
+and SmBSplineCurve::EquallySpacedPoints in source/SMLib/src/SmBSplineCurveNLib.cpp.
+
+Curve rebuilding by arc length adapts SmBSplineCurve::RebuildCurveWithArcLengthParam
+in source/SMLib/src/SmBSplineCurveNLib.cpp and reuses the chord-length cubic
+interpolation adapted from N_FitCrvHighDerivs in source/SMLib/src/NL_CrvFit.cpp.
+
+Unclamped curve evaluation and reversal adapt SmBSplineCurve.cpp, the
+N_CrvReverse routine in NL_CrvNurb.cpp, and NI_ReverseKnots in NLI_Math.h.
+The corresponding TUnit regression traces to TestSmReverseUnclampedCurve
+in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Curve splitting adapts N_CrvSplit in source/SMLib/src/NL_CrvTool.cpp.
+The corresponding TUnit regression traces to TestSmNLibSplitAtFullMultiplicityKnot
+in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Maximum-continuity extension and arc length follow N_CrvExtendByParamDist and
+N_CrvExtendByDist in source/SMLib/src/NL_CrvAdv.cpp and N_CrvArcLength in
+NL_CrvGeom.cpp. Their TUnit regression traces to TestSmNLibExtendAtFullMultiplicityKnot
+in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Tangent and reflected curve extensions adapt the NL_G1 and NL_G2 branches
+of N_CrvExtendByParamDist and N_CrvExtendByDist in source/SMLib/src/NL_CrvAdv.cpp.
+
+Curve extraction and affine reparameterization adapt N_CrvExtractCrvSeg in
+source/SMLib/src/NL_CrvTool.cpp and N_BasisReparam in NL_BasisBasic.cpp.
+
+Curve degree elevation adapts N_CrvElevateDegree in source/SMLib/src/NL_CrvTool.cpp
+and the Bernstein degree elevation in NL_Bezier.cpp.
+
+Circular B-spline construction adapts N_CreateCircArcTol and the quadratic,
+quartic, and quintic constructors in source/SMLib/src/NL_CrvCommon.cpp, with
+span selection from N_CrvGetConicData in NL_CrvBasic.cpp. The two TUnit
+regressions trace to TestSmCreateCircle and TestSmCreateArc in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+Multi-curve compatibility adapts N_CrvsMakeCompatibleKnotTol from
+source/SMLib/src/NL_CrvTool.cpp and N_GetCompatibleKnotVectorToTol from
+NL_BasisBasic.cpp. Its TUnit regression traces to TestSmMakeCurvesCompatible
+in tests/SM_API_test/src/TestSmCurves.cpp.
+
+The cubic control-point factory adapts SmApiCreateCurve from
+source/SM_API/src/SmApiCurves.cpp. Open interpolation adapts N_FitCrvInterp,
+N_FitCrvHighDerivs, and the sample parameter and knot helpers in
+source/SMLib/src/NL_CrvFit.cpp. The banded solver follows
+N_RealMatrixLuDecompose and N_RealMatrixForBack in NL_Math.cpp.
+The TUnit regression traces to TestSmCreateCurve in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+Hermite interpolation adapts N_FitCrvFirstDeriv, N_FitCrvFirstDerivAndKnots,
+and N_FitCalcKnotsDerivs in source/SMLib/src/NL_CrvFit.cpp, including the
+Cartesian and homogeneous collocation equations.
+
+Endpoint interpolation and suggested knot selection adapt
+N_FitCrvKnotsAndTangents and its Cartesian interpolation branches in
+source/SMLib/src/NL_CrvFit.cpp, including N_FitCalcKnotVectorDeriv and
+N_FitCalcKnotVectorEndDerivs.
+
+Closed point interpolation adapts N_FitCrvApproxClosedConditions in
+source/SMLib/src/NL_CrvFit.cpp. Higher curve derivative evaluation follows
+the polynomial and rational derivative identities used in N_CrvDerivs in
+source/SMLib/src/NL_CrvNurb.cpp.
+
+Curve continuity dispatch adapts SmCurve::EvaluateContinuity in
+source/SMLib/src/SmCurve.cpp and SmApiEvaluateContinuity in
+source/SM_API/src/SmApiCurves.cpp. The checked circle factories follow the
+two SmApiCreateCircle overloads in the latter file. The aggregate TUnit
+regression traces to TestSmCreateCurveInvalidInputs in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+The checked line, segment, and ellipse factories adapt SmApiCreateLine,
+SmApiCreateLineSegment, SmApiCreateEllipse, and SmApiConicInputsValid
+from source/SM_API/src/SmApiCurves.cpp. Ellipse evaluation and rational
+construction correspond to SmEllipse::EvaluateSTEP and SmEllipse::MakeNurb
+in source/SMLib/src/SmEllipse.cpp and N_CreateEllipticalArc in NL_CrvCommon.cpp.
+The TUnit regression traces to TestSmCreateLineSegment in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+Rectangle and regular polygon outlines adapt SmApiCreateRectangle and
+SmApiCreateRegularPolygon from source/SM_API/src/SmApiCurves.cpp. Their
+TUnit regressions trace to TestSmCreateRectangle and
+TestSmCreateRegularPolygon in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Elliptical arcs adapt the spatial form of SmBSplineCurve::CreateEllipseSegment
+from source/SMLib/src/SmBSplineCurve.cpp and N_CreateEllipticalArcAngTypeTol
+and its wrappers from source/SMLib/src/NL_CrvCommon.cpp.
+
+Helix fitting adapts SmApiCreateHelix in source/SM_API/src/SmApiCurves.cpp,
+SmBSplineCurve::CreateHelixSegment in source/SMLib/src/SmBSplineCurveNLib.cpp,
+N_CrvApproxSpiral in NL_Spiral.cpp, and N_FitCubicSplineInterp in NL_CrvFit.cpp.
+The TUnit regression traces to TestSmCreateHelixInvalidInputs in
+tests/SM_API_test/src/TestSmCurves.cpp.
+
+Curve loop ordering adapts SmApiOrderCurves from source/SM_API/src/SmApiCurves.cpp,
+SmTrimmingTools::OrderCurvesIntoLoops in source/SMLib/src/SmTrimmingTools.cpp,
+and endpoint matching in SmTools.cpp. The TUnit regression traces to
+TestSmOrderCurves in tests/SM_API_test/src/TestSmCurves.cpp.
+
+Curve tessellation adapts SmCurve::TessellateByBisection, sm_TestStep, and
+sm_FindTestParams from source/SMLib/src/SmCurve.cpp, the spline and line
+tessellation entry points from SmBSplineCurve.cpp and SmLine.cpp, and the
+Hermite chord calculation from SmHermiteCurve.cpp.
+
+Planar region grouping adapts SmTrimmingTools::FindOuterLoops from
+source/SMLib/src/SmTrimmingTools.cpp and projected point containment from
+SmPointSet.cpp. The differential probe includes the input loops from
+TestSmCreatePlanarFaces in tests/SM_API_test/src/TestSmTrimmedSurfaces.cpp.
+
+Line and arc fitting adapts SmApiConvertToLinesAndArcs in
+source/SM_API/src/SmApiCurves.cpp, SmBSplineCurve::SubdivideToLinesAndArcs in
+source/SMLib/src/SmBSplineCurve.cpp, N_CrvSplitIntoLinesAndArcs and
+N_CrvDecomposeAtG1Continuity in NL_CrvTool.cpp, N_ApproxContinuousCrvWithArcs in
+NL_CrvApprox.cpp, and N_FitArcToEndPtsAndTangents in NL_CrvFit.cpp.
+
+Parabola and hyperbola construction, interval selection, STEP evaluation and
+inversion, spline conversion, reversal, and transformation adapt
+source/SMLib/inc/SmParabola.h, source/SMLib/inc/SmHyperbola.h,
+source/SMLib/src/SmParabola.cpp, and source/SMLib/src/SmHyperbola.cpp.
+The probes include the placements and intervals from my_test_analytic_curves
+in tests/prog_test/src/smCurveTest.cpp.
+
+Analytic curve-point queries follow SmLine::GlobalPointSolveSTEP in
+source/SMLib/src/SmLine.cpp, SmEllipse::GlobalPointSolveSTEP in SmEllipse.cpp
+for ellipses and circles, SmParabola::GlobalPointSolveSTEP in SmParabola.cpp,
+SmHyperbola::GlobalPointSolveSTEP in SmHyperbola.cpp, and the point-solver
+semantics in SmCurve.cpp. The TUnit regression adapts my_test_analytic_curves
+in tests/prog_test/src/smCurveTest.cpp.
+
+B-spline point queries follow the scalar operations in
+SmCurve::GlobalPointSolve, SmCPGlobalSolver::LocalSolve, and
+SmCurve::LocalPointSolve in source/SMLib/src/SmCurve.cpp. The TUnit regression
+adapts my_test_cp_nurb and its bounding-box grids from my_test_point_extrema
+in tests/prog_test/src/smCurveTest.cpp.
+
+Projected B-spline point queries follow SM_SO_PROJECTED_MINIMIZE,
+SM_SO_PROJECTED_MAXIMIZE, and the projected point property calculations
+in source/SMLib/src/SmCurve.cpp. The reference probe also uses the two
+rotated-circle cases from my_test_cp_analy in tests/prog_test/src/smCurveTest.cpp.
+
+Projected tangent-through-point queries follow
+SM_SO_PROJECTED_TANGENT_THROUGH_POINT in SmCPGlobalSolver::LocalSolve and
+SM_CP_PROJECTED_TANGENT_THROUGH_POINT in SmCurvePropertyEFO::Evaluate,
+source/SMLib/src/SmCurve.cpp.
+
+Planar directed B-spline point queries follow SM_SO_DIRECTED_MINIMIZE,
+SM_SO_DIRECTED_MAXIMIZE, and SM_SO_SIGNED_DIRECTED_MINIMIZE from
+SmCPGlobalSolver::LocalSolve and sm_GetProjDist in source/SMLib/src/SmCurve.cpp.
+
+Spatial directed B-spline point queries follow SM_SO_3D_SIGNED_DIRECTED_MINIMIZE
+and SM_SO_RAYFIRE from SmCPGlobalSolver::LocalSolve and SmCurve::LocalPointSolve
+in source/SMLib/src/SmCurve.cpp.
+
+Seeded B-spline point queries adapt SmCurve::LocalPointSolve,
+SmFindPCExtremaEFO::Evaluate, SmCPDistAtENFO::Evaluate, and the projected point
+evaluator in SmCurvePropertyEFO::Evaluate in source/SMLib/src/SmCurve.cpp.
+The limiting tangent follows SmBSplineCurve::Evaluate in SmBSplineCurve.cpp.
+
+Curve point drops adapt SmCurve::DropPoint, SmCurve::DropPointSTEP, and
+sm_SnapSolToSpecifiedEndpoint in source/SMLib/src/SmCurve.cpp.
+The CurveInterfaceTests regression adapts the scaling, control replacement,
+length, and drop checks in my_test_curve_interface in tests/prog_test/src/smCurveTest.cpp.
+
+Spline-surface point drops adapt SmSurface::DropPoint and GlobalPointSolve
+in source/SMLib/src/SmSurface.cpp. One TUnit method maps the two executed
+DropPoint checks in my_test_surface_interface in tests/prog_test/src/smSurfaceTest.cpp.
+Global surface-point queries adapt SmSurface::GlobalPointSolve and
+source/SMLib/src/SmSurfacePointSolve.cpp. The TUnit regressions map
+my_test_sp_nurb, including TestFiles/pt_TestFiles/Surface.sms, and
+the GlobalPointSolve check in my_test_surface_interface.
+Directional surface maxima adapt SM_SO_3D_SIGNED_DIRECTED_MAXIMIZE in
+SmSurface::GlobalPointSolve and source/SMLib/src/SmSurfacePointSolve.cpp.
+Tight spline-surface bounds adapt SmSurface::CalculateTightBoundingBox
+in source/SMLib/src/SmSurface.cpp.
+Spline isocurves adapt SmBSplineSurface::CreateIsoParametricCurve and
+N_SrfExtractIsoCrv in source/SMLib/src/SmBSplineSurface.cpp and NL_SrfTool.cpp.
+The TUnit mapping of my_test_surface_interface includes both extraction calls.
+Curve projection adapts DropCurve, DropAndTrimCurve, and DropIsoCurve in
+source/SMLib/src/SmSurfaceDropLib.cpp, with boundary partitioning from
+SmSurfaceDropCurve.cpp. The TUnit replay maps my_test_drop_curve and its
+isocurve helper in tests/prog_test/src/smSurfaceTest.cpp.
+Curve-on-surface composition adapts SmCrvOnSurf::Evaluate, EvaluatePoint,
+and EvaluateUVPoint in source/SMLib/src/SmCrvOnSurf.cpp, with
+smsurf_LiftSecondDerivative and smsurf_LiftThirdDerivative in SmSurface.cpp.
+Surface data along a curve adapts SmCrvOnSurf::EvaluateSurface,
+EvaluateSurfaceNormal, and EvaluateSurface1stDerivDerivs in
+source/SMLib/src/SmCrvOnSurf.cpp.
+Curve-on-surface break queries adapt SmCrvOnSurf::GetKnots,
+GetNumberNaturalKnots, and CalculateContinuities in SmCrvOnSurf.cpp
+and the UV knot-line partitioning in SmCurveClassification::
+IntersectUVDiscontinuties in source/SMLib/src/SmCurveClass.cpp.
+Curve-on-surface fitting adapts SmCrvOnSurf::ApproximateCurve and
+GetOrCreateBSApproxPointer in source/SMLib/src/SmCrvOnSurf.cpp and reuses
+the SmCurve Hermite approximation port.
+Curve-on-surface enclosures adapt SmCrvOnSurf::CalculateBoundingBox,
+the sampled basis selection from SmBSplineCurve::CalculateBoundingBox
+in SmBSplineCurve.cpp, and tessellation of the source for the
+SmCurve::CalculateBoundingBox fallback in SmCurve.cpp.
+Curve-on-surface point drops adapt SmCrvOnSurf::DropPoint in
+source/SMLib/src/SmCrvOnSurf.cpp and reuse the SmCurve local solve and
+endpoint snapping port.
+Curve-on-surface parameter editing adapts SmCrvOnSurf::Trim,
+ReverseParameterization, and EditParameterization in SmCrvOnSurf.cpp and
+reuses the UV spline split, reversal, and affine parameter map.
+Spline surface and curve-on-surface spatial mapping adapts Transform and
+CreateMirrorSurface in SmBSplineSurface.cpp, N_SrfTransform in NL_SrfNurb.cpp,
+and Transform and CreateMirrorCurve in SmCrvOnSurf.cpp.
+The surface mirror test adapts the mirror check in my_test_cs_nurb in
+tests/prog_test/src/smSurfaceTest.cpp.
+Curve-on-surface plane projection adapts SmCrvOnSurf::CreatePlaneProjection
+in SmCrvOnSurf.cpp and reuses SmSurface::LiftCurve and the homogeneous
+spline projection from SmBSplineCurve::CreatePlaneProjection.
+STEP surface lifting adapts SmSurface::LiftCurve, SmSTEPSurface evaluation,
+and the STEP point laws in SmCone.cpp, SmPlane.cpp, and SmSurfOfExtrusion.cpp.
+STEP point queries adapt the exact spline search and coordinate recovery of
+SmSurfOfRevolution::GlobalPointSolveSTEP in SmSurfOfRevolution.cpp. The shared
+native probe replays the point grids and lifting blocks of my_test_analytic_surfaces
+in tests/prog_test/src/smSurfaceTest.cpp and the spline fixture factory in
+tests/prog_test/src/smCurveTest.cpp.
+Curve-on-surface maximum deviation adapts SurfaceCurveMaxDistanceBetween
+and sm_EvalDistAndDev in SmCrvOnSurf.cpp, with analytic normal-line
+matching from SmLine.cpp and SmEllipse.cpp.
+Curve-on-surface endpoint deformation adapts both branches of
+SmCurve::DeformToEndPointTargets in SmCurve.cpp and the seeded point drop
+and acceptance checks in SmSurface.cpp. It reuses spline endpoint deformation
+from SmBSplineCurveNLib.cpp.
+Surface-normal projected curve crossings adapt SM_SO_SURFACE_PROJECTED_INTERSECT
+in SmCurve.cpp and the branch predicate in SmGlobalSolver.cpp.
+Surface parameter editing adapts SmBSplineSurface::Reparameterize, Reverse,
+and SwapUV in source/SMLib/src/SmBSplineSurfaceNLib.cpp and SmBSplineSurface.cpp,
+N_SrfReparamToInterval in NL_SrfBasic.cpp, and N_SrfReverse in NL_SrfNurb.cpp.
+The TUnit regressions adapt my_test_surface_interface and
+TestSmReverseUnclampedSurface in tests/SM_API_test/src/TestSmSurfaces.cpp.
+Rectangular patch extraction and axis splitting adapt N_SrfExtractPatch and
+N_SrfSplit in source/SMLib/src/NL_SrfTool.cpp, SmBSplineSurface::CopySubPatch
+and SplitAt in SmBSplineSurface.cpp, and TrimWithDomain in SmBSplineSurfaceNLib.cpp.
+The native probes replay the trim setup from my_ssi_analytic_demo in
+tests/prog_test/src/smAdvancedTest.cpp and use its surf_sphere150.smb and surf_rev.smb fixtures.
+Surface knot insertion adapts N_SrfInsertKnot and N_SrfInsertKnots in
+source/SMLib/src/NL_SrfTool.cpp, the insertion and refinement methods in
+SmBSplineSurfaceNLib.cpp and SmBSplineSurface.cpp, and the isocurve distance
+estimate in SmSurface.cpp. One TUnit regression adapts the InsertOneKnot and
+RefineSurface blocks in my_test_bsplinesurface_nlib in tests/prog_test/src/smSurfaceTest.cpp.
+Surface knot removal adapts SmBSplineSurface::RemoveOneKnot and RemoveKnots in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and the corresponding recurrences in
+NL_SrfTool.cpp. The same my_test_bsplinesurface_nlib TUnit mapping covers
+conditional removal and protected batch removal.
+Surface degree elevation adapts SmBSplineSurface::DegreeElevate in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and N_SrfElevateDegree in NL_SrfTool.cpp.
+The my_test_bsplinesurface_nlib TUnit mapping includes the U degree elevation block.
+Surface degree reduction adapts SmBSplineSurface::DegreeReduction in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and N_SrfReduceDegree and
+N_SrfReduceDegreeToTol in NL_SrfTool.cpp. The same mapping includes the
+U degree reduction block.
+Surface measures adapt SmBSplineSurface::GetMeasures and N_SrfGetAverageLen in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and NL_SrfGeom.cpp, and
+ApproximateSize and ApproxDerivativeLengths in SmSurface.cpp.
+The my_test_bsplinesurface_nlib TUnit mapping includes GetMeasures.
+Mixed surface derivatives adapt SmBSplineSurface::Evaluate in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and the tensor-product derivative
+matrix in NL_SrfNurb.cpp. The focused probe compares both native layouts.
+Spline-surface normals adapt EvaluateNormal, EvaluateNormalAtSingularity,
+IsSingularity, and GetSingularities in source/SMLib/src/SmSurface.cpp,
+with tangent recovery from SmBSplineSurfaceNLib.cpp. The
+my_test_surface_interface TUnit mapping includes the original EvaluateNormal block
+in tests/prog_test/src/smSurfaceTest.cpp.
+Surface curvature adapts SmSurface::EvaluateGeometric, EvaluateNormalSection,
+smsurf_EvaluateGeometric, and smsurf_EvaluateNormalSection in
+source/SMLib/src/SmSurface.cpp. The TUnit principal direction regression
+adapts TestSmPrincipalDirectionPairing from tests/SM_API_test/src/TestSmGeneral.cpp.
+Local surface shape adapts smsurf_ComputeSurfacePointType,
+smsurf_CheckShapeMatch, and SmSurface::DropVectors in source/SMLib/src/SmSurface.cpp,
+and the tangent decomposition contract in SmGeomUtility.cpp.
+Spline-surface knot continuity adapts SmSurface::CalculateContinuities,
+FindKnotsByMaxContinuity, and GetDomainWithContinuity in
+source/SMLib/src/SmSurface.cpp and SmBSplineCurve::CalculateContinuities
+in source/SMLib/src/SmBSplineCurve.cpp.
+Spline-surface poles adapt SmSurface::GetSingularities, FindSingularities,
+and IsSingularity in source/SMLib/src/SmSurface.cpp and the corresponding
+side flags in source/SMLib/inc/SmTypes.h.
+Spline-surface closure, periodicity, and seam queries adapt
+SmSurface::IsClosed, IsPeriodic, IsOnSeam, and IsOnBoundary in
+source/SMLib/src/SmSurface.cpp, with directional tolerance mapping from
+source/SMLib/src/SmTol.cpp. The my_test_surface_interface TUnit mapping
+includes the IsPeriodic block from tests/prog_test/src/smSurfaceTest.cpp.
+Spline-surface degeneracy and flat corners adapt SmSurface::IsDegeneratePoint,
+IsDegenerateCurve, IsFlatCorner, HasFlatCorners, and GetFlatCorners in
+source/SMLib/src/SmSurface.cpp and the corner flags in source/SMLib/inc/SmTypes.h.
+Spline-surface planarity adapts SmSurface::IsPlanar and IsPlanarPoint in
+source/SMLib/src/SmSurface.cpp, the spline control-net bounds in SmBSplineSurface.cpp,
+and SmPseudoBox::IsPlanar in SmPseudoBox.cpp.
+Spline-surface control-net bounds adapt the positional outputs of
+SmBSplineSurface::CalculateBoundingBox in source/SMLib/src/SmBSplineSurface.cpp
+and the basis-coordinate mapping in SmPseudoBox.cpp.
+Spline-surface normal bounds adapt the polar output of
+SmBSplineSurface::CalculateBoundingBox in source/SMLib/src/SmBSplineSurface.cpp,
+with the bilinear flatness test from N_SrfIsFlatCheap in NL_SrfBasic.cpp.
+Partial surface control-net statistics adapt SmBSplineSurface::CalculatePartialNetValues
+in source/SMLib/src/SmBSplineSurface.cpp and sm_ComputePartialNetConstants
+in source/SMLib/src/SmNurbsSrf.cpp.
+Whole control-net variation adapts the control polygon and sampled diagonal
+route of sm_ComputeNetConstants in source/SMLib/src/SmNurbsSrf.cpp.
+Sampled surface variation adapts sm_ComputeSurfConstants and the surface-evaluation
+route of sm_ComputeNetConstants in source/SMLib/src/SmNurbsSrf.cpp.
+Cross-boundary derivative curves adapt CalculateCrossBoundaryDerivative in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and the N_CrossBoundDerivCrvNurbsSrf
+and N_CrossBoundDerivCrvNonRatSrf functions in NL_SrfSymbol.cpp. The TUnit
+regression extends my_test_bsplinesurface_nlib in tests/prog_test/src/smSurfaceTest.cpp.
+Surface boundary replacement adapts AdjustBoundaryCurve in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp and N_SrfModifyBoundaryCrv in NL_SrfAdv.cpp,
+with curve and surface compatibility from N_CrvMakeCompatibleWithSrf in NL_CrvAdv.cpp.
+The original regression uses my_create_nurb from tests/prog_test/src/smCurveTest.cpp.
+Tensor-product grid fitting adapts N_FitCalcSrfParamValues, N_FitSrfToPts,
+N_FitSrfToPtsKnots, and N_FitSrfLstSqApprox in source/SMLib/src/NL_SrfFit.cpp.
+The offset reference probe extracts the original ApproximateOffsetSurface
+regressions from tests/prog_test/src/smSurfaceTest.cpp.
+Spline-surface offsets adapt SmBSplineSurface::ApproximateOffsetSurface in
+source/SMLib/src/SmBSplineSurfaceNLib.cpp, the planar and free-form paths of
+N_SrfOffset in NL_SrfOffset.cpp, planar detection from N_SrfType in
+NL_SrfNurb.cpp, and N_SrfEvalPtNormalDeriv and N_SrfOffsetGetMaxDeriv in
+NL_SrfAdv.cpp. Polynomial offset simplification adapts N_SrfRemoveAllKnots
+in NL_SrfTool.cpp and span maxima from NL_BasisBasic.cpp.
+Revolved and extruded surface offsets adapt the circular and ruled sections
+of N_SrfType in source/SMLib/src/NL_SrfNurb.cpp, N_CrvGetType in NL_CrvNurb.cpp,
+N_CrvIsPlanar in NL_CrvBasic.cpp, and the profile fit in N_CrvOffsetPtSampling
+in NL_CrvOffset.cpp. Sweep construction adapts N_CreateRevolvedSrf and
+N_CreateSrfExtrudeCrv in NL_SrfCommon.cpp. The profile simplification follows
+N_CrvRemoveKnotsDerivConstraints in NL_CrvAdv.cpp.
+Guided section lofts adapt N_CreateSkinSrfBoundaryContinuity in
+source/SMLib/src/NL_SrfAdv.cpp, including cross-boundary derivative constraints
+and the affine derivative field product in source/SMLib/src/NL_FuncsAdv.cpp.
+The native comparison uses the weight
+reparameterization in N_SrfReparamWeights in source/SMLib/src/NL_CrvAdv.cpp.
+Multi-profile sweeps adapt SmBSplineSurface::CreateSweepSurface and
+PrepCurvesForSurfacing in source/SMLib/src/SmBSplineSurfaceNLib.cpp,
+with crossing alignment from N_ReparmCrvsIsectPt in NL_SrfAdv.cpp.
+Approximate lofts adapt N_CreateSkinSrfApprox, N_CreateSkinSrfApproxParams,
+N_CreateSkinSrfApproxTol, and N_GetIsoCrvClosestCrv in source/SMLib/src/NL_SrfAdv.cpp,
+the public ApproximateSkinnedSurface wrapper in SmBSplineSurfaceNLib.cpp,
+and compatible section reduction in N_CrvsMakeCompatibleApprox in NL_CrvAdv.cpp.
+Spine lofts adapt N_CreateSkinSpine and N_CreateBVectors in
+source/SMLib/src/NL_SrfAdv.cpp and the spine route of CreateSkinnedSurface
+in SmBSplineSurfaceNLib.cpp. All-section derivatives reuse the Hermite
+collocation from N_FitCrvFirstDerivAndKnots in NL_CrvFit.cpp.
+Bilinear Coons patches adapt N_CreateCoonsSrf in source/SMLib/src/NL_SrfAdv.cpp,
+the bilinear route of SmBSplineSurface::CreateCoonsPatch in SmBSplineSurfaceNLib.cpp,
+and the endpoint weight reparameterization in N_CrvReparamWeights in NL_CrvAdv.cpp.
+Derivative-constrained Coons patches adapt N_CreateCoonsBoundaryCrvs in
+source/SMLib/src/NL_SrfAdv.cpp, the bicubic CreateCoonsPatch route and
+sm_CreateCoonsSrf in SmBSplineSurfaceNLib.cpp, and N_LinearMultiplyCrv
+in NL_CrvAdv.cpp.
+Cross-boundary derivative strips adapt N_CrossBoundaryDerivsVectorField and
+N_CreateSkinSrfBoundaryDerivs in source/SMLib/src/NL_SrfAdv.cpp.
+Cross-boundary fields from endpoint data adapt N_CreateCrossBoundaryDerivCrv
+in source/SMLib/src/NL_SrfAdv.cpp, N_CrvRatGetFirstDeriv,
+N_CrvNonRatGetFirstDeriv, and N_CrvSumDiffCrv in NL_CrvAdv.cpp,
+and the Bernstein products in N_CrvFuncMultiplyCrv in NL_FuncsAdv.cpp.
+Cross-boundary field fitting adapts N_ApproxCrossBoundaryDerivs in
+source/SMLib/src/NL_SrfAdv.cpp.
+N-sided patch fans adapt N_FillNSidedHole in source/SMLib/src/NL_SrfAdv.cpp,
+the public CreateNSidedPatch wrapper in SmBSplineSurfaceNLib.cpp,
+and the chord and control-polygon bounds in N_BezCalcLength in NL_Bezier.cpp.
+Fitted cross-boundary derivative fields adapt N_CreateDerivField in
+source/SMLib/src/NL_SrfAdv.cpp and N_FitCrvKnotsAndDerivs in NL_CrvFit.cpp.
+Point-cloud surface shaping adapts N_SrfShapeApproxPts and the position
+constraints of N_SrfShapeDerivConstraints in source/SMLib/src/NL_SrfShape.cpp,
+including the edge inset from N_SrfProjectPts in NL_SrfGeom.cpp and the
+longest-span insertion method in N_KnotsAdd in NL_BasisBasic.cpp.
+Boundary-constrained point-cloud fitting adapts N_FitSrfApproxShape in
+source/SMLib/src/NL_SrfFit.cpp and the rational-boundary preparation in
+SmBSplineSurface::CreateFromBoundary in SmBSplineSurfaceNLib.cpp.
+Derivative-constrained shaping adapts the reusable solve in
+N_SrfShapeDerivConstraints in source/SMLib/src/NL_SrfShape.cpp and the
+tensor basis partials of N_SrfBasisDerivs in NL_SrfNurb.cpp.
+Surface parameter extension adapts N_SrfExtendByParamDist and
+N_SrfEvalPtDerivsUnbounded in source/SMLib/src/NL_SrfAdv.cpp,
+N_SrfIsClosedSmooth in NL_SrfNurb.cpp, and ExpandBoundarySpan and
+EvaluatePointOnExtendedSurface in SmBSplineSurfaceNLib.cpp.
+The extended evaluation regression adapts the original call in
+my_test_surface_interface in tests/prog_test/src/smSurfaceTest.cpp.
+Surface model-distance extension adapts N_SrfExtendByDist and ST_surxsdr in
+source/SMLib/src/NL_SrfAdv.cpp and CreateExtendedSurface in SmBSplineSurfaceNLib.cpp.
+The model-distance regression adapts the original 0.5-unit extension in
+my_test_surface_interface in tests/prog_test/src/smSurfaceTest.cpp.
+
+B-spline plane contacts and cuts adapt SM_CP_PLANE_INTERSECTION,
+SM_CP_PLANE_CLASSIFY, and SmCurve::CutWithPlane in source/SMLib/src/SmCurve.cpp.
+The TUnit regressions adapt the plane cut in my_test_curve_interface and the
+quintic circle plane query in my_test_curve_properties in tests/prog_test/src/smCurveTest.cpp.
+
+Spline joining adapts SmBSplineCurve::CreateByJoining, JoinWith, and IsLine
+in source/SMLib/src/SmBSplineCurve.cpp, with SmCurve::ApproximateLength and
+SmCurve::IsLine in SmCurve.cpp. Analytic line joining follows the special
+SmLine branch of JoinWith and the canonical line representation in SmLine.cpp.
+The TUnit regressions adapt the joining and editing checks from my_test_curve_interface
+in tests/prog_test/src/smCurveTest.cpp and my_test_reversed_line_join in smTopoTest.cpp.
+
+Planar boundary representations adapt SmPrimitiveCreation::CreateRectangle
+and CreateCircle in source/SMLib/src/SmPrimitiveCreation.cpp and
+SmSurface::CreatePlaneWith3DCurves in SmSurface.cpp. The TUnit regressions
+adapt TestSmCreatePlane and TestSmCreatePlanarCircle from
+tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Rectangular and cylindrical solids adapt CreateBox, CreateCylindricalBox,
+and sm_CreateFullCylindricalBox in source/SMLib/src/SmPrimitiveCreation.cpp.
+Manifold solid classification adapts IsManifoldSolid in SmBrep.cpp and
+IsManifold in SmEdge.cpp. The TUnit regression adapts TestSmCreateBox from
+tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Capped cones and cylinders adapt sm_CreateConicSolid and the full-turn
+CreateCone and CreateCylinder in source/SMLib/src/SmPrimitiveCreation.cpp.
+The bounded standalone surface factories follow SmApiCreateCone and
+SmApiCreateCylinder in source/SM_API/src/SmApiPrimitives.cpp. The TUnit
+regression adapts TestSmCreateCone from tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Full toroidal boundary representations adapt CreateTorus in
+source/SMLib/src/SmPrimitiveCreation.cpp and CreateFaceFromSurface in
+SmBrep.cpp. Radius validation follows SmTorus::CreateCanonical in SmTorus.cpp.
+The TUnit regression adapts TestSmCreateTorus from
+tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Spherical B-rep construction adapts the full-turn CreateSphere and
+CreateSphereNoPole in source/SMLib/src/SmPrimitiveCreation.cpp and canonical
+orientation in SmSphere.cpp. The TUnit regression adapts the ported cases
+of TestSmCreateSphere from tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Angular spherical, conic, cylindrical, and toroidal primitives adapt
+CreateSphere, CreateCone, CreateTorus, and the capped profile routes of
+CreateRotationalSweep in source/SMLib/src/SmPrimitiveCreation.cpp.
+Tilted elliptic ends adapt N_ConeEllipticEnds in NL_SrfNurb.cpp and
+CreateConeEllipticEnds in SmPrimitiveCreation.cpp. The remaining
+failed-output cases are adapted from TestSmCreateSphere in
+tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Profile sweep bodies adapt CreateRotationalSweep and CreateLinearSweep
+in source/SMLib/src/SmPrimitiveCreation.cpp and the rotation checks in
+SmRotationalSweepGeometry.cpp. The TUnit regressions adapt
+TestSmCreateRotationalSweep, TestSmCreateLinearSweep,
+TestSmCreateLinearSweepPlane, TestSmCreateLinearSweepCylinder,
+TestSmCreateLinearSweepOblique, and TestSmCreateLinearSweepRepeatedCapped
+from tests/SM_API_test/src/TestSmPrimitives.cpp.
+
+Draft sweep bodies adapt CreateTaperExtrude, sm_CreateRuledSurfaceFromOffsetCurve,
+and the corner mapping in source/SMLib/src/SmPrimitiveCreation.cpp. The TUnit
+regressions replay TestSmCreateDraftSweep from tests/SM_API_test/src/TestSmPrimitives.cpp
+and TestSmTaperExtrude from tests/SM_API_test/src/TestSmBrep.cpp.
+
+Planar path sweeps adapt PositionProfileCurves and CreateSweepAlongPlanarPath
+in source/SMLib/src/SmPrimitiveCreation.cpp. The TUnit regression replays
+TestSmSweepAlongPlanarPath from tests/SM_API_test/src/TestSmBrep.cpp.
+
+Pipe sweeps adapt CreatePipeSweep and the section alignment of CreateCurveSweep
+in source/SMLib/src/SmPrimitiveCreation.cpp. The TUnit regression replays
+TestSmPipeSweep from tests/SM_API_test/src/TestSmBrep.cpp.
+
+Curve sweeps adapt CreateCurveSweep, CreateCurveSweepFromFaces, and
+CreateCurveSweepFromEdges in source/SMLib/src/SmPrimitiveCreation.cpp.
+The TUnit regressions replay TestSmCurveSweep and TestSmCurveSweepFromFaces
+from tests/SM_API_test/src/TestSmBrep.cpp and TestSmCurveSweepFailureCleanup
+from tests/SM_API_test/src/TestSmGeneral.cpp.
+
+Selected non-manifold linear sweeps adapt SmTopologySweep::DoSweep in
+source/SMLib/src/SmTopologySweep.cpp and the translational factories in
+source/SMLib/src/SmTransSweepGeometry.cpp. The TUnit regression replays
+TestSmNonManifoldSweep from tests/SM_API_test/src/TestSmBrep.cpp.
+
+Selected non-manifold rotational sweeps adapt SmRotationalSweepGeometry in
+source/SMLib/src/SmRotationalSweepGeometry.cpp and share the selected route of
+SmTopologySweep::DoSweep. The TUnit regression replays
+TestSmNonManifoldRotationalSweep from tests/SM_API_test/src/TestSmBrep.cpp.
+
+B-rep boundary stitching adapts StitchIntoSolid, StitchIntoShell and the edge
+and vertex matching passes of DoStitching in source/SMLib/src/SmStitch.cpp.
+The TUnit regressions replay TestSmStitchIntoSolid and TestSmStitchIntoShell
+from tests/SM_API_test/src/TestSmBrep.cpp.
+
+Whole-body stitching adapts the body overload of SmApiStitch in
+source/SM_API/src/SmApiBrep.cpp and SmBrep::StitchAndOrient, StitchFaces, and
+OrientTrimmedSurfaces in source/SMLib/src/SmBrep.cpp. Same-region orientation
+also adapts SmFaceuse::CollectAdjacentFaceuses in source/SMLib/src/SmFaceuse.cpp.
+The source probe calls OrientTrimmedSurfaces directly and captures the
+null-input status exercised in TestSmErrorCodes.cpp.
+
+Selected-face stitching adapts the face selection, boundary matching, and
+imprint stages of SmMerge::MergeAddedFace and MergeAddedTopology in
+source/SMLib/src/SmMerge.cpp. The pinned probe calls the SMLib kernel entry
+with an explicit approximation tolerance.
+
+Advanced B-rep stitching adapts SmApiStitchAdvanced in
+source/SM_API/src/SmApiBrep.cpp and SmStitch::DoStitching in
+source/SMLib/src/SmStitch.cpp, including the laminar sliver checks of
+SmFace::IsDegenerate in source/SMLib/src/SmFace.cpp and the join and contraction
+paths of SmBrep::GlueEdgesGeneral and SmBrep::SqueezeEdge in
+source/SMLib/src/SmBrep.cpp. The TUnit regression replays TestSmAdvancedStitch
+from tests/SM_API_test/src/TestSmBrep.cpp.
+
+B-rep face-pair stitching adapts SmApiSimpleFaceStitch in
+source/SM_API/src/SmApiBrep.cpp and SmStitch::DoSimpleFaceStitch in
+source/SMLib/src/SmStitch.cpp. The boundary measurements adapt
+SmCurve::CurveMaxDistanceBetween in source/SMLib/src/SmCurve.cpp. The edits
+adapt the face removal and vertex join behavior in source/SMLib/src/SmBrep.cpp.
+
+B-rep normal orientation adapts SmStitch::UnifyNormals in
+source/SMLib/src/SmStitch.cpp, SmEdgeuse::EvaluateBinormal in
+source/SMLib/src/SmEdgeuse.cpp, and SmFace::SwapUV in source/SMLib/src/SmFace.cpp.
+The TUnit regression replays TestSmUnifyNormals from
+tests/SM_API_test/src/TestSmBrep.cpp.
