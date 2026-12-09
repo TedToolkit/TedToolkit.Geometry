@@ -45,11 +45,17 @@ public sealed class StepBrepExportModel
     /// <exception cref="ArgumentNullException">The geometry is null.</exception>
     /// <exception cref="ArgumentException">The source B-rep topology or geometry records are invalid.</exception>
     /// <exception cref="NotSupportedException">The source has no faces, contains lower-dimensional shells, or shares a shell between material regions.</exception>
-    public static StepBrepExportModel Create(BrepRecord geometry)
+    public static StepBrepExportModel Create(BrepRecord geometry) => CreateCore(geometry, allowAttachedWires: false);
+
+    // The caller writes wire members separately. Keep their ownership while mapping the face uses.
+    internal static StepBrepExportModel CreateFaceLayoutWithAttachedWires(BrepRecord geometry) =>
+        CreateCore(geometry, allowAttachedWires: true);
+
+    private static StepBrepExportModel CreateCore(BrepRecord geometry, bool allowAttachedWires)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         geometry.ValidateTopology();
-        if (geometry.Faces.IsEmpty || geometry.Shells.Any(static shell => shell.Faces.IsEmpty || !shell.WireEdges.IsEmpty))
+        if (geometry.Faces.IsEmpty || geometry.Shells.Any(shell => shell.Faces.IsEmpty || !allowAttachedWires && !shell.WireEdges.IsEmpty))
             throw new NotSupportedException("STEP B-rep output requires shells composed of faces.");
 
         var owners = new RegionRecord?[geometry.Shells.Length];

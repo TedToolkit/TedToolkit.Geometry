@@ -33,11 +33,17 @@ internal sealed partial class SolidCoreGeometryReader
         var vertices = rawVertices.EnumerateArray().Select(Vertex).ToImmutableArray();
         var edges = rawEdges.EnumerateArray().Select(Edge).ToImmutableArray();
         var loops = new List<LoopRecord>();
-        var faces = rawFaces.EnumerateArray().Select(face => Face(face, loops)).ToImmutableArray();
+        var faces = rawFaces.EnumerateArray().Select(face => Face(face, loops, edges)).ToImmutableArray();
         var shells = rawShells.EnumerateArray().Select(Shell).ToImmutableArray();
         var nativeRegions = rawRegions.EnumerateArray().Select(Region).ToImmutableArray();
-        var tolerance = Tolerance(Member(document, "tolerance"));
+        var authoredBodyZone = ReadZoneTolerance(Member(document, "tolerance"));
+        var bodyZone = authoredBodyZone;
+        foreach (var edge in edges)
+            bodyZone = Math.Min(bodyZone, edge.Tolerance);
+        foreach (var vertex in vertices)
+            bodyZone = Math.Min(bodyZone, vertex.Tolerance);
         ValidateNativeOrder(vertices.Length, edges, faces, loops, shells, nativeRegions);
+        faces = ApplyFaceZones(faces, loops, edges, vertices, authoredBodyZone, bodyZone);
         edges = CompletePoleTrims(vertices, edges, faces, loops);
         var enclosed = new bool?[shells.Length];
         Check(!nativeRegions[0].IsVoid, "The native exterior region is marked as a void.");
@@ -57,15 +63,43 @@ internal sealed partial class SolidCoreGeometryReader
             shell with { Faces = [.. shell.Faces, .. shell.Faces.Select(face => face with { IsReversed = !face.IsReversed })] });
         var record = new BrepRecord(BrepRecord.CurrentVersion, vertices, edges, [.. loops], faces, [.. expanded], regions)
         {
-            Tolerance = tolerance * .5,
+            Tolerance = bodyZone,
         };
         return record.ReanchorRadialUses();
+    }
+
+    private static ImmutableArray<FaceRecord> ApplyFaceZones(ImmutableArray<FaceRecord> faces,
+        List<LoopRecord> loops, ImmutableArray<EdgeRecord> edges, ImmutableArray<VertexRecord> vertices,
+        double authoredBodyZone, double bodyZone)
+    {
+        // Native own_tolerances uses the authored body band for faces. An incident edge or a
+        // point loop can reduce it; an ordinary edge endpoint only affects the body's minimum.
+        if (faces.IsEmpty || authoredBodyZone == bodyZone)
+            return faces;
+
+        var result = faces.ToBuilder();
+        for (var i = 0; i < faces.Length; i++)
+        {
+            var faceZone = authoredBodyZone;
+            foreach (var index in faces[i].Loops)
+            {
+                var loop = loops[index];
+                if (loop.Vertex is int vertex)
+                    faceZone = Math.Min(faceZone, vertices[vertex].Tolerance);
+                else
+                    foreach (var trim in loop.Trims)
+                        faceZone = Math.Min(faceZone, edges[trim.Edge!.Value].Tolerance);
+            }
+            if (faceZone != bodyZone)
+                result[i] = faces[i] with { Tolerance = faceZone };
+        }
+        return result.MoveToImmutable();
     }
 
     private static VertexRecord Vertex(JsonElement vertex)
     {
         Fields(vertex, ["point", "tolerance"]);
-        return new(Point3(Member(vertex, "point")), null) { Tolerance = Tolerance(Member(vertex, "tolerance")) };
+        return new(Point3(Member(vertex, "point")), null) { Tolerance = ReadZoneTolerance(Member(vertex, "tolerance")) };
     }
 
     private EdgeRecord Edge(JsonElement edge)
@@ -74,6 +108,8 @@ internal sealed partial class SolidCoreGeometryReader
         var interval = Interval(Member(edge, "interval"));
         var curve = Curve(Member(edge, "curve"));
         CurveRecord? label = null;
+        NativeEdgeCarrierKind? nativeCarrier = null;
+        SegmentRecord? nativeLineBasis = null;
         if (Optional(edge, "nurbs") is { } authored)
         {
             Check(curve is SegmentRecord or CircleRecord or EllipseRecord, "The edge does not admit an authored spline form.");
@@ -88,22 +124,27 @@ internal sealed partial class SolidCoreGeometryReader
             Check(curve is not (CircleRecord or EllipseRecord), "A native conic edge requires an authored spline form.");
             if (curve is SegmentRecord line && interval != (0d, 1d))
             {
-                var a = LinePoint(line, interval.Start);
-                var b = LinePoint(line, interval.End);
+                var a = NativeEdgeCarrierRecord.EvaluateBasis(line, interval.Start);
+                var b = NativeEdgeCarrierRecord.EvaluateBasis(line, interval.End);
                 Check(a != b, "The bounded line collapses in the managed parameter range.");
                 curve = new SplineCurveRecord(1, [a, b], [interval.Start, interval.Start, interval.End, interval.End], []);
+                nativeCarrier = NativeEdgeCarrierKind.BareLine;
+                nativeLineBasis = line;
             }
+            else if (curve is SplineCurveRecord or HomogeneousSplineCurveRecord)
+                nativeCarrier = NativeEdgeCarrierKind.Spline;
         }
 
         var vertices = Array(Member(edge, "vertices"), 2);
         var uses = Array(Member(edge, "uses"));
         Count(uses.GetArrayLength());
-        return new(curve, interval.Start, interval.End, Index(vertices[0]), Index(vertices[1]), false, null)
+        var record = new EdgeRecord(curve, interval.Start, interval.End, Index(vertices[0]), Index(vertices[1]), false, null)
         {
             CurveLabel = label,
-            Tolerance = Tolerance(Member(edge, "tolerance")),
+            Tolerance = ReadZoneTolerance(Member(edge, "tolerance")),
             Uses = [.. uses.EnumerateArray().Select(Radial)],
         };
+        return nativeCarrier is { } kind ? record with { NativeCarrier = NativeEdgeCarrierRecord.Capture(record, kind, nativeLineBasis) } : record;
 
         static EdgeUseReferenceRecord Radial(JsonElement use)
         {
@@ -133,7 +174,7 @@ internal sealed partial class SolidCoreGeometryReader
         };
     }
 
-    private FaceRecord Face(JsonElement face, List<LoopRecord> loops)
+    private FaceRecord Face(JsonElement face, List<LoopRecord> loops, ImmutableArray<EdgeRecord> edges)
     {
         Fields(face, ["surface", "nurbs", "domain", "loops"]);
         var intervals = Array(Member(face, "domain"), 2);
@@ -146,30 +187,41 @@ internal sealed partial class SolidCoreGeometryReader
         foreach (var loop in rawLoops.EnumerateArray())
         {
             indices.Add(loops.Count);
-            loops.Add(Loop(loop));
+            loops.Add(Loop(loop, edges));
         }
         var references = indices.MoveToImmutable();
 
         var nativeSupport = Member(face, "surface");
         var authored = Optional(face, "nurbs");
-        if (Kind(nativeSupport, "kind") == "blend")
+        var kind = Kind(nativeSupport, "kind");
+        if (kind == "sweep")
+        {
+            Check(authored.HasValue, "A native sweep face requires an authored spline form.");
+            return ReadScrewSweepFace(nativeSupport, FaceSpline(Surface(authored!.Value)), references, domain);
+        }
+        if (kind == "blend")
         {
             Check(authored.HasValue, "A native blend face requires an authored spline form.");
             return ReadBlendFace(nativeSupport, FaceSpline(Surface(authored!.Value)), references, domain);
         }
         if (authored is { } form)
         {
-            var label = Surface(nativeSupport, isLabel: true);
+            SurfaceRecord? label = Surface(nativeSupport, isLabel: true);
             Check(label is CylinderSurfaceRecord or ConeSurfaceRecord or SphereSurfaceRecord or TorusSurfaceRecord or
                 PlacedRevolutionSurfaceRecord or BallPatchSurfaceRecord, "The face's support does not admit an authored spline form.");
-            return new(FaceSpline(Surface(form)), references, false, null) { ModeledDomain = domain, SurfaceLabel = label };
+            var decodedForm = Surface(form);
+            var spline = FaceSpline(decodedForm);
+            if (kind == "cylinder" && label is CylinderSurfaceRecord cylinder &&
+                decodedForm is HomogeneousSplineSurfaceRecord rational && HasOffCylinderCorner(rational, cylinder))
+                label = null;
+            return new(spline, references, false, null) { ModeledDomain = domain, SurfaceLabel = label };
         }
         var support = Surface(nativeSupport);
         return support is PlanarSurfaceRecord plane ? FaceRecord.FromPlane(plane, domain, references) :
             new FaceRecord(FaceSpline(support), references, false, null) { ModeledDomain = domain };
     }
 
-    private LoopRecord Loop(JsonElement loop)
+    private LoopRecord Loop(JsonElement loop, ImmutableArray<EdgeRecord> edges)
     {
         switch (Kind(loop, "kind"))
         {
@@ -178,16 +230,16 @@ internal sealed partial class SolidCoreGeometryReader
                 return LoopRecord.FromVertex(Index(Member(loop, "vertex")));
             case "edges":
                 Fields(loop, ["kind", "edges"]);
-                var edges = Array(Member(loop, "edges"));
-                Check(edges.GetArrayLength() > 0, "An edge loop is empty.");
-                Count(edges.GetArrayLength());
-                return new([.. edges.EnumerateArray().Select(Trim)]);
+                var uses = Array(Member(loop, "edges"));
+                Check(uses.GetArrayLength() > 0, "An edge loop is empty.");
+                Count(uses.GetArrayLength());
+                return new([.. uses.EnumerateArray().Select(use => Trim(use, edges))]);
             default:
                 throw new InvalidDataException("The native loop kind is invalid.");
         }
     }
 
-    private TrimRecord Trim(JsonElement use)
+    private TrimRecord Trim(JsonElement use, ImmutableArray<EdgeRecord> edges)
     {
         Fields(use, ["edge", "forward", "pcurve"]);
         var pcurve = Member(use, "pcurve");
@@ -205,7 +257,20 @@ internal sealed partial class SolidCoreGeometryReader
         var knots = Knots(Member(pcurve, "knots"), points.GetArrayLength(), out var degree);
         UvCurveRecord curve = rational ? new HomogeneousSplineCurve2dRecord(degree, [.. points.EnumerateArray().Select(UvWeighted)], knots) :
             new SplineCurve2dRecord(degree, [.. points.EnumerateArray().Select(Point2)], knots);
-        return new(Index(Member(use, "edge")), null, !Flag(Member(use, "forward")), curve);
+        var edgeIndex = Index(Member(use, "edge"));
+        var trim = new TrimRecord(edgeIndex, null, !Flag(Member(use, "forward")), curve);
+        if ((uint)edgeIndex >= (uint)edges.Length)
+            return trim;
+
+        var edge = edges[edgeIndex];
+        var held = BrepRecord.KnotDomain(knots, degree);
+        var active = new TrimIntervalRecord(edge.Start, edge.End);
+        // Native pcurves use absolute edge parameters. Keep the entire held spline, and
+        // retain the existing wire allowance before assigning a contained active range.
+        if (held != active && held.Start <= active.Start && active.End <= held.End &&
+            BrepRecord.TrimIntervalMatchesEdge(held, edge))
+            trim = trim with { ParameterInterval = active };
+        return trim;
     }
 
     private static ShellRecord Shell(JsonElement shell)
@@ -266,11 +331,13 @@ internal sealed partial class SolidCoreGeometryReader
         return scalar;
     }
 
-    private static double Tolerance(JsonElement value)
+    private static double ReadZoneTolerance(JsonElement value)
     {
-        var tolerance = Scalar(value);
-        Check(tolerance > 0 && tolerance <= 1000, "A native geometry tolerance is outside its range.");
-        return tolerance;
+        var band = Scalar(value);
+        Check(band > 0 && band <= 1000, "A native geometry tolerance is outside its range.");
+        var zone = band * .5;
+        Check(zone > 0, "A native geometry tolerance underflows its zone.");
+        return zone;
     }
 
     private static int Index(JsonElement value) => (int)Unsigned(value, int.MaxValue);

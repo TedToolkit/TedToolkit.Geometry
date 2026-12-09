@@ -7,7 +7,7 @@ using System.Buffers.Text;
 
 namespace TedToolkit.Geometry.Convert;
 
-internal ref struct LegacyDatabaseReader(ReadOnlySpan<byte> bytes, LegacyDatabaseEncoding encoding)
+internal ref struct LegacyDatabaseReader(ReadOnlySpan<byte> bytes, LegacyDatabaseEncoding encoding, bool requireAsciiLineEnd = false)
 {
     private const int MaximumLineSkip = 256;
     private readonly int _length = bytes.Length;
@@ -168,9 +168,24 @@ internal ref struct LegacyDatabaseReader(ReadOnlySpan<byte> bytes, LegacyDatabas
     {
         if (!IsAscii)
             return;
+        if (requireAsciiLineEnd)
+        {
+            _ = ReadRequiredAsciiLine();
+            return;
+        }
         var limit = Math.Min(MaximumLineSkip, _remaining.Length);
         var newline = _remaining[..limit].IndexOf((byte)'\n');
         _remaining = _remaining[(newline >= 0 ? newline + 1 : limit)..];
+    }
+
+    internal ReadOnlySpan<byte> ReadRequiredAsciiLine()
+    {
+        var limit = Math.Min(MaximumLineSkip, _remaining.Length);
+        var newline = _remaining[..limit].IndexOf((byte)'\n');
+        if (newline < 0)
+            throw Invalid("A required ASCII record line is missing or too long.");
+        var line = Take(newline + 1)[..newline];
+        return line.EndsWith("\r"u8) ? line[..^1] : line;
     }
 
     internal void SkipLabelWord(int maximumBytes = MaximumLineSkip - 1)

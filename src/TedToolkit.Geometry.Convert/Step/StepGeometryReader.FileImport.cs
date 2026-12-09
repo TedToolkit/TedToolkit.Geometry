@@ -41,6 +41,7 @@ public sealed partial class StepGeometryReader
     private const double DefaultImportTolerance = 1e-3;
     private const double MinimumImportTolerance = 1e-7;
     private const double MaximumImportTolerance = 1;
+    private double FinerReadStatedTolerance { get; init; }
 
     /// <summary>Imports the local geometry of every solid and shell-based surface model in the exchange.</summary>
     /// <param name="exchange">The parsed Part 21 exchange.</param>
@@ -131,7 +132,10 @@ public sealed partial class StepGeometryReader
         var retry = new StepImportTrace(initialBudget);
         try
         {
-            var finerReader = new StepGeometryReader(_exchange, Context with { DistanceUncertaintyMillimeters = fine }, _protectedEdgeEnds);
+            var finerReader = new StepGeometryReader(_exchange, Context with { DistanceUncertaintyMillimeters = fine }, _protectedEdgeEnds)
+            {
+                FinerReadStatedTolerance = stated,
+            };
             var refined = read(finerReader, retry);
             if (GetFinerReadBlockingTolerance(refined, shortest) is { } widest)
                 return (record, stated, trace.WithLoopNotes([FormattableString.Invariant(

@@ -30,7 +30,7 @@ public sealed partial class StepGeometryReader
         var loops = new List<LoopRecord>();
         var implicitPlane = face.Name == "FACE";
         var reversed = !implicitPlane && !ReadBoolean(face, 3);
-        var bounds = ReadFaceBounds(face, reversed, topology);
+        var bounds = ReadFaceBounds(face, reversed, topology, allowBoundlessRingTorus: false);
         PlanarSurface3d? authoredPlane = null;
         if (!implicitPlane)
         {
@@ -52,16 +52,19 @@ public sealed partial class StepGeometryReader
         return topology.Build(id, [.. loops], [record]);
     }
 
-    private StepFaceBounds ReadFaceBounds(StepEntity face, bool faceReversed, StepFaceTopology topology)
+    private StepFaceBounds ReadFaceBounds(StepEntity face, bool faceReversed, StepFaceTopology topology,
+        bool allowBoundlessRingTorus = true)
     {
         var ids = ReadList(face.Id, face.Parameters.ElementAtOrDefault(1), "face bounds");
-        if (ids.Length is < 1 or > MaxFaceBounds)
+        if (ids.IsEmpty && allowBoundlessRingTorus && HasAuthoredRingTorusSupport(face))
+            return new([], [], false, IsBoundlessRingTorus: true);
+        if (ids.IsEmpty || ids.Length > MaxFaceBounds)
             throw new StepGeometryException(face.Id, "The face has an unsupported number of bounds.");
-        var orderedBounds = new List<StepEntity>(ids.Length);
+        var orderedBounds = new List<(StepEntity Bound, int AuthoredIndex)>(ids.Length);
         var hasOuter = false;
-        foreach (var item in ids)
+        for (var i = 0; i < ids.Length; i++)
         {
-            var bound = RequireEntity(Reference(face.Id, item, "face bound"));
+            var bound = RequireEntity(Reference(face.Id, ids[i], "face bound"));
             var outer = bound.Name == "FACE_OUTER_BOUND";
             if (!outer && bound.Name != "FACE_BOUND")
                 throw new StepGeometryException(bound.Id, "Expected a face bound.");
@@ -69,19 +72,23 @@ public sealed partial class StepGeometryReader
                 throw new StepGeometryException(bound.Id, "The face declares more than one outer bound.");
             if (outer)
             {
-                orderedBounds.Insert(0, bound);
+                orderedBounds.Insert(0, (bound, i));
                 hasOuter = true;
             }
             else
-                orderedBounds.Add(bound);
+                orderedBounds.Add((bound, i));
         }
         var boundaries = new List<FaceBoundaryUse[]>(ids.Length);
         var vertices = new List<StepVertex>();
         var hasOuterEdge = false;
+        var allAuthoredBoundsArePolygons = true;
         var remaining = MaxFaceOccurrences;
-        foreach (var bound in orderedBounds)
+        var firstAuthoredEdgeIndex = ids.Length;
+        FaceBoundaryUse[]? firstAuthoredPolygon = null;
+        foreach (var (bound, authoredIndex) in orderedBounds)
         {
             var loop = RequireEntity(ReferenceAt(bound, 1, "face bound loop"));
+            allAuthoredBoundsArePolygons &= loop.Name == "POLY_LOOP";
             var reversed = !ReadBoolean(bound, 2) ^ faceReversed;
             if (loop.Name == "VERTEX_LOOP")
             {
@@ -97,8 +104,30 @@ public sealed partial class StepGeometryReader
             remaining -= uses.Length;
             boundaries.Add(uses);
             hasOuterEdge |= bound.Name == "FACE_OUTER_BOUND";
+            if (authoredIndex < firstAuthoredEdgeIndex)
+            {
+                firstAuthoredEdgeIndex = authoredIndex;
+                firstAuthoredPolygon = loop.Name == "POLY_LOOP" ? uses : null;
+            }
         }
-        return new(boundaries, vertices, hasOuterEdge);
+        var inferredPolygon = face.Name == "FACE" && firstAuthoredPolygon is not null
+            ? ReadImplicitPolygonPlane(face.Id, firstAuthoredPolygon, topology, preserveChart: allAuthoredBoundsArePolygons)
+            : null;
+        var straightEdgeCount = face.Name == "FACE" && ids.Length == 1 && firstAuthoredPolygon is null && boundaries.Count == 1
+            ? boundaries[0].Length
+            : 0;
+        return new(boundaries, vertices, hasOuterEdge, InferredPolygonPlane: inferredPolygon, StraightEdgeClockCount: straightEdgeCount);
+    }
+
+    private bool HasAuthoredRingTorusSupport(StepEntity face)
+    {
+        if (face.Name == "FACE")
+            return false;
+        var support = RequireEntity(ReferenceAt(face, 2, "face support"));
+        // Check the authored radii before a bounded signed torus could be mapped to a positive chart.
+        return support is { Name: "TOROIDAL_SURFACE", Records.Length: 1 } &&
+            ReadData(() => _geometryRecords.ReadAnalyticSurface(support.Id)) is
+                StepAnalyticSurfaceRecord.Torus { MinorRadius: > 0 } torus && torus.MajorRadius > torus.MinorRadius;
     }
 
     private FaceBoundaryUse[] ReadEdgeLoop(StepEntity loop, bool reversed, StepFaceTopology topology, int remaining)
@@ -130,10 +159,10 @@ public sealed partial class StepGeometryReader
         var uses = ToParameterUses(bounds.Edges);
         var tolerance = Math.Clamp(Context.DistanceUncertaintyMillimeters ?? 1e-7, 1e-7, SurfaceParameterCurves.MaximumTolerance);
         var spatial = SpatialFaceUses(uses, topology);
+        var outer = 0;
         if (!bounds.HasOuterEdge && !implicitPlane && spatial.Length > 1)
         {
-            var outer = FindLargestPlanarLoop(spatial);
-            (uses[0], uses[outer]) = (uses[outer], uses[0]);
+            outer = FindLargestPlanarLoop(spatial);
             (spatial[0], spatial[outer]) = (spatial[outer], spatial[0]);
         }
         if (!SurfaceBoundaryExtent.TryMeasure(plane, spatial, tolerance, out var domain))
@@ -142,6 +171,11 @@ public sealed partial class StepGeometryReader
                 trace.FaceWithoutPlanarArea = id;
             throw new StepGeometryException(id, "The planar boundary does not enclose a two-dimensional extent.");
         }
+        if (!implicitPlane)
+            MeasurePlanarSplineGaps(id, plane, bounds.Edges, uses, topology, tolerance);
+        if (outer != 0)
+            (uses[0], uses[outer]) = (uses[outer], uses[0]);
+
         var loopIndices = ImmutableArray.CreateBuilder<int>(uses.Length + bounds.Vertices.Count);
         for (var i = 0; i < uses.Length; i++)
         {
@@ -151,8 +185,10 @@ public sealed partial class StepGeometryReader
             loops.Add(loop);
         }
         AppendVertexLoops(plane, bounds.Vertices, tolerance, topology, loops, loopIndices);
-        return FaceRecord.FromPlane(SurfaceConverter.WritePlane(plane), new(domain.Min.X, domain.Min.Y, domain.Max.X, domain.Max.Y),
+        var face = FaceRecord.FromPlane(SurfaceConverter.WritePlane(plane), new(domain.Min.X, domain.Min.Y, domain.Max.X, domain.Max.Y),
             loopIndices.MoveToImmutable(), firstSideIsReversed: faceReversed);
+        topology.CoverPlanarSplineGaps(uses);
+        return face;
     }
 
     private StepEntity ReadSupportedFace(ulong id, bool allowImplicit = false)
@@ -176,7 +212,8 @@ public sealed partial class StepGeometryReader
 
     private readonly record struct FaceBoundaryUse(int Edge, bool IsReversed, ulong? SourceEdge = null,
         ParameterInterval? UnsplitInterval = null);
-    private sealed record StepFaceBounds(List<FaceBoundaryUse[]> Edges, List<StepVertex> Vertices, bool HasOuterEdge);
+    private sealed record StepFaceBounds(List<FaceBoundaryUse[]> Edges, List<StepVertex> Vertices, bool HasOuterEdge,
+        bool IsBoundlessRingTorus = false, PlanarSurface3d? InferredPolygonPlane = null, int StraightEdgeClockCount = 0);
 
     private sealed partial class StepFaceTopology(StepGeometryReader reader)
     {
@@ -247,10 +284,13 @@ public sealed partial class StepGeometryReader
             _vertexIndices.TryGetValue(vertex.Id, out var index) &&
             uses.Any(use => Edges[use.Edge].StartVertex == index || Edges[use.Edge].EndVertex == index);
 
-        internal int AddSeam(BSplineCurve curve, int start, int end)
+        internal int AddSeam(BSplineCurve curve, int start, int end, CircleRecord? circleLabel = null)
         {
             var index = Edges.Count;
-            AddEdge(new(BrepConverter.WriteCurve(curve), curve.DomainStart, curve.DomainEnd, start, end, false, null));
+            AddEdge(new(BrepConverter.WriteCurve(curve), curve.DomainStart, curve.DomainEnd, start, end, false, null)
+            {
+                CurveLabel = circleLabel,
+            });
             return index;
         }
 
@@ -263,8 +303,8 @@ public sealed partial class StepGeometryReader
             var first = IndexVertex(edge.Start);
             var last = IndexVertex(edge.End);
             var reach = ReadEndpointReaches(edge);
-            RaiseEndpointReach(first, reach.Start);
-            RaiseEndpointReach(last, reach.End);
+            ApplyMeasuredEndpoint(first, reach.Start);
+            ApplyMeasuredEndpoint(last, reach.End);
             if (first != last && edge.Start.Point == edge.End.Point && PointLines?.ContainsKey(edge.Id) != true)
                 MeetVertices(edge.Start, edge.End);
             ICurve3d geometry = edge.CircularForm is { } circular ? circular.Circle : edge.Curve;
@@ -275,6 +315,17 @@ public sealed partial class StepGeometryReader
                 definition = BrepConverter.WithAnalyticEdgeForm(definition);
             AddEdge(definition);
             return index;
+
+            // The measured reach already includes the endpoint gap margin. Use the stated tolerance
+            // in the native coverage envelope for a projected LINE endpoint's roundoff.
+            void ApplyMeasuredEndpoint(int vertex, StepEndpointReach endpoint)
+            {
+                var stated = reader.FinerReadStatedTolerance;
+                if (endpoint.IsLineRoundoff && stated == 0)
+                    stated = ImportContext(reader.Context).DistanceUncertaintyMillimeters!.Value;
+                var covered = Math.Max(endpoint.Distance, Math.Min(stated, 4 * endpoint.Distance));
+                RaiseEndpointReach(vertex, covered, useUncertaintyFloor: !endpoint.IsLineRoundoff);
+            }
         }
 
         internal FaceBoundaryUse IndexPolygonEdge(ulong loopId, StepVertex from, StepVertex to, double tolerance)

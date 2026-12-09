@@ -18,7 +18,10 @@ internal static class ScrewSweepDefinitionConverter
         var (u, v, swapped, placement) = sweep.ScrewDefinitionChart;
         var record = new ScrewSweepFaceDefinitionRecord((SplineCurveRecord)CurveConverter.ToRecord(definition.Profile),
             CoordinateConversion.Write(definition.AxisOrigin), CoordinateConversion.Write(definition.AxisDirection),
-            definition.Pitch, ImmutableArray.Create(wall.Stations), Write(u), Write(v), swapped, sweep.FormDeviationBound);
+            definition.Pitch, ImmutableArray.Create(wall.Stations), Write(u), Write(v), swapped, sweep.FormDeviationBound)
+        {
+            CertifyAuthoredFormWithinBound = sweep.CertifyAuthoredFormWithinBound,
+        };
         if (!wall.HalfAngles.IsEmpty)
             record = record with { HalfAngles = ImmutableArray.Create(wall.HalfAngles) };
         if (definition.RadialLaw is { } radial)
@@ -55,7 +58,7 @@ internal static class ScrewSweepDefinitionConverter
                 : definition.TryRebuildNurbsForm(stations, record.HalfAngles.AsSpan(), out rebuilt);
             return certified && rebuilt is not null &&
                 BrepSweepSurface3d.TryAdoptScrewDefinition(rebuilt, face.Surface, Read(record.U), Read(record.V), record.Swapped,
-                    placement, record.FormDeviationBound, out var sweep)
+                    placement, record.FormDeviationBound, out var sweep, record.CertifyAuthoredFormWithinBound)
                 ? face.WithScrewSweepDefinition(sweep) : face;
         }
         catch (Exception exception) when (exception is ArgumentException or ArithmeticException)

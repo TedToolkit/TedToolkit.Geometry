@@ -29,6 +29,7 @@ internal sealed class CadIrGeometryModel
         var model = ReadObject(document, "model");
         _ = ReadArray(model, "subds");
         Bodies = ReadOptionalArray(model, "bodies");
+        PointArena = model.TryGetProperty("points", out var points) ? points : default;
         foreach (var arena in GeometryArenas)
         {
             foreach (var entity in ReadOptionalArray(model, arena))
@@ -41,6 +42,7 @@ internal sealed class CadIrGeometryModel
     }
 
     internal JsonElement[] Bodies { get; }
+    internal JsonElement PointArena { get; }
     internal double Tolerance { get; }
 
     internal JsonElement Find(string arena, string id) =>

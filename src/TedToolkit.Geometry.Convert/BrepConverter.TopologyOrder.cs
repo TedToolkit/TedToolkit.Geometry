@@ -19,10 +19,16 @@ public static partial class BrepConverter
     /// <exception cref="NotSupportedException">A support or material boundary cannot be represented in the selected mode.</exception>
     public static (BrepRecord Record, BrepRecordOrder Order) ToRecordWithOrder(Brep body, bool splitTouchingSolids = true)
     {
-        var original = ToRecordCore(body, includeRadialUses: true).ReanchorRadialUses();
+        var original = ToRecordCore(body, includeRadialUses: true);
         if (!splitTouchingSolids)
+        {
+            original = original.ReanchorRadialUses();
             return (original, IdentityOrder(original));
-        var (record, edges, vertices) = SeparateTouchingTopology(original);
+        }
+        var paired = TryPairCombinedExteriorShells(body, original, default);
+        var (record, edges, vertices) = SeparateTouchingTopology((paired ?? original).ReanchorRadialUses());
+        if (paired is not null)
+            record.ValidateTopology(requireMatchingTrimParameters: true);
         return (record, new(record, FaceOrder(record), edges, vertices));
     }
 

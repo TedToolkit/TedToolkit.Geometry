@@ -107,7 +107,7 @@ public sealed partial class StepGeometryReader
             CompactVertices(bounds.SelectMany(bound => bound.Vertices));
         }
 
-        private void RaiseEndpointReach(int vertex, double reach)
+        private void RaiseEndpointReach(int vertex, double reach, bool useUncertaintyFloor = true)
         {
             if (reach == 0)
                 return;
@@ -115,7 +115,8 @@ public sealed partial class StepGeometryReader
             var kept = _vertices[root];
             var displacement = Read(kept.Point).OffsetFrom(Read(_vertices[vertex].Point)).Length;
             var uncertainty = reader.Context.DistanceUncertaintyMillimeters ?? 1e-7;
-            _vertices[root] = kept with { Tolerance = Math.Max(kept.Tolerance, Math.Max(uncertainty, displacement + reach)) };
+            var required = useUncertaintyFloor ? Math.Max(uncertainty, displacement + reach) : displacement + reach;
+            _vertices[root] = kept with { Tolerance = Math.Max(kept.Tolerance, required) };
         }
 
         private bool HasEdgeBetween(List<ulong> members, int other)

@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-License-Identifier: Apache-2.0
+// Adapts surface/twist_volume.rs and replays the pinned #2857 writer record.
+
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using TedToolkit.Geometry.Convert;
+
+namespace TedToolkit.Geometry.Tests;
+
+internal sealed class LegacyTwistVolumeSurfaceTests
+{
+    /// <summary>Preserves the chart and corner jet of a translated twist in each input space.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_preserve_the_input_space_and_corner_jet_of_an_ascii_twist(bool parameters)
+    {
+        var (file, version) = await ReadArchive();
+        if (parameters)
+        {
+            // The archive uses model space. Change only this flag for the parameter-space control.
+            var flag = file.IndexOf("0 InParamSpace:", StringComparison.Ordinal);
+            file = file[..flag] + "1" + file[(flag + 1)..];
+        }
+        var bytes = Encoding.ASCII.GetBytes(file);
+        var (surface, domain, count) = LegacySurfaceReader.Read([.. bytes, 0x7e], version, LegacyDatabaseEncoding.Ascii);
+        var embedded = (SurfaceInVolume3d)surface;
+        await Assert.That(count).IsEqualTo(bytes.Length);
+        await Assert.That(domain).IsEqualTo(new Bounds2d(0, .38948510828642346, 1, 1.9093349257311871));
+        await Assert.That(embedded.Domain).IsEqualTo(domain);
+        await Assert.That(embedded.InputSpace).IsEqualTo(parameters ? VolumeInputSpace.Parameters : VolumeInputSpace.Model);
+
+        // The first homogeneous control differences give the held base jet. The archived model-space flag
+        // rotates that jet by -1.6553330643866886 times the twist rate, after inverting the placement.
+        var (expectedPoint, expectedU, expectedV) = parameters
+            ? (new Point3d(-2.4960434099351994, -.8268471442290646, 1.6553330643866886),
+                new Vector3d(1.9708588513221135, -.11907159886071186, 0),
+                new Vector3d(-.24775748640676218, 2.411922197723899, 0))
+            : (new Point3d(-4.815406029241842, -2.406643810147334, 0),
+                new Vector3d(-1.8542020615603172, -.6785258818906149, 0),
+                new Vector3d(1.1910602157792436, -2.1119015181423073, 0));
+        var (point, du, dv) = embedded.EvaluateWithDerivatives(domain.Min.X, domain.Min.Y);
+        await Assert.That(point.OffsetFrom(expectedPoint).Length).IsLessThanOrEqualTo(2e-11);
+        await Assert.That(du.Subtract(expectedU).Length).IsLessThanOrEqualTo(2e-11);
+        await Assert.That(dv.Subtract(expectedV).Length).IsLessThanOrEqualTo(2e-11);
+    }
+
+    /// <summary>Refuses a twist with a successor map through the standalone reader.</summary>
+    [Test]
+    public async Task Should_refuse_an_ascii_twist_with_a_next_map()
+    {
+        var (file, version) = await ReadArchive();
+        var next = file.IndexOf("0 : 1 = with NextMap", StringComparison.Ordinal);
+        var orient = file.IndexOf("1 : 1 = with OrientMap", StringComparison.Ordinal);
+        var affine = file.IndexOf("Object Type 22008", orient, StringComparison.Ordinal);
+        var chained = file[..next] + "1" + file[(next + 1)..orient] + file[affine..] +
+            "0 : 1 = with OrientMap, 0 = without \n";
+        await Assert.That(() => LegacySurfaceReader.Read(Encoding.ASCII.GetBytes(chained), version,
+            LegacyDatabaseEncoding.Ascii)).Throws<NotSupportedException>();
+    }
+
+    private static async Task<(string File, ulong Version)> ReadArchive()
+    {
+        var fixture = Path.Combine(AppContext.BaseDirectory, "Reference", "legacy_affine_volume_surfaces.json");
+        using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(fixture));
+        var row = document.RootElement.EnumerateArray().Single(item => item.GetProperty("name").GetString() == "seed2857/2");
+        await Assert.That(row.GetProperty("upstream").GetBoolean()).IsTrue();
+        await Assert.That(row.GetProperty("binary").GetBoolean()).IsFalse();
+        var body = System.Convert.FromHexString(row.GetProperty("hex").GetString()!);
+        await Assert.That(System.Convert.ToHexString(SHA256.HashData(body)))
+            .IsEqualTo("47992820F48FABC2DEDE87E05AB9FF94657C5ADE785BAE632511EA4254CBDE94");
+        return ("Object Type 15218\n" + Encoding.ASCII.GetString(body), row.GetProperty("version").GetUInt64());
+    }
+}

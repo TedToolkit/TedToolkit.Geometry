@@ -26,8 +26,10 @@ public sealed partial class StepGeometryRecordReader
     }
 
     /// <summary>Reads an authored spatial curve reference and its ordered surface associations.</summary>
+    /// <param name="id">The surface curve instance ID.</param>
+    /// <returns>The spatial curve reference and ordered associations on surfaces with supported chart units.</returns>
     /// <exception cref="StepGeometryDataException">The spatial or associated geometry references are invalid.</exception>
-    /// <exception cref="NotSupportedException">The curve kind is unsupported, or a referenced chart has no supported unit factors.</exception>
+    /// <exception cref="NotSupportedException">The curve kind or a surface association's chart kind is unsupported.</exception>
     public StepSurfaceCurveRecord ReadSurfaceCurve(ulong id)
     {
         var entity = Entity(id);
@@ -47,9 +49,13 @@ public sealed partial class StepGeometryRecordReader
         foreach (var item in items)
         {
             var related = Entity(Reference(id, item, "associated geometry"));
-            associated.Add(related.Name == "PCURVE"
-                ? new StepSurfaceAssociationRecord.ParameterCurve(ReadParameterCurve(related.Id))
-                : new StepSurfaceAssociationRecord.Surface(related.Id));
+            if (related.Name == "PCURVE")
+            {
+                associated.Add(new StepSurfaceAssociationRecord.ParameterCurve(ReadParameterCurve(related.Id)));
+                continue;
+            }
+            _ = ReadSurfaceParameterUnits(related.Id);
+            associated.Add(new StepSurfaceAssociationRecord.Surface(related.Id));
         }
         var preference = EnumName(entity.Parameters.ElementAtOrDefault(3)) switch
         {

@@ -173,14 +173,22 @@ public static class LegacyBrepFileWriter
                 Shells.Add(new(2, point.Index));
             else if (!shell.WireEdges.IsEmpty)
             {
-                if (shell.WireEdges.Length != 1)
-                    throw new NotSupportedException("The native format associates one wire edge with each shell.");
-                var edge = shell.WireEdges[0].Index;
-                if (Primary[edge] != NoObject)
-                    throw new NotSupportedException("A wire edge has more than one shell.");
-                Primary[edge] = EdgeUses.Count;
-                EdgeUses.Add(new(2, edge, Shells.Count, true, NoObject));
-                Shells.Add(new(1, edge));
+                if (shell.WireEdges.Length > 1 && !shell.Faces.IsEmpty)
+                    throw new NotSupportedException("A legacy multi-edge wire shell must contain only wire edges.");
+                // The shell row names the first edge. The remaining members are read in edge-table order
+                // from their primary wire uses, each of which names this shell.
+                var wires = shell.WireEdges;
+                for (var i = 0; i < wires.Length; i++)
+                {
+                    var edge = wires[i].Index;
+                    if (i > 1 && edge <= wires[i - 1].Index)
+                        throw new NotSupportedException("The legacy wire shell cannot retain its member order.");
+                    if (Primary[edge] != NoObject)
+                        throw new NotSupportedException("A wire edge has more than one shell.");
+                    Primary[edge] = EdgeUses.Count;
+                    EdgeUses.Add(new(2, edge, Shells.Count, true, NoObject));
+                }
+                Shells.Add(new(1, wires[0].Index));
             }
             else
             {

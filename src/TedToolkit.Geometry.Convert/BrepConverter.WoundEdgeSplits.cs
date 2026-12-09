@@ -8,7 +8,7 @@ namespace TedToolkit.Geometry.Convert;
 
 /// <summary>Contains a wound face's recovered loops and expanded geometry tables.</summary>
 /// <param name="Vertices">The vertex table, including new vertices at the splits.</param>
-/// <param name="Edges">The spatial edges indexed by the recovered loops.</param>
+/// <param name="Edges">The input spatial edge table with split pieces added. The recovered loops index this table.</param>
 /// <param name="Loops">The recovered, oriented loops in input order.</param>
 /// <param name="EdgePieces">The edges replacing each input edge in increasing parameter order.</param>
 public sealed record WoundParameterLoopAssembly(
@@ -25,7 +25,8 @@ public static partial class BrepConverter
     /// <param name="assembly">The updated tables and loops on success.</param>
     /// <param name="tolerance">The positive model-space tracing tolerance, at most 1000 model units.</param>
     /// <returns>True when the subdivided loops can be placed on the multi-turn form.</returns>
-    /// <remarks>Use during face assembly, before authoring the body's radial incidence lists.</remarks>
+    /// <remarks>Use during face assembly, before authoring the body's radial incidence lists.
+    /// When exporting only the recovered faces, <see cref="BrepRecord.CreateCanonicalPart"/> removes unreachable table entries.</remarks>
     /// <exception cref="ArgumentException">An input table, form, edge occurrence, or tolerance is invalid.</exception>
     public static bool TryRecoverWoundParameterLoops(SurfaceSplineForm form,
         ImmutableArray<VertexRecord> vertices, ImmutableArray<EdgeRecord> edges,

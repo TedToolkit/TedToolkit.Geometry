@@ -23,9 +23,7 @@ internal sealed partial class SolidCoreGeometryReader
                 var loop = loops[index];
                 if (loop.Trims.IsEmpty)
                     continue;
-                var ends = loop.Trims.Select(trim => trim.IsReversed
-                    ? (Start: Endpoint((UvCurveRecord)trim.ParameterCurve, true), End: Endpoint((UvCurveRecord)trim.ParameterCurve, false))
-                    : (Start: Endpoint((UvCurveRecord)trim.ParameterCurve, false), End: Endpoint((UvCurveRecord)trim.ParameterCurve, true))).ToArray();
+                var ends = loop.Trims.Select(ReadTrimEndpoints).ToArray();
                 List<TrimRecord>? completed = null;
                 int[]? positions = null;
                 for (var i = 0; i < loop.Trims.Length; i++)
@@ -88,6 +86,26 @@ internal sealed partial class SolidCoreGeometryReader
 
         static bool Inside(Coordinate2 point, FaceDomainRecord box) =>
             box.UStart <= point.X && point.X <= box.UEnd && box.VStart <= point.Y && point.Y <= box.VEnd;
+    }
+
+    private static (Coordinate2 Start, Coordinate2 End) ReadTrimEndpoints(TrimRecord trim)
+    {
+        var curve = (UvCurveRecord)trim.ParameterCurve;
+        Coordinate2 start, end;
+        if (trim.ParameterInterval is { } active)
+        {
+            var evaluator = UvCurveConverter.ReadCurve(curve);
+            var first = evaluator.Evaluate(active.Start, SplineKnotSide.Right);
+            var last = evaluator.Evaluate(active.End, SplineKnotSide.Left);
+            start = new(first.X, first.Y);
+            end = new(last.X, last.Y);
+        }
+        else
+        {
+            start = Endpoint(curve, atEnd: false);
+            end = Endpoint(curve, atEnd: true);
+        }
+        return trim.IsReversed ? (end, start) : (start, end);
     }
 
     private static Coordinate2 Endpoint(UvCurveRecord curve, bool atEnd)

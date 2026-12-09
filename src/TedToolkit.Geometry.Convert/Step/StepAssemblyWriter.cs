@@ -117,7 +117,42 @@ public static partial class StepAssemblyWriter
                     output[child]!.ShapeRepresentationId, origin, placements[parent][slot]);
             }
         }
+        AddPresentationLayers(writer, products, output);
         return new(writer.WriteFile(Ap242Header(header)), output[rootProductIndex]!.ShapeRepresentationId, [.. output]);
+    }
+
+    private static void AddPresentationLayers(StepPart21Writer writer, ReadOnlySpan<StepAssemblyProduct> products,
+        ReadOnlySpan<StepProductExport?> output)
+    {
+        OrderedDictionary<string, List<ulong>>? layers = null;
+        for (var product = 0; product < output.Length; product++)
+        {
+            if (output[product] is not { } emitted)
+                continue;
+            var bodies = products[product].Bodies.AsSpan();
+            for (var body = 0; body < bodies.Length; body++)
+            {
+                var name = bodies[body].LayerName?.Trim();
+                var items = emitted.Bodies[body];
+                if (string.IsNullOrEmpty(name) || (items.Solids.IsEmpty && items.SurfaceModel is null))
+                    continue;
+
+                // A shared product contributes its representation items once, in input order.
+                layers ??= new(StringComparer.Ordinal);
+                if (!layers.TryGetValue(name, out var members))
+                {
+                    members = [];
+                    layers.Add(name, members);
+                }
+                members.AddRange(items.Solids);
+                if (items.SurfaceModel is ulong surfaceModel)
+                    members.Add(surfaceModel);
+            }
+        }
+
+        if (layers is not null)
+            foreach (var (name, members) in layers)
+                writer.AddDistinct("PRESENTATION_LAYER_ASSIGNMENT", new Text(name), Empty, References(members));
     }
 
     private static void ValidateReferences(ReadOnlySpan<StepAssemblyProduct> products)

@@ -9,11 +9,16 @@ namespace TedToolkit.Geometry.Convert;
 /// <summary>Writes surface records in the legacy SolidCore database layout.</summary>
 public static partial class LegacySurfaceWriter
 {
+    private const long SurfaceInVolumeType = 15218;
+    private const long AffineTransformVolumeType = 22008;
+
     /// <summary>Writes a stored surface or a curve-bounded surface, including its object type header.</summary>
     /// <param name="surface">The geometry to encode.</param>
     /// <param name="version">The database version of the enclosing format.</param>
     /// <param name="encoding">The requested text or binary encoding.</param>
     /// <returns>The complete typed surface record.</returns>
+    /// <remarks>A standalone surface in a volume supports a full clamped polynomial spline chart
+    /// and one affine volume in the world frame.</remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The encoding is invalid.</exception>
     /// <exception cref="NotSupportedException">The surface type or degree is unavailable in the legacy layout.</exception>
@@ -88,6 +93,9 @@ public static partial class LegacySurfaceWriter
             throw new ArgumentOutOfRangeException(nameof(surface), "The legacy geometry nesting limit was exceeded.");
         switch (surface)
         {
+            case SurfaceInVolume3d embedded when depth == 0:
+                WriteAffineVolumeSurface(writer, embedded, version, depth);
+                break;
             case BSplineSurface or HomogeneousBSplineSurface or LegacyUnclampedSurface or LegacyPowerBasisSurface:
                 writer.WriteObjectType(SplineSurfaceType);
                 WriteSpline(writer, surface, version);
@@ -145,6 +153,52 @@ public static partial class LegacySurfaceWriter
                 break;
             default:
                 throw new NotSupportedException($"The legacy database cannot represent {surface.GetType().Name}.");
+        }
+    }
+
+    private static void WriteAffineVolumeSurface(LegacyDatabaseWriter writer, SurfaceInVolume3d surface, ulong version,
+        int depth)
+    {
+        if (surface.Source is not BSplineSurface spline || !spline.Weights.IsEmpty ||
+            surface.Domain != spline.ActiveSurfaceBounds || !LegacySurfaceEvaluation.HasClampedDomain(spline) ||
+            surface.Volume is not AffineVolume affine || affine.Frame != Frame3d.Identity)
+            throw new NotSupportedException("A legacy volume surface requires a full polynomial chart and one world-frame affine map.");
+
+        // SrfInVolume::write_to_db stores only the basis chart and one input-space flag.
+        writer.WriteObjectType(SurfaceInVolumeType);
+        writer.Text(" SrfInVolume->BaseSurface \n"u8);
+        WriteSurface(writer, spline, version, depth + 1);
+        // This one flag is textual in both encodings.
+        writer.WriteByte(surface.InputSpace == VolumeInputSpace.Parameters ? (byte)'1' : (byte)'0');
+        writer.AppendRecord(" InParamSpace: 0=Curve in Volume's ParamSpace, 1=Curve in InSpace\n"u8);
+        writer.Text(" SrfInVolume->Volume \n"u8);
+        writer.WriteObjectType(AffineTransformVolumeType);
+        Span<double> rows = stackalloc double[16];
+        affine.Transform.CopyRowVectorMatrixTo(rows);
+        WriteRow(rows[..4], " Transform X row \n"u8);
+        WriteRow(rows[4..8], " Transform Y row \n"u8);
+        WriteRow(rows[8..12], " Transform Z row \n"u8);
+        WriteRow(rows[12..], " Transform Disp row \n"u8);
+        if (writer.IsAscii)
+        {
+            writer.Text("0 : 1 = with NextMap, 0 = without \n"u8);
+            writer.Text("0 : 1 = with OrientMap, 0 = without \n"u8);
+        }
+        else
+        {
+            writer.WriteFlag(false);
+            writer.WriteFlag(false);
+        }
+
+        void WriteRow(ReadOnlySpan<double> values, ReadOnlySpan<byte> label)
+        {
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (i != 0)
+                    writer.Text(" "u8);
+                writer.WriteDouble(values[i]);
+            }
+            writer.Text(label);
         }
     }
 

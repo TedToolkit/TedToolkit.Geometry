@@ -9,19 +9,90 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 
 public static partial class CadIrGeometryReader
 {
+    private static double MeasureDocumentPlacementExtent(JsonElement points, CancellationToken cancellationToken)
+    {
+        var extent = 0d;
+        if (points.ValueKind == JsonValueKind.Undefined)
+            return extent;
+        try
+        {
+            foreach (var row in points.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var p = ReadCoordinate(row, "position");
+                // Model::of uses Vec3::length on every authored point, including other bodies and
+                // unreferenced points. Keep its direct square-sum rounding for this placement gate.
+                extent = Math.Max(extent, Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z));
+            }
+        }
+        catch (JsonException)
+        {
+            // A malformed unused point prevents proving a document extent. Independent
+            // carriers still use their own reach, and ReadVertex validates any referenced point.
+            return double.PositiveInfinity;
+        }
+        return extent;
+    }
+
     private sealed partial class RegionAssembly
     {
         private const int MaximumPlacements = 16;
         private const double MachineEpsilon = 2.220446049250313e-16;
         private const double SimilarityTolerance = 64 * MachineEpsilon;
 
-        private readonly record struct CurveCarrier(ICurve3d Curve, ParameterInterval Interval, double Deviation, double Roundoff);
+        private readonly record struct CurveCarrier(ICurve3d Curve, ParameterInterval Interval, double Deviation, double Roundoff,
+            NativeLineBasis? NativeLine = null, Point3d? NativeOpenConicOrigin = null);
+
+        // The represented unit step is for SolidCore's placement proof. The bounded edge
+        // retains its own spline controls and intrinsic parameter interval.
+        private readonly record struct NativeLineBasis(Point3d Start, Point3d End)
+        {
+            internal NativeLineBasis Place(Transform3d transform)
+            {
+                var start = MapNativePoint(transform, Start);
+                var step = MapNativeVector(transform, End.OffsetFrom(Start));
+                return new(start, new(start.X + step.X, start.Y + step.Y, start.Z + step.Z));
+            }
+
+            internal (double Reach, double DirectionRoundoff) Measure(double extent)
+            {
+                var from = NativeLength(Start.OffsetFrom(default));
+                var to = NativeLength(End.OffsetFrom(default));
+                var direction = NativeLength(End.OffsetFrom(Start));
+                var off = 2 * MachineEpsilon * to;
+                var rounding = direction > off ? off * (extent + from) / (direction - off) : double.PositiveInfinity;
+                return (extent + Math.Max(from, to), rounding);
+            }
+        }
+
+        private static Point3d MapNativePoint(Transform3d transform, Point3d point)
+        {
+            // The pinned row products are summed before adding translation.
+            var mapped = MapNativeVector(transform, point.OffsetFrom(default));
+            var origin = transform.Origin;
+            return new(mapped.X + origin.X, mapped.Y + origin.Y, mapped.Z + origin.Z);
+        }
+
+        private static Vector3d MapNativeVector(Transform3d transform, Vector3d vector)
+        {
+            var x = transform.XAxis;
+            var y = transform.YAxis;
+            var z = transform.ZAxis;
+            return new(x.X * vector.X + y.X * vector.Y + z.X * vector.Z,
+                x.Y * vector.X + y.Y * vector.Y + z.Y * vector.Z,
+                x.Z * vector.X + y.Z * vector.Y + z.Z * vector.Z);
+        }
+
+        private static double NativeLength(Vector3d v) => Math.Sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+
+        private CarrierFit PlacementFitFor(string kind, CarrierFit localFit) =>
+            kind == "transformed" ? new(model.Tolerance, placementExtent.Value) : localFit;
 
         private readonly record struct CarrierFit(double Tolerance, double Reach)
         {
             internal CarrierFit Through(CarrierPlacement placement)
             {
-                var inverseScale = (1 + placement.Slack) / placement.Scale;
+                var inverseScale = placement.InverseScaleAllowance;
                 return new(Tolerance * inverseScale, (Reach + Tolerance + placement.Move) * inverseScale);
             }
         }
@@ -29,10 +100,11 @@ public static partial class CadIrGeometryReader
         private readonly record struct CarrierPlacement(Transform3d Transform, double Scale, double Slack)
         {
             internal double Move => Norm(Transform.Origin);
+            internal double InverseScaleAllowance => (1 + Slack) / Scale;
 
-            internal double Certify(double reach, double inner, double tolerance)
+            internal double Certify(double reach, double inner, double tolerance, double carrierRoundoff = 0)
             {
-                var rounding = Scale * (1 + Slack) * inner + Slack * (reach + Move);
+                var rounding = Scale * (1 + Slack) * inner + Slack * (reach + Move) + carrierRoundoff;
                 if (!(rounding <= tolerance))
                     throw new NotSupportedException("CADIR carrier placement roundoff can exceed the model-space tolerance.");
                 return rounding;
@@ -56,6 +128,10 @@ public static partial class CadIrGeometryReader
                 SphereSurface3d sphere => new SphereSurface3d(PlaceFrame(sphere.Frame), sphere.Radius * Scale),
                 TorusSurface3d torus => new TorusSurface3d(PlaceFrame(torus.Frame), torus.MajorRadius * Scale, torus.MinorRadius * Scale,
                     torus.TubeStartRadians),
+                // A solved horn or spindle is a revolution of its meridian circle.
+                PlacedRevolutionSurface3d { Profile: Circle3d circle } revolution when revolution.Placement == Transform3d.Identity =>
+                    new PlacedRevolutionSurface3d(Place(circle), Transform.Transform(revolution.AxisOrigin),
+                        Direction(revolution.AxisDirection), Transform3d.Identity, revolution.ProfileParameterFirst),
                 _ => throw new NotSupportedException("The CADIR surface has no supported placed form."),
             };
 
@@ -124,12 +200,15 @@ public static partial class CadIrGeometryReader
 
         private static double SurfaceReach(ISurface3d surface, CarrierFit fit) => surface switch
         {
-            PlanarSurface3d plane => fit.Reach + 2 * Norm(plane.Origin),
+            PlanarSurface3d plane => fit.Reach + Norm(plane.Origin),
             BSplineSurface spline => ControlReach(spline.ControlPoints),
-            CylinderSurface3d cylinder => fit.Reach + 2 * Norm(cylinder.Frame.Origin) + cylinder.Radius,
-            ConeSurface3d cone => fit.Reach + 2 * Norm(cone.Frame.Origin) + cone.RadiusAtOrigin,
+            CylinderSurface3d cylinder => fit.Reach + Norm(cylinder.Frame.Origin) + 2 * Math.Abs(cylinder.Radius),
+            ConeSurface3d cone => fit.Reach + Norm(cone.Frame.Origin) + 2 * Math.Abs(cone.RadiusAtOrigin),
             SphereSurface3d sphere => Norm(sphere.Frame.Origin) + sphere.Radius,
             TorusSurface3d torus => Norm(torus.Frame.Origin) + torus.MajorRadius + torus.MinorRadius,
+            // Rotation preserves distance to the axis point. The triangle inequality supplies the same reach as SolidCore.
+            PlacedRevolutionSurface3d { Profile: Circle3d circle } revolution when revolution.Placement == Transform3d.Identity =>
+                2 * Norm(revolution.AxisOrigin) + CurveReach(circle),
             _ => double.PositiveInfinity,
         };
 

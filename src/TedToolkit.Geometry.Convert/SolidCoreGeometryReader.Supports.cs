@@ -190,8 +190,4 @@ internal sealed partial class SolidCoreGeometryReader
         return radius;
     }
 
-    private static Coordinate3 LinePoint(SegmentRecord line, double parameter) => new(
-        double.FusedMultiplyAdd(parameter, line.End.X - line.Start.X, line.Start.X),
-        double.FusedMultiplyAdd(parameter, line.End.Y - line.Start.Y, line.Start.Y),
-        double.FusedMultiplyAdd(parameter, line.End.Z - line.Start.Z, line.Start.Z));
 }

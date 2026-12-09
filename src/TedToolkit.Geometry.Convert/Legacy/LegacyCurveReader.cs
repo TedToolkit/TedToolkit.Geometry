@@ -23,13 +23,20 @@ public static partial class LegacyCurveReader
     /// <exception cref="NotSupportedException">The record or a nested record has an unsupported curve type.</exception>
     public static (ICurve3d Curve, int BytesRead) Read(ReadOnlySpan<byte> data, ulong version, LegacyDatabaseEncoding encoding)
     {
+        var (curve, _, bytesRead) = ReadWithDimension(data, version, encoding);
+        return (curve, bytesRead);
+    }
+
+    internal static (ICurve3d Curve, int Dimension, int BytesRead) ReadWithDimension(ReadOnlySpan<byte> data, ulong version,
+        LegacyDatabaseEncoding encoding)
+    {
         if (!Enum.IsDefined(encoding))
             throw new ArgumentOutOfRangeException(nameof(encoding));
         var reader = new LegacyDatabaseReader(data, encoding);
         try
         {
-            var curve = ReadCurve(ref reader, version, depth: 0);
-            return (curve, reader.Position);
+            var curve = ReadCurve(ref reader, version, depth: 0, out var dimension);
+            return (curve, dimension, reader.Position);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException)
         {
@@ -43,7 +50,26 @@ public static partial class LegacyCurveReader
     internal static ICurve3d ReadCurve(ref LegacyDatabaseReader reader, ulong version, int depth, out int dimension)
         => ReadTypedCurve(ref reader, version, depth, preserveGeneratorLine: false, out dimension);
 
-    internal static ICurve3d ReadOldBrepCurve(ref LegacyDatabaseReader reader, ulong version, int dimension, int depth = 0)
+    internal static ICurve3d ReadOldPartSpline(ref LegacyDatabaseReader reader, ulong version)
+    {
+        var type = reader.ReadObjectType();
+        if (type != SplineType)
+            throw new NotSupportedException($"Legacy part version {version} cannot contain standalone curve type {type}.");
+        try
+        {
+            var curve = ReadSpline(ref reader, 3, version, out var dimension);
+            if (dimension != 3)
+                throw new NotSupportedException("A legacy standalone curve must have a stored spatial spline.");
+            return curve;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException)
+        {
+            throw new InvalidDataException($"Legacy curve geometry is invalid at byte {reader.Position}.", error);
+        }
+    }
+
+    internal static ICurve3d ReadOldBrepCurve(ref LegacyDatabaseReader reader, ulong version, int dimension, int depth = 0,
+        bool requireEmptySegmentAttributes = false)
     {
         if (depth >= MaximumNesting)
             throw reader.Invalid("The curve nesting limit was exceeded.");
@@ -51,12 +77,13 @@ public static partial class LegacyCurveReader
         return type switch
         {
             SplineType => ReadSpline(ref reader, dimension, version),
-            CompositeType => ReadOldBrepComposite(ref reader, version, dimension, depth),
+            CompositeType => ReadOldBrepComposite(ref reader, version, dimension, depth, requireEmptySegmentAttributes),
             _ => throw new NotSupportedException($"Legacy B-rep version {version} cannot contain curve type {type}."),
         };
     }
 
-    private static CompositeCurve3d ReadOldBrepComposite(ref LegacyDatabaseReader reader, ulong version, int dimension, int depth)
+    private static CompositeCurve3d ReadOldBrepComposite(ref LegacyDatabaseReader reader, ulong version, int dimension, int depth,
+        bool requireEmptySegmentAttributes)
     {
         var count = reader.ReadUInt64();
         var storedDimension = reader.ReadUInt64();
@@ -76,7 +103,11 @@ public static partial class LegacyCurveReader
             // The legacy constructor consumes the first start gap followed by the preceding end gaps.
             var gap = i == 0 ? startGap : precedingEnd;
             precedingEnd = endGap;
-            segments[i] = new(ReadOldBrepCurve(ref reader, version, dimension, depth + 1), !sameSense, gap);
+            var segment = ReadOldBrepCurve(ref reader, version, dimension, depth + 1, requireEmptySegmentAttributes);
+            // In an attached pre-33 composite each contained curve has its own indexed attribute list.
+            if (requireEmptySegmentAttributes)
+                LegacyBrepFileReader.RequireEmptyPartAttributeList(ref reader);
+            segments[i] = new(segment, !sameSense, gap);
         }
         return new(segments, closed);
     }

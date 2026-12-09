@@ -10,7 +10,12 @@ namespace TedToolkit.Geometry.Convert.Step;
 /// <param name="Record">The geometry and topology, in millimeters.</param>
 /// <param name="Name">The name written on the body's solids and surface model.</param>
 /// <param name="DistanceUncertaintyMillimeters">An optional body-wide uncertainty combined with the vertex tolerances.</param>
-public sealed record StepPartBody(BrepRecord Record, string Name = "", double DistanceUncertaintyMillimeters = 0);
+public sealed record StepPartBody(BrepRecord Record, string Name = "", double DistanceUncertaintyMillimeters = 0)
+{
+    /// <summary>Gets the optional AP242 presentation layer name for the body's solids and surface model.</summary>
+    /// <remarks>Leading and trailing whitespace is removed. A blank name leaves the body unassigned.</remarks>
+    public string? LayerName { get; init; }
+}
 
 /// <summary>The exported AP242 exchange and the correspondence to its input bodies.</summary>
 /// <param name="Text">The complete Part 21 exchange text.</param>

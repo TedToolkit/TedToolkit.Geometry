@@ -92,6 +92,9 @@ public static partial class CadIrGeometryReader
             return (spline, label, kind == "extrusion" && ReversesExtrusion(definition), directrixFit);
         }
 
+        private CarrierFit DirectrixPlacementFit(JsonElement geometry, double tolerance, ReadOnlySpan<Point3d> lineBoundary = default) =>
+            PlacementFitFor(ReadText(geometry, "kind"), new(tolerance, ControlReach(lineBoundary)));
+
         private static CurveCarrier ReadFiniteDirectrix(JsonElement geometry, string face, CarrierFit fit, int depth = 0)
         {
             var kind = ReadText(geometry, "kind");
@@ -165,14 +168,14 @@ public static partial class CadIrGeometryReader
                 : double.PositiveInfinity;
         }
 
-        private static ICurve3d ReadRevolutionDirectrix(JsonElement geometry, Point3d axisOrigin, Vector3d axis,
+        private ICurve3d ReadRevolutionDirectrix(JsonElement geometry, Point3d axisOrigin, Vector3d axis,
             IReadOnlyList<SurfaceBoundaryEdge>[] spatial, string face, double tolerance)
         {
             if (!HasLineBasis(geometry))
-                return ReadFiniteDirectrix(geometry, face, new(tolerance, 0)).Curve;
+                return ReadFiniteDirectrix(geometry, face, DirectrixPlacementFit(geometry, tolerance)).Curve;
 
             var boundary = SampleSpatialBoundary(spatial).ToArray();
-            var line = ReadLineDirectrix(geometry, new(tolerance, ControlReach(boundary)));
+            var line = ReadLineDirectrix(geometry, DirectrixPlacementFit(geometry, tolerance, boundary));
             var speed = line.Derivative.Length;
             var projection = line.Derivative.Divide(speed).Dot(axis);
             if (Math.Abs(projection) <= 1e-12)
@@ -228,7 +231,7 @@ public static partial class CadIrGeometryReader
             return ReadOptionalArray(ReadObject(cache, "form"), "flags") is [var first, ..] && ReadFlag(first);
         }
 
-        private static (BSplineSurface Surface, LinearExtrusionSurfaceRecord Definition) ReadLinearSweep(string face, JsonElement definition,
+        private (BSplineSurface Surface, LinearExtrusionSurfaceRecord Definition) ReadLinearSweep(string face, JsonElement definition,
             JsonElement profileGeometry, IReadOnlyList<SurfaceBoundaryEdge>[] spatial, double tolerance)
         {
             var translation = ReadVector(ReadCoordinate(definition, "direction"));
@@ -239,11 +242,11 @@ public static partial class CadIrGeometryReader
             var boundary = SampleSpatialBoundary(spatial).ToArray();
             BSplineCurve profile;
             if (HasLineBasis(profileGeometry))
-                profile = BoundLineDirectrix(ReadLineDirectrix(profileGeometry, new(tolerance, ControlReach(boundary))),
+                profile = BoundLineDirectrix(ReadLineDirectrix(profileGeometry, DirectrixPlacementFit(profileGeometry, tolerance, boundary)),
                     axis, boundary, face);
             else
             {
-                var directrix = ReadFiniteDirectrix(profileGeometry, face, new(tolerance, 0)).Curve;
+                var directrix = ReadFiniteDirectrix(profileGeometry, face, DirectrixPlacementFit(profileGeometry, tolerance)).Curve;
                 profile = directrix as BSplineCurve ?? BoundConicDirectrix(directrix, axis, spatial, face);
             }
             var reference = profile.ControlPoints[0];

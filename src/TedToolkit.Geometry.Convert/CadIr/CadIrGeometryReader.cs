@@ -94,6 +94,7 @@ public static partial class CadIrGeometryReader
         cancellationToken.ThrowIfCancellationRequested();
         using var document = JsonDocument.Parse(utf8Json);
         var model = new CadIrGeometryModel(document.RootElement);
+        var placementExtent = new Lazy<double>(() => MeasureDocumentPlacementExtent(model.PointArena, cancellationToken));
         var accepted = ImmutableArray.CreateBuilder<CadIrImportedRegion>();
         var failures = ImmutableArray.CreateBuilder<CadIrGeometryFailure>();
         var remaining = MaximumFileFaces;
@@ -113,8 +114,8 @@ public static partial class CadIrGeometryReader
                         throw new NotSupportedException($"CADIR body kind '{kind}' has no supported face-shell representation.");
                     var placement = body.TryGetProperty("transform", out _) ? ReadPlacement(ReadArray(body, "transform")) : (Frame3d?)null;
                     var part = recoverFaces
-                        ? ReadRegionRecoveringFaces(model, bodyId, regionId, kind, cancellationToken, ref remaining)
-                        : new RegionAssembly(model, cancellationToken).ReadRegion(bodyId, regionId, kind, ref remaining);
+                        ? ReadRegionRecoveringFaces(model, placementExtent, bodyId, regionId, kind, cancellationToken, ref remaining)
+                        : new RegionAssembly(model, placementExtent, cancellationToken).ReadRegion(bodyId, regionId, kind, ref remaining);
                     accepted.Add(part with { Placement = placement });
                 }
                 catch (Exception exception) when (IsGeometryFailure(exception))
@@ -153,14 +154,14 @@ public static partial class CadIrGeometryReader
                 throw new JsonException("A CADIR placement row requires four finite coefficients.");
     }
 
-    private sealed partial class RegionAssembly(CadIrGeometryModel model, CancellationToken cancellationToken,
+    private sealed partial class RegionAssembly(CadIrGeometryModel model, Lazy<double> placementExtent, CancellationToken cancellationToken,
         RegionRecovery? recovery = null)
     {
         private const int MaximumFaces = 500_000;
         private const int MaximumShells = 1024;
         private const double FrameTolerance = 1e-12;
-        // SolidCore's CADIR reader uses Assembly::hold_deviation for explicit solved caches.
-        private const double MaximumSolvedCacheFit = 1;
+        // SolidCore's Assembly::hold_deviation caps both solved cache fits and polyline chordal deflection.
+        private const double MaximumDeclaredDeviation = 1;
         private readonly List<VertexRecord> _vertices = [];
         private readonly List<EdgeRecord> _edges = [];
         private readonly List<SurfaceBoundaryEdge> _spatial = [];
@@ -172,7 +173,7 @@ public static partial class CadIrGeometryReader
         private readonly HashSet<string> _coedgeIds = new(StringComparer.Ordinal);
         private readonly Dictionary<string, (bool Collapsed, List<(string Id, string Next)> Uses)> _radialUses = new(StringComparer.Ordinal);
         private Dictionary<int, double>? _solvedFaceEdgeFits;
-        private Dictionary<int, double>? _solvedVertexFits;
+        private Dictionary<int, double>? _vertexDeviations;
         private double _regionTolerance;
 
         internal CadIrImportedRegion ReadRegion(string bodyId, string regionId, string kind, ref int remaining)
@@ -196,7 +197,7 @@ public static partial class CadIrGeometryReader
             if (shells.Count == 0)
                 throw new JsonException("The CADIR region has no readable faces.");
 
-            ApplySolvedCacheFits();
+            ApplyDeclaredDeviations();
             var twins = MergeTwinEdges(shells);
             var closed = shells.Select(IsClosed).ToArray();
             var recovered = recovery is { HasOmissions: true };
@@ -212,7 +213,9 @@ public static partial class CadIrGeometryReader
                     throw new JsonException("The CADIR edge's radial coedge ring does not match the shell.");
             }
 
-            var recoveredCavities = recovered && kind == "solid";
+            var recoveredCavities = recovery is { HasOmissions: true } &&
+                (kind == "solid" || kind == "general" && faceIdsByShell.Length > 1 &&
+                    WereShellsClosedBeforeRecovery(faceIdsByShell, closed, recovery, twins));
             var regions = solid
                 ? StepGeometryReader.CreateSolidRegions(shells.Count)
                 : StepGeometryReader.CreateModelRegions(closed, recoveredCavities);
@@ -292,15 +295,13 @@ public static partial class CadIrGeometryReader
             var solvedFit = 0d;
             if (kind == "procedural" && TryReadSolvedCache(geometry, "procedural_surfaces", out var cached, out solvedFit))
             {
-                if (boundary.Length > 0 && solvedFit > MaximumSolvedCacheFit)
+                if (boundary.Length > 0 && solvedFit > MaximumDeclaredDeviation)
                     throw new JsonException($"CADIR face '{id}': its solved cache has a declared fit of {solvedFit} mm, more than an edge's tolerance holds.");
                 geometry = cached;
                 kind = ReadText(geometry, "kind");
                 originalTolerance = Math.Max(originalTolerance, solvedFit);
                 tolerance = Math.Max(tolerance, solvedFit);
             }
-            var reach = kind == "transformed"
-                ? _vertices.Select(vertex => Norm(Read(vertex.Point))).DefaultIfEmpty().Max() : 0;
             LinearExtrusionSurfaceRecord? linearSweep = null;
             ISurface3d surface;
             bool reversesNormal;
@@ -311,7 +312,7 @@ public static partial class CadIrGeometryReader
                     originalTolerance = tolerance;
             }
             else
-                (surface, reversesNormal, _) = ReadSurface(geometry, id, new(tolerance, reach));
+                (surface, reversesNormal, _) = ReadSurface(geometry, id, PlacementFitFor(kind, default), tolerance);
             if (surface is ConeSurface3d cone && TryFlattenCone(cone, spatial, pointLoops, tolerance, out var flatCone, out var coneReversesNormal))
             {
                 surface = flatCone;
@@ -408,17 +409,17 @@ public static partial class CadIrGeometryReader
                         edges[use.Edge] = Math.Max(edges.GetValueOrDefault(use.Edge), fit);
                 }
                 else if (loop.Vertex is int vertex)
-                    RecordSolvedVertexFit(vertex, fit);
+                    RecordVertexDeviation(vertex, fit);
             }
         }
 
-        private void RecordSolvedVertexFit(int vertex, double fit)
+        private void RecordVertexDeviation(int vertex, double deviation)
         {
-            var vertices = _solvedVertexFits ??= [];
-            vertices[vertex] = Math.Max(vertices.GetValueOrDefault(vertex), fit);
+            var vertices = _vertexDeviations ??= [];
+            vertices[vertex] = Math.Max(vertices.GetValueOrDefault(vertex), deviation);
         }
 
-        private void ApplySolvedCacheFits()
+        private void ApplyDeclaredDeviations()
         {
             // Commit only authored incidences before twin edges are merged, once every face has
             // passed its ordinary lift checks. Generated seams and poles did not supply these bounds.
@@ -428,18 +429,18 @@ public static partial class CadIrGeometryReader
                     var edge = _edges[index];
                     _edges[index] = edge with { Tolerance = Math.Max(edge.Tolerance, fit) };
                     if (edge.StartVertex is int start)
-                        HoldVertexFit(start, fit);
+                        HoldVertexDeviation(start, fit);
                     if (edge.EndVertex is int end)
-                        HoldVertexFit(end, fit);
+                        HoldVertexDeviation(end, fit);
                 }
-            if (_solvedVertexFits is { } vertices)
-                foreach (var (index, fit) in vertices)
-                    HoldVertexFit(index, fit);
+            if (_vertexDeviations is { } vertices)
+                foreach (var (index, deviation) in vertices)
+                    HoldVertexDeviation(index, deviation);
 
-            void HoldVertexFit(int index, double fit)
+            void HoldVertexDeviation(int index, double deviation)
             {
                 var point = _vertices[index];
-                _vertices[index] = point with { Tolerance = Math.Max(point.Tolerance, fit) };
+                _vertices[index] = point with { Tolerance = Math.Max(point.Tolerance, deviation) };
             }
         }
 
@@ -555,31 +556,47 @@ public static partial class CadIrGeometryReader
             var curve = model.Find("curves", ReadText(carrier, "curve"));
             var geometry = ReadObject(curve, "geometry");
             var fitTolerance = 0d;
-            if (ReadText(geometry, "kind") == "procedural")
+            var kind = ReadText(geometry, "kind");
+            if (kind == "procedural")
             {
                 if (!TryReadSolvedCache(geometry, "procedural_curves", out var cached, out fitTolerance))
                     throw new NotSupportedException($"CADIR edge '{id}' requires a solved curve cache.");
-                if (fitTolerance > MaximumSolvedCacheFit)
+                if (fitTolerance > MaximumDeclaredDeviation)
                     throw new JsonException($"CADIR edge '{id}': its solved cache has a declared fit of {fitTolerance} mm, more than an edge's tolerance holds.");
                 geometry = cached;
+                kind = ReadText(geometry, "kind");
             }
             var firstVertex = Read(_vertices[vertexStart].Point);
             var secondVertex = Read(_vertices[vertexEnd].Point);
-            var tolerance = Math.Max(ReadOptionalTolerance(edge), fitTolerance);
-            var fit = new CarrierFit(model.Tolerance, Math.Max(Norm(firstVertex), Norm(secondVertex)));
-            var carried = carrier.TryGetProperty("param_range", out _)
-                ? ReadCurve(geometry, ReadEdgeRange(carrier, id), id, fit)
-                : ReadImplicitCarrier(geometry, firstVertex, secondVertex, id, fit, _regionTolerance);
+            var authoredTolerance = ReadOptionalTolerance(edge);
+            var fit = PlacementFitFor(kind, new(model.Tolerance, Math.Max(Norm(firstVertex), Norm(secondVertex))));
+            CurveCarrier carried;
+            bool? withVertexOrder = null;
+            if (carrier.TryGetProperty("param_range", out _))
+                carried = ReadCurve(geometry, ReadEdgeRange(carrier, id), id, fit);
+            else if (kind == "line")
+                (carried, withVertexOrder) = BindDirectLine(geometry, firstVertex, secondVertex, id);
+            else
+            {
+                carried = ReadImplicitCarrier(geometry, firstVertex, secondVertex, id, fit, _regionTolerance);
+                if (carried.NativeLine is { } line)
+                    (carried, withVertexOrder) = BindPlacedLine(carried, line, firstVertex, secondVertex, id);
+            }
+            if (withVertexOrder is false)
+                (vertexStart, vertexEnd) = (vertexEnd, vertexStart);
+            if (carried.Deviation > MaximumDeclaredDeviation)
+                throw new JsonException($"CADIR edge '{id}': its polyline has a chordal deflection of {carried.Deviation} mm, more than an edge's tolerance holds.");
+            var declaredDeviation = Math.Max(fitTolerance, carried.Deviation);
+            var tolerance = Math.Max(authoredTolerance, declaredDeviation);
             var modeled = carried.Curve;
             var (from, to) = (carried.Interval.Min, carried.Interval.Max);
             var start = modeled.Evaluate(from, SplineKnotSide.Right);
             var end = modeled.Evaluate(to, SplineKnotSide.Left);
             if (!start.IsFinite || !end.IsFinite)
                 throw new JsonException($"CADIR edge '{id}' has an unrepresentable endpoint.");
-            tolerance = Math.Max(tolerance, carried.Deviation);
             if (!Near(start, vertexStart) || !Near(end, vertexEnd))
             {
-                if (!Near(start, vertexEnd) || !Near(end, vertexStart))
+                if (withVertexOrder.HasValue || !Near(start, vertexEnd) || !Near(end, vertexStart))
                     throw new JsonException($"CADIR edge '{id}' has an endpoint off its bounded curve.");
                 (vertexStart, vertexEnd) = (vertexEnd, vertexStart);
             }
@@ -592,10 +609,10 @@ public static partial class CadIrGeometryReader
             _spatial.Add(new(modeled, new(from, to)));
             var result = new EdgeAdmission(index, null);
             _edgeIds.Add(id, result);
-            if (fitTolerance > 0)
+            if (declaredDeviation > 0)
             {
-                RecordSolvedVertexFit(vertexStart, fitTolerance);
-                RecordSolvedVertexFit(vertexEnd, fitTolerance);
+                RecordVertexDeviation(vertexStart, declaredDeviation);
+                RecordVertexDeviation(vertexEnd, declaredDeviation);
             }
             return result;
 
@@ -617,7 +634,8 @@ public static partial class CadIrGeometryReader
             return new(from, to);
         }
 
-        private static CurveCarrier ReadCurve(JsonElement geometry, ParameterInterval interval, string edge, CarrierFit fit, int depth = 0)
+        private static CurveCarrier ReadCurve(JsonElement geometry, ParameterInterval interval, string edge, CarrierFit fit,
+            int depth = 0, double deviationScale = 1)
         {
             var kind = ReadText(geometry, "kind");
             if (kind == "nurbs")
@@ -629,41 +647,60 @@ public static partial class CadIrGeometryReader
                     throw new JsonException($"The interval for CADIR spline edge '{edge}' is outside its knots.");
                 return new(spline, interval, 0, 0);
             }
+            if (kind == "line")
+                return ReadBoundedLine(geometry, interval, edge, fit, placed: depth != 0);
+            if (kind is "parabola" or "hyperbola")
+                return ReadBoundedOpenConic(geometry, kind, interval, placed: depth != 0);
             if (kind != "transformed")
-                return new(ReadCurveShape(geometry, kind, interval, edge), interval, ReadCurveDeviation(geometry), 0);
+                return new(ReadCurveShape(geometry, kind, interval, edge), interval, ReadCurveDeviation(geometry, deviationScale), 0);
 
             var placement = ReadCarrierPlacement(geometry, depth);
-            var inner = ReadCurve(ReadObject(geometry, "basis"), interval, edge, fit.Through(placement), depth + 1);
-            return PlaceCurve(inner, placement, fit);
+            // SolidCore accumulates the placement scales outermost first and then multiplies the terminal deflection.
+            var inner = ReadCurve(ReadObject(geometry, "basis"), interval, edge, fit.Through(placement), depth + 1,
+                deviationScale * placement.Scale);
+            return PlaceCurve(inner, placement, fit, deviationInModelSpace: true);
+        }
+
+        private static CurveCarrier ReadBoundedLine(JsonElement geometry, ParameterInterval interval, string edge,
+            CarrierFit fit, bool placed)
+        {
+            var direction = ReadDirection(geometry, "direction");
+            var origin = Read(ReadCoordinate(geometry, "origin"));
+            var start = origin.Along(direction, interval.Min);
+            var end = origin.Along(direction, interval.Max);
+            var spline = BoundedLine(start, end, interval, edge);
+            if (!placed)
+                return new(spline, interval, 0, 0);
+
+            var native = RepresentedLine(origin, direction);
+            return new(spline, interval, 0, native.Measure(fit.Reach).DirectionRoundoff, native);
+        }
+
+        private static BSplineCurve BoundedLine(Point3d start, Point3d end, ParameterInterval interval, string edge)
+        {
+            if (!start.IsFinite || !end.IsFinite || start == end)
+                throw new JsonException($"CADIR edge '{edge}' has an unrepresentable bounded line.");
+            return new(1, [start, end], [interval.Min, interval.Min, interval.Max, interval.Max]);
+        }
+
+        private static NativeLineBasis RepresentedLine(Point3d origin, Vector3d direction) =>
+            new(origin, new(origin.X + direction.X, origin.Y + direction.Y, origin.Z + direction.Z));
+
+        private static CurveCarrier ReadBoundedOpenConic(JsonElement geometry, string kind, ParameterInterval interval, bool placed)
+        {
+            var parabola = kind == "parabola";
+            var frame = ReadAxialFrame(geometry, parabola ? "vertex" : "center", "major_direction");
+            var spline = parabola
+                ? new Parabola3d(frame, ReadNumber(Get(geometry, "focal_distance"))).ToBSplineCurve(interval)
+                : new Hyperbola3d(frame, ReadNumber(Get(geometry, "major_radius")),
+                    ReadNumber(Get(geometry, "minor_radius")), interval).ToBSplineCurve();
+            return new(spline, interval, 0, 0, NativeOpenConicOrigin: placed ? frame.Origin : null);
         }
 
         private static ICurve3d ReadCurveShape(JsonElement geometry, string kind, ParameterInterval interval, string edge)
         {
-            if (kind == "line")
-            {
-                var direction = ReadDirection(geometry, "direction");
-                var origin = Read(ReadCoordinate(geometry, "origin"));
-                var start = origin.Along(direction, interval.Min);
-                var end = origin.Along(direction, interval.Max);
-                if (!start.IsFinite || !end.IsFinite || start == end)
-                    throw new JsonException($"CADIR edge '{edge}' has an unrepresentable bounded line.");
-                return new BSplineCurve(1, [start, end], [interval.Min, interval.Min, interval.Max, interval.Max]);
-            }
             if (kind == "polyline")
                 return ReadPolyline(geometry, interval, edge);
-            if (kind == "parabola")
-            {
-                var vertex = ReadAxialFrame(geometry, "vertex", "major_direction");
-                var focal = ReadNumber(Get(geometry, "focal_distance"));
-                return new Parabola3d(vertex, focal).ToBSplineCurve(interval);
-            }
-            if (kind == "hyperbola")
-            {
-                var center = ReadAxialFrame(geometry, "center", "major_direction");
-                var transverse = ReadNumber(Get(geometry, "major_radius"));
-                var conjugate = ReadNumber(Get(geometry, "minor_radius"));
-                return new Hyperbola3d(center, transverse, conjugate, interval).ToBSplineCurve();
-            }
             if (kind is not ("circle" or "ellipse"))
                 throw new NotSupportedException($"CADIR edge '{edge}' has an unsupported '{kind}' curve carrier.");
             if (!(interval.Length <= Math.Tau * (1 + 1e-12)))
@@ -684,12 +721,14 @@ public static partial class CadIrGeometryReader
             return new Ellipse3d(frame, major, minor);
         }
 
-        private static double ReadCurveDeviation(JsonElement geometry)
+        private static double ReadCurveDeviation(JsonElement geometry, double scale = 1)
         {
             if (ReadText(geometry, "kind") != "polyline")
                 return 0;
             var deflection = ReadNumber(Get(geometry, "chordal_deflection"));
-            return deflection >= 0 ? deflection : throw new JsonException("A CADIR polyline's chordal deflection must be nonnegative.");
+            if (deflection < 0)
+                throw new JsonException("A CADIR polyline's chordal deflection must be nonnegative.");
+            return deflection == 0 ? 0 : scale * deflection;
         }
 
         private static BSplineCurve ReadPolyline(JsonElement geometry, ParameterInterval? interval, string edge)
@@ -789,13 +828,14 @@ public static partial class CadIrGeometryReader
         }
 
         private static (ISurface3d Surface, bool ReversesNormal, double Roundoff) ReadSurface(JsonElement geometry, string face,
-            CarrierFit fit, int depth = 0)
+            CarrierFit fit, double surfaceTolerance, int depth = 0)
         {
             var kind = ReadText(geometry, "kind");
             if (kind == "transformed")
             {
                 var placement = ReadCarrierPlacement(geometry, depth);
-                var inner = ReadSurface(ReadObject(geometry, "basis"), face, fit.Through(placement), depth + 1);
+                var inner = ReadSurface(ReadObject(geometry, "basis"), face, fit.Through(placement),
+                    surfaceTolerance * placement.InverseScaleAllowance, depth + 1);
                 var placed = placement.Place(inner.Surface);
                 return (placed, inner.ReversesNormal, placement.Certify(SurfaceReach(placed, fit), inner.Roundoff, fit.Tolerance));
             }
@@ -824,7 +864,8 @@ public static partial class CadIrGeometryReader
             var clamped = spline.Extract(new(spline.DomainU.Start, spline.DomainV.Start, spline.DomainU.End, spline.DomainV.End));
             if (periodicU || periodicV)
             {
-                clamped = clamped.RepairPeriodicBoundary(fit.Tolerance);
+                // Seam repair still uses the local face or cache tolerance in this basis.
+                clamped = clamped.RepairPeriodicBoundary(surfaceTolerance);
                 var closed = SplineClosure.GetClosedAxes(clamped);
                 if ((periodicU && !closed.U) || (periodicV && !closed.V))
                     throw new NotSupportedException($"A declared periodic axis of CADIR face '{face}' does not close.");

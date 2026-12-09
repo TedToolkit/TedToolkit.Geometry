@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the surface database dispatch and the native B-spline and plane readers.
 
+using System.Buffers.Text;
 using static TedToolkit.Geometry.Convert.LegacyGeometryFormat;
 
 namespace TedToolkit.Geometry.Convert;
@@ -9,6 +10,12 @@ namespace TedToolkit.Geometry.Convert;
 /// <summary>Reads surfaces embedded in legacy SolidCore geometry databases.</summary>
 public static partial class LegacySurfaceReader
 {
+    private const long SurfaceInVolumeType = 15218;
+    private const long AffineTransformVolumeType = 22008;
+    private const long BendVolumeType = 22006;
+    private const long TwistVolumeType = 22011;
+    private const long UnbendVolumeType = 22010;
+
     /// <summary>Reads one surface starting at its object type header.</summary>
     /// <param name="data">The bytes beginning at the surface header.</param>
     /// <param name="version">The database version of the enclosing format.</param>
@@ -16,7 +23,14 @@ public static partial class LegacySurfaceReader
     /// <returns>The surface, its original natural UV domain, and the bytes consumed.</returns>
     /// <remarks>Supports planes, extrusions, revolutions, curve-bounded surfaces, tensor-product splines, power-basis surfaces,
     /// procedural blends, and offset and STEP wrappers over supported bases.
-    /// Unclamped splines retain the full knot range and continue the boundary spans outside their active domain.</remarks>
+    /// ASCII supports a clamped spline embedded in an affine transform, a chain of affine transforms,
+    /// or a single bend, twist, or unbend volume. Each supported volume may have a simple affine orientation. Unclamped splines
+    /// retain the full knot range and continue the boundary spans outside their active domain.
+    /// A standalone ASCII volume surface can also store an analytic plane with one plain affine map.
+    /// A standalone ASCII spline-based volume surface can store a bend followed by one affine map, or two bends
+    /// followed by a terminal twist. Each map in those chains can have a simple affine orientation.
+    /// A standalone binary volume surface supports a full clamped polynomial chart and up to two sequential
+    /// affine maps. Each can have a simple affine orientation.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The encoding is invalid.</exception>
     /// <exception cref="InvalidDataException">The record is truncated, malformed, or contains invalid geometry.</exception>
     /// <exception cref="NotSupportedException">The record has an unsupported surface type.</exception>
@@ -28,7 +42,7 @@ public static partial class LegacySurfaceReader
         var reader = new LegacyDatabaseReader(data, encoding);
         try
         {
-            var (surface, domain) = ReadSurface(ref reader, version, depth: 0);
+            var (surface, domain) = ReadSurface(ref reader, version, depth: 0, allowStandaloneVolumeSurface: true);
             return (surface, domain, reader.Position);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException)
@@ -37,7 +51,11 @@ public static partial class LegacySurfaceReader
         }
     }
 
-    internal static (ISurface3d Surface, Bounds2d Domain) ReadSurface(ref LegacyDatabaseReader reader, ulong version, int depth)
+    internal static (ISurface3d Surface, Bounds2d Domain) ReadSurface(ref LegacyDatabaseReader reader, ulong version, int depth) =>
+        ReadSurface(ref reader, version, depth, allowStandaloneVolumeSurface: false);
+
+    private static (ISurface3d Surface, Bounds2d Domain) ReadSurface(ref LegacyDatabaseReader reader, ulong version, int depth,
+        bool allowStandaloneVolumeSurface)
     {
         if (depth >= MaximumNesting)
             throw reader.Invalid("The geometry nesting limit was exceeded.");
@@ -53,6 +71,7 @@ public static partial class LegacySurfaceReader
             CurveBoundedSurfaceType => ReadBoundedSurface(ref reader, version, depth),
             OffsetSurfaceType => ReadOffset(ref reader, version, depth),
             StepSurfaceType => ReadStepSurface(ref reader, version, depth),
+            SurfaceInVolumeType => ReadSurfaceInVolume(ref reader, version, depth, allowStandaloneVolumeSurface),
             _ => throw new NotSupportedException($"Legacy database surface type {type} is unsupported."),
         };
     }
@@ -76,6 +95,194 @@ public static partial class LegacySurfaceReader
             periodicU: spline is BSplineSurface u && u.IsPeriodic(SurfaceParameterAxis.U),
             periodicV: spline is BSplineSurface v && v.IsPeriodic(SurfaceParameterAxis.V),
             extendedBasis: null, extendedDomain: default);
+    }
+
+    // Follows SrfInVolume::read_from_db and its mixed ASCII and binary layout.
+    private static (ISurface3d, Bounds2d) ReadSurfaceInVolume(ref LegacyDatabaseReader reader, ulong version, int depth,
+        bool allowStandaloneVolumeSurface)
+    {
+        if (!reader.IsAscii && !allowStandaloneVolumeSurface)
+            throw new NotSupportedException("A binary legacy surface in a volume requires the standalone surface reader.");
+
+        reader.SkipLine(); // Base surface label.
+        var type = reader.ReadObjectType();
+        var readsPlane = reader.IsAscii && allowStandaloneVolumeSurface && type == PlaneType;
+        if (!readsPlane && type != SplineSurfaceType)
+            throw new NotSupportedException("A legacy volume surface requires a spline base.");
+        var (basis, domain) = readsPlane ? ReadPlane(ref reader, version) : ReadSpline(ref reader, version);
+        if (!readsPlane && basis is not BSplineSurface)
+            throw new NotSupportedException("A legacy volume surface requires a clamped Cartesian spline base.");
+        if (!reader.IsAscii && basis is BSplineSurface spline && !spline.Weights.IsEmpty)
+            throw new NotSupportedException("A binary legacy volume surface requires a polynomial spline base.");
+
+        var inParameters = reader.IsAscii ? ReadVolumeFlag(ref reader) : ReadMixedVolumeFlag(ref reader);
+        var inputSpace = inParameters ? VolumeInputSpace.Parameters : VolumeInputSpace.Model;
+        reader.SkipLine(); // Volume label in ASCII only.
+        if (basis is LegacyPlanarSurface plane)
+            return (ReadStandalonePlaneVolume(ref reader, plane, domain, inputSpace), domain);
+
+        var volume = ReadVolumeMap(ref reader, inputSpace, depth + 1, allowDeformation: reader.IsAscii,
+            allowNext: true, allowBendNext: reader.IsAscii && allowStandaloneVolumeSurface);
+        return (new SurfaceInVolume3d(basis, domain, volume, inputSpace), domain);
+    }
+
+    private static SurfaceInVolume3d ReadStandalonePlaneVolume(ref LegacyDatabaseReader reader, LegacyPlanarSurface held,
+        Bounds2d domain, VolumeInputSpace inputSpace)
+    {
+        if (held.StoredSpline is not BSplineSurface cache || !LegacySurfaceEvaluation.HasClampedDomain(cache) ||
+            !domain.IsContainedBy(held.AnalyticDomain) || reader.ReadObjectType() != AffineTransformVolumeType)
+            throw new NotSupportedException("A legacy plane in a volume requires one affine map and an unclipped analytic chart.");
+        var affine = new AffineVolume(ReadAffineVolumeTransformRows(ref reader));
+        if (ReadVolumeFlag(ref reader) || ReadVolumeFlag(ref reader))
+            throw new NotSupportedException("A legacy plane in a volume does not support NextMap or OrientMap.");
+
+        // SrfInVolume evaluates the analytic plane. Its cached spline supplies only the outer UV domain.
+        var plane = new PlanarSurface3d(held.Frame.Origin, held.Frame.XAxis.Scale(held.Scales.X),
+            held.Frame.YAxis.Scale(held.Scales.Y));
+        return SurfaceInVolume3d.CreateStoredPlane(plane, domain, affine, inputSpace);
+    }
+
+    private static bool ReadMixedVolumeFlag(ref LegacyDatabaseReader reader)
+    {
+        // SrfInVolume writes this line as text even when the surrounding fields are binary.
+        var line = reader.ReadRequiredAsciiLine();
+        while (!line.IsEmpty && line[0] is (byte)' ' or >= 9 and <= 13)
+            line = line[1..];
+        if (!Utf8Parser.TryParse(line, out int value, out var consumed))
+            throw reader.Invalid("The binary volume surface is missing its textual input-space flag.");
+        foreach (var suffix in line[consumed..])
+            if (suffix is not (>= 0x20 and <= 0x7e or 9 or 11 or 12 or 13))
+                throw reader.Invalid("The binary volume surface has non-ASCII bytes in its textual input-space flag.");
+        return value != 0;
+    }
+
+    private static VolumeMap3d ReadVolumeMap(ref LegacyDatabaseReader reader, VolumeInputSpace inputSpace, int depth,
+        bool allowDeformation, bool allowNext, bool allowBendNext = false)
+    {
+        if (depth >= MaximumNesting)
+            throw reader.Invalid("The volume map nesting limit was exceeded.");
+
+        var type = reader.ReadObjectType();
+        VolumeMap3d volume = type switch
+        {
+            AffineTransformVolumeType => new AffineVolume(ReadAffineVolumeTransformRows(ref reader)),
+            BendVolumeType when allowDeformation => ReadBendVolume(ref reader),
+            TwistVolumeType when allowDeformation => ReadTwistVolume(ref reader),
+            UnbendVolumeType when allowDeformation => ReadUnbendVolume(ref reader),
+            _ => throw new NotSupportedException($"Legacy volume map type {type} is unsupported here."),
+        };
+        // The next map is serialized before the orientation, but consumes this map's model-space output.
+        var hasNext = ReadVolumeFlag(ref reader);
+        if (hasNext && !allowNext)
+            throw new NotSupportedException(reader.IsAscii
+                ? "A legacy bend volume supports only one succeeding affine map."
+                : "A binary legacy affine volume can contain up to two sequential maps.");
+        if (hasNext && type == BendVolumeType && !allowBendNext)
+            throw new NotSupportedException("A legacy bend volume with a chained map is unsupported.");
+        if (hasNext && type == TwistVolumeType)
+            throw new NotSupportedException("A legacy twist volume with a chained map is unsupported.");
+        if (hasNext && type == UnbendVolumeType)
+            throw new NotSupportedException("A legacy unbend volume with a chained map is unsupported.");
+        VolumeMap3d? next = null;
+        if (hasNext)
+            next = type == BendVolumeType
+                ? ReadBendSuccessor(ref reader, depth + 1)
+                : ReadVolumeMap(ref reader, VolumeInputSpace.Model, depth + 1, allowDeformation: false,
+                    allowNext: reader.IsAscii);
+
+        var oriented = ReadVolumeOrientation(ref reader, volume, inputSpace);
+        return next is null ? oriented : oriented.Then(next);
+    }
+
+    private static VolumeMap3d ReadBendSuccessor(ref LegacyDatabaseReader reader, int depth)
+    {
+        var header = reader;
+        if (header.ReadObjectType() != BendVolumeType)
+            return ReadVolumeMap(ref reader, VolumeInputSpace.Model, depth, allowDeformation: false, allowNext: false);
+
+        if (depth >= MaximumNesting - 1)
+            throw reader.Invalid("The volume map nesting limit was exceeded.");
+        _ = reader.ReadObjectType();
+        var bend = ReadBendVolume(ref reader);
+        if (!ReadVolumeFlag(ref reader) || reader.ReadObjectType() != TwistVolumeType)
+            throw new NotSupportedException("A second legacy bend in a volume surface requires a terminal twist.");
+
+        var twist = ReadTwistVolume(ref reader);
+        if (ReadVolumeFlag(ref reader))
+            throw new NotSupportedException("The terminal twist of a legacy bend chain cannot have a successor.");
+
+        // The deeper orientation is stored first. Both successors consume model-space input.
+        var orientedTwist = ReadVolumeOrientation(ref reader, twist, VolumeInputSpace.Model);
+        var orientedBend = ReadVolumeOrientation(ref reader, bend, VolumeInputSpace.Model);
+        return orientedBend.Then(orientedTwist);
+    }
+
+    private static VolumeMap3d ReadVolumeOrientation(ref LegacyDatabaseReader reader, VolumeMap3d volume,
+        VolumeInputSpace inputSpace)
+    {
+        if (!ReadVolumeFlag(ref reader))
+            return volume;
+        if (reader.ReadObjectType() != AffineTransformVolumeType)
+            throw new NotSupportedException("A legacy volume surface requires an affine orientation map.");
+        var orientation = ReadAffineVolumeTransformRows(ref reader);
+        if (ReadVolumeFlag(ref reader) || ReadVolumeFlag(ref reader))
+            throw new NotSupportedException("A legacy volume surface requires a simple orientation map.");
+
+        // Parameters pass through the volume and then its orientation. Model-space input starts with the inverse.
+        var oriented = volume.Then(new AffineVolume(orientation));
+        if (inputSpace == VolumeInputSpace.Parameters)
+            return oriented;
+        // Native RefreshInvOrientMap keeps its copy of the map if inversion fails.
+        var inputMap = orientation.TryInvert(out var inverse) ? inverse : orientation;
+        return new AffineVolume(inputMap).Then(oriented);
+    }
+
+    private static BendVolume ReadBendVolume(ref LegacyDatabaseReader reader)
+    {
+        var neutralRadius = reader.ReadDouble();
+        reader.SkipLine();
+        var singularityTolerance = reader.ReadDouble();
+        reader.SkipLine();
+        return new BendVolume(Frame3d.Identity, neutralRadius, singularityTolerance);
+    }
+
+    private static TwistVolume ReadTwistVolume(ref LegacyDatabaseReader reader)
+    {
+        var periodDistance = reader.ReadDouble();
+        reader.SkipLine();
+        var minimumPeriodDistance = reader.ReadDouble();
+        reader.SkipLine();
+        return new TwistVolume(Frame3d.Identity, periodDistance, minimumPeriodDistance);
+    }
+
+    private static UnbendVolume ReadUnbendVolume(ref LegacyDatabaseReader reader)
+    {
+        var neutralRadius = reader.ReadDouble();
+        reader.SkipLine();
+        var singularityTolerance = reader.ReadDouble();
+        reader.SkipLine();
+        return new UnbendVolume(Frame3d.Identity, neutralRadius, singularityTolerance);
+    }
+
+    private static Transform3d ReadAffineVolumeTransformRows(ref LegacyDatabaseReader reader)
+    {
+        Span<double> matrix = stackalloc double[16];
+        for (var row = 0; row < matrix.Length; row += 4)
+        {
+            for (var column = 0; column < 4; column++)
+                matrix[row + column] = reader.ReadDouble();
+            reader.SkipLine();
+        }
+        if (matrix[3] != 0 || matrix[7] != 0 || matrix[11] != 0 || matrix[15] != 1)
+            throw new NotSupportedException("A legacy affine volume surface has non-affine homogeneous coefficients.");
+        return Transform3d.FromRowVectorMatrix(matrix);
+    }
+
+    private static bool ReadVolumeFlag(ref LegacyDatabaseReader reader)
+    {
+        var flag = reader.ReadFlag();
+        reader.SkipLine();
+        return flag;
     }
 
     private static (ISurface3d, Bounds2d) ReadOffset(ref LegacyDatabaseReader reader, ulong version, int depth)

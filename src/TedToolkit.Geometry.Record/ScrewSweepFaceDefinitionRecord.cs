@@ -53,6 +53,13 @@ public sealed record ScrewSweepFaceDefinitionRecord(SplineCurveRecord Profile, C
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ImmutableArray<double> Placement { get; init; }
 
+    /// <summary>Gets whether readers may use <see cref="FormDeviationBound"/> to certify a differing authored spline.</summary>
+    /// <remarks>The default requires the spline rebuilt from the screw definition, up to rounding.
+    /// When enabled, a reader may certify a different spline with the same chart, degrees, knots and weights.
+    /// The bound is checked independently on import.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CertifyAuthoredFormWithinBound { get; init; }
+
     internal void ValidateStructure()
     {
         BrepRecord.Require(Profile is not null && Origin.IsFinite && IsUnit(Axis) && double.IsFinite(Pitch) && Pitch != 0,

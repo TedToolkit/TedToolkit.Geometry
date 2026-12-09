@@ -94,6 +94,10 @@ public sealed record EdgeRecord(CurveRecord Curve, double Start, double End, int
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CurveRecord? CurveLabel { get; init; }
 
+    /// <summary>Gets the native carrier kind when its bounded affine form alone cannot distinguish a line from a spline.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NativeEdgeCarrierRecord? NativeCarrier { get; init; }
+
     /// <summary>Gets the primary face occurrence followed by the radial order, when stored.</summary>
     /// <remarks>An empty sequence describes a wire edge. Null leaves the order to the receiving kernel.</remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -160,6 +164,10 @@ public sealed record FaceRecord([property: JsonIgnore(Condition = JsonIgnoreCond
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ScrewSweepFaceDefinitionRecord? ScrewSweep { get; init; }
 
+    /// <summary>Gets the native screw label retained for exchange on this face's unmodified spline and chart.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NativeScrewSweepProvenanceRecord? NativeScrewSweepProvenance { get; init; }
+
     /// <summary>Gets the retained draft definition associated with this conic wall.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DraftFaceDefinitionRecord? Draft { get; init; }
@@ -224,7 +232,9 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
     /// <exception cref="ArgumentException">A table, index, or stored value is invalid.</exception>
     public void ValidateStructure() => ValidateStructure(allowVertexOnlyFaces: false);
 
-    internal void ValidateStructure(bool allowVertexOnlyFaces)
+    internal void ValidateStructure(bool allowVertexOnlyFaces) => ValidateStructure(allowVertexOnlyFaces, validateRadialUses: true);
+
+    private void ValidateStructure(bool allowVertexOnlyFaces, bool validateRadialUses)
     {
         Require(Version == CurrentVersion, "Unsupported B-rep record version.");
         Require(Tolerance is not { } tolerance || tolerance >= 0 && double.IsFinite(tolerance), "Invalid body tolerance.");
@@ -240,10 +250,15 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                 double.IsFinite(edge.Tolerance) && edge.Tolerance >= 0, "Invalid edge record.");
             Require(edge.Curve is not UvCurveRecord, "A spatial edge requires a model-space curve.");
             ValidateCurve(edge.Curve);
+            // Standalone curves and intersection leaders can carry repeated samples.
+            if (edge.Curve is PolylineRecord polyline)
+                for (var i = 1; i < polyline.Points.Length; i++)
+                    Require(polyline.Points[i - 1] != polyline.Points[i], "A B-rep edge contains a collapsed polyline segment.");
             if (edge.CurveLabel is { } label)
                 ValidateEdgeForm(edge, label);
             else
                 ValidateEdgeInterval(edge);
+            Require(edge.NativeCarrier is null or { IsWellFormed: true }, "Invalid native edge carrier provenance.");
             if (edge.StartVertex is int start)
                 CheckIndex(start, Vertices.Length);
             if (edge.EndVertex is int end)
@@ -274,6 +289,7 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                     CheckIndex(trim.SingularVertex!.Value, Vertices.Length);
             }
         }
+        var nativeScrewBudget = NativeScrewSweepProvenanceRecord.MaximumBodyValues;
         foreach (var face in Faces)
         {
             Require(face is not null && !face.Loops.IsDefault &&
@@ -300,6 +316,11 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                 }
             }
             face.ProceduralBlend?.ValidateStructure();
+            if (face.NativeScrewSweepProvenance is { } nativeScrew)
+            {
+                Require(face.Surface is not null, "A native screw label requires an authored spline.");
+                nativeScrew.ValidateStructure(ref nativeScrewBudget);
+            }
             if (face.ScrewSweep is { } screw)
             {
                 Require(face.Surface is not null && face.ProceduralBlend is null && face.Draft is null,
@@ -362,7 +383,7 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
             }
         }
         Require(exterior <= 1 && shellSides.All(side => side != 0), "Invalid exterior or unused shell.");
-        if (Edges.Any(edge => edge.Uses.HasValue))
+        if (validateRadialUses && Edges.Any(edge => edge.Uses.HasValue))
             ValidateRadialUses();
     }
 

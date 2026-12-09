@@ -20,6 +20,8 @@ public sealed partial class StepGeometryReader
     internal static StepEdgeCurve BoundSplineEdge(ulong id, BSplineCurve spline, StepVertex start, StepVertex end,
         bool sameSense, double tolerance, Polyline3d? polyline = null, bool projectToNearest = false)
     {
+        if (polyline is null && !projectToNearest && spline.IsClamped)
+            spline = ResolveSplineEdgeKnotClock(id, spline);
         ICurve3d source = (ICurve3d?)polyline ?? spline;
         var first = spline.Evaluate(spline.DomainStart);
         var last = spline.Evaluate(spline.DomainEnd, SplineKnotSide.Left);

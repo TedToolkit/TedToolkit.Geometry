@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using TedToolkit.Geometry.Record;
 
@@ -30,8 +31,11 @@ public static partial class BrepConverter
         {
             var record = new SolidCoreGeometryReader().Read(solid);
             ValidateRecord(record);
-            foreach (var face in record.Faces)
+            ImmutableArray<FaceRecord>.Builder? faces = null;
+            var authoredFaces = solid.GetProperty("faces");
+            for (var i = 0; i < record.Faces.Length; i++)
             {
+                var face = record.Faces[i];
                 if (face.ProceduralBlend is { } blend)
                 {
                     var form = SurfaceConverter.ReadSpline(face.Surface!);
@@ -50,8 +54,20 @@ public static partial class BrepConverter
                 else if (face.SurfaceLabel is OffsetFaceDefinitionRecord offset &&
                     !SurfaceConverter.ReadOffsetFaceDefinition(offset).CertifyForm(SurfaceConverter.ReadSpline(face.Surface!)))
                     throw new InvalidDataException("The native offset definition does not certify its authored spline form.");
+                else if (face.Surface is not null)
+                {
+                    var native = authoredFaces[i].GetProperty("surface");
+                    if (!NativeScrewSweepProvenanceConverter.IsScrew(native))
+                        continue;
+                    var completed = NativeScrewSweepProvenanceConverter.Complete(face, native);
+                    if (!ReferenceEquals(completed, face))
+                    {
+                        faces ??= record.Faces.ToBuilder();
+                        faces[i] = completed;
+                    }
+                }
             }
-            return record;
+            return faces is null ? record : record with { Faces = faces.ToImmutable() };
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or ArithmeticException)
         {

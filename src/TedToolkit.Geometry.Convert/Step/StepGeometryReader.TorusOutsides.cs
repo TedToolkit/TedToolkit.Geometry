@@ -113,16 +113,22 @@ public sealed partial class StepGeometryReader
     }
 
     private FaceRecord AppendTorusOutside(PreparedStepFace face, StepTorusOutsideSeam seam, StepFaceBounds bounds,
-        StepFaceTopology topology, List<LoopRecord> loops)
+        StepFaceTopology topology, List<LoopRecord> loops) =>
+        AppendTorusWithSeams(face.Id, AnalyticLabel(face.Id, seam.Surface), bounds, face.Reversed, topology, loops,
+            GetFaceTolerance(face.Id));
+
+    private static FaceRecord AppendTorusWithSeams(ulong id, IBrepFaceLabel label, StepFaceBounds bounds, bool reversed,
+        StepFaceTopology topology, List<LoopRecord> loops, double tolerance)
     {
-        var tolerance = GetFaceTolerance(face.Id);
-        var form = CreateAnalyticForm(face.Id, AnalyticLabel(face.Id, seam.Surface), new(0, 0, Math.Tau, Math.Tau), tolerance);
+        var form = CreateAnalyticForm(id, label, new(0, 0, Math.Tau, Math.Tau), tolerance);
         var chart = form.ModeledDomain;
         var ring = form.CreateIsoTrimAtV(chart.Min.Y).Curve;
         var tube = form.CreateIsoTrimAtU(chart.Min.X).Curve;
+        var (ringLabel, tubeLabel) = bounds.IsBoundlessRingTorus && label is TorusFaceLabel { TubeStartRadians: 0 } torus
+            ? ReadBoundlessTorusSeamLabels(torus, ring, tube) : default;
         var corner = topology.AddVertex(ring.Evaluate(ring.DomainStart));
-        var around = topology.AddSeam(ring, corner, corner);
-        var across = topology.AddSeam(tube, corner, corner);
+        var around = topology.AddSeam(ring, corner, corner, ringLabel);
+        var across = topology.AddSeam(tube, corner, corner, tubeLabel);
         var outer = loops.Count;
         loops.Add(new([
             SeamTrim(around, ring, SurfaceParameterAxis.V, chart.Min.Y, reversed: false),
@@ -130,8 +136,27 @@ public sealed partial class StepGeometryReader
             SeamTrim(around, ring, SurfaceParameterAxis.V, chart.Max.Y, reversed: true),
             SeamTrim(across, tube, SurfaceParameterAxis.U, chart.Min.X, reversed: true),
         ]));
-        return AppendAnalyticFaceBounds(face.Id, form, outer, ToParameterUses(bounds.Edges), bounds.Vertices, face.Reversed,
-            topology, loops, tolerance);
+        return AppendAnalyticFaceBounds(id, form, outer, ToParameterUses(bounds.Edges), bounds.Vertices, reversed, topology, loops, tolerance);
+    }
+
+    private static (CircleRecord? Ring, CircleRecord? Tube) ReadBoundlessTorusSeamLabels(TorusFaceLabel torus,
+        BSplineCurve ring, BSplineCurve tube)
+    {
+        var frame = torus.Frame;
+        var ringRadius = torus.MajorRadius + torus.MinorRadius;
+        var tubeCenter = frame.Origin.Along(frame.XAxis, torus.MajorRadius);
+        if (!double.IsFinite(ringRadius) || !tubeCenter.IsFinite)
+            return default;
+
+        // torus_seams uses the outer equator and the zero-longitude tube in natural chart directions.
+        // Certify their labels against the rational isocurves without replacing the spline clocks.
+        var ringCircle = new CircleRecord(Write(frame.Origin), Write(frame.XAxis), Write(frame.YAxis), ringRadius);
+        var tubeCircle = new CircleRecord(Write(tubeCenter), Write(frame.XAxis), Write(frame.ZAxis), torus.MinorRadius);
+        return Matches(ring, ringCircle) && Matches(tube, tubeCircle) ? (ringCircle, tubeCircle) : default;
+
+        static bool Matches(BSplineCurve curve, CircleRecord circle) =>
+            BrepConverter.ReadCurve(circle) is Circle3d decoded &&
+            HomogeneousBSplineCurve.MatchesConic(curve, decoded.Frame, decoded.Radius, decoded.Radius);
     }
 
     private sealed record StepTorusOutsideSeam(TorusSurface3d Surface) : StepFaceSeam(SurfaceParameterAxis.U);

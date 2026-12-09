@@ -14,6 +14,8 @@ public sealed partial class StepGeometryReader
         var tolerance = GetFaceTolerance(id);
         if (bounds.Edges.Count == 0)
         {
+            if (bounds.IsBoundlessRingTorus && label is TorusFaceLabel torus)
+                return AppendTorusWithSeams(id, torus, bounds, reversed, topology, loops, tolerance);
             if (label is SphereFaceLabel sphere)
                 return AppendWholeSphere(id, sphere, bounds.Vertices, reversed, tolerance, topology, loops);
             throw new StepGeometryException(id, "This surface requires an edge boundary.");

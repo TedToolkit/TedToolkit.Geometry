@@ -11,6 +11,7 @@ public static partial class BrepConverter
     /// <summary>Copies the geometry and topology to a portable record.</summary>
     /// <remarks>Opposite uses of a closed shell can share one shell record. Loop, face, edge and vertex indices keep their order.</remarks>
     /// <exception cref="ArgumentException">An edge's spline form does not match its circle or ellipse label.</exception>
+    /// <exception cref="ArithmeticException">A finite line edge exceeds the available precision or its model tolerance.</exception>
     /// <exception cref="NotSupportedException">A support curve cannot be represented by the current record version.</exception>
     public static BrepRecord ToRecord(Brep body) => ToRecordCore(body, includeRadialUses: false);
 
@@ -19,6 +20,7 @@ public static partial class BrepConverter
     /// <returns>A record retaining the snapshot's entity indices and edge occurrences.</returns>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentException">An edge's spline form does not match its circle or ellipse label.</exception>
+    /// <exception cref="ArithmeticException">A finite line edge exceeds the available precision or its model tolerance.</exception>
     /// <exception cref="NotSupportedException">A support curve has no portable representation.</exception>
     public static BrepRecord ToRecordWithRadialUses(Brep body) => ToRecordCore(body, includeRadialUses: true);
 
@@ -129,7 +131,7 @@ public static partial class BrepConverter
             // A free hyperbolic branch can use its rational spline parameterization without changing a face trim.
             if (spatial.Curve is Hyperbola3d hyperbola && body.GetRadialEdgeUses(new(index)).IsEmpty)
                 spatial = spatial with { Curve = hyperbola.WithDomain(spatial.Interval).ToBSplineCurve() };
-            var edge = WriteEdge(spatial);
+            var edge = WriteEdge(spatial, body.Tolerance);
             if (includeRadialUses || body.GetAuthoredRadialUses(index) is not null)
             {
                 var radial = body.GetRadialEdgeUses(new(index));
@@ -155,7 +157,7 @@ public static partial class BrepConverter
             foreach (var id in region.Shells)
             {
                 var shell = body.GetShell(id);
-                var facesOnShell = shell.Faces.ToArray().Select(use => new FaceUseRecord(use.Face.Index, use.IsReversed)).ToImmutableArray();
+                var facesOnShell = shell.AuthoredFaces.ToArray().Select(use => new FaceUseRecord(use.Face.Index, use.IsReversed)).ToImmutableArray();
                 var opposite = facesOnShell.Select(use => use with { IsReversed = !use.IsReversed }).ToImmutableArray();
                 var wires = shell.WireEdges.ToArray().Select(id => id.Index).ToImmutableArray();
                 var other = -1;
@@ -201,6 +203,7 @@ public static partial class BrepConverter
     }
 
     /// <summary>Constructs a kernel snapshot from a versioned record.</summary>
+    /// <remarks>Adds the implied opposite sides of valid compact open face shells.</remarks>
     /// <exception cref="ArgumentException">The record has invalid structure or geometry data.</exception>
     /// <exception cref="NotSupportedException">A curve record has an unsupported representation.</exception>
     public static Brep ToKernel(BrepRecord record) => ToKernel(record, validateTopology: false);
@@ -209,7 +212,8 @@ public static partial class BrepConverter
     /// <param name="record">The portable B-rep.</param>
     /// <param name="validateTopology">Whether to require closed loops and consistent shell and region incidence.</param>
     /// <returns>The reconstructed snapshot.</returns>
-    /// <remarks>Circle and ellipse edge labels are checked against their full spline forms during import.
+    /// <remarks>Valid compact open face shells receive their implied opposite sides in the snapshot.
+    /// Circle and ellipse edge labels are checked against their full spline forms during import.
     /// A ball-patch label is kept when the face form and every spatial boundary curve certify its sphere.
     /// A face whose ball label cannot be certified keeps its spline chart and trims.
     /// A face carrying a procedural definition must pass the form-deviation certificate.</remarks>
@@ -238,6 +242,7 @@ public static partial class BrepConverter
             loop.Vertex is int vertex ? new BrepVertexId(vertex) : null)).ToArray();
         var setbackFills = new SurfaceConverter.SetbackFillImports();
         var faces = record.Faces.Select((face, index) => ReadFace(face, index, loops, edges, setbackFills)).ToArray();
+        var implicitSheetSides = allowVertexOnlyFaces ? null : FindImplicitOpenSheetSides(record, validateTopology);
         var shells = new List<BrepShell>();
         var regions = new BrepRegion[record.Regions.Length];
         for (var index = 0; index < regions.Length; index++)
@@ -249,9 +254,9 @@ public static partial class BrepConverter
                 var use = region.Shells[side];
                 var shell = record.Shells[use.Shell];
                 ids[side] = new(shells.Count);
-                shells.Add(new(new(index), shell.Faces.Select(face => new BrepFaceUse(new(face.Face),
-                    use.IsReversed ^ face.IsReversed)).ToArray(), shell.WireEdges.Select(edge => new BrepEdgeId(edge)).ToArray(),
-                    shell.Vertex is int vertex ? new BrepVertexId(vertex) : null));
+                shells.Add(new(new(index), ReadShellFaceUses(shell, use.IsReversed, implicitSheetSides),
+                    shell.WireEdges.Select(edge => new BrepEdgeId(edge)).ToArray(),
+                    shell.Vertex is int vertex ? new BrepVertexId(vertex) : null, shell.Faces.Length));
             }
             regions[index] = new(region.IsExterior, ids, region.IsVoid);
         }
@@ -282,6 +287,7 @@ public static partial class BrepConverter
             SurfaceLabel = face.SurfaceLabel is { } label ? WriteLabel(label, setbackFills) : null,
             ProceduralBlend = blend,
             ScrewSweep = ScrewSweepDefinitionConverter.Write(face.ScrewSweepDefinition),
+            NativeScrewSweepProvenance = NativeScrewSweepProvenanceConverter.Write(face.NativeScrewProvenance),
             Draft = face.DraftedSurface is { } draft ? SurfaceConverter.WriteDraftFaceDefinition(draft) : null,
             Tolerance = face.Tolerance,
         };
@@ -350,7 +356,9 @@ public static partial class BrepConverter
             }
         }
         if (face.ProceduralBlend is not { } blend)
-            return result;
+            return face.NativeScrewSweepProvenance is { } nativeScrew
+                ? NativeScrewSweepProvenanceConverter.Restore(result, face, nativeScrew)
+                : result;
         try
         {
             return result.WithProceduralBlend(SurfaceConverter.BuildBlendDefinition(blend.Definition), blend.FormDeviationBound,
@@ -462,16 +470,54 @@ public static partial class BrepConverter
             trim.IsReversed, curve);
     }
 
-    private static EdgeRecord WriteEdge(BrepEdge edge)
+    private static EdgeRecord WriteEdge(BrepEdge edge, double bodyTolerance)
     {
         ValidateConicForm(edge.Curve, edge.CurveLabel);
         var geometry = edge.Curve is CircularArc3d arc ? (ICurve3d)arc.Circle : edge.Curve;
-        return new(WriteCurve(geometry), edge.Interval.Min, edge.Interval.Max, edge.StartVertex?.Index, edge.EndVertex?.Index,
+        if (geometry is Line3d lineCarrier)
+        {
+            var bounded = lineCarrier.GetSplinePart(edge.Interval);
+            // Degree-one basis derivatives take the reciprocal of the knot span.
+            if (!double.IsFinite(1d / edge.Interval.Length) || bounded.ControlPoints[0] == bounded.ControlPoints[1] ||
+                !FitsBoundedLineEvaluator(lineCarrier, edge.Interval, bounded, Math.Max(bodyTolerance, edge.Tolerance)))
+                throw new ArithmeticException("The bounded line spline cannot retain the edge clock within its model tolerance.");
+            geometry = bounded;
+        }
+        var record = new EdgeRecord(WriteCurve(geometry), edge.Interval.Min, edge.Interval.Max, edge.StartVertex?.Index, edge.EndVertex?.Index,
             edge.RayTraversalIsReversed, edge.MassAttribute is { } mass ? new(mass.Density, mass.Radius) : null)
         {
             CurveLabel = edge.CurveLabel is { } label ? WriteCurve(label) : null,
             Tolerance = edge.Tolerance,
         };
+        if (edge.IsNativeBareLine is not { } bareLine)
+            return record;
+        var basis = edge.NativeLineBasis is { } line ? new SegmentRecord(Write(line.Start), Write(line.End)) : null;
+        return record with
+        {
+            NativeCarrier = NativeEdgeCarrierRecord.Capture(record, bareLine ? NativeEdgeCarrierKind.BareLine : NativeEdgeCarrierKind.Spline,
+                basis),
+        };
+    }
+
+    private static bool FitsBoundedLineEvaluator(Line3d line, ParameterInterval interval, BSplineCurve spline, double tolerance)
+    {
+        // Use the exact affine line as a common reference. The source multiply/add error
+        // bounds each stored endpoint and the source evaluation at every interior parameter.
+        var lineScale = ((RoundedInterval)line.Direction.MaximumMagnitude).TightMultiply(interval.MaximumMagnitude)
+            .TightAdd(line.Origin.MaximumMagnitude);
+        var lineError = lineScale.TightMultiply(Math.BitIncrement(CertifiedGeometry.Gamma(2))).TightAdd(4 * double.Epsilon);
+
+        // The degree-one evaluator forms each basis from two knot differences and a division,
+        // then multiplies by the controls and adds. A subnormal knot difference of represented
+        // parameters is exact. The sixth rounding unit covers quotient underflow before scaling.
+        var controlScale = ((RoundedInterval)spline.ControlPoints[0].MaximumMagnitude)
+            .TightAdd(spline.ControlPoints[1].MaximumMagnitude);
+        var splineError = controlScale.TightMultiply(Math.BitIncrement(CertifiedGeometry.Gamma(6)))
+            .TightAdd(8 * double.Epsilon);
+
+        // Bounding all three components by their common bound also bounds their Euclidean norm.
+        var gap = lineError.TightMultiply(2).TightAdd(splineError).TightMultiply(3);
+        return gap.IsFinite && double.IsFinite(tolerance) && gap.High <= tolerance;
     }
 
     private static BrepEdge ReadEdge(EdgeRecord edge)
@@ -483,7 +529,7 @@ public static partial class BrepConverter
             throw new ArgumentException("The edge interval is outside its curve domain.", nameof(edge));
         var label = edge.CurveLabel is { } definition ? ReadCurve(definition) : null;
         ValidateConicForm(curve, label);
-        return new(curve, new(edge.Start, edge.End), edge.StartVertex is int start ? new(start) : null,
+        var geometry = new BrepEdge(curve, new(edge.Start, edge.End), edge.StartVertex is int start ? new(start) : null,
             edge.EndVertex is int end ? new(end) : null)
         {
             CurveLabel = label,
@@ -491,6 +537,9 @@ public static partial class BrepConverter
             RayTraversalIsReversed = edge.IsRayTraversalReversed,
             MassAttribute = edge.MassAttribute is { } mass ? new(mass.Density, mass.Dimension) : null,
         };
+        return edge.NativeCarrier is { } native && native.TryRead(edge, out var basis)
+            ? geometry.WithNativeCarrier(native.Kind == NativeEdgeCarrierKind.BareLine,
+                basis is null ? null : new LineSegment3d(Read(basis.Start), Read(basis.End))) : geometry;
     }
 
     private static void ValidateConicForm(ICurve3d curve, ICurve3d? label)

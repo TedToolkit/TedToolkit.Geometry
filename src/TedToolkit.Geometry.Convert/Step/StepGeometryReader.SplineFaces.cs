@@ -103,16 +103,22 @@ public sealed partial class StepGeometryReader
             loopUses = ReadUses(spline, repairDistantTrim: true);
         }
         var loopIndices = ImmutableArray.CreateBuilder<int>(boundaries.Count + bounds.Vertices.Count);
+        var singleBoundary = faceDomain is null && supportId != 0 && loopUses.Length == 1 && bounds.Vertices.Count == 0;
         foreach (var uses in loopUses)
         {
             if (!BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) &&
                 (faceDomain is not null || !BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)) &&
-                !(faceDomain is null && supportId != 0 && loopUses.Length == 1 && bounds.Vertices.Count == 0 &&
+                !(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
+                    topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
+                !(singleBoundary &&
                     BrepConverter.TryRecoverStepFittedSeamLoop(spline, topology.Edges, uses, tolerance, out loop, out var gaps) &&
                     topology.TryCoverFittedSeamGaps(uses, gaps, tolerance)))
                 throw new StepGeometryException(faceId, "A spline face bound has no usable parameter loop.");
+            var closedLoop = JoinPoleTrims(spline, loop!, topology.Edges);
+            if (singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS")
+                RequireSplineVertexClosure(faceId, spline, closedLoop, topology, tolerance);
             loopIndices.Add(loops.Count);
-            loops.Add(JoinPoleTrims(spline, loop!, topology.Edges));
+            loops.Add(closedLoop);
         }
         AppendVertexLoops(spline, bounds.Vertices, tolerance, topology, loops, loopIndices);
         return new(SurfaceConverter.WriteSpline(spline), loopIndices.MoveToImmutable(), reversed, null);
@@ -145,16 +151,18 @@ public sealed partial class StepGeometryReader
             }
 
             for (var i = 0; i < reaches.Length; i++)
-            {
-                var index = uses[i].Edge;
-                var edge = Edges[index];
-                if (!(reaches[i] > edge.Tolerance))
-                    continue;
-                Edges[index] = edge with { Tolerance = reaches[i] };
-                RaiseEndpointReach(edge.StartVertex!.Value, reaches[i]);
-                RaiseEndpointReach(edge.EndVertex!.Value, reaches[i]);
-            }
+                CoverSplineGap(uses[i].Edge, reaches[i]);
             return true;
+        }
+
+        private void CoverSplineGap(int index, double reach)
+        {
+            var edge = Edges[index];
+            if (!(reach > edge.Tolerance))
+                return;
+            Edges[index] = edge with { Tolerance = reach };
+            RaiseEndpointReach(edge.StartVertex!.Value, reach);
+            RaiseEndpointReach(edge.EndVertex!.Value, reach);
         }
     }
 

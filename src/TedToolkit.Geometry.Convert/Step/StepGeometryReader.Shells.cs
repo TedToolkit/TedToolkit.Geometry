@@ -141,6 +141,12 @@ public sealed partial class StepGeometryReader
         if (!readAsSheets)
             PairTangentSlitEdges(topology, authored, shells);
         var prepared = authored.Select((shell, i) => PrepareRetainedFaces(shell, topology, shells[i].Id)).ToArray();
+        if (solid && !readAsSheets && repairs is null && prepared is [[var hornFace]] && shells[0].IsClosed &&
+            TryAssembleWholeHornTorus(id, shells[0].Id, hornFace, topology) is { } horn)
+        {
+            import?.FaceOrigins.Add(hornFace.Id);
+            return horn;
+        }
         foreach (var shell in prepared)
             for (var i = 0; i < shell.Length; i++)
             {

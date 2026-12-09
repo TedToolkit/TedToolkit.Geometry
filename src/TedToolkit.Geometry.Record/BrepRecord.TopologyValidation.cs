@@ -8,6 +8,9 @@ public sealed partial record BrepRecord
     /// <remarks>Each oriented trim must follow its predecessor at the same vertex and return to the start.
     /// A closed face shell separates two regions and encloses one. Its sides can be stored separately
     /// when they carry distinct attached wires. Each bounded region lists its outer shell first.
+    /// Each loop is referenced once by a face boundary.
+    /// Each edge is referenced by a face loop or a shell's wire list.
+    /// Each vertex is referenced by an edge, a face loop or a point shell.
     /// Managed sheets can store both opposite face sides in the same open shell.
     /// This check concerns topology. It does not evaluate trim geometry or test spatial containment.</remarks>
     /// <exception cref="ArgumentException">The record has invalid structure, incomplete boundaries, or inconsistent incidence.</exception>
@@ -17,14 +20,32 @@ public sealed partial record BrepRecord
     /// <param name="requireMatchingTrimParameters">Whether each edge-linked trim must use the edge's parameter limits,
     /// within the relative roundoff allowed by SolidCore's portable topology.</param>
     /// <exception cref="ArgumentException">The record fails structure, incidence, or requested parameter interval checks.</exception>
-    public void ValidateTopology(bool requireMatchingTrimParameters)
+    public void ValidateTopology(bool requireMatchingTrimParameters) =>
+        ValidateTopologyCore(requireMatchingTrimParameters, validateEntityOwnership: true);
+
+    /// <summary>Checks the incidence that permits inferring the other side of an open face during permissive conversion.</summary>
+    internal void ValidateTopologyForImplicitOpenSheetSides() =>
+        ValidateTopologyCore(requireMatchingTrimParameters: false, validateEntityOwnership: false);
+
+    private void ValidateTopologyCore(bool requireMatchingTrimParameters, bool validateEntityOwnership)
     {
         ValidateStructure();
         if (Regions.Length == 1 && Regions[0].IsExterior && Shells.IsEmpty && Faces.IsEmpty && Loops.IsEmpty && Edges.IsEmpty && Vertices.IsEmpty)
             return;
         Require(Regions.Any(region => region.IsExterior) && !Shells.IsEmpty, "A complete B-rep requires an exterior region and at least one shell.");
-        Require(Edges.All(edge => edge.StartVertex.HasValue && edge.EndVertex.HasValue && edge.Start < edge.End),
-            "A complete edge requires both endpoint vertices and a nonempty interval.");
+        var attachedVertices = validateEntityOwnership ? new bool[Vertices.Length] : null;
+        foreach (var edge in Edges)
+        {
+            var start = edge.StartVertex;
+            var end = edge.EndVertex;
+            Require(start.HasValue && end.HasValue && edge.Start < edge.End,
+                "A complete edge requires both endpoint vertices and a nonempty interval.");
+            if (attachedVertices is not null)
+            {
+                attachedVertices[start.Value] = true;
+                attachedVertices[end.Value] = true;
+            }
+        }
         var membership = new int[Shells.Length];
         var outer = new int[Shells.Length];
         var lastRegion = new int[Shells.Length];
@@ -46,7 +67,7 @@ public sealed partial record BrepRecord
             }
         }
 
-        ValidateLoops(requireMatchingTrimParameters);
+        ValidateLoops(requireMatchingTrimParameters, attachedVertices);
         var singleSides = new int[checked(2 * Faces.Length)];
         for (var shell = 0; shell < Shells.Length; shell++)
             if (membership[shell] == 1)
@@ -64,6 +85,8 @@ public sealed partial record BrepRecord
         {
             var shell = Shells[shellIndex];
             Require(!shell.Faces.IsEmpty || !shell.WireEdges.IsEmpty || shell.Vertex.HasValue, "A shell must contain topology.");
+            if (attachedVertices is not null && shell.Vertex is int vertex)
+                attachedVertices[vertex] = true;
             shellEdges.Clear();
             var repeatedFace = false;
             foreach (var side in shell.Faces)
@@ -98,8 +121,19 @@ public sealed partial record BrepRecord
             else
                 Require(membership[shellIndex] == 1 && outer[shellIndex] == 0,
                     "An open or lower-dimensional shell belongs to one region without enclosing it.");
+            if (validateEntityOwnership)
+                foreach (var wire in shell.WireEdges)
+                    seenEdge[wire] = shellIndex + 1;
         }
         Require(faceSides.All(sides => sides != 0), "Each face must belong to a shell.");
+        if (attachedVertices is null)
+            return;
+        var unownedEdge = Array.IndexOf(seenEdge, 0);
+        if (unownedEdge >= 0)
+            throw new ArgumentException($"Edge {unownedEdge} has no topological owner.");
+        var unownedVertex = Array.IndexOf(attachedVertices, false);
+        if (unownedVertex >= 0)
+            throw new ArgumentException($"Vertex {unownedVertex} has no topological owner.");
 
         bool HasOppositeShell(int shellIndex)
         {
@@ -118,17 +152,28 @@ public sealed partial record BrepRecord
         static int SideIndex(FaceUseRecord side, bool reverseShell) => 2 * side.Face + (side.IsReversed ^ reverseShell ? 1 : 0);
     }
 
-    private void ValidateLoops(bool requireMatchingTrimParameters)
+    private void ValidateLoops(bool requireMatchingTrimParameters, bool[]? attachedVertices)
     {
+        var attachedLoops = attachedVertices is not null ? new bool[Loops.Length] : null;
         foreach (var face in Faces)
         {
             Require(!face.Loops.IsEmpty && Loops[face.Loops[0]].Trims.Any(trim => trim.Edge.HasValue),
                 "A face requires an outer edge loop.");
             foreach (var index in face.Loops)
             {
+                if (attachedLoops is not null)
+                {
+                    if (attachedLoops[index])
+                        throw new ArgumentException($"Loop {index} is referenced by more than one face boundary entry.");
+                    attachedLoops[index] = true;
+                }
                 var loop = Loops[index];
-                if (loop.Vertex.HasValue)
+                if (loop.Vertex is int vertex)
+                {
+                    if (attachedVertices is not null)
+                        attachedVertices[vertex] = true;
                     continue;
+                }
                 int? first = null, previousEnd = null;
                 foreach (var trim in loop.Trims)
                 {
@@ -142,6 +187,8 @@ public sealed partial record BrepRecord
                         start = trim.IsReversed ? definition.EndVertex : definition.StartVertex;
                         end = trim.IsReversed ? definition.StartVertex : definition.EndVertex;
                     }
+                    else if (attachedVertices is not null)
+                        attachedVertices[trim.SingularVertex!.Value] = true;
                     Require(previousEnd is null || previousEnd == start, "Successive loop trims must share an endpoint.");
                     first ??= start;
                     previousEnd = end;
@@ -149,5 +196,10 @@ public sealed partial record BrepRecord
                 Require(previousEnd == first, "A loop must close at its first vertex.");
             }
         }
+        if (attachedLoops is null)
+            return;
+        var unownedLoop = Array.IndexOf(attachedLoops, false);
+        if (unownedLoop >= 0)
+            throw new ArgumentException($"Loop {unownedLoop} has no topological owner.");
     }
 }

@@ -48,6 +48,7 @@ public sealed partial record BrepRecord
     /// <remarks>
     /// The query uses shared face and edge indices and coincident copies of edges and vertices.
     /// Copies match exact stored endpoint and interval bits. Edges also match their authored support and label.
+    /// An edge with a valid native bare-line marker matches only a copy with the same marker kind and usable basis, when present.
     /// Nearby positions stay distinct.
     /// </remarks>
     /// <exception cref="ArgumentException">The record has invalid structure.</exception>
@@ -108,8 +109,12 @@ public sealed partial record BrepRecord
                 continue;
             }
 
+            // A bounded affine spline can carry a native line without retaining its basis in the spline controls.
+            SegmentRecord? lineBasis = null;
+            var isBareLine = edge.NativeCarrier is { Kind: NativeEdgeCarrierKind.BareLine } native &&
+                native.TryRead(edge, out lineBasis);
             var key = new MaterialEdgeKey(PointBits(Vertices[start].Point), PointBits(Vertices[end].Point),
-                BitConverter.DoubleToInt64Bits(edge.Start), BitConverter.DoubleToInt64Bits(edge.End));
+                BitConverter.DoubleToInt64Bits(edge.Start), BitConverter.DoubleToInt64Bits(edge.End), isBareLine, lineBasis);
             if (!edgeCopies.TryGetValue(key, out var copies))
                 edgeCopies.Add(key, copies = []);
             var match = copies.FindIndex(copy => copy.Edge.CurveLabel == edge.CurveLabel &&
@@ -181,5 +186,6 @@ public sealed partial record BrepRecord
 
     private readonly record struct MaterialPointKey(long X, long Y, long Z);
 
-    private readonly record struct MaterialEdgeKey(MaterialPointKey Start, MaterialPointKey End, long StartParameter, long EndParameter);
+    private readonly record struct MaterialEdgeKey(MaterialPointKey Start, MaterialPointKey End,
+        long StartParameter, long EndParameter, bool IsBareLine, SegmentRecord? LineBasis);
 }

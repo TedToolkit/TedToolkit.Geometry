@@ -68,6 +68,26 @@ internal sealed class StepAssociatedRecordReaderTests
         await Assert.That(() => convert.ReadParameterCurve(132)).Throws<StepGeometryException>();
     }
 
+    /// <summary>Verifies that a direct surface association requires a supported surface chart.</summary>
+    [Test]
+    public async Task Should_refuse_a_point_as_a_direct_surface_association()
+    {
+        var file = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Reference", "step_pcurves.stp"));
+        var reader = new StepGeometryRecordReader(StepPart21.Parse(file));
+        var association = reader.ReadSurfaceCurve(59);
+        await Assert.That(association.Associations.SequenceEqual(new StepSurfaceAssociationRecord[]
+        {
+            new StepSurfaceAssociationRecord.Surface(51), new StepSurfaceAssociationRecord.Surface(8),
+        })).IsTrue();
+
+        // Keep the same spatial curve and second surface, with an existing point in the first slot.
+        var malformed = file.Replace(
+            "#59=INTERSECTION_CURVE('',#53,(#51,#8),.PCURVE_S2.);",
+            "#59=INTERSECTION_CURVE('',#53,(#11,#8),.PCURVE_S2.);", StringComparison.Ordinal);
+        var invalid = new StepGeometryRecordReader(StepPart21.Parse(malformed));
+        await Assert.That(() => invalid.ReadSurfaceCurve(59)).Throws<NotSupportedException>();
+    }
+
     [Test]
     public async Task Sweep_definitions_preserve_profile_references_vector_magnitude_and_optional_axis()
     {

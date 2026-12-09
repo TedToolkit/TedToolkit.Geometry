@@ -27,7 +27,11 @@ public static partial class BrepConverter
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="tolerance"/> is outside its supported range.</exception>
     /// <exception cref="ArgumentException">The record fails strict topology validation, or an occurrence is invalid or out of order.</exception>
     public static bool TryRecoverBarePlanarUses(BrepRecord record, ReadOnlySpan<EdgeUseReferenceRecord> bareUses,
-        [NotNullWhen(true)] out BrepRecord? recovered, double tolerance = 1e-7)
+        [NotNullWhen(true)] out BrepRecord? recovered, double tolerance = 1e-7) =>
+        TryRecoverBareUsesCore(record, bareUses, out recovered, tolerance, includeCylinders: false);
+
+    private static bool TryRecoverBareUsesCore(BrepRecord record, ReadOnlySpan<EdgeUseReferenceRecord> bareUses,
+        [NotNullWhen(true)] out BrepRecord? recovered, double tolerance, bool includeCylinders)
     {
         ArgumentNullException.ThrowIfNull(record);
         if (!(tolerance > 0 && tolerance <= SurfaceParameterCurves.MaximumTolerance))
@@ -36,6 +40,7 @@ public static partial class BrepConverter
         record.ValidateTopology(requireMatchingTrimParameters: true);
         recovered = null;
         var previous = (-1, -1, -1);
+        var selected = includeCylinders ? new HashSet<(int Face, int Loop, int Trim)>() : null;
         foreach (var use in bareUses)
         {
             var position = (use.Face, use.LoopIndex, use.TrimIndex);
@@ -49,6 +54,7 @@ public static partial class BrepConverter
                 trims[use.TrimIndex].IsReversed != use.IsUpper)
                 throw new ArgumentException("A bare use must identify an oriented spatial edge occurrence.", nameof(bareUses));
             previous = position;
+            selected?.Add(position);
         }
         if (bareUses.IsEmpty)
         {
@@ -69,11 +75,18 @@ public static partial class BrepConverter
             var loopTrims = record.Loops[loop].Trims;
             var trim = loopTrims[use.TrimIndex];
             var edge = record.Edges[trim.Edge!.Value];
-            if (owners[loop] != 1 || face.Plane is not { } plane || edge.CurveLabel is not null)
+            if (owners[loop] != 1 || edge.CurveLabel is not null)
                 return false;
 
             ICurve2d curve;
-            if (edge.Curve is SegmentRecord segment)
+            if (face.Plane is not { } plane)
+            {
+                if (selected is null || !TryRecoverBareCylinderRuling(record, face, edge, loopTrims, use, selected, tolerance,
+                    out var ruling))
+                    return false;
+                curve = ruling;
+            }
+            else if (edge.Curve is SegmentRecord segment)
             {
                 if (segment.Start == segment.End)
                     return false;

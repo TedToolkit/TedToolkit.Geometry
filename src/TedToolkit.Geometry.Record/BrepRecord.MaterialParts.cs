@@ -6,7 +6,7 @@ using System.Collections.Immutable;
 
 namespace TedToolkit.Geometry.Record;
 
-/// <summary>A material part and its correspondence to the source topology.</summary>
+/// <summary>Represents a B-rep part and its correspondence to the source topology.</summary>
 /// <param name="Record">The extracted or combined record.</param>
 /// <param name="SourceFaces">The source index of each face in result order.</param>
 /// <param name="SourceEdges">The source index of each edge in result order.</param>
@@ -21,17 +21,18 @@ public sealed partial record BrepRecord
     /// <returns>The part and the corresponding source topology indices.</returns>
     /// <remarks>Retains the selected regions' shells and the voids they bound. A selected island remains in its void
     /// when that void is retained. Otherwise the exterior surrounds it. Faces and edges shared by retained shells
-    /// keep their identity. An empty selection produces the empty B-rep.</remarks>
+    /// keep their identity. Retained radial cycles start at the canonical primary use. Missing or stale lists
+    /// are rebuilt from the retained face loops. An empty selection produces the empty B-rep.</remarks>
     /// <exception cref="ArgumentNullException">The selection is null.</exception>
     /// <exception cref="ArgumentException">The record or selection has invalid material topology.</exception>
     public BrepRecordPart ExtractMaterialRegions(IEnumerable<int> regionIndices)
     {
         ArgumentNullException.ThrowIfNull(regionIndices);
-        ValidateStructure();
-        return ExtractMaterialPart(regionIndices);
+        ValidateStructure(allowVertexOnlyFaces: false, validateRadialUses: false);
+        return ExtractMaterialPart(regionIndices, rebuildRadialUses: true);
     }
 
-    private BrepRecordPart ExtractMaterialPart(IEnumerable<int> regionIndices)
+    private BrepRecordPart ExtractMaterialPart(IEnumerable<int> regionIndices, bool rebuildRadialUses = false)
     {
         var enclosedByShell = new int?[Shells.Length];
         var aroundShell = new int?[Shells.Length];
@@ -85,9 +86,10 @@ public sealed partial record BrepRecord
             .. regions,
             .. voidOrder.Select(cavity => new RegionRecord(false, true, [.. voids[cavity]])),
         ];
-        var part = RenumberTopology(retained, includeUnreferenced: false);
-        part.Record.ValidateTopology();
-        return new(part.Record, [.. part.Faces], [.. part.Edges], [.. part.Vertices]);
+        var part = RenumberTopology(retained, includeUnreferenced: false, includeRadialUses: !rebuildRadialUses);
+        var record = rebuildRadialUses ? part.Record.WithCanonicalRadialUses(this, part.Faces, part.Edges) : part.Record;
+        record.ValidateTopology();
+        return new(record, [.. part.Faces], [.. part.Edges], [.. part.Vertices]);
     }
 
     /// <summary>Copies the material regions of independent B-rep records into one record.</summary>

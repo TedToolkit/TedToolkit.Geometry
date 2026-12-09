@@ -26,7 +26,8 @@ public static partial class CadIrGeometryWriter
     /// <param name="idPrefix">Two nonempty, colon-separated CADIR identity components, such as <c>toolkit:part</c>.</param>
     /// <param name="name">The optional body name.</param>
     /// <returns>A complete CADIR geometry document with shared edge and vertex identities.</returns>
-    /// <remarks>Writes bounded carriers, coedge order, and supported UV splines in the written face chart.</remarks>
+    /// <remarks>Writes bounded carriers, coedge order, and supported UV splines in the written face chart.
+    /// Each attached wire edge belongs to one open face shell and contributes to sheet connectivity.</remarks>
     /// <exception cref="ArgumentNullException">The record or identity prefix is null.</exception>
     /// <exception cref="ArgumentException">The record or the identity prefix is invalid.</exception>
     /// <exception cref="NotSupportedException">A shell, trim, or carrier cannot be represented by this writer.</exception>
@@ -43,7 +44,8 @@ public static partial class CadIrGeometryWriter
     /// <param name="bodies">The nonempty list of bodies in document order. Each body has a distinct ordinal identity prefix.</param>
     /// <param name="documentLinearTolerance">The finite positive document linear tolerance in millimeters.</param>
     /// <returns>The complete CADIR geometry document.</returns>
-    /// <remarks>Each body's faces carry its own tolerance floor. Explicit edge and vertex tolerances stay with their entities.</remarks>
+    /// <remarks>Each body's faces carry its own tolerance floor. Explicit edge and vertex tolerances stay with their entities.
+    /// Each attached wire edge belongs to one open face shell and contributes to sheet connectivity.</remarks>
     /// <exception cref="ArgumentNullException">A body has a null identity prefix.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="documentLinearTolerance"/> is invalid.</exception>
     /// <exception cref="ArgumentException">A body, record, or prefix is invalid, the list is empty, or prefixes repeat.</exception>
@@ -85,7 +87,7 @@ public static partial class CadIrGeometryWriter
 
     private static void AppendBody(DocumentWriter document, BrepRecord record, string idPrefix, string? name)
     {
-        var layout = StepBrepExportModel.Create(record);
+        var layout = CreateFaceLayout(record);
         if (layout.Bodies.IsEmpty)
             throw new NotSupportedException("CADIR output requires at least one solid or sheet region.");
         var hasScrewWalls = record.Faces.Any(face => face.ScrewSweep is not null);
@@ -110,7 +112,7 @@ public static partial class CadIrGeometryWriter
         var sheets = GroupConnectedSheets(record, openShells);
         var kind = solids.IsEmpty ? "sheet" : sheets.IsEmpty ? "solid" : "general";
         ImmutableArray<ImmutableArray<int>> regions = [.. solids, .. sheets];
-        var patch = kind == "sheet" && regions is [[_]]
+        var patch = kind == "sheet" && regions is [[var patchShell]] && record.Shells[patchShell].WireEdges.IsEmpty
             ? ReadTorusPatch(record, document.LinearTolerance) ?? ReadCircularRuledPatch(record, document.LinearTolerance) ??
                 ReadSpherePatch(record, document.LinearTolerance)
             : null;
@@ -120,7 +122,38 @@ public static partial class CadIrGeometryWriter
             ReadWholeTorus(record, shell, document.LinearTolerance) : null;
         if (wholeTorus is not null && !ReadsWholeTorus(record, idPrefix, document.LinearTolerance, regions, name, wholeTorus))
             wholeTorus = null;
-        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus).Append(regions, kind, name);
+        var wholeCylinder = kind == "solid" && regions is [[var cylinderShell]]
+            ? ReadWholeCylinder(record, cylinderShell, document.LinearTolerance) : null;
+        if (wholeCylinder is not null && !ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, regions, name, wholeCylinder))
+            wholeCylinder = null;
+        var wholeCone = kind == "solid" && regions is [[var coneShell]]
+            ? ReadWholeCone(record, coneShell, document.LinearTolerance) : null;
+        if (wholeCone is not null && !ReadsWholeCone(record, idPrefix, document.LinearTolerance, regions, name, wholeCone))
+            wholeCone = null;
+        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus, wholeCylinder, wholeCone).Append(regions, kind, name);
+    }
+
+    private static StepBrepExportModel CreateFaceLayout(BrepRecord record)
+    {
+        if (record.Shells.IsDefaultOrEmpty || !record.Shells.Any(shell => shell is not null && !shell.WireEdges.IsDefaultOrEmpty))
+            return StepBrepExportModel.Create(record);
+
+        var layout = StepBrepExportModel.CreateFaceLayoutWithAttachedWires(record);
+        var openShells = layout.Bodies.Where(body => !body.Shells[0].IsClosed)
+            .Select(body => body.Shells[0].ShellIndex).ToHashSet();
+        var owned = new HashSet<int>();
+        for (var i = 0; i < record.Shells.Length; i++)
+        {
+            var wires = record.Shells[i].WireEdges;
+            if (wires.IsEmpty)
+                continue;
+            if (!openShells.Contains(i))
+                throw new NotSupportedException($"CADIR shell {i} must be an open face shell to own attached wire edges.");
+            foreach (var edge in wires)
+                if (!owned.Add(edge))
+                    throw new ArgumentException($"CADIR wire edge {edge} requires exactly one shell member occurrence.", nameof(record));
+        }
+        return layout;
     }
 
     private sealed partial class DocumentWriter(double linearTolerance)
@@ -158,7 +191,7 @@ public static partial class CadIrGeometryWriter
     }
 
     private sealed partial class BodyWriter(BrepRecord record, string prefix, double[]? screwBounds, DocumentWriter document,
-        AnalyticPatch? analyticPatch, WholeTorus? wholeTorus = null)
+        AnalyticPatch? analyticPatch, WholeTorus? wholeTorus = null, WholeCylinder? wholeCylinder = null, WholeCone? wholeCone = null)
     {
         private readonly HashSet<int> _vertices = [];
         private readonly Dictionary<int, WrittenEdge> _edges = [];
@@ -213,9 +246,12 @@ public static partial class CadIrGeometryWriter
             var id = Id("shell", index);
             var members = new JsonArray();
             var faceIds = new HashSet<int>();
-            foreach (var use in record.Shells[index].Faces)
+            var shell = record.Shells[index];
+            foreach (var use in shell.Faces)
                 if (faceIds.Add(use.Face))
                     members.Add(new JsonObject { ["kind"] = "face", ["id"] = WriteFace(use, id) });
+            foreach (var edge in shell.WireEdges)
+                members.Add(new JsonObject { ["kind"] = "wire_edge", ["id"] = WriteEdge(edge).Id });
             document.Shells.Add(new JsonObject { ["id"] = id, ["region"] = region, ["members"] = members });
             return id;
         }
@@ -245,12 +281,24 @@ public static partial class CadIrGeometryWriter
                 faceLoops = new() { ["classification"] = "unspecified", ["loops"] = poles };
                 reverse ^= sphere.ReversesNormal;
             }
+            else if (wholeCone is { } cone && use.Face == cone.Face)
+            {
+                surfaceGeometry = cone.WriteSurface();
+                var outer = WriteRing(use, 0, face.Loops[0], id, new(1, 0, 0, 1), null);
+                faceLoops = new() { ["classification"] = "classified", ["outer"] = outer, ["inner"] = new JsonArray() };
+            }
             else if (TryDescribeCirclePoleCap(record, face, _tolerance) is { } cap)
             {
                 surfaceGeometry = cap.Geometry;
                 var rimLoop = WriteRimLoop(use, 0, id, cap.Rim, cap.ReversesRim);
                 var poleLoop = WritePointLoop(Id("loop", FormattableString.Invariant($"{use.Face}.1")), id, cap.Pole);
                 faceLoops = new() { ["classification"] = "classified", ["outer"] = rimLoop, ["inner"] = new JsonArray(poleLoop) };
+            }
+            else if (wholeCylinder is { } cylinder && use.Face == cylinder.Face)
+            {
+                surfaceGeometry = cylinder.WriteSurface();
+                var outer = WriteRing(use, 0, face.Loops[0], id, new(1, 0, 0, 1), null);
+                faceLoops = new() { ["classification"] = "classified", ["outer"] = outer, ["inner"] = new JsonArray() };
             }
             else if (TryDescribeCircularBand(record, face, _tolerance) is { } band)
             {
@@ -321,13 +369,22 @@ public static partial class CadIrGeometryWriter
                     continue;
                 }
                 var key = TrimKey(position);
+                TrimRecord? wireTrim = trim;
                 if (wholeTorus is not null)
-                    trim = wholeTorus.Trims[position];
+                    wireTrim = wholeTorus.Trims[position];
                 else if (analyticPatch is not null)
-                    trim = analyticPatch.Sides[edge].Trim;
+                    wireTrim = analyticPatch.Sides[edge].Trim;
+                else if (wholeCylinder is { } cylinderWall && side.Face == cylinderWall.Face)
+                    wireTrim = cylinderWall.Trims[position];
+                else if (wholeCone is { } coneWall && side.Face == coneWall.Face)
+                    wireTrim = coneWall.Trims[position];
                 var cylinder = side.Face == _cylindricalFace &&
                     (_sharedCylindricalEllipseEdge is null || edge == _sharedCylindricalEllipseEdge) ? _openCylinderChart : null;
-                preceding = WriteCoedge(edge, key, id, trim.IsReversed ^ side.IsReversed, trim, chart, planeFrame, cylinder);
+                var reverse = (wireTrim ?? trim).IsReversed ^ side.IsReversed;
+                // Synthesized chart trims use their staged carrier clock.
+                TrimIntervalRecord? spatialClock = wholeTorus is null && analyticPatch is null && ReferenceEquals(wireTrim, trim)
+                    ? new(record.Edges[edge].Start, record.Edges[edge].End) : null;
+                preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock);
                 ring.Add(preceding);
             }
             var boundary = new JsonObject { ["kind"] = "ring", ["coedges"] = ring };
@@ -341,30 +398,30 @@ public static partial class CadIrGeometryWriter
         }
 
         private string WriteCoedge(int edge, string key, string loop, bool reverse, TrimRecord? trim, UvChart chart,
-            Frame3d? planeFrame = null, BSplineSurface? cylinder = null)
+            Frame3d? planeFrame = null, BSplineSurface? cylinder = null, TrimIntervalRecord? spatialClock = null)
         {
             var id = Id("coedge", key);
             var carrier = WriteEdge(edge);
             var row = new JsonObject { ["id"] = id, ["owner_loop"] = loop, ["edge"] = carrier.Id, ["sense"] = Sense(reverse) };
-            var pcurve = trim is null ? null : WritePcurve(trim, chart, carrier);
-            if (trim is not null && pcurve is not null)
+            var pcurve = trim is null ? null : WritePcurve(trim, chart, carrier, spatialClock);
+            if (trim is not null && pcurve is { } written)
             {
                 var pcurveId = Id("pcurve", key);
-                document.Pcurves.Add(new JsonObject { ["id"] = pcurveId, ["geometry"] = pcurve });
+                document.Pcurves.Add(new JsonObject { ["id"] = pcurveId, ["geometry"] = written.Geometry });
                 var link = new JsonObject
                 {
                     ["pcurve"] = pcurveId,
-                    ["parameter_range"] = ParameterRange(carrier, reverse),
+                    ["parameter_range"] = ParameterRange(written.Interval, reverse),
                 };
                 row["pcurves"] = new JsonArray(link);
                 if (_namedLines.TryGetValue(edge, out var candidate))
                 {
-                    var remapped = WritePcurve(trim, chart, candidate.Range);
-                    if (remapped is not null && remapped["knots"] is JsonArray mappedKnots &&
-                        SameAffineKnots(pcurve["knots"]!.AsArray(), carrier, mappedKnots, candidate.Range))
+                    var remapped = WritePcurve(trim, chart, candidate.Range, spatialClock);
+                    if (remapped is { } alternate && alternate.Geometry["knots"] is JsonArray mappedKnots &&
+                        SameAffineKnots(written.Geometry["knots"]!.AsArray(), carrier, mappedKnots, candidate.Range))
                     {
-                        remapped.Remove("knots");
-                        candidate.Pcurves.Add(new(link, pcurve, mappedKnots, reverse));
+                        alternate.Geometry.Remove("knots");
+                        candidate.Pcurves.Add(new(link, written.Geometry, mappedKnots, alternate.Interval, reverse));
                     }
                     else
                         _namedLines.Remove(edge);
@@ -372,8 +429,8 @@ public static partial class CadIrGeometryWriter
             }
             if (_namedConics.TryGetValue(edge, out var conic) &&
                 !(cylinder is not null
-                    ? conic.AcceptsCylindricalCoedge(cylinder, trim, pcurve, carrier)
-                    : conic.AcceptsCoedge(planeFrame, trim, pcurve, carrier, reverse)))
+                    ? conic.AcceptsCylindricalCoedge(cylinder, trim, pcurve?.Geometry, carrier)
+                    : conic.AcceptsCoedge(planeFrame, trim, pcurve?.Geometry, carrier, reverse)))
                 _namedConics.Remove(edge);
             document.Coedges.Add(row);
             if (!_radial.TryGetValue(edge, out var uses))
@@ -414,7 +471,10 @@ public static partial class CadIrGeometryWriter
             if (edge.StartVertex is not int start || edge.EndVertex is not int end)
                 throw new NotSupportedException($"CADIR edge {index} requires both endpoints.");
             var tolerance = Math.Max(_tolerance, edge.Tolerance);
-            var (geometry, first, last) = WriteCurve(edge, index, tolerance);
+            // Analytic patch rulings already certify their decoded line endpoints and chart together.
+            var (geometry, first, last) = edge.Curve is SegmentRecord segment
+                ? WriteSegment(edge, segment, record.Vertices[start], record.Vertices[end], preserveAuthoredEndpoints: analyticPatch is null)
+                : WriteCurve(edge, index, tolerance);
             if (!(last > first && double.IsFinite(last - first)))
                 throw new NotSupportedException($"CADIR edge {index} requires a finite nonempty range.");
             var curve = Id("curve", index);
@@ -465,7 +525,11 @@ public static partial class CadIrGeometryWriter
         var parents = Enumerable.Range(0, openShells.Length).ToArray();
         var vertexOwners = new Dictionary<int, int>();
         for (var i = 0; i < openShells.Length; i++)
-            foreach (var face in record.Shells[openShells[i]].Faces)
+        {
+            var shell = record.Shells[openShells[i]];
+            foreach (var edge in shell.WireEdges)
+                JoinEdge(edge, i);
+            foreach (var face in shell.Faces)
                 foreach (var loopIndex in record.Faces[face.Face].Loops)
                 {
                     var loop = record.Loops[loopIndex];
@@ -474,18 +538,22 @@ public static partial class CadIrGeometryWriter
                     foreach (var trim in loop.Trims)
                     {
                         if (trim.Edge is int edgeIndex)
-                        {
-                            var edge = record.Edges[edgeIndex];
-                            Join(edge.StartVertex!.Value, i);
-                            Join(edge.EndVertex!.Value, i);
-                        }
+                            JoinEdge(edgeIndex, i);
                         if (trim.SingularVertex is int pole)
                             Join(pole, i);
                     }
                 }
+        }
 
         return [.. Enumerable.Range(0, openShells.Length).GroupBy(Root)
             .Select(group => group.Select(index => openShells[index]).ToImmutableArray())];
+
+        void JoinEdge(int index, int sheet)
+        {
+            var edge = record.Edges[index];
+            Join(edge.StartVertex!.Value, sheet);
+            Join(edge.EndVertex!.Value, sheet);
+        }
 
         void Join(int vertex, int sheet)
         {
@@ -509,7 +577,8 @@ public static partial class CadIrGeometryWriter
 
     private readonly record struct WrittenEdge(string Id, double First, double Last);
 
-    private readonly record struct RemappedPcurve(JsonObject Link, JsonObject Geometry, JsonArray Knots, bool Reversed);
+    private readonly record struct RemappedPcurve(JsonObject Link, JsonObject Geometry, JsonArray Knots,
+        TrimIntervalRecord Interval, bool Reversed);
 
     private sealed class NamedLineCandidate(WrittenEdge range, JsonObject geometry, JsonObject edgeCarrier, JsonObject curveRow)
     {
@@ -521,16 +590,19 @@ public static partial class CadIrGeometryWriter
         {
             curveRow["geometry"] = geometry;
             edgeCarrier["param_range"] = ParameterRange(range, reverse: false);
-            foreach (var (link, pcurve, knots, reversed) in Pcurves)
+            foreach (var (link, pcurve, knots, interval, reversed) in Pcurves)
             {
                 pcurve["knots"] = knots;
-                link["parameter_range"] = ParameterRange(range, reversed);
+                link["parameter_range"] = ParameterRange(interval, reversed);
             }
         }
     }
 
     private static JsonArray ParameterRange(WrittenEdge edge, bool reverse) =>
-        reverse ? new(edge.Last, edge.First) : new(edge.First, edge.Last);
+        ParameterRange(new TrimIntervalRecord(edge.First, edge.Last), reverse);
+
+    private static JsonArray ParameterRange(TrimIntervalRecord interval, bool reverse) =>
+        reverse ? new(interval.End, interval.Start) : new(interval.Start, interval.End);
 
     private static bool SameAffineKnots(JsonArray original, WrittenEdge source, JsonArray remapped, WrittenEdge target)
     {
@@ -609,17 +681,52 @@ public static partial class CadIrGeometryWriter
         }, first, last);
     }
 
+    private static (JsonObject Geometry, double First, double Last) WriteSegment(EdgeRecord edge, SegmentRecord segment,
+        VertexRecord startVertex, VertexRecord endVertex, bool preserveAuthoredEndpoints)
+    {
+        var source = new LineSegment3d(Read(segment.Start), Read(segment.End));
+        var delta = source.End.OffsetFrom(source.Start);
+        var length = delta.Length;
+        if (!(length > 0 && double.IsFinite(length)))
+            throw new NotSupportedException("A CADIR carrier frame requires finite nonzero axes.");
+        var direction = delta.Divide(length);
+        var first = edge.Start * length;
+        var last = edge.End * length;
+        if (preserveAuthoredEndpoints)
+        {
+            var start = source.Evaluate(edge.Start);
+            var end = source.Evaluate(edge.End);
+            var decodedStart = source.Start.Along(direction, first);
+            var decodedEnd = source.Start.Along(direction, last);
+            // The line reader reconstructs a clamped affine span from these two evaluated wire endpoints.
+            if (start.IsFinite && end.IsFinite && start != end &&
+                (decodedStart == decodedEnd || !FitsEndpoint(decodedStart, start, startVertex) || !FitsEndpoint(decodedEnd, end, endVertex)))
+            {
+                // Clamp the authored active span at the same scaled parameters used for its incident pcurves.
+                var poles = new JsonArray(Coordinate(Write(start)), Coordinate(Write(end)));
+                return (SplineGeometry(1, [first, first, last, last], poles, "polynomial"), first, last);
+            }
+        }
+        return (new JsonObject
+        {
+            ["kind"] = "line", ["origin"] = Coordinate(segment.Start), ["direction"] = Coordinate(Write(direction)),
+        }, first, last);
+
+        bool FitsEndpoint(Point3d decoded, Point3d authored, VertexRecord vertex)
+        {
+            if (decoded == authored)
+                return true;
+            var reach = edge.Tolerance + vertex.Tolerance;
+            if (!(reach > 0 && double.IsFinite(reach) && decoded.IsFinite))
+                return false;
+            var point = new RoundedVector3d(decoded);
+            return (point - new RoundedVector3d(authored)).ScaledLength().High <= reach &&
+                   (point - new RoundedVector3d(Read(vertex.Point))).ScaledLength().High <= reach;
+        }
+    }
+
     private static (JsonObject Geometry, double First, double Last) WriteCurve(EdgeRecord edge, int index, double tolerance)
     {
-        if (edge.Curve is SegmentRecord segment)
-        {
-            var delta = Read(segment.End).OffsetFrom(Read(segment.Start));
-            var length = delta.Length;
-            return (new JsonObject
-            {
-                ["kind"] = "line", ["origin"] = Coordinate(segment.Start), ["direction"] = Direction(delta),
-            }, edge.Start * length, edge.End * length);
-        }
         if (edge.Curve is SplineCurveRecord spline)
         {
             var poles = new JsonArray();
@@ -752,12 +859,4 @@ public static partial class CadIrGeometryWriter
         weights.IsDefaultOrEmpty ? Coordinate(point) : new() { ["point"] = Coordinate(point), ["weight"] = weights[index] };
 
     private static JsonObject Coordinate(Coordinate3 point) => new() { ["x"] = point.X, ["y"] = point.Y, ["z"] = point.Z };
-
-    private static JsonObject Direction(Vector3d vector)
-    {
-        var length = vector.Length;
-        if (!(length > 0 && double.IsFinite(length)))
-            throw new NotSupportedException("A CADIR carrier frame requires finite nonzero axes.");
-        return Coordinate(new(vector.X / length, vector.Y / length, vector.Z / length));
-    }
 }

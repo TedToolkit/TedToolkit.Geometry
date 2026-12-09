@@ -29,10 +29,14 @@ public sealed partial record BrepRecord
     private static void ValidateMatchedTrimInterval(TrimRecord trim, EdgeRecord edge)
     {
         var interval = trim.ParameterInterval ?? GetCurveDomain(trim.ParameterCurve);
-        var tolerance = 1e-9 * Math.Max(1, Math.Max(Math.Abs(edge.Start), Math.Abs(edge.End)));
-        Require(interval is { } active && Math.Abs(active.Start - edge.Start) <= tolerance &&
-            Math.Abs(active.End - edge.End) <= tolerance,
+        Require(interval is { } active && TrimIntervalMatchesEdge(active, edge),
             "An edge and its UV trim must have matching parameter limits.");
+    }
+
+    internal static bool TrimIntervalMatchesEdge(TrimIntervalRecord interval, EdgeRecord edge)
+    {
+        var tolerance = 1e-9 * Math.Max(1, Math.Max(Math.Abs(edge.Start), Math.Abs(edge.End)));
+        return Math.Abs(interval.Start - edge.Start) <= tolerance && Math.Abs(interval.End - edge.End) <= tolerance;
     }
 
     private static TrimIntervalRecord? GetCurveDomain(CurveRecord curve) => curve switch

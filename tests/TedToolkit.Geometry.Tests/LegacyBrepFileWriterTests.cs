@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using TedToolkit.Geometry.Convert;
 
 namespace TedToolkit.Geometry.Tests;
@@ -23,6 +25,65 @@ internal sealed class LegacyBrepFileWriterTests
         var inputEncoding = encoding == LegacyDatabaseEncoding.BinaryBigEndian ? LegacyDatabaseEncoding.BinaryLittleEndian : encoding;
         var input = LegacyBrepFileReader.Read(System.Convert.FromHexString(raw.GetString()!), inputEncoding);
         await CheckRoundTrip(input, encoding);
+    }
+
+    /// <summary>Preserves a connected wire shell's first edge, owner, directed endpoints and held clocks.</summary>
+    [Test]
+    [Arguments(LegacyDatabaseEncoding.Ascii, 4)]
+    [Arguments(LegacyDatabaseEncoding.BinaryLittleEndian, 4)]
+    [Arguments(LegacyDatabaseEncoding.BinaryBigEndian, 4)]
+    [Arguments(LegacyDatabaseEncoding.Ascii, 6)]
+    public async Task Should_write_all_members_of_an_archived_wire_shell(LegacyDatabaseEncoding encoding, int firstEdge)
+    {
+        const string archiveSha = "F6E9847163D08D0B6C82E95C48E41F5289EFCBE50BD05DD235CA80F90E8F550A";
+        var archive = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", "wire_path.smb"));
+        await Assert.That(System.Convert.ToHexString(SHA256.HashData(archive))).IsEqualTo(archiveSha);
+
+        // The archive has an empty bounded region. Keep only its exterior and the original component rows.
+        const string regions = "2 Regions In Brep\n0 - Start Region\n//Index, Number Of Shells, First Shell, Is void Region\n0 3 0 1\n1 0 3 0\n";
+        const string exterior = "1 Regions In Brep\n0 - Start Region\n//Index, Number Of Shells, First Shell, Is void Region\n0 3 0 1\n";
+        var normalized = Encoding.ASCII.GetString(archive).Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace(regions, exterior, StringComparison.Ordinal)
+            .Replace("\n1 - Manifold\n", "\n0 - Manifold\n", StringComparison.Ordinal);
+        if (firstEdge == 6)
+            normalized = normalized.Replace("\n0 0 1 2 0\n1 1 4\n2 2 7\n", "\n0 0 1 2 0\n1 1 6\n2 2 7\n", StringComparison.Ordinal);
+        var source = LegacyBrepFileReader.Read(Encoding.ASCII.GetBytes(normalized), LegacyDatabaseEncoding.Ascii);
+        await Assert.That(source.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+
+        var bytes = LegacyBrepFileWriter.Write(source, encoding);
+        var restored = LegacyBrepFileReader.Read(bytes, encoding);
+        await Assert.That(restored.CheckTopology()).IsEmpty();
+        await Assert.That(restored.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That((restored.Faces.Length, restored.Edges.Length, restored.Vertices.Length,
+            restored.Shells.Length, restored.Regions.Length)).IsEqualTo((1, 7, 10, 3, 1));
+        await Assert.That(restored.GetSurfaceArea()).IsEqualTo(1d).Within(1e-10);
+        await Assert.That(restored.GetShell(new(0)).Faces.Length).IsEqualTo(2);
+        await Assert.That(restored.GetShell(new(2)).Vertex?.Index).IsEqualTo(7);
+        var wire = restored.GetShell(new(1));
+        int[] memberOrder = firstEdge == 4 ? [4, 5, 6] : [6, 4, 5];
+        await Assert.That(wire.Region).IsEqualTo(new BrepRegionId(0));
+        await Assert.That(wire.WireEdges.ToArray().Select(edge => edge.Index).SequenceEqual(memberOrder)).IsTrue();
+
+        int[] vertexOrder = [5, 6, 8, 9];
+        for (var index = 0; index < 3; index++)
+        {
+            BrepEdgeId id = new(4 + index);
+            var edge = restored.GetEdge(id);
+            await Assert.That(edge.StartVertex?.Index).IsEqualTo(vertexOrder[index]);
+            await Assert.That(edge.EndVertex?.Index).IsEqualTo(vertexOrder[index + 1]);
+            await Assert.That(edge.Interval).IsEqualTo(new ParameterInterval(0, 1));
+            await Assert.That(restored.GetRadialEdgeUses(id).IsEmpty).IsTrue();
+            var start = restored.GetVertex(new(vertexOrder[index])).Point;
+            var end = restored.GetVertex(new(vertexOrder[index + 1])).Point;
+            await Assert.That(end.OffsetFrom(start).Length).IsEqualTo(Math.Sqrt(3)).Within(1e-12);
+            foreach (var station in new[] { .25, .5, .75 })
+            {
+                var progress = index == 0 ? 1.8 * station * (1 - station) + station * station : station;
+                var expected = new Point3d(start.X + progress, start.Y + progress, start.Z + progress);
+                await Assert.That(edge.Curve.Evaluate(station).OffsetFrom(expected).Length).IsLessThanOrEqualTo(1e-12);
+            }
+        }
+        await Assert.That(LegacyBrepFileWriter.Write(restored, encoding).SequenceEqual(bytes)).IsTrue();
     }
 
     [Test]

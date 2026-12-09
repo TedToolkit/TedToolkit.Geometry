@@ -114,17 +114,22 @@ public sealed partial class StepGeometryReader
         };
     }
 
-    private static (double Start, double End) ReadEndpointReaches(StepEdgeCurve edge) =>
-        (Reach(edge.Start, edge.Curve.Evaluate(edge.Interval.Min, SplineKnotSide.Right), edge.Id),
-            Reach(edge.End, edge.Curve.Evaluate(edge.Interval.Max, SplineKnotSide.Left), edge.Id));
+    private readonly record struct StepEndpointReach(double Distance, bool IsLineRoundoff);
 
-    private static double Reach(StepVertex vertex, Point3d mapped, ulong id)
+    private static (StepEndpointReach Start, StepEndpointReach End) ReadEndpointReaches(StepEdgeCurve edge) =>
+        (Reach(edge.Start, edge.Curve.Evaluate(edge.Interval.Min, SplineKnotSide.Right), edge.Id, edge.LineForm.HasValue),
+            Reach(edge.End, edge.Curve.Evaluate(edge.Interval.Max, SplineKnotSide.Left), edge.Id, edge.LineForm.HasValue));
+
+    private static StepEndpointReach Reach(StepVertex vertex, Point3d mapped, ulong id, bool keepLineRoundoff)
     {
         var gap = VertexGapMargin * mapped.OffsetFrom(vertex.Point).Length;
         if (!(gap <= MaximumVertexReach))
             throw new StepGeometryException(id, $"Vertex #{vertex.Id} is off its edge support beyond the allowed reach.");
         var rounding = 4e-15 * Math.Max(vertex.Point.MaximumMagnitude, mapped.MaximumMagnitude);
-        return gap > rounding ? gap : 0;
+        if (gap > rounding)
+            return new(gap, IsLineRoundoff: false);
+        // A projected LINE keeps its file support. Cover its measured endpoint residual as in SolidCore vertex_cover.
+        return keepLineRoundoff && gap > 0 ? new(gap, IsLineRoundoff: true) : default;
     }
 
     private StepVertex ReadEdgeVertex(ulong id)
