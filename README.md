@@ -649,8 +649,8 @@ dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release --no-buil
 ```
 
 The [Ubuntu Release workflow](.github/workflows/build.yml) runs both suites
-with saved observations. Use [the Sketch solution](TedToolkit.Geometry.Sketch.slnx)
-for a focused build of Sketch and the kernel.
+with saved observations. For a focused Sketch run, use its test project
+without `--no-build`.
 
 ## Regenerate SolidCore reference observations
 

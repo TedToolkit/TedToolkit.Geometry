@@ -10,17 +10,17 @@ whether a failed solve preserves the prior model. Host applications own
 pointer input, dragging, selection, snapping, editor controls and rendering.
 Sketch depends on public Geometry APIs and has its own tests and reference
 fixtures. The [main solution](../../TedToolkit.Geometry.slnx) builds both
-suites. The [Sketch solution](../../TedToolkit.Geometry.Sketch.slnx)
-provides a focused build for solver development.
+suites. Build the [Sketch test project](../../tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj)
+for focused solver development.
 
 ## Progress
 
 All nine workstreams have managed Release verification, native comparisons,
 and recorded differences. Sketch takes resolved geometry and request
 addresses. The host owns document identity, persistence, and UI.
-The final [independent Release solution](../../TedToolkit.Geometry.Sketch.slnx)
-rebuilt with zero warnings and passed all 260 managed tests. The pinned
-SolidCraft Sketch library suite passed 708 tests with 3 ignored.
+The focused Release build completed with zero warnings and all 260 managed
+tests passed. The pinned SolidCraft Sketch library suite passed 708 tests
+with 3 ignored.
 The 32 reference files contain 364 captured observations.
 
 | Item | Scope | State | Remaining work | SolidCraft source |
@@ -92,10 +92,10 @@ linker. On Windows, use a Visual Studio developer PowerShell.
 dotnet run --project build/Geometry.Reference -c Release -- sketch --output tests/Reference/Sketch/point_constraints.solidcraft.json
 ```
 
-Run the managed solution from the Geometry root with separate artifacts.
+Build and run the Sketch tests from the Geometry root with separate artifacts.
 
 ```powershell
-dotnet build TedToolkit.Geometry.Sketch.slnx -c Release --artifacts-path .reference/sketch-dotnet
+dotnet build tests/TedToolkit.Geometry.Sketch.Tests -c Release --artifacts-path .reference/sketch-dotnet
 dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release --no-build --artifacts-path .reference/sketch-dotnet
 ```
 
@@ -118,7 +118,7 @@ The same SolidCraft capture now exercises 11 cases, including a free
 length, a length with horizontal alignment, two coupled lengths, zero
 distance, and conflicting anchors. Release TUnit covers the captured
 coordinates and freedoms, a collapsed start, dependent rows, inconsistent
-lengths, and cancellation. The Sketch solution runs independently of the
+lengths, and cancellation. The Sketch tests run independently of the
 Geometry native reference harness.
 
 ## Batch 02b
