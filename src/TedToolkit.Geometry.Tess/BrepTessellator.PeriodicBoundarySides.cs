@@ -191,7 +191,8 @@ public static partial class BrepTessellator
 
         private bool TryCommitPeriodicGrid(BrepFace support, int face, List<Point2d> points, List<int> vertices,
             int[][] rings, ChartSpan?[][] spans, IReadOnlyList<(Point2d Parameters, double Tolerance)>? poleCandidates,
-            SurfaceChartPoles poles, int[] weldedRing, out ChartTriangle[] triangles, out bool reduced)
+            SurfaceChartPoles poles, int[] weldedRing, out ChartTriangle[] triangles, out bool reduced, bool requireInterior = false,
+            BrepTessellationOptions? fixedSphereSettings = null)
         {
             triangles = [];
             reduced = false;
@@ -203,7 +204,8 @@ public static partial class BrepTessellator
             try
             {
                 if (TryFillStructured(support, face, trialPoints, trialVertices, rings, spans, planar: false, poleCandidates, poles,
-                        out var trialReduced) is not { } candidate || poles.FirstRefusal is not null ||
+                        out var trialReduced, fixedSphereSettings) is not { } candidate || poles.FirstRefusal is not null ||
+                    (requireInterior && trialPoints.Count == points.Count) ||
                     FindPeriodicBoundarySideCollisions(rings, spans, trialVertices, candidate) is not null ||
                     !FollowsReducedBoundary(rings, spans, trialVertices, candidate) ||
                     !HasWeldedPeriodicIncidence(weldedRing, trialVertices, candidate))
@@ -273,20 +275,24 @@ public static partial class BrepTessellator
         private static bool Ends(double a, double b, ParameterInterval interval) =>
             a == interval.Min && b == interval.Max || a == interval.Max && b == interval.Min;
 
-        private bool HasWeldedPeriodicIncidence(int[] ring, List<int> vertices, ChartTriangle[] triangles)
+        private bool HasWeldedPeriodicIncidence(int[] ring, List<int> vertices, ChartTriangle[] triangles) =>
+            HasWeldedPeriodicIncidence([ring], vertices, triangles);
+
+        private bool HasWeldedPeriodicIncidence(int[][] rings, List<int> vertices, ChartTriangle[] triangles)
         {
             var roots = vertices.Select(CoincidentRoot).ToArray();
             var authored = new Dictionary<Side, (int Count, int Direction)>();
-            for (var i = 0; i < ring.Length; i++)
-            {
-                var a = roots[ring[i]];
-                var b = roots[ring[(i + 1) % ring.Length]];
-                if (a == b)
-                    return false;
-                var side = Side.Of(a, b);
-                var previous = authored.GetValueOrDefault(side);
-                authored[side] = (previous.Count + 1, previous.Direction + (a < b ? 1 : -1));
-            }
+            foreach (var ring in rings)
+                for (var i = 0; i < ring.Length; i++)
+                {
+                    var a = roots[ring[i]];
+                    var b = roots[ring[(i + 1) % ring.Length]];
+                    if (a == b)
+                        return false;
+                    var side = Side.Of(a, b);
+                    var previous = authored.GetValueOrDefault(side);
+                    authored[side] = (previous.Count + 1, previous.Direction + (a < b ? 1 : -1));
+                }
 
             var uses = new Dictionary<Side, (int Count, int Direction, int Triangle)>();
             var parents = Enumerable.Range(0, triangles.Length).ToArray();
