@@ -8,6 +8,12 @@ using TedToolkit.Geometry.Record;
 
 namespace TedToolkit.Geometry.Ops;
 
+/// <summary>Represents a verified retry setback when one chamfer is too wide to close a trihedral corner.</summary>
+/// <param name="Edge">The limiting edge ID in the input record.</param>
+/// <param name="EdgeMidpoint">The point at the middle of the held input edge, in model units.</param>
+/// <param name="RetrySetback">The verified along-support setback in model units, with the other requested setbacks held fixed.</param>
+public readonly record struct BrepChamferCornerFitRefusal(BrepEdgeId Edge, Coordinate3 EdgeMidpoint, double RetrySetback);
+
 public static partial class BrepOperations
 {
     /// <summary>Chamfers a complete corner fan of three to six edges and closes the junction.</summary>
@@ -33,8 +39,37 @@ public static partial class BrepOperations
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static (BrepRecord Body, ImmutableArray<BrepFaceId> CornerFaces)? ChamferCorner(BrepRecord body,
         BrepVertexId vertex, ReadOnlySpan<(BrepEdgeId Edge, double Setback)> edges, double tolerance = 1e-8,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ChamferCornerCore(body, vertex, edges, tolerance, cancellationToken, readFit: false, out _);
+
+    /// <summary>Chamfers a complete corner fan or reports a verified retry setback for one limiting edge.</summary>
+    /// <param name="body">The source solid in its portable topology order.</param>
+    /// <param name="vertex">The common vertex in the input record.</param>
+    /// <param name="edges">Distinct input edge IDs and along-support setbacks in model units, greater than zero and at most 1e6.</param>
+    /// <param name="refusal">The input edge, held midpoint and verified retry setback on a diagnosed refusal.
+    /// This is <see langword="null"/> on success or when a retry setback cannot be proved.</param>
+    /// <param name="tolerance">The finite positive model-space tolerance for the rebuilt boundary.</param>
+    /// <param name="cancellationToken">Cancels sizing, construction or boundary verification.</param>
+    /// <returns>The rebuilt body and its closing face IDs in the result record, or <see langword="null"/> on refusal.</returns>
+    /// <remarks>
+    /// Fit diagnosis covers complete convex three-edge corners with exact coordinate-plane supports and paired held trims.
+    /// Retry with only the named edge's setback changed. The source record is preserved.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
+    /// <exception cref="ArgumentException">The body record is invalid or the edge selection is empty or contains duplicates.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An ID, setback, or tolerance is invalid.</exception>
+    /// <exception cref="NotSupportedException">A stored curve or surface has an unsupported representation.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static (BrepRecord Body, ImmutableArray<BrepFaceId> CornerFaces)? ChamferCorner(BrepRecord body,
+        BrepVertexId vertex, ReadOnlySpan<(BrepEdgeId Edge, double Setback)> edges, out BrepChamferCornerFitRefusal? refusal,
+        double tolerance = 1e-8, CancellationToken cancellationToken = default) =>
+        ChamferCornerCore(body, vertex, edges, tolerance, cancellationToken, readFit: true, out refusal);
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> CornerFaces)? ChamferCornerCore(BrepRecord body,
+        BrepVertexId vertex, ReadOnlySpan<(BrepEdgeId Edge, double Setback)> edges, double tolerance,
+        CancellationToken cancellationToken, bool readFit, out BrepChamferCornerFitRefusal? refusal)
     {
+        refusal = null;
         ArgumentNullException.ThrowIfNull(body);
         cancellationToken.ThrowIfCancellationRequested();
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
@@ -90,6 +125,12 @@ public static partial class BrepOperations
         else if (edges.Length < 5 ||
             !source.TryInsertBilinearChamferCornerFan(vertex, chamfers, out rebuilt, out cornerFaces, tolerance, cancellationToken))
         {
+            if (readFit && edges.Length == 3)
+            {
+                var fit = ReadChamferCornerFit(source, vertex, edges, chamfers, tolerance, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                refusal = fit;
+            }
             return null;
         }
 
@@ -98,5 +139,39 @@ public static partial class BrepOperations
         BrepConverter.ValidateRecord(record);
         cancellationToken.ThrowIfCancellationRequested();
         return (record, cornerFaces);
+    }
+
+    private static BrepChamferCornerFitRefusal? ReadChamferCornerFit(Brep source, BrepVertexId vertex,
+        ReadOnlySpan<(BrepEdgeId Edge, double Setback)> edges, Span<BrepEdgeChamfer> chamfers,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!source.TryReadOrthogonalChamferFit(vertex, chamfers, edges, tolerance, cancellationToken,
+                    out var limiting, out var midpoint, out var setback) ||
+                !source.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
+                return null;
+
+            var edge = edges[limiting].Edge;
+            if (!source.TryGetChamferSupports(edge, out var supports))
+                return null;
+            var dimensions = new SetbackChamfer(setback, setback, supports.WedgeAngleRadians);
+            chamfers[limiting] = new(edge, dimensions.GetNormalOffsets().First);
+            if (!source.TryInsertPlanarChamferFacet(vertex, chamfers, out var retry, out _, tolerance, cancellationToken))
+                return null;
+
+            var record = BrepConverter.ToRecordWithRadialUses(retry);
+            BrepConverter.ValidateRecord(record);
+            record.ValidateTopology(requireMatchingTrimParameters: true);
+            var decoded = BrepConverter.ToKernel(record, validateTopology: true);
+            if (!decoded.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
+                return null;
+
+            return new(edge, new(midpoint.X, midpoint.Y, midpoint.Z), setback);
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 }

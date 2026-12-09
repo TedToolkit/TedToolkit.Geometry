@@ -79,7 +79,9 @@ public static partial class BrepOperations
     /// <inheritdoc cref="OffsetFaces(BrepRecord, ReadOnlySpan{BrepFaceId}, double, double?, CancellationToken)" path="/param"/>
     /// <returns>The displaced solid and its history relative to the input body.</returns>
     /// <remarks>Supports convex planar cells, planar strip moves, bounded curved partitions in a planar face,
-    /// capped circular cylinders and frusta, and the supported followed planar and circular rounds.
+    /// capped circular cylinders and frusta, closed one-face spheres, supported followed planar and circular rounds,
+    /// and outward moves of rectangular crowns with four equal mitred rounds.
+    /// A crown move retains each original face and edge as a source and marks the selected face modified.
     /// A new step rail has a source only when it continues an original edge.</remarks>
     /// <exception cref="NotSupportedException">The move uses a route whose topology lineage has no managed representation.</exception>
     public static BrepHistoryResult OffsetFacesWithHistory(BrepRecord body, ReadOnlySpan<BrepFaceId> faces, double distance,

@@ -116,6 +116,60 @@ internal sealed class TrihedralChamferFacetTests
         await Assert.That(body.GetVolume(1e-10)).IsEqualTo(24000d).Within(tolerance);
     }
 
+    /// <summary>Names the too-wide input edge and verifies that its reported setback alone closes the pinned box corner.</summary>
+    [Test]
+    [Arguments(1e-5, false, true)]
+    [Arguments(3e-5, true, true)]
+    [Arguments(.002, true, false)]
+    public async Task Should_report_only_a_buildable_retry_for_a_too_wide_trihedral_chamfer(
+        double rawEdgeTolerance, bool reverse, bool hasFit)
+    {
+        var (stock, vertex, picks) = BoxCorner(Frame3d.Identity, [1, 2, 3]);
+        var limiting = picks[2].Edge;
+        var source = stock with
+        {
+            Tolerance = 2e-5,
+            Edges = stock.Edges.SetItem(limiting.Index, stock.Edges[limiting.Index] with { Tolerance = rawEdgeTolerance }),
+        };
+        if (reverse)
+            Array.Reverse(picks);
+        var before = JsonSerializer.Serialize(source);
+        var originalPicks = picks.ToArray();
+
+        var result = BrepOperations.ChamferCorner(source, vertex, picks, out var refusal, Tolerance);
+        await Assert.That(result.HasValue).IsFalse();
+        await Assert.That(refusal.HasValue).IsEqualTo(hasFit);
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(before);
+        await Assert.That(picks.SequenceEqual(originalPicks)).IsTrue();
+        if (!hasFit)
+            return;
+
+        var fit = refusal!.Value;
+        await Assert.That(fit.Edge).IsEqualTo(limiting);
+        await Assert.That(fit.EdgeMidpoint).IsEqualTo(new Coordinate3(40, 30, 10));
+        await Assert.That(fit.RetrySetback).IsEqualTo(3 - 1000 * rawEdgeTolerance).Within(1e-12);
+        var retryPicks = picks.Select(pick =>
+            (pick.Edge, Setback: pick.Edge == limiting ? fit.RetrySetback : pick.Setback)).ToArray();
+        var retry = BrepOperations.ChamferCorner(source, vertex, retryPicks, out var retryRefusal, Tolerance);
+        await Assert.That(retry.HasValue).IsTrue();
+        await Assert.That(retryRefusal.HasValue).IsFalse();
+
+        var (output, faces) = retry!.Value;
+        var exchanged = JsonSerializer.Deserialize<BrepRecord>(JsonSerializer.Serialize(output))!;
+        exchanged.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(exchanged, validateTopology: true);
+        await Assert.That(body.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(body.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((10, 21, 13));
+        var corner = faces.Single();
+        var first = new Point3d(2, 1, 0);
+        var second = new Point3d(fit.RetrySetback, 0, 1);
+        var third = new Point3d(0, fit.RetrySetback, 2);
+        var area = second.OffsetFrom(first).Cross(third.OffsetFrom(first)).Length / 2;
+        await Assert.That(body.GetFaceArea(corner, 1e-10)).IsEqualTo(area).Within(Tolerance);
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(before);
+    }
+
     private static (BrepRecord Source, BrepVertexId Vertex, (BrepEdgeId Edge, double Setback)[] Picks) BoxCorner(
         Frame3d frame, double[] setbacks)
     {

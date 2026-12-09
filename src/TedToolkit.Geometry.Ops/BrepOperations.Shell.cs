@@ -31,7 +31,15 @@ public static partial class BrepOperations
     /// and inward shells opened at the cap of a cylindrical boss with a concave circular root round on a cylindrical base.
     /// Offset copies are generated faces. An opening rim inherits the role of the cell that supplies it.
     /// A flat bridge at the base of a split spherical opening is generated along the original equatorial edge.
-    /// The cylindrical bridge of a rounded capsule is generated along the original sole rim.</remarks>
+    /// The cylindrical bridge of a rounded capsule is generated along the original sole rim.
+    /// An inward shell of a rectangular solid with an isolated round beside its open top generates
+    /// the planar bridge along the original tangent rail.
+    /// An inward shell opened at both quarters of a split round end keeps the curved strips as
+    /// source faces and traces the inset caps to their coplanar support groups.
+    /// An opening beside four equal mitred bottom rounds traces each generated step wall to its original rim edge.
+    /// A collar that remains when the wall consumes all four rounds keeps its original face and rim sources.
+    /// The inset of a rectangular bar swept along two straight legs and a tangent quarter circle
+    /// traces each wall to its corresponding source wall and the opening rim to the original cap edges.</remarks>
     /// <exception cref="NotSupportedException">The shell construction cannot report exact correspondence for the supplied geometry.</exception>
     public static BrepHistoryResult ShellWithHistory(BrepRecord body, double thickness, ReadOnlySpan<BrepFaceId> openFaces = default,
         double? tolerance = null, CancellationToken cancellationToken = default)

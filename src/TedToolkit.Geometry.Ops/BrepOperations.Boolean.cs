@@ -20,6 +20,7 @@ public static partial class BrepOperations
         cancellationToken.ThrowIfCancellationRequested();
         var a = BrepConverter.ToKernel(first, validateTopology: true);
         var b = ReferenceEquals(first, second) ? a : BrepConverter.ToKernel(second, validateTopology: true);
-        return BrepConverter.ToRecordWithRadialUses(Brep.Boolean(a, b, operation, tolerance, cancellationToken));
+        var result = Brep.Boolean(a, b, operation, tolerance, cancellationToken);
+        return BrepConverter.ToBooleanResultRecord(result, cancellationToken);
     }
 }

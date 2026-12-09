@@ -40,20 +40,8 @@ public static partial class BrepOperations
         if (rounds.Length is < 2 or > 4)
             return false;
 
-        Span<BoxRoundEdge> edges = stackalloc BoxRoundEdge[rounds.Length];
-        if (!TryReadBoxRoundEdges(body, source, rounds, edges))
-            return false;
-
-        var axis = edges[0].Direction;
-        foreach (var edge in edges[1..])
-            if (!(axis.Cross(edge.Direction).Length <= BoxRoundAngularTolerance))
-                return false;
-
-        if (!ExactRoundBuilder.TryRoundEdges(source, rounds, out var result, tolerance))
-            return false;
-
         Span<int> faceForSelection = stackalloc int[rounds.Length];
-        if (!TryMatchBoxRoundCylinders(result, rounds, edges, faceForSelection, tolerance, axis))
+        if (!TryBuildParallelBoxRounds(body, source, rounds, faceForSelection, out var result, tolerance, out _))
             return false;
 
         var faces = ImmutableArray.CreateBuilder<BrepFaceId>(rounds.Length);
@@ -64,6 +52,32 @@ public static partial class BrepOperations
         record.ValidateTopology(requireMatchingTrimParameters: true);
         rounded = record;
         roundFaces = faces.MoveToImmutable();
+        return true;
+    }
+
+    private static bool TryBuildParallelBoxRounds(BrepRecord body, Brep source, ReadOnlySpan<BrepEdgeRound> rounds,
+        Span<int> faceForSelection, [NotNullWhen(true)] out Brep? result, double tolerance, out BrepRoundTooSmallRefusal? refusal,
+        CancellationToken? resolutionCancellation = null)
+    {
+        result = null;
+        refusal = null;
+        Span<BoxRoundEdge> edges = stackalloc BoxRoundEdge[rounds.Length];
+        if (!TryReadBoxRoundEdges(body, source, rounds, edges))
+            return false;
+
+        var axis = edges[0].Direction;
+        foreach (var edge in edges[1..])
+            if (!(axis.Cross(edge.Direction).Length <= BoxRoundAngularTolerance))
+                return false;
+
+        Brep? built;
+        var accepted = resolutionCancellation is { } token
+            ? ExactRoundBuilder.TryRoundSelectedBoxEdges(source, rounds, out built, out refusal, tolerance, token)
+            : ExactRoundBuilder.TryRoundEdges(source, rounds, out built, tolerance);
+        if (!accepted || built is null || !TryMatchBoxRoundCylinders(built, rounds, edges, faceForSelection, tolerance, axis))
+            return false;
+
+        result = built;
         return true;
     }
 

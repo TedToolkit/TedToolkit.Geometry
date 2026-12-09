@@ -336,6 +336,34 @@ internal sealed class BoundaryNetworkTests
         await Assert.That(duplicate.Reason).IsEqualTo(GordonNetworkFailure.CoincidentSections);
     }
 
+    /// <summary>Names both original neighbors in a one-family partial end meeting, as in native #17220.</summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Should_name_both_input_sections_that_meet_at_an_end(bool alongU)
+    {
+        var a = new Coordinate3(30, 0, 0);
+        var b = new Coordinate3(0, 30, 0);
+        var c = new Coordinate3(30, 15, 50);
+        var arc = new BoundaryNetworkCurveRecord.Points([a,
+            .. Enumerable.Range(1, 7).Select(i => new Coordinate3(30 * Math.Cos(i * Math.PI / 16), 30 * Math.Sin(i * Math.PI / 16), 0)),
+            b]);
+        var fromA = new BoundaryNetworkCurveRecord.Points([a, c]);
+        var fromB = new BoundaryNetworkCurveRecord.Points([b, c]);
+        var empty = Array.Empty<BoundaryNetworkCurveRecord>();
+        (SplineSurfaceRecord Surface, double DeviationBound) Fit(BoundaryNetworkCurveRecord[] family) =>
+            SurfaceOperations.CreateBoundaryNetworkSurface(alongU ? family : empty, alongU ? empty : family, 1e-6, 1e-5);
+
+        var error = (await Assert.That(() => Fit([arc, fromA, fromB])).Throws<GordonNetworkException>())!;
+        await Assert.That(error.Reason).IsEqualTo(GordonNetworkFailure.MeetingSectionEnds);
+        await Assert.That(error.UCurveIndex).IsEqualTo(alongU ? 0 : (int?)null);
+        await Assert.That(error.VCurveIndex).IsEqualTo(alongU ? (int?)null : 0);
+        await Assert.That(error.MeetingCurveIndex).IsEqualTo(1);
+
+        var fit = Fit([arc, fromA]);
+        await Assert.That(fit.DeviationBound).IsLessThanOrEqualTo(1e-5);
+    }
+
     private static Point3d Plane(double x, double y) => new(x, y, 2 * x + 3 * y + 4);
 
     private static BoundaryNetworkCurve Line(Point3d start, Point3d end) => BoundaryNetworkCurve.FromPoints([start, end]);

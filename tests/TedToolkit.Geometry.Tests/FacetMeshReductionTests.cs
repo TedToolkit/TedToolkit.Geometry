@@ -54,6 +54,20 @@ internal sealed class FacetMeshReductionTests
     }
 
     [Test]
+    public async Task Should_cancel_even_an_empty_reduction_without_affecting_the_next_call()
+    {
+        var mesh = new FacetMeshRecord([], []);
+        var token = new CancellationToken(canceled: true);
+        Action canceled = () => FacetExchangeOperations.TryReduceMesh(mesh, 0, out _, out _, cancellationToken: token);
+        await Assert.That(canceled).Throws<OperationCanceledException>();
+
+        var success = FacetExchangeOperations.TryReduceMesh(mesh, 0, out var reduced, out var refusal);
+        await Assert.That(success).IsTrue();
+        await Assert.That(refusal).IsEqualTo(FacetMeshReductionRefusalRecord.None);
+        await Assert.That(reduced!.Mesh.Triangles.Length).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Should_refit_bounds_without_changing_triangle_identifiers()
     {
         var first = new Bounds3d(new(0, 0, 0), new(1, 1, 0));

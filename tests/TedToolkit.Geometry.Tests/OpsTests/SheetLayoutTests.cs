@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
@@ -7,6 +8,25 @@ namespace TedToolkit.Geometry.Tests.OpsTests;
 
 internal sealed class SheetLayoutTests
 {
+    /// <summary>Applies the native panel and joint limits before inspecting the sheet geometry.</summary>
+    [Test]
+    [Arguments(10_000, 0)]
+    [Arguments(0, 20_000)]
+    public async Task Should_apply_the_inclusive_native_development_limits(int panels, int joints)
+    {
+        // develop.rs::MAX_PANELS/MAX_JOINTS and develop/layout.rs::develop.
+        var atLimit = new SheetDefinition(0, .5, ImmutableArray.Create<SheetPanel>(new SheetPanel[panels]),
+            ImmutableArray.Create<SheetJoint>(new SheetJoint[joints]));
+        var overLimit = panels > 0
+            ? atLimit with { Panels = ImmutableArray.Create<SheetPanel>(new SheetPanel[panels + 1]) }
+            : atLimit with { Joints = ImmutableArray.Create<SheetJoint>(new SheetJoint[joints + 1]) };
+
+        await Assert.That(() => SheetLayout.Develop(atLimit)).Throws<ArgumentOutOfRangeException>()
+            .WithMessageMatching("*thickness must be positive and finite*");
+        await Assert.That(() => SheetLayout.Develop(overLimit)).Throws<ArgumentException>()
+            .WithMessageMatching("*at most 10,000 panels and 20,000 joints*");
+    }
+
     [Test]
     [Arguments("roll")]
     [Arguments("sharp")]

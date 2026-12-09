@@ -170,6 +170,128 @@ internal sealed class CadIrGeometryReaderTests
         await Assert.That(part.Record.Regions.Count(region => region.IsVoid)).IsEqualTo(1);
     }
 
+    /// <summary>Preserves a cavity on face recovery when the general region was authored closed.</summary>
+    [Test]
+    [Arguments("shared", false, true)]
+    [Arguments("shared", true, false)]
+    [Arguments("split", false, true)]
+    [Arguments("split", true, false)]
+    [Arguments("distinct-carriers", false, false)]
+    [Arguments("malformed", false, false)]
+    public async Task Should_recover_a_general_region_using_its_authored_shell_closure(string edgeForm, bool authoredOpen, bool expectedVoid)
+    {
+        // Replays solidcore-cadir/src/write/tests.rs::a_general_bodys_cavity_stays_a_void_when_its_outer_shell_writes_an_edge_twice.
+        var document = CreateDocument();
+        var model = document["model"]!.AsObject();
+        AddCube(model, "outer");
+        AddCube(model, "cavity", 4, new(3, 3, 3));
+        AddCube(model, "sheet", 1, new(20, 0, 0));
+        OpenShell("sheet", "sheet-f3");
+        CombineShells(model, "outer", "cavity", "general");
+        model["bodies"]![0]!["regions"]!.AsArray().Add("sheet-region");
+        model["bodies"]!.AsArray().RemoveAt(1);
+        Find(model, "regions", "sheet-region")["body"] = "outer-body";
+        if (authoredOpen)
+            OpenShell("outer", "outer-f3");
+        if (edgeForm != "shared")
+            AuthorTwinRings();
+
+        var intact = CadIrGeometryReader.ReadBodies(Encode(document));
+        var plane = Find(model, "surfaces", "outer-s0")["geometry"]!;
+        plane["origin"]!["z"] = -5d;
+        var bytes = Encode(document);
+        if (edgeForm == "malformed")
+        {
+            await Assert.That(intact.Regions.Single().RegionId).IsEqualTo("sheet-region");
+            await Assert.That(intact.Failures.Single().Message).Contains("radial coedge ring does not match");
+            var refused = CadIrGeometryReader.ReadBodiesRecoveringFaces(bytes);
+            await Assert.That(refused.Failures.Single().RegionId).IsEqualTo("outer-region");
+            var sibling = refused.Regions.Single();
+            await Assert.That(sibling.RegionId).IsEqualTo("sheet-region");
+            await Assert.That(sibling.Record.Faces.Length).IsEqualTo(5);
+            await Assert.That(sibling.OmittedFaces.Length).IsEqualTo(0);
+            return;
+        }
+
+        await Assert.That(intact.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(intact.Regions.Select(region => region.RegionId).ToArray())
+            .IsEquivalentTo(new[] { "outer-region", "sheet-region" });
+        var intactOuter = intact.Regions.Single(region => region.RegionId == "outer-region");
+        await Assert.That(intactOuter.Record.Regions.Count(region => region.IsVoid)).IsEqualTo(authoredOpen ? 0 : 1);
+        await Assert.That(intactOuter.Record.Edges.Length).IsEqualTo(24);
+
+        var strict = CadIrGeometryReader.ReadBodies(bytes);
+        await Assert.That(strict.Regions.Single().RegionId).IsEqualTo("sheet-region");
+        await Assert.That(strict.Failures.Single().RegionId).IsEqualTo("outer-region");
+
+        var recovered = CadIrGeometryReader.ReadBodiesRecoveringFaces(bytes);
+        await Assert.That(recovered.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(recovered.Regions.Length).IsEqualTo(2);
+        var part = recovered.Regions.Single(region => region.RegionId == "outer-region");
+        var sheet = recovered.Regions.Single(region => region.RegionId == "sheet-region");
+        part.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        sheet.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(part.OmittedFaces.Single().FaceId).IsEqualTo("outer-f0");
+        await Assert.That(part.Record.Faces.Length).IsEqualTo(authoredOpen ? 10 : 11);
+        await Assert.That(part.Record.Edges.Length).IsEqualTo(authoredOpen ? 23 : 24);
+        await Assert.That(part.Record.Shells.Length).IsEqualTo(2);
+        await Assert.That(part.Record.Regions.Length).IsEqualTo(2);
+        var inside = part.Record.Regions.Single(region => !region.IsExterior);
+        await Assert.That(inside.Shells.Single().Shell).IsEqualTo(1);
+        await Assert.That(inside.IsVoid).IsEqualTo(expectedVoid);
+        await Assert.That(part.Record.Shells[1].Faces.All(face => face.IsReversed == expectedVoid)).IsTrue();
+        await Assert.That(sheet.OmittedFaces.Length).IsEqualTo(0);
+        await Assert.That(sheet.Record.Faces.Length).IsEqualTo(5);
+        await Assert.That(sheet.Record.Shells.Length).IsEqualTo(1);
+        await Assert.That(sheet.Record.Regions.Single().IsExterior).IsTrue();
+
+        void OpenShell(string prefix, string faceId)
+        {
+            var members = Find(model, "shells", $"{prefix}-shell")["members"]!.AsArray();
+            members.Remove(members.Single(member => member!["id"]!.GetValue<string>() == faceId));
+            foreach (var removed in FaceCoedges(faceId))
+            {
+                var remaining = removed["radial_next"]!.GetValue<string>();
+                Find(model, "coedges", remaining)["radial_next"] = remaining;
+            }
+        }
+
+        void AuthorTwinRings()
+        {
+            var refusedEdges = FaceCoedges("outer-f0").Select(use => use["edge"]!.GetValue<string>()).ToHashSet();
+            var moved = FaceCoedges("outer-f1").First(use => !refusedEdges.Contains(use["edge"]!.GetValue<string>()));
+            var edge = moved["edge"]!.GetValue<string>();
+            var other = Find(model, "coedges", moved["radial_next"]!.GetValue<string>());
+            moved["radial_next"] = moved["id"]!.GetValue<string>();
+            other["radial_next"] = other["id"]!.GetValue<string>();
+            if (edgeForm == "malformed")
+                return;
+
+            const string twinId = "test:twin:edge#0";
+            var twin = Find(model, "edges", edge).DeepClone().AsObject();
+            twin["id"] = twinId;
+            if (edgeForm == "distinct-carriers")
+            {
+                // Converted carriers compare equal, but the source declares two different curve IDs.
+                const string curveId = "test:twin:curve#0";
+                var carrier = twin["carrier"]!;
+                var curve = Find(model, "curves", carrier["curve"]!.GetValue<string>()).DeepClone().AsObject();
+                curve["id"] = curveId;
+                model["curves"]!.AsArray().Add(curve);
+                carrier["curve"] = curveId;
+            }
+            model["edges"]!.AsArray().Add(twin);
+            moved["edge"] = twinId;
+        }
+
+        IEnumerable<JsonNode> FaceCoedges(string faceId)
+        {
+            var face = Find(model, "faces", faceId);
+            var loop = Find(model, "loops", face["loops"]!["outer"]!.GetValue<string>());
+            return loop["boundary"]!["coedges"]!.AsArray().Select(use => Find(model, "coedges", use!.GetValue<string>()));
+        }
+    }
+
     [Test]
     [Arguments("shared-chart")]
     [Arguments("opposite-endpoints")]

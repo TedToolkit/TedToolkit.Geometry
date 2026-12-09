@@ -66,4 +66,46 @@ internal sealed class CertifiedCurveGapIsoBoundaryTests
         await Assert.That(() => rim.TryBoundSurfaceGapTo(form, out _, cancellationToken: new(true)))
             .Throws<OperationCanceledException>();
     }
+
+    /// <summary>Bounds both sides of a ruled patch at its collapsed corner and a displaced copy of its curved side.</summary>
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task Should_bound_the_gap_from_a_collapsed_ruled_corner(bool transposed, bool reversed)
+    {
+        // solidcore/src/query/curve_surface_gap.rs::a_side_from_a_collapsed_corner_is_bounded_by_its_distance.
+        const double floor = 1e-6;
+        const double displacement = .5;
+        const double radius = 6000;
+        const double control = .5522847498307934 * radius;
+        double[] cubic = [0, 0, 0, 0, 1, 1, 1, 1];
+        double[] linear = [0, 0, 1, 1];
+        Point3d[] a = [new(0, -radius, 0), new(control, -radius, 0), new(radius, -control, 0), new(radius, 0, 0)];
+        var b = Enumerable.Range(0, 4).Select(i =>
+        {
+            var t = i / 3d;
+            return new Point3d(3000 * t, -radius + 4500 * t, 5000 * t);
+        }).ToArray();
+        var support = transposed ? new BSplineSurface(1, 3, [.. a, .. b], linear, cubic)
+            : new BSplineSurface(3, 1, a.Zip(b).SelectMany(pair => new[] { pair.First, pair.Second }).ToArray(), cubic, linear);
+
+        foreach (var row in new[] { a, b })
+        {
+            var onSupport = Curve(row);
+            var bounded = onSupport.TryBoundSurfaceGapTo(support, out var upper, resolution: floor);
+            await Assert.That(bounded).IsTrue();
+            await Assert.That(upper).IsLessThanOrEqualTo(2 * floor);
+        }
+
+        // Every support control has Z >= 0, and its lower side matches the shifted curve in X and Y.
+        var shifted = Curve(a.Select(p => p with { Z = p.Z - displacement }).ToArray());
+        var moved = shifted.TryBoundSurfaceGapTo(support, out var shiftedUpper, resolution: floor);
+        await Assert.That(moved).IsTrue();
+        await Assert.That(shiftedUpper).IsGreaterThanOrEqualTo(displacement);
+        await Assert.That(shiftedUpper).IsLessThanOrEqualTo(displacement * (1 + 2e-3) + 2 * floor);
+
+        BSplineCurve Curve(Point3d[] points) => new(3, reversed ? [.. points.Reverse()] : points, cubic);
+    }
 }

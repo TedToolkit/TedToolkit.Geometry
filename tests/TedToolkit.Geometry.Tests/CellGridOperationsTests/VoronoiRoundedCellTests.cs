@@ -484,6 +484,41 @@ internal sealed class VoronoiRoundedCellTests
     }
 
     [Test]
+    [Arguments(0d, .31)]
+    [Arguments(32d, 0d)]
+    public async Task Should_preserve_a_contained_circular_keepout_in_a_rounded_free_cell(double shift, double phase)
+    {
+        var spec = Voronoi with { CornerRadius = 1, Clipping = CellGridClippingRecord.Free, Anchor = new(shift, shift) };
+        var field = Rectangle(shift - 15, shift - 15, shift + 15, shift + 15);
+        const double radius = .5;
+        var keepout = new PlanarProfileLoopRecord([new ProfileArcRecord(spec.Anchor, radius, phase, Math.Tau)]);
+
+        var plan = CellGridOperations.Plan([field, keepout], spec);
+        var opening = plan.Cells.Single(cell => cell.I == 0 && cell.J == 0);
+        var whole = CellGridOperations.GetWholeCell(spec, default);
+        await Assert.That(opening.Kind).IsEqualTo(CellOpeningKindRecord.Free);
+        await Assert.That(opening.Loops.Length).IsEqualTo(2);
+        await Assert.That(opening.Area).IsEqualTo(whole.Area - Math.PI * radius * radius).Within(1e-9);
+        var hole = PlanarProfileConverter.ToKernel(opening.Loops[1]);
+        var arc = hole.Segments.OfType<ProfileArc>().Single();
+        await Assert.That(arc.Radius).IsEqualTo(radius);
+        await Assert.That(hole.GetSignedArea().Value).IsEqualTo(-Math.PI * radius * radius).Within(1e-9);
+
+        var tangent = new PlanarProfileLoopRecord([new ProfileArcRecord(spec.Anchor, 2.5, phase, Math.Tau)]);
+        await Assert.That(() => CellGridOperations.Plan([field, tangent], spec)).Throws<NotSupportedException>();
+    }
+
+    [Test]
+    public async Task Should_measure_clearance_between_disjoint_arcs_at_their_interior_normals()
+    {
+        var first = CellGridPiece.Arc(default, 2, -Math.PI / 2, Math.PI);
+        var second = CellGridPiece.Arc(new(5, 0), 1, Math.PI / 2, Math.PI);
+
+        await Assert.That(first.DistanceToDisjointPiece(second)).IsEqualTo(2d).Within(1e-12);
+        await Assert.That(second.DistanceToDisjointPiece(first)).IsEqualTo(2d).Within(1e-12);
+    }
+
+    [Test]
     public async Task Should_refuse_margin_curves_and_keepouts_for_rounded_whole_fields()
     {
         var spec = Voronoi with { CornerRadius = 1 };

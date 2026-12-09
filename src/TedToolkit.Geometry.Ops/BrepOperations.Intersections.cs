@@ -43,7 +43,7 @@ public static partial class BrepOperations
     /// <param name="tolerance">The nonnegative finite model-space tolerance for finding and grouping contacts.</param>
     /// <param name="curveDomain">The closed range to search, or the curve's finite active range.</param>
     /// <param name="trimTolerance">The nonnegative finite model-space tolerance for trim membership.</param>
-    /// <returns>Spatial point and overlap groups with their contributing faces.</returns>
+    /// <returns>Spatial point and overlap groups, and certified line tolerance-contact ranges with their source face IDs.</returns>
     /// <inheritdoc cref="Brep.IntersectCurve(ICurve3d, double, ParameterInterval?, double)" path="/exception"/>
     public static BrepCurveIntersectionResult IntersectCurve(BrepRecord body, CurveRecord curve, double tolerance = .001,
         ParameterInterval? curveDomain = null, double trimTolerance = 1e-5) =>
@@ -56,7 +56,7 @@ public static partial class BrepOperations
     /// <param name="tolerance">The nonnegative finite model-space intersection tolerance.</param>
     /// <param name="curveDomain">The closed range to search, or the curve's finite active range.</param>
     /// <param name="trimTolerance">The nonnegative finite model-space tolerance for trim membership.</param>
-    /// <returns>Isolated face contacts and overlap traces clipped to the face trims.</returns>
+    /// <returns>Isolated face contacts, overlaps, and certified line tolerance-contact ranges clipped to the face trims.</returns>
     /// <inheritdoc cref="Brep.IntersectCurve(BrepFaceId, ICurve3d, double, ParameterInterval?, double)" path="/exception"/>
     public static CurveSurfaceIntersectionResult IntersectCurve(BrepRecord body, BrepFaceId face, CurveRecord curve, double tolerance = .001,
         ParameterInterval? curveDomain = null, double trimTolerance = 1e-5) =>
