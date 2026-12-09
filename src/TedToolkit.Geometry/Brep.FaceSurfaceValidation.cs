@@ -33,6 +33,7 @@ public sealed partial class Brep
     /// <returns>The applicable domain and degeneration findings.</returns>
     /// <remarks>Compares against the original spline form's knot bounds. Points outside only by the parameter
     /// tolerance are clamped to the support for sampling. Geometry checks require an ordered, contained rectangle.
+    /// The degeneration tests use a quarter of the authored face tolerance, with the body tolerance used when it is zero.
     /// The point test uses the control net over the natural domain and surface samples over other domains.
     /// The curve test checks the sampled partials separately. Both findings can apply to the same rectangle.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is outside the snapshot.</exception>
@@ -62,8 +63,9 @@ public sealed partial class Brep
         maximum = new(Math.Clamp(maximum.X, natural.Min.X, natural.Max.X), Math.Clamp(maximum.Y, natural.Min.Y, natural.Max.Y));
         try
         {
-            var (point, curve) = surface.CheckFaceSupportDegeneracy(new(minimum, maximum), matchingBounds, Tolerance / 4,
-                cancellationToken);
+            var faceTolerance = entity.Tolerance > 0 ? entity.Tolerance : Tolerance;
+            var (point, curve) = surface.CheckFaceSupportDegeneracy(new(minimum, maximum), matchingBounds,
+                faceTolerance / 4, cancellationToken);
             if (point)
                 issues |= BrepFaceSurfaceIssues.PointSized;
             if (curve)

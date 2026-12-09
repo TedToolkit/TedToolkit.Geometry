@@ -49,6 +49,22 @@ internal sealed class BrepFaceSurfaceValidationTests
     }
 
     [Test]
+    [Arguments(0d, 1e-7, false)]
+    [Arguments(1e-2, 1e-7, true)]
+    [Arguments(0d, 1e-2, true)]
+    [Arguments(1e-7, 1e-2, false)]
+    public async Task Should_use_authored_face_tolerance_with_body_fallback(double faceTolerance, double bodyTolerance,
+        bool degenerates)
+    {
+        var body = MakeFace(12, faceTolerance: faceTolerance, bodyTolerance: bodyTolerance);
+        var expected = degenerates
+            ? BrepFaceSurfaceIssues.PointSized | BrepFaceSurfaceIssues.CurveSized
+            : BrepFaceSurfaceIssues.None;
+
+        await Assert.That(body.CheckFaceSurface(new(0))).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task Should_reject_degenerate_solid_support_before_geometric_gaps_and_volume()
     {
         var body = BrepPrimitives.CreateBox(Frame3d.Identity, 2, 3, 4);
@@ -80,7 +96,8 @@ internal sealed class BrepFaceSurfaceValidationTests
         await Assert.That(() => body.CheckFaceSurface(new(1))).Throws<ArgumentOutOfRangeException>();
     }
 
-    private static Brep MakeFace(int scenario, Bounds2d? domain = null)
+    private static Brep MakeFace(int scenario, Bounds2d? domain = null, double faceTolerance = 0,
+        double bodyTolerance = 1e-7)
     {
         Point3d[] controls = scenario switch
         {
@@ -89,10 +106,12 @@ internal sealed class BrepFaceSurfaceValidationTests
             8 => [default, new(10, 1e-6, 0), new(10, 0, 0), new(20, 1e-6, 0)],
             9 or 10 => [default, new(0, 2e-8, 0), new(2e-8, 0, 0), new(2e-8, 2e-8, 0)],
             11 => [new(1e10, 0, 0), new(1e10, 2, 0), new(1e10 + 2, 0, 0), new(1e10 + 2, 2, 0)],
+            12 => [default, new(0, .001, 0), new(.001, 0, 0), new(.001, .001, 0)],
             _ => [default, new(0, 10, 0), new(10, 0, 0), new(10, 10, 0)],
         };
         double[] knots = [0, 0, 10, 10];
         var form = new BSplineSurface(1, 1, controls, knots, knots, scenario is 9 or 10 ? [1, .8, .8, 1] : []);
-        return new([], [], [], [new(form, [], false, modeledDomain: domain)], [], [new(true, [])], 1e-7);
+        var face = new BrepFace(form, [], false, modeledDomain: domain).WithTolerance(faceTolerance);
+        return new([], [], [], [face], [], [new(true, [])], bodyTolerance);
     }
 }

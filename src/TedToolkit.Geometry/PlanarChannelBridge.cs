@@ -20,7 +20,12 @@ public enum PlanarChannelBridgeFailure
 /// <summary>Describes a bridge refusal and the available depth correction.</summary>
 /// <param name="Failure">The reason the requested bridge could not be built.</param>
 /// <param name="MaximumBelow">A smaller positive depth with clearance to the shallower root, when available.</param>
-public readonly record struct PlanarChannelBridgeRefusal(PlanarChannelBridgeFailure Failure, double? MaximumBelow = null);
+public readonly record struct PlanarChannelBridgeRefusal(PlanarChannelBridgeFailure Failure, double? MaximumBelow = null)
+{
+    /// <summary>Gets the requested offset below the supporting line in model units, when available.</summary>
+    /// <value>The supplied depth for a returned <see cref="PlanarChannelBridgeFailure.FaceBelowRoot"/> refusal, otherwise <see langword="null"/>.</value>
+    public double? RequestedBelow { get; internal init; }
+}
 
 /// <summary>Two planar walls trimmed between a common supporting line and their nearest meeting or approach.</summary>
 /// <param name="LeftWall">The left wall from the trim point to the root, or null for coincident ends.</param>
@@ -76,7 +81,7 @@ public sealed record PlanarChannelBridge(PlanarProfileSegment? LeftWall, PlanarP
         if (below > 0 && shallow <= below + tolerance)
         {
             var fit = shallow - 2 * tolerance;
-            refusal = new(PlanarChannelBridgeFailure.FaceBelowRoot, fit > 0 ? fit : null);
+            refusal = new(PlanarChannelBridgeFailure.FaceBelowRoot, fit > 0 ? fit : null) { RequestedBelow = below };
             return false;
         }
         if (ReadToe(a, roots.Left, origin, line.Normal, line.Level, below, tolerance) is not { } toeA ||

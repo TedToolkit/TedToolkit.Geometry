@@ -28,8 +28,8 @@ public sealed partial class Brep
         return TryFindBilinearProjectedMaximum(entity, target, projection, out point, out distanceBounds);
     }
 
-    /// <summary>Finds a point on a rectangular face whose projected distance is within an absolute tolerance of the maximum.</summary>
-    /// <param name="face">The ID of the face with a single exact rectangular trim.</param>
+    /// <summary>Finds a point on a face whose projected distance is within an absolute tolerance of the maximum.</summary>
+    /// <param name="face">The ID of the face to query.</param>
     /// <param name="target">The finite spatial query point.</param>
     /// <param name="projection">The orthogonal parallel projection.</param>
     /// <param name="distanceTolerance">The finite nonnegative allowed gap from the true maximum in model units.</param>
@@ -37,8 +37,8 @@ public sealed partial class Brep
     /// <param name="distanceBounds">An enclosure of the maximum distance on success.</param>
     /// <param name="cancellationToken">Cancels candidate generation or certification.</param>
     /// <returns>True when the returned point is proved within the specified tolerance.</returns>
-    /// <remarks>The support must be a certified spline form with degrees from one through eight.
-    /// Failure can mean the support, trim, or requested tolerance could not be certified.</remarks>
+    /// <remarks>Rectangular trims support certified spline forms of degrees one through eight.
+    /// Exactly affine faces can instead be certified over their closed, modeled boundaries.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid.</exception>
     /// <exception cref="OperationCanceledException">The cancellation token was canceled.</exception>
     public bool TryFindFarthestProjectedPointOnFace(BrepFaceId face, Point3d target, PlaneProjection3d projection,
@@ -56,7 +56,14 @@ public sealed partial class Brep
         if (!TryGetProjectedFaceCandidate(entity, target, projection.Axis, cancellationToken, out var hit, out var witnessDistance) ||
             !TryGetMaximumUpperLimit(witnessDistance.Min, distanceTolerance, out var limit) ||
             !entity.Surface.IsProjectedDistanceBounded(target, projection.Axis, limit, cancellationToken: cancellationToken))
-            return false;
+        {
+            var search = new ProjectedMaximumSearch(target, projection, cancellationToken);
+            if (!search.TryAddAffineTrimmedFace(this, face, entity) ||
+                !search.TryFinish(distanceTolerance, out var candidate, out distanceBounds))
+                return false;
+            point = new(candidate.SurfaceParameters!.Value, candidate.Point);
+            return true;
+        }
         point = hit;
         distanceBounds = new(witnessDistance.Min, limit);
         return true;
@@ -70,8 +77,8 @@ public sealed partial class Brep
     /// <param name="distanceBounds">An enclosure of the maximum over all faces on success.</param>
     /// <param name="cancellationToken">Cancels candidate generation or certification.</param>
     /// <returns>True when every face is covered by the proof and a feasible winner was found.</returns>
-    /// <remarks>Faces that may improve the incumbent must have an exact rectangular trim and supported spline
-    /// definition. This query covers the modeled faces. Dangling curves and isolated vertices are outside its domain.</remarks>
+    /// <remarks>Faces that may improve the incumbent require an exact rectangular spline trim or a certified affine
+    /// boundary. This query covers the modeled faces. Dangling curves and isolated vertices are outside its domain.</remarks>
     /// <exception cref="OperationCanceledException">The cancellation token was canceled.</exception>
     public bool TryFindFarthestProjectedPointOnFaces(Point3d target, PlaneProjection3d projection, double distanceTolerance,
         out BrepProjectedFacePoint point, out ParameterInterval distanceBounds, CancellationToken cancellationToken = default)

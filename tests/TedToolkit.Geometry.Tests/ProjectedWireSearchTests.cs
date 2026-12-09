@@ -96,8 +96,9 @@ internal sealed class ProjectedWireSearchTests
         await AssertCertificate(witness, bounds, default, 1);
     }
 
+    /// <summary>Certifies zero distance on a wire and the maximum on a trimmed affine sheet.</summary>
     [Test]
-    public async Task Should_handle_zero_distance_or_refuse_an_unsupported_body()
+    public async Task Should_handle_zero_distance_and_certify_a_trimmed_body()
     {
         var line = Wire(new Line3d(new(2, 3, 1), new(0, 0, 1)), new(2, 5));
         var target = new Point3d(2, 3, 9);
@@ -105,7 +106,10 @@ internal sealed class ProjectedWireSearchTests
             out var point, out var bounds)).IsTrue();
         await AssertCertificate(point, bounds, target, 0);
         var disk = BrepPrimitives.CreatePlanarCircle(Frame3d.Identity, 2);
-        await Assert.That(disk.TryFindFarthestProjectedPoint(default, View, Tolerance, out _, out _)).IsFalse();
+        var diskTarget = new Point3d(0, 1, 10);
+        await Assert.That(disk.TryFindFarthestProjectedPoint(diskTarget, View, Tolerance, out var diskPoint, out var diskBounds)).IsTrue();
+        await Assert.That(diskPoint.Point.OffsetFrom(new(0, -2, 0)).Length).IsLessThan(1e-7);
+        await AssertCertificate(diskPoint, diskBounds, diskTarget, 3);
         await Assert.That(() => line.TryFindFarthestProjectedPoint(default, View, Tolerance, out _, out _, new(true)))
             .Throws<OperationCanceledException>();
     }

@@ -95,6 +95,29 @@ internal sealed class RevolvedEdgeSheetTests
             await Assert.That(mesh.GetSurfaceArea()).IsEqualTo(8 * Math.PI).Within(.5);
     }
 
+    /// <summary>Distinguishes the native interior crossing from a stationary edge and a supported tangent contact.</summary>
+    [Test]
+    [Arguments("axis-crossing", true)]
+    [Arguments("axis-edge", false)]
+    [Arguments("curved-contact", false)]
+    public async Task Should_report_only_the_certified_interior_rotation_axis_crossing(string name, bool crosses)
+    {
+        var native = (await SolidCoreReference.ReadObservations(Fixture, Reference))[name];
+        var (curve, interval, angle) = ReadEdge(name);
+        var start = new BrepVertex(curve.Evaluate(interval.Min)) { Tolerance = .002 };
+        var end = new BrepVertex(curve.Evaluate(interval.Max)) { Tolerance = .003 };
+        var edge = new BrepEdge(curve, interval, new(0), new(1)) { Tolerance = .001 };
+        var wire = new Brep([start, end], [edge], [], [], [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+
+        var success = wire.TryRevolveEdgeAsSheet(new(0), ZAxis, angle, out var result, out var refusal);
+
+        BrepRevolvedEdgeSheetRefusal? expected = crosses ? BrepRevolvedEdgeSheetRefusal.EdgeCrossesRotationAxis : null;
+        await Assert.That(success).IsEqualTo(native[0] == 1);
+        await Assert.That(result is not null).IsEqualTo(success);
+        await Assert.That(refusal).IsEqualTo(expected);
+        await Assert.That(wire.GetEdge(new(0))).IsEqualTo(edge);
+    }
+
     [Test]
     [Arguments("vertex-quarter", 2.0, .01, 90.0)]
     [Arguments("vertex-full-turn", 2.0, .01, 360.0)]
