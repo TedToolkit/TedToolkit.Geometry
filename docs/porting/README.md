@@ -41,7 +41,7 @@ in the ledger and the full Release suite passes against the
    designations with a multiplication sign. Record the verified input range
    and deliberate differences.
    [Core fixture loader](../../tests/TedToolkit.Geometry.Tests/SolidCoreReference.cs) ·
-   [Core capture script](../../tests/Reference/SolidCraftCore/capture.py)
+   [Core capture tool](../../build/Geometry.Reference/CurrentCapture.cs)
 3. **Verify in Release at the right scope.** Reuse the incremental build for
    related targeted runs and record build and test times separately. Run
    the full Release suite when the capability is integrated, or earlier
@@ -55,7 +55,7 @@ in the ledger and the full Release suite passes against the
    can use and what remains open. Record the next actionable step and the
    latest test result or active run handle. Read the current evidence count
    from the repository when reporting progress.
-   [Core progress script](../../build/report-solidcore-progress.py)
+   [Core progress script](../../build/report-solidcore-progress.ps1)
 
 #### Rust reference build lifecycle
 
@@ -66,6 +66,13 @@ target directory outside the submodule. Save and verify the result JSON
 and its provenance outside that directory. Once all runs using the target
 have finished, delete the temporary target directory. Replay the saved JSON
 in later managed comparisons.
+
+The regular [Release workflow](../../.github/workflows/build.yml) replays
+the saved fixtures on Ubuntu. The [reference workflow](../../.github/workflows/solidcore-reference.yml)
+recaptures the current Hermite case when the pin or tooling changes.
+The Hermite probe emits JSON directly. The reference tool also accepts
+tabular output from existing probes as they migrate to JSON. Use the manual
+historical input to regenerate the complete set previously run in regular CI.
 
 #### Batch handoff template
 
@@ -89,7 +96,7 @@ The clean reference checkout verifies the mirror SHA and tree independently.
 The shared checkout is `externals/solidcraft/solidcore`. The repository
 initializes it through the SolidCraft Git submodule. The historical live
 comparison job prepares `3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a` in
-`.reference/solidcore-legacy` using `python build/solidcore_source.py --prepare-legacy`.
+`.reference/solidcore-legacy` using `dotnet run --project build/Geometry.Reference -c Release -- prepare-legacy`.
 Five external assets copied by the managed test project have identical Git
 blobs at both revisions. The test project reads them from SolidCraft's
 vendored tree.
@@ -140,7 +147,7 @@ nonzero derivatives. Collinear circle operands yield nonfinite values.
 angle and one weighted angular residual elsewhere. The plane and arc adapters
 use the existing `SketchPlaneRecord` and model-space point and vector types.
 
-The [SolidCraft-native capture harness](../../tests/Reference/SolidCraftCore/capture.py)
+The [SolidCraft-native capture tool](../../build/Geometry.Reference/CurrentCapture.cs)
 pins the SolidCraft commit, source tree and Rust compiler independently of the
 historical runner. Its [spatial constraint observations](../../tests/Reference/spatial_constraints.solidcore.json)
 cover 24 residual values, 432 Jacobian entries, and 26 construction cases.
@@ -150,8 +157,8 @@ byte from the clean SolidCraft submodule. The grouped Release run passed all 96
 tests across spatial constraints, curve fitting, and nearby geometry callers.
 
 To regenerate the vendored observations with the matching Rust toolchain, run
-`python tests/Reference/SolidCraftCore/capture.py spatial-constraints --output .reference/spatial-constraints.solidcore.json`
-or `python tests/Reference/SolidCraftCore/capture.py hermite-fit --output .reference/hermite-fit.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture spatial-constraints --output .reference/spatial-constraints.solidcore.json`
+or `dotnet run --project build/Geometry.Reference -c Release -- current --fixture hermite-fit --output .reference/hermite-fit.solidcore.json`.
 
 The [body query snapshot](../../tests/Reference/body_queries.solidcore.json) records
 32 soundness, whole-line and distance observations from the clean SolidCraft tree.
@@ -160,7 +167,7 @@ exception. It also covers ordered signed line hits and the nearest hit through
 Record conversion. All 142 grouped Release tests passed, including the existing
 volume, closure, ray and curve contact regressions in the filter.
 Regenerate it with
-`python tests/Reference/SolidCraftCore/capture.py body-queries --output .reference/body-queries.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture body-queries --output .reference/body-queries.solidcore.json`.
 
 The [inward offset snapshot](../../tests/Reference/inward_offsets.solidcore.json)
 records 32 observations from the pinned SolidCraft tree, including upstream
@@ -173,7 +180,7 @@ cannot offer the closed solid promised by the API. Rust can publish a face in
 those cases, whose soundness check then fails. The grouped Release run passed
 all 356 tests for offsets, shelling, Booleans and their supporting queries.
 Regenerate the snapshot with
-`python tests/Reference/SolidCraftCore/capture.py inward-offsets --output .reference/inward-offsets.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture inward-offsets --output .reference/inward-offsets.solidcore.json`.
 
 `Brep.CancelOppositePlanarPatches` accepts oriented offset sheets with a
 source face ID per patch. It subtracts the common material from both current
@@ -185,7 +192,7 @@ cancellation pass. The geometric comparison groups remainders by source, with
 independent tests for the plane roundoff bounds and source identity rule.
 All 323 grouped Release tests passed.
 Regenerate the snapshot with
-`python tests/Reference/SolidCraftCore/capture.py planar-offset-cancellation --output .reference/planar-offset-cancellation.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture planar-offset-cancellation --output .reference/planar-offset-cancellation.solidcore.json`.
 
 The merged inward offset now uses planar cancellation before sewing a convex
 base to its surviving planar bosses. Opposing exposed supports can certify
@@ -198,7 +205,7 @@ spatially tilted crossing the native edge step refuses to proceed. TUnit
 checks the C# result against the analytic displaced box, including all eight
 corners. All 328 grouped Release tests passed. Interacting branches and the
 general wall-sheet executive remain open. Regenerate the snapshot with
-`python tests/Reference/SolidCraftCore/capture.py planar-branch-insets --output .reference/planar-branch-insets.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture planar-branch-insets --output .reference/planar-branch-insets.solidcore.json`.
 
 The [shoulder-cut snapshot](../../tests/Reference/shell_shoulder_cuts.solidcore.json)
 captures 22 shell cases from the pinned Rust executive, including the
@@ -230,7 +237,7 @@ soundness of the rotated shell records, it remeasures transformed entity
 tolerances and verifies gaps below 1e-10 model units. All 420 grouped
 Release tests passed with the pinned Rust data.
 Regenerate the snapshot with
-`python tests/Reference/SolidCraftCore/capture.py shell-shoulder-cuts --output .reference/shell-shoulder-cuts.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture shell-shoulder-cuts --output .reference/shell-shoulder-cuts.solidcore.json`.
 
 The [rational flux snapshot](../../tests/Reference/volume_flux.solidcore.json)
 records signed intervals for a box with a rational raised roof and a
@@ -248,7 +255,7 @@ that still contains the analytic volume. The managed strip allowance
 uses Euclidean norms and can differ from the native bound.
 All 433 related Release tests passed.
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py volume-flux --output tests/Reference/volume_flux.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture volume-flux --output tests/Reference/volume_flux.solidcore.json`.
 
 The [certified area reference](../../tests/Reference/area_enclosure.solidcore.json)
 covers seven cases including a closed box, repeated face selection under
@@ -258,7 +265,7 @@ the pinned interval. A managed annular cap also verifies hole subtraction.
 Area and volume share the adaptive trim sweeps and retain signed midpoint
 error bounds. All 483 related Release tests passed.
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py area-enclosure --output tests/Reference/area_enclosure.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture area-enclosure --output tests/Reference/area_enclosure.solidcore.json`.
 
 The [volume moment reference](../../tests/Reference/volume_moments.solidcore.json)
 records 17 cases covering every first and second coordinate moment,
@@ -270,9 +277,9 @@ Rust and 0.4% in C# to exercise the gap floor with each projection. The
 analytic values and the overlap of the resulting intervals are checked
 in TUnit. All 511 related Release tests passed.
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py volume-moments --output tests/Reference/volume_moments.solidcore.json`
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture volume-moments --output tests/Reference/volume_moments.solidcore.json`
 and
-`python tests/Reference/SolidCraftCore/capture.py mass-enclosure --output tests/Reference/mass_enclosure.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture mass-enclosure --output tests/Reference/mass_enclosure.solidcore.json`.
 
 The [high-degree measure reference](../../tests/Reference/high_degree_measures.solidcore.json)
 records twelve certified intervals on quintic and degree-17 rational
@@ -303,7 +310,7 @@ intervals use geometrically equivalent full supports. Direct Rust
 volume evaluation on the inset support did not finish during the
 fixture run.
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py high-degree-measures --output tests/Reference/high_degree_measures.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture high-degree-measures --output tests/Reference/high_degree_measures.solidcore.json`.
 
 The [face normal angle reference](../../tests/Reference/face_normal_angles.solidcore.json)
 records 19 observations for oriented faces. A certified UV trim box
@@ -318,11 +325,11 @@ All 214 grouped Release TUnit cases and 57 additional regressions of
 face bounds, distance, and contact queries passed.
 
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py face-normal-angles --output tests/Reference/face_normal_angles.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture face-normal-angles --output tests/Reference/face_normal_angles.solidcore.json`.
 
 ### Overall progress
 
-Run `python build/report-solidcore-progress.py` for the overall evidence count.
+Run `pwsh -File build/report-solidcore-progress.ps1` for the overall evidence count.
 The denominator counts production Rust source files from the pinned geometry,
 record, conversion, operations, exchange, intersection, and meshing crates.
 The script reads the pinned Git tree so workspace edits leave the denominator
@@ -855,7 +862,12 @@ the pinned Rust implementation. Assert closed-form results or geometric invarian
 independently of native output. For numeric comparisons, document the units, scale, and tolerances.
 Match discrete statuses, topology, and failure semantics using canonicalized observables
 where ordering is unspecified. A known divergence needs its own narrow test and
-explanation. Track unported algorithms and unverified paths in the SolidCore ledger.
+explanation. Record the source commit for the observation and whether it is
+current or historical. A historical replay proves regression coverage for
+its recorded revision. Current-pin conformance requires the corresponding
+managed comparison with current-pin evidence. Track capabilities whose input
+domains, boundary cases, or failure behavior still need coverage in the
+SolidCore ledger. The source unit count helps find gaps in the inventory.
 
 Adapt useful SolidCore documentation with its owning batch. The initial
 [geometry model](../geometry-model.md) introduces parametric geometry, oriented uses,

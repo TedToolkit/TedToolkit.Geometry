@@ -638,36 +638,25 @@ for the position and the two first partial derivatives.
 
 ## Build and test
 
-From this directory with a .NET SDK that supports .NET 10:
+With the .NET 10 SDK, initialize SolidCraft for the test fixtures and build
+both Geometry and Sketch from the main solution.
 
 ```sh
+git submodule update --init -- externals/solidcraft
 dotnet build TedToolkit.Geometry.slnx -c Release
 dotnet run --project tests/TedToolkit.Geometry.Tests/TedToolkit.Geometry.Tests.csproj -c Release --no-build
+dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release --no-build
 ```
 
-TUnit checks analytic invariants, migrated SolidCore regressions, and
-checked-in reference observations.
+The [Ubuntu Release workflow](.github/workflows/build.yml) runs both suites
+with saved observations. Use [the Sketch solution](TedToolkit.Geometry.Sketch.slnx)
+for a focused build of Sketch and the kernel.
 
-## Regenerate historical SolidCore reference observations
+## Regenerate SolidCore reference observations
 
-Initialize SolidCraft and install the Rust toolchain specified in
-[solidcore-pin.json](solidcore-pin.json). The following PowerShell example prepares
-the historical source cache, regenerates the hollow-cylinder observation,
-and uses it in a Release test run.
-
-```powershell
-git submodule update --init -- externals/solidcraft
-python build/solidcore_source.py --prepare-legacy
-$pin = Get-Content solidcore-pin.json -Raw | ConvertFrom-Json
-rustup toolchain install $pin.rustToolchain --profile minimal
-python tests/Reference/capture_solidcore.py --fixture hollow-cylinder --output .reference/hollow_cylinder.solidcore.json
-$env:TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE = (Resolve-Path .reference/hollow_cylinder.solidcore.json).Path
-dotnet run --project tests/TedToolkit.Geometry.Tests/TedToolkit.Geometry.Tests.csproj -c Release --no-build
-Remove-Item Env:TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE
-```
-
-The [port ledger](docs/porting/solidcore.md) links upstream symbols and managed
-regressions, including fixture-specific tolerances and behavior differences.
+Use `dotnet run --project build/Geometry.Reference -c Release -- --help`
+for current, Sketch, and historical captures. The [porting guide](docs/porting/README.md#rust-reference-build-lifecycle)
+describes the pinned toolchain and how to compare fresh observations.
 
 ## Upstream references
 

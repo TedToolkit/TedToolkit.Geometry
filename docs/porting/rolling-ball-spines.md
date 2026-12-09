@@ -518,7 +518,7 @@ recognized host supplies the full support frame to both corner patches.
 
 To reproduce the drafted source STEP, set
 `TEDTOOLKIT_MIXED_DRAFTED_STEP_OUTPUT` to its output path when running
-`capture_solidcore.py --fixture mixed-corner`. The probe exports the original
+`dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture mixed-corner`. The probe exports the original
 body supplied by the regression, before rounding.
 
 - [Ring classification](../../src/TedToolkit.Geometry/ExactRoundBuilder.MixedRoundRing.cs)

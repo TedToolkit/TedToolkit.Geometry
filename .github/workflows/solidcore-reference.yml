@@ -1,0 +1,235 @@
+name: SolidCore reference verification
+
+on:
+  push:
+    paths:
+      - 'solidcore-pin.json'
+      - '.gitmodules'
+      - 'externals/solidcraft'
+      - 'build/Geometry.Reference/**'
+      - 'tests/Reference/SolidCraftCore/**'
+      - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
+      - '.github/workflows/solidcore-reference.yml'
+  pull_request:
+    paths:
+      - 'solidcore-pin.json'
+      - '.gitmodules'
+      - 'externals/solidcraft'
+      - 'build/Geometry.Reference/**'
+      - 'tests/Reference/SolidCraftCore/**'
+      - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
+      - '.github/workflows/solidcore-reference.yml'
+  workflow_dispatch:
+    inputs:
+      historical:
+        description: Run the full historical SolidCore comparison as well
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  current:
+    name: Current SolidCore Hermite parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build reference tool and managed kernel
+        run: |
+          dotnet build build/Geometry.Reference -c Release -warnaserror
+          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+      - name: Capture and compare Hermite fit
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pin = Get-Content solidcore-pin.json -Raw | ConvertFrom-Json
+          rustup toolchain install $pin.rustToolchain --profile minimal
+          $reference = 'build/Geometry.Reference/bin/Release/net10.0/Geometry.Reference.dll'
+          $file = '.reference/hermite_fit.solidcore.json'
+          dotnet $reference inventory --check
+          dotnet $reference current --fixture hermite-fit --output $file
+          $env:TEDTOOLKIT_HERMITE_FIT_REFERENCE = (Resolve-Path $file).Path
+          dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter '/*/*/HermiteSpanAccuracyTests/Should_match_the_pinned_refinement_limit_for_the_requested_fit_domain'
+
+  historical:
+    name: Historical SolidCore parity
+    if: github.event_name == 'workflow_dispatch' && inputs.historical
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build reference tool and managed kernel
+        run: |
+          dotnet build build/Geometry.Reference -c Release -warnaserror
+          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+      - name: Verify historical SolidCore comparisons
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $reference = 'build/Geometry.Reference/bin/Release/net10.0/Geometry.Reference.dll'
+          dotnet $reference prepare-legacy
+          $pin = Get-Content solidcore-pin.json -Raw | ConvertFrom-Json
+          rustup toolchain install $pin.rustToolchain --profile minimal
+
+          $captures = [ordered]@{
+            'hollow-cylinder' = 'TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE'
+            'step-exchange' = 'TEDTOOLKIT_STEP_EXCHANGE_SOLIDCORE_REFERENCE'
+            'step-pcurves' = 'TEDTOOLKIT_STEP_PCURVES_SOLIDCORE_REFERENCE'
+            'step-sweeps' = 'TEDTOOLKIT_STEP_SWEEPS_SOLIDCORE_REFERENCE'
+            'step-spline-shell' = 'TEDTOOLKIT_SOLIDCORE_STEP_SPLINE_SHELL_REFERENCE'
+            'step-voids' = 'TEDTOOLKIT_STEP_VOIDS_SOLIDCORE_REFERENCE'
+            'step-assembly' = 'TEDTOOLKIT_STEP_ASSEMBLY_SOLIDCORE_REFERENCE'
+            'step-assembly-placement' = 'TEDTOOLKIT_STEP_ASSEMBLY_PLACEMENT_REFERENCE'
+            'planar-import' = 'TEDTOOLKIT_PLANAR_IMPORT_REFERENCE'
+            'step-unlisted' = 'TEDTOOLKIT_STEP_UNLISTED_REFERENCE'
+            'step-file-import' = 'TEDTOOLKIT_STEP_FILE_IMPORT_REFERENCE'
+            'floating-expansion' = 'TEDTOOLKIT_FLOATING_EXPANSION_REFERENCE'
+            'step-recovery' = 'TEDTOOLKIT_STEP_RECOVERY_REFERENCE'
+            'affine-curve-bounds' = 'TEDTOOLKIT_AFFINE_CURVE_BOUNDS_REFERENCE'
+            'projected-face-maximum' = 'TEDTOOLKIT_PROJECTED_FACE_MAXIMUM_REFERENCE'
+            'point-identity' = 'TEDTOOLKIT_POINT_IDENTITY_REFERENCE'
+            'surface-certification' = 'TEDTOOLKIT_SURFACE_CERTIFICATION_REFERENCE'
+            'point-set-summary' = 'TEDTOOLKIT_POINT_SET_SUMMARY_REFERENCE'
+            'brep-face-normals' = 'TEDTOOLKIT_BREP_FACE_NORMALS_REFERENCE'
+            'distance-queries' = 'TEDTOOLKIT_DISTANCE_QUERIES_REFERENCE'
+            'extrusion-certification' = 'TEDTOOLKIT_EXTRUSION_CERTIFICATION_REFERENCE'
+            'directional-extent' = 'TEDTOOLKIT_DIRECTIONAL_EXTENT_REFERENCE'
+            'projected-residual' = 'TEDTOOLKIT_PROJECTED_RESIDUAL_REFERENCE'
+            'projected-face-search' = 'TEDTOOLKIT_PROJECTED_FACE_SEARCH_REFERENCE'
+            'projected-wire-search' = 'TEDTOOLKIT_PROJECTED_WIRE_SEARCH_REFERENCE'
+            'periodic-extent' = 'TEDTOOLKIT_PERIODIC_EXTENT_REFERENCE'
+            'extent2d' = 'TEDTOOLKIT_EXTENT2D_REFERENCE'
+            'projected-box' = 'TEDTOOLKIT_PROJECTED_BOX_REFERENCE'
+            'vector3d' = 'TEDTOOLKIT_VECTOR3D_REFERENCE'
+            'surface-silhouette' = 'TEDTOOLKIT_SURFACE_SILHOUETTE_REFERENCE'
+            'silhouette-field' = 'TEDTOOLKIT_SILHOUETTE_FIELD_REFERENCE'
+            'axis2-placement' = 'TEDTOOLKIT_AXIS2_PLACEMENT_REFERENCE'
+            'spline-silhouette-trace' = 'TEDTOOLKIT_SPLINE_SILHOUETTE_TRACE_REFERENCE'
+            'spline-silhouette-discovery' = 'TEDTOOLKIT_SPLINE_SILHOUETTE_DISCOVERY_REFERENCE'
+            'polynomial-roots' = 'TEDTOOLKIT_POLYNOMIAL_ROOTS_REFERENCE'
+            'trimmed-face-silhouettes' = 'TEDTOOLKIT_TRIMMED_FACE_SILHOUETTES_REFERENCE'
+            'projected-silhouette-extrema' = 'TEDTOOLKIT_PROJECTED_SILHOUETTE_EXTREMA_REFERENCE'
+            'point-neighbor-search' = 'TEDTOOLKIT_POINT_NEIGHBOR_SEARCH_REFERENCE'
+            'closest-edge-selection' = 'TEDTOOLKIT_CLOSEST_EDGE_SELECTION_REFERENCE'
+            'pseudo-box-geometry' = 'TEDTOOLKIT_PSEUDO_BOX_GEOMETRY_REFERENCE'
+            'face-selection' = 'TEDTOOLKIT_FACE_SELECTION_REFERENCE'
+            'polar-box-transitions' = 'TEDTOOLKIT_POLAR_BOX_TRANSITIONS_REFERENCE'
+            'voxel-grid' = 'TEDTOOLKIT_VOXEL_GRID_REFERENCE'
+            'surface-voxel-grid' = 'TEDTOOLKIT_SURFACE_VOXEL_GRID_REFERENCE'
+            'surface-subdivision-tree' = 'TEDTOOLKIT_SURFACE_SUBDIVISION_TREE_REFERENCE'
+            'polygon-ray-grid' = 'TEDTOOLKIT_POLYGON_RAY_GRID_REFERENCE'
+            'geometry-ray-index' = 'TEDTOOLKIT_GEOMETRY_RAY_INDEX_REFERENCE'
+            'local-surface-contacts' = 'TEDTOOLKIT_LOCAL_SURFACE_CONTACTS_REFERENCE'
+            'seeded-surface-rays' = 'TEDTOOLKIT_SEEDED_SURFACE_RAYS_REFERENCE'
+            'analytic-plane-queries' = 'TEDTOOLKIT_ANALYTIC_PLANE_QUERIES_REFERENCE'
+            'planar-projection' = 'TEDTOOLKIT_PLANAR_PROJECTION_REFERENCE'
+            'surface-side-measures' = 'TEDTOOLKIT_SURFACE_SIDE_MEASURES_REFERENCE'
+            'certified-surface-extension' = 'TEDTOOLKIT_CERTIFIED_SURFACE_EXTENSION_REFERENCE'
+            'surface-normal-cone' = 'TEDTOOLKIT_SURFACE_NORMAL_CONE_REFERENCE'
+            'analytic-boundary-extension' = 'TEDTOOLKIT_ANALYTIC_BOUNDARY_EXTENSION_REFERENCE'
+            'surface-side-extensions' = 'TEDTOOLKIT_SURFACE_SIDE_EXTENSIONS_REFERENCE'
+            'ball-side-extensions' = 'TEDTOOLKIT_BALL_SIDE_EXTENSIONS_REFERENCE'
+            'blend-section-extension' = 'TEDTOOLKIT_BLEND_SECTION_EXTENSION_REFERENCE'
+            'spline-chamfer' = 'TEDTOOLKIT_SPLINE_CHAMFER_REFERENCE'
+            'geometric-queries' = 'TEDTOOLKIT_GEOMETRIC_QUERIES_REFERENCE'
+            'legacy-curve' = 'TEDTOOLKIT_LEGACY_CURVE_REFERENCE'
+            'legacy-surface' = 'TEDTOOLKIT_LEGACY_SURFACE_REFERENCE'
+            'geometry-labels' = 'TEDTOOLKIT_GEOMETRY_LABELS_REFERENCE'
+            'surface-grid-subdivision' = 'TEDTOOLKIT_SURFACE_GRID_SUBDIVISION_REFERENCE'
+            'structured-face-grid' = 'TEDTOOLKIT_STRUCTURED_FACE_GRID_REFERENCE'
+            'coons-face-grid' = 'TEDTOOLKIT_COONS_FACE_GRID_REFERENCE'
+            'trimmed-face-grid' = 'TEDTOOLKIT_TRIMMED_FACE_GRID_REFERENCE'
+            'trimmed-face-traces' = 'TEDTOOLKIT_TRIMMED_FACE_TRACES_REFERENCE'
+            'trimmed-face-pieces' = 'TEDTOOLKIT_TRIMMED_FACE_PIECES_REFERENCE'
+            'structured-mesh-sag' = 'TEDTOOLKIT_STRUCTURED_MESH_SAG_REFERENCE'
+            'face-refinement-reports' = 'TEDTOOLKIT_FACE_REFINEMENT_REPORTS_REFERENCE'
+            'outline-contact' = 'TEDTOOLKIT_OUTLINE_CONTACT_REFERENCE'
+            'planar-trim-extension' = 'TEDTOOLKIT_PLANAR_TRIM_EXTENSION_REFERENCE'
+            'sheet-extension' = 'TEDTOOLKIT_SHEET_EXTENSION_REFERENCE'
+            'section-blend' = 'TEDTOOLKIT_SECTION_BLEND_REFERENCE'
+            'tessellation-pole-ranges' = 'TEDTOOLKIT_TESSELLATION_POLE_RANGES_REFERENCE'
+            'boundary-chord-events' = 'TEDTOOLKIT_BOUNDARY_CHORD_EVENTS_REFERENCE'
+            'periodic-seam-sampling' = 'TEDTOOLKIT_PERIODIC_SEAM_SAMPLING_REFERENCE'
+            'tessellation-surface-chart' = 'TEDTOOLKIT_TESSELLATION_SURFACE_CHART_REFERENCE'
+            'tessellation-diagnostics' = 'TEDTOOLKIT_TESSELLATION_DIAGNOSTICS_REFERENCE'
+            'partial-tessellation' = 'TEDTOOLKIT_PARTIAL_TESSELLATION_REFERENCE'
+            'legacy-conic' = 'TEDTOOLKIT_LEGACY_CONIC_REFERENCE'
+            'edge-turns' = 'TEDTOOLKIT_EDGE_TURNS_REFERENCE'
+            'support-end-rules' = 'TEDTOOLKIT_SUPPORT_END_RULES_REFERENCE'
+            'face-continuation' = 'TEDTOOLKIT_FACE_CONTINUATION_REFERENCE'
+            'point-picks' = 'TEDTOOLKIT_POINT_PICKS_REFERENCE'
+            'tangent-chains' = 'TEDTOOLKIT_TANGENT_CHAINS_REFERENCE'
+            'step-analytic-faces' = 'TEDTOOLKIT_STEP_ANALYTIC_FACES_SOLIDCORE_REFERENCE'
+            'step-singular-faces' = 'TEDTOOLKIT_STEP_SINGULAR_FACES_SOLIDCORE_REFERENCE'
+            'step-exact-round' = 'TEDTOOLKIT_STEP_EXACT_ROUND_SOLIDCORE_REFERENCE'
+            'straight-rounds' = 'TEDTOOLKIT_STRAIGHT_ROUNDS_SOLIDCORE_REFERENCE'
+            'circular-rounds' = 'TEDTOOLKIT_CIRCULAR_ROUNDS_SOLIDCORE_REFERENCE'
+            'point-rounds' = 'TEDTOOLKIT_POINT_ROUNDS_SOLIDCORE_REFERENCE'
+            'ball-corners' = 'TEDTOOLKIT_BALL_CORNERS_SOLIDCORE_REFERENCE'
+            'rounded-boxes' = 'TEDTOOLKIT_ROUNDED_BOXES_SOLIDCORE_REFERENCE'
+            'selected-box-rounds' = 'TEDTOOLKIT_SELECTED_BOX_ROUNDS_SOLIDCORE_REFERENCE'
+            'mixed-box-rounds' = 'TEDTOOLKIT_MIXED_BOX_ROUNDS_SOLIDCORE_REFERENCE'
+            'per-edge-box-rounds' = 'TEDTOOLKIT_PER_EDGE_BOX_ROUNDS_SOLIDCORE_REFERENCE'
+            'linear-radius-rounds' = 'TEDTOOLKIT_LINEAR_RADIUS_ROUNDS_SOLIDCORE_REFERENCE'
+            'cubic-radius-rounds' = 'TEDTOOLKIT_CUBIC_RADIUS_ROUNDS_SOLIDCORE_REFERENCE'
+            'radius-law-corners' = 'TEDTOOLKIT_RADIUS_LAW_CORNERS_SOLIDCORE_REFERENCE'
+            'variable-edge-junctions' = 'TEDTOOLKIT_VARIABLE_EDGE_JUNCTIONS_SOLIDCORE_REFERENCE'
+            'spline-taper' = 'TEDTOOLKIT_SPLINE_TAPER_SOLIDCORE_REFERENCE'
+            'fillet-removal' = 'TEDTOOLKIT_FILLET_REMOVAL_SOLIDCORE_REFERENCE'
+            'ring-removal' = 'TEDTOOLKIT_RING_REMOVAL_SOLIDCORE_REFERENCE'
+            'ring-insertion' = 'TEDTOOLKIT_RING_INSERTION_REFERENCE'
+            'surface-sections' = 'TEDTOOLKIT_SURFACE_SECTIONS_SOLIDCORE_REFERENCE'
+            'offset-lifts' = 'TEDTOOLKIT_OFFSET_LIFTS_REFERENCE'
+            'analytic-offset-lifts' = 'TEDTOOLKIT_ANALYTIC_OFFSET_LIFTS_REFERENCE'
+            'swept-offset-lifts' = 'TEDTOOLKIT_SWEPT_OFFSET_LIFTS_REFERENCE'
+            'nested-offset-lifts' = 'TEDTOOLKIT_NESTED_OFFSET_LIFTS_REFERENCE'
+            'extended-offset-lifts' = 'TEDTOOLKIT_EXTENDED_OFFSET_LIFTS_REFERENCE'
+            'analytic-offset-extension' = 'TEDTOOLKIT_ANALYTIC_OFFSET_EXTENSION_REFERENCE'
+            'analytic-round-stations' = 'TEDTOOLKIT_ANALYTIC_ROUND_STATIONS_REFERENCE'
+            'rolling-ball-spines' = 'TEDTOOLKIT_ROLLING_BALL_SPINES_REFERENCE'
+            'bounded-round-spines' = 'TEDTOOLKIT_BOUNDED_ROUND_SPINES_REFERENCE'
+            'mixed-corner' = 'TEDTOOLKIT_MIXED_CORNER_REFERENCE'
+            'setback-qp' = 'TEDTOOLKIT_SETBACK_QP_REFERENCE'
+            'setback-certificate' = 'TEDTOOLKIT_SETBACK_CERTIFICATE_REFERENCE'
+            'setback-sectors' = 'TEDTOOLKIT_SETBACK_SECTORS_REFERENCE'
+            'setback-graph' = 'TEDTOOLKIT_SETBACK_GRAPH_REFERENCE'
+            'setback-solid' = 'TEDTOOLKIT_SETBACK_SOLID_REFERENCE'
+            'setback-g2-solid' = 'TEDTOOLKIT_SETBACK_G2_SOLID_REFERENCE'
+            'setback-ease' = 'TEDTOOLKIT_SETBACK_EASE_REFERENCE'
+            'setback-eased-solid' = 'TEDTOOLKIT_SETBACK_EASED_SOLID_REFERENCE'
+            'setback-curvature' = 'TEDTOOLKIT_SETBACK_CURVATURE_REFERENCE'
+            'setback-curved-boundary' = 'TEDTOOLKIT_SETBACK_CURVED_BOUNDARY_REFERENCE'
+            'setback-definition' = 'TEDTOOLKIT_SETBACK_DEFINITION_REFERENCE'
+            'setback-scale' = 'TEDTOOLKIT_SETBACK_SCALE_REFERENCE'
+            'setback-hahn' = 'TEDTOOLKIT_SETBACK_HAHN_REFERENCE'
+            'setback-kept-faces' = 'TEDTOOLKIT_SETBACK_KEPT_FACES_REFERENCE'
+            'tangent-solid-slits' = 'TEDTOOLKIT_TANGENT_SOLID_SLITS_REFERENCE'
+            'support-spatial-queries' = 'TEDTOOLKIT_SUPPORT_SPATIAL_QUERIES_REFERENCE'
+            'prepared-face-queries' = 'TEDTOOLKIT_PREPARED_FACE_QUERIES_REFERENCE'
+            'surface-control-net-seeds' = 'TEDTOOLKIT_SURFACE_CONTROL_NET_SEEDS_REFERENCE'
+            'curves-from-projections' = 'TEDTOOLKIT_CURVES_FROM_PROJECTIONS_REFERENCE'
+            'classified-curve-contacts' = 'TEDTOOLKIT_CLASSIFIED_CURVE_CONTACTS_REFERENCE'
+            'intersection-through-point' = 'TEDTOOLKIT_INTERSECTION_THROUGH_POINT_REFERENCE'
+            'three-surface-intersections' = 'TEDTOOLKIT_THREE_SURFACE_INTERSECTIONS_REFERENCE'
+            'fillet-recognition' = 'TEDTOOLKIT_FILLET_RECOGNITION_REFERENCE'
+            'fillet-face-recognition' = 'TEDTOOLKIT_FILLET_FACE_RECOGNITION_REFERENCE'
+            'round-definition-offsets' = 'TEDTOOLKIT_ROUND_DEFINITION_OFFSETS_REFERENCE'
+            'offset-reach' = 'TEDTOOLKIT_OFFSET_REACH_REFERENCE'
+          }
+          foreach ($fixture in $captures.Keys) {
+            $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
+            dotnet $reference legacy --fixture $fixture --output $file
+            Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
+          }
+          $env:TEDTOOLKIT_LEGACY_CURVE_PROBE = dotnet $reference legacy-probe
+          dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build

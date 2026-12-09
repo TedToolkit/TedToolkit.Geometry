@@ -51,7 +51,7 @@ checks evaluate the interpolants at their sample sites and exercise scaling
 for large input values.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture section-blend --output .reference/section_blend.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture section-blend --output .reference/section_blend.solidcore.json
 TEDTOOLKIT_SECTION_BLEND_REFERENCE="$PWD/.reference/section_blend.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- \
     --treenode-filter '/*/*/SurfaceGridFittingParityTests/*'

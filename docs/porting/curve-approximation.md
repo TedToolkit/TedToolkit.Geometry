@@ -90,7 +90,7 @@ positive-weight refinement after a single knot insertion represents the same
 curve and supplies finite reference values.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture section-blend --output .reference/section_blend.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture section-blend --output .reference/section_blend.solidcore.json
 TEDTOOLKIT_SECTION_BLEND_REFERENCE="$PWD/.reference/section_blend.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- \
     --treenode-filter '/*/*/(PolynomialCurveFittingParityTests|ProjectivePolynomialFitTests)/*'

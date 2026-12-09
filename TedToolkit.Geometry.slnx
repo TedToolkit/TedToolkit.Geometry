@@ -5,9 +5,11 @@
     <Project Path="src/TedToolkit.Geometry.Convert/TedToolkit.Geometry.Convert.csproj" />
     <Project Path="src/TedToolkit.Geometry.Ops/TedToolkit.Geometry.Ops.csproj" />
     <Project Path="src/TedToolkit.Geometry.Tess/TedToolkit.Geometry.Tess.csproj" />
+    <Project Path="src/TedToolkit.Geometry.Sketch/TedToolkit.Geometry.Sketch.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TedToolkit.Geometry.Tests/TedToolkit.Geometry.Tests.csproj" />
+    <Project Path="tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj" />
   </Folder>
   <Folder Name="/SolutionItems/">
     <File Path=".github/workflows/build.yml" />

@@ -47,7 +47,7 @@ the original unclamped spline and check portable conversion.
 verify the bounded expansion and the curve and surface forms from canonical data.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture section-blend --output .reference/section_blend.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture section-blend --output .reference/section_blend.solidcore.json
 TEDTOOLKIT_SECTION_BLEND_REFERENCE="$PWD/.reference/section_blend.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- \
     --treenode-filter '/*/*/(IgesSplineConverterTests|CanonicalSplineTests)/*'

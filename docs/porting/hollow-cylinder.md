@@ -46,8 +46,8 @@ Initialize SolidCraft and prepare the historical SolidCore reference. Use the Ru
 
 ```sh
 git submodule update --init -- externals/solidcraft
-python build/solidcore_source.py --prepare-legacy
-python tests/Reference/capture_solidcore.py --output .reference/hollow_cylinder.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- prepare-legacy
+dotnet run --project build/Geometry.Reference -c Release -- legacy --output .reference/hollow_cylinder.solidcore.json
 TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE="$PWD/.reference/hollow_cylinder.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/HollowCylinderTests/*'
 ```

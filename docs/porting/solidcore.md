@@ -5,7 +5,7 @@ The [generated kernel inventory](solidcore-units.tsv) lists every unit declared
 by the pinned SolidCore plan. Its status column describes the Rust upstream.
 The table below tracks managed evidence, including the other four layers.
 The pinned SolidCore revision defines the active scope and comparison baseline.
-Run `python build/report-solidcore-progress.py` for the full-library count of
+Run `pwsh -File build/report-solidcore-progress.ps1` for the full-library count of
 pinned geometry source units with recorded parity evidence. Each ledger
 row scopes the evidence to the geometry and cases it verified.
 
@@ -6162,104 +6162,104 @@ continue to split at surface knot crossings and use the existing adaptive
 integrator.
 
 ```sh
-python build/inventory-solidcore.py --check
-python tests/Reference/capture_solidcore.py --fixture curve-record --output .reference/curve_record.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- inventory --check
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture curve-record --output .reference/curve_record.solidcore.json
 TEDTOOLKIT_CURVE_RECORD_SOLIDCORE_REFERENCE="$PWD/.reference/curve_record.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/CurveRoundTripTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture surface-record --output .reference/surface_record.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture surface-record --output .reference/surface_record.solidcore.json
 TEDTOOLKIT_SURFACE_RECORD_SOLIDCORE_REFERENCE="$PWD/.reference/surface_record.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceRoundTripTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture surface-projection --output .reference/surface_projection.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture surface-projection --output .reference/surface_projection.solidcore.json
 TEDTOOLKIT_SURFACE_PROJECTION_SOLIDCORE_REFERENCE="$PWD/.reference/surface_projection.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/TryProjectTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture curve-geometry --output .reference/curve_geometry.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture curve-geometry --output .reference/curve_geometry.solidcore.json
 TEDTOOLKIT_CURVE_GEOMETRY_SOLIDCORE_REFERENCE="$PWD/.reference/curve_geometry.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/EvaluateGeometryTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture uv-record --output .reference/uv_record.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture uv-record --output .reference/uv_record.solidcore.json
 TEDTOOLKIT_UV_RECORD_SOLIDCORE_REFERENCE="$PWD/.reference/uv_record.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/RoundTripTests/Should_round_trip_planar_splines_frames_and_sketch_planes'
 
-python tests/Reference/capture_solidcore.py --fixture face-labels --output .reference/face_labels.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture face-labels --output .reference/face_labels.solidcore.json
 TEDTOOLKIT_FACE_LABELS_SOLIDCORE_REFERENCE="$PWD/.reference/face_labels.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/FaceLabelTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture planar-face --output .reference/planar_face.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture planar-face --output .reference/planar_face.solidcore.json
 TEDTOOLKIT_PLANAR_FACE_SOLIDCORE_REFERENCE="$PWD/.reference/planar_face.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/PlanarFaceTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture edge-labels --output .reference/edge_labels.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture edge-labels --output .reference/edge_labels.solidcore.json
 TEDTOOLKIT_EDGE_LABELS_SOLIDCORE_REFERENCE="$PWD/.reference/edge_labels.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/EdgeLabelTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture lower-topology --output .reference/lower_topology.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture lower-topology --output .reference/lower_topology.solidcore.json
 TEDTOOLKIT_LOWER_TOPOLOGY_SOLIDCORE_REFERENCE="$PWD/.reference/lower_topology.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/LowerTopologyTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture radial-topology --output .reference/radial_topology.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture radial-topology --output .reference/radial_topology.solidcore.json
 TEDTOOLKIT_RADIAL_TOPOLOGY_SOLIDCORE_REFERENCE="$PWD/.reference/radial_topology.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/RadialTopologyTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture shell-topology --output .reference/shell_topology.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture shell-topology --output .reference/shell_topology.solidcore.json
 TEDTOOLKIT_SHELL_TOPOLOGY_SOLIDCORE_REFERENCE="$PWD/.reference/shell_topology.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/ShellTopologyTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture periodic-edges --output .reference/periodic_edges.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture periodic-edges --output .reference/periodic_edges.solidcore.json
 TEDTOOLKIT_PERIODIC_EDGES_SOLIDCORE_REFERENCE="$PWD/.reference/periodic_edges.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/PeriodicEdgeTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture conic-form --output .reference/conic_form.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture conic-form --output .reference/conic_form.solidcore.json
 TEDTOOLKIT_CONIC_FORM_SOLIDCORE_REFERENCE="$PWD/.reference/conic_form.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/ConicFormTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture analytic-curve-forms --output .reference/analytic_curve_forms.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture analytic-curve-forms --output .reference/analytic_curve_forms.solidcore.json
 TEDTOOLKIT_ANALYTIC_CURVE_FORMS_SOLIDCORE_REFERENCE="$PWD/.reference/analytic_curve_forms.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/AnalyticCurveFormTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture analytic-surface-forms --output .reference/analytic_surface_forms.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture analytic-surface-forms --output .reference/analytic_surface_forms.solidcore.json
 TEDTOOLKIT_ANALYTIC_SURFACE_FORMS_SOLIDCORE_REFERENCE="$PWD/.reference/analytic_surface_forms.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/AnalyticSurfaceFormTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture placed-revolution-forms --output .reference/placed_revolution_forms.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture placed-revolution-forms --output .reference/placed_revolution_forms.solidcore.json
 TEDTOOLKIT_PLACED_REVOLUTION_FORMS_SOLIDCORE_REFERENCE="$PWD/.reference/placed_revolution_forms.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/PlacedRevolutionFormTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture surface-chart-alignment --output .reference/surface_chart_alignment.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture surface-chart-alignment --output .reference/surface_chart_alignment.solidcore.json
 TEDTOOLKIT_SURFACE_CHART_ALIGNMENT_SOLIDCORE_REFERENCE="$PWD/.reference/surface_chart_alignment.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceChartAlignmentTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture surface-boundary-extent --output .reference/surface_boundary_extent.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture surface-boundary-extent --output .reference/surface_boundary_extent.solidcore.json
 TEDTOOLKIT_SURFACE_BOUNDARY_EXTENT_SOLIDCORE_REFERENCE="$PWD/.reference/surface_boundary_extent.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceBoundaryExtentTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture pcurve-recovery --output .reference/pcurve_recovery.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture pcurve-recovery --output .reference/pcurve_recovery.solidcore.json
 TEDTOOLKIT_PCURVE_RECOVERY_SOLIDCORE_REFERENCE="$PWD/.reference/pcurve_recovery.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceParameterCurvesTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture pcurve-loops --output .reference/pcurve_loops.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture pcurve-loops --output .reference/pcurve_loops.solidcore.json
 TEDTOOLKIT_PCURVE_LOOPS_SOLIDCORE_REFERENCE="$PWD/.reference/pcurve_loops.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceParameterLoopTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture wound-trims --output .reference/wound_trims.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture wound-trims --output .reference/wound_trims.solidcore.json
 TEDTOOLKIT_WOUND_TRIMS_SOLIDCORE_REFERENCE="$PWD/.reference/wound_trims.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/WoundParameterCurveTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture fitted-trims --output .reference/fitted_trims.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture fitted-trims --output .reference/fitted_trims.solidcore.json
 TEDTOOLKIT_FITTED_TRIMS_SOLIDCORE_REFERENCE="$PWD/.reference/fitted_trims.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/FittedParameterCurveTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture folded-trims --output .reference/folded_trims.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture folded-trims --output .reference/folded_trims.solidcore.json
 TEDTOOLKIT_FOLDED_TRIMS_SOLIDCORE_REFERENCE="$PWD/.reference/folded_trims.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/FoldedParameterCurveTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture restarted-splines --output .reference/restarted_splines.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture restarted-splines --output .reference/restarted_splines.solidcore.json
 TEDTOOLKIT_RESTARTED_SPLINES_SOLIDCORE_REFERENCE="$PWD/.reference/restarted_splines.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/RestartedSplineTests/*'
 
-python tests/Reference/capture_solidcore.py --fixture trim-flux --output .reference/trim_flux.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture trim-flux --output .reference/trim_flux.solidcore.json
 TEDTOOLKIT_TRIM_FLUX_SOLIDCORE_REFERENCE="$PWD/.reference/trim_flux.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/TrimFluxTests/*'
 ```

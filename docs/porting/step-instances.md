@@ -60,7 +60,7 @@ General STEP body and shell assembly, tolerance repair, spline edge
 input, and STEP writing remain open.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-instances --output .reference/step_instances.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-instances --output .reference/step_instances.solidcore.json
 TEDTOOLKIT_STEP_INSTANCES_SOLIDCORE_REFERENCE="$PWD/.reference/step_instances.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepInstanceReaderTests/*'
 ```
