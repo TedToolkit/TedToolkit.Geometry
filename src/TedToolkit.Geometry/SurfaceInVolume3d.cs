@@ -9,6 +9,8 @@ namespace TedToolkit.Geometry;
 /// <summary>A surface evaluated through a volume map in its source UV coordinates.</summary>
 public sealed partial class SurfaceInVolume3d : ISurface3d
 {
+    private readonly bool _clampStoredPlaneDomain;
+
     /// <summary>Embeds the source surface in the volume's parameter or model space.</summary>
     /// <param name="source">The surface supplying points and partials to the volume map.</param>
     /// <param name="domain">The source UV rectangle. Evaluations outside this rectangle clamp to its nearest coordinates.</param>
@@ -19,6 +21,12 @@ public sealed partial class SurfaceInVolume3d : ISurface3d
     /// <exception cref="ArgumentException">A retained surface or volume map would exceed the supported geometry nesting depth.</exception>
     public SurfaceInVolume3d(ISurface3d source, Bounds2d domain, VolumeMap3d volume,
         VolumeInputSpace inputSpace = VolumeInputSpace.Parameters)
+        : this(source, domain, volume, inputSpace, clampStoredPlaneDomain: false)
+    {
+    }
+
+    private SurfaceInVolume3d(ISurface3d source, Bounds2d domain, VolumeMap3d volume,
+        VolumeInputSpace inputSpace, bool clampStoredPlaneDomain)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(volume);
@@ -39,7 +47,11 @@ public sealed partial class SurfaceInVolume3d : ISurface3d
         Volume = volume;
         InputSpace = inputSpace;
         Domain = domain;
+        _clampStoredPlaneDomain = clampStoredPlaneDomain;
     }
+
+    internal static SurfaceInVolume3d CreateStoredPlane(PlanarSurface3d plane, Bounds2d domain, AffineVolume volume,
+        VolumeInputSpace inputSpace) => new(plane, domain, volume, inputSpace, clampStoredPlaneDomain: true);
 
     /// <summary>Gets the surface supplying the original UV chart.</summary>
     public ISurface3d Source { get; }
@@ -98,8 +110,17 @@ public sealed partial class SurfaceInVolume3d : ISurface3d
             throw new ArgumentException("The destination does not hold all requested partials.", nameof(derivatives));
 
         Span<Vector3d> source = stackalloc Vector3d[9];
-        u = Clamp(u, Domain.U, ref sideU);
-        v = Clamp(v, Domain.V, ref sideV);
+        if (_clampStoredPlaneDomain)
+        {
+            // A legacy SrfInVolume clamps to the stored numeric rectangle, including native sentinel values.
+            u = Math.Clamp(u, Domain.Min.X, Domain.Max.X);
+            v = Math.Clamp(v, Domain.Min.Y, Domain.Max.Y);
+        }
+        else
+        {
+            u = Clamp(u, Domain.U, ref sideU);
+            v = Clamp(v, Domain.V, ref sideV);
+        }
         var p = ReadSource(u, v, maxTotalOrder, source, sideU, sideV);
         Frame3d? frame = InputSpace == VolumeInputSpace.Model ? Volume.Frame : null;
         var uvw = frame.HasValue ? Volume.ReadProjectionPoint(p) : p;
@@ -262,6 +283,16 @@ public sealed partial class SurfaceInVolume3d : ISurface3d
             return homogeneous.EvaluateDerivatives(u, v, order, derivatives, sideU, sideV);
         if (Source is SurfaceInVolume3d embedded)
             return embedded.EvaluateDerivatives(u, v, order, derivatives, sideU, sideV);
+        if (_clampStoredPlaneDomain && Source is PlanarSurface3d plane)
+        {
+            if (order > 0)
+            {
+                derivatives.Clear();
+                derivatives[order] = plane.AxisU;
+                derivatives[0] = plane.AxisV;
+            }
+            return plane.Evaluate(u, v);
+        }
         if (order == 0)
             return Source.Evaluate(u, v);
         if (order != 1)

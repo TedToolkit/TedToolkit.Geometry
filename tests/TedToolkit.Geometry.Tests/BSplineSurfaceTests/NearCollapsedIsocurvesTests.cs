@@ -47,16 +47,75 @@ internal sealed class NearCollapsedIsocurvesTests
             [(new(1, .5), 3e-4), (new(1 + 1e-5, .5), 3e-4), (new(1 + 1e-5, .5), 4.001e-4)]);
     }
 
+    /// <summary>Preserves the archived endpoint rounding and common positive weight controls.</summary>
     [Test]
-    public async Task Should_refuse_variable_weights_past_rounding_and_accept_a_common_positive_weight()
+    public async Task Should_preserve_rounded_endpoints_and_common_positive_weights()
     {
         var native = (await ReadNative())["near-weights"];
         Point3d[] points = [default, new(0, 1, 0), new(1, 0, 0), new(1, 1, 0)];
         var changing = new PeriodicSplineSurface3d(new BSplineSurface(1, 1, points, LinearKnots, LinearKnots, [1, 1, 1, 2]));
         var uniform = new PeriodicSplineSurface3d(new HomogeneousBSplineSurface(1, 1,
             [.. points.Select(p => HomogeneousPoint3d.FromCartesian(p, 2))], LinearKnots, LinearKnots));
-        await Compare(changing, native[..2], [(new(1.1, .5), 1), (new(1 + 1e-12, .5), 0)]);
+        // The old archive's first row predates the pinned one-axis rational bound.
+        await Assert.That(native[0]).IsEqualTo(-1d);
+        await Compare(changing, native[1..2], [(new(1 + 1e-12, .5), 0)]);
         await Compare(uniform, native[2..], [(new(1 + 1e-3, .5), 1)]);
+    }
+
+    /// <summary>Certifies the pinned rational single-axis departures and retains the double-axis and reach refusals.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_classify_one_axis_past_the_knots_of_a_rational_bilinear_patch(bool homogeneous)
+    {
+        Point3d[] points = [default, new(0, 1, 0), new(1, 0, 0), new(1, 1, 0)];
+        double[] weights = [1, 1, 1, 2];
+        var surface = homogeneous
+            ? new PeriodicSplineSurface3d(new HomogeneousBSplineSurface(1, 1,
+                [.. points.Select((point, i) => HomogeneousPoint3d.FromCartesian(point, weights[i]))], LinearKnots, LinearKnots))
+            : new PeriodicSplineSurface3d(new BSplineSurface(1, 1, points, LinearKnots, LinearKnots, weights));
+
+        // The pinned tests.rs bilinear patch answers one small overrun and refuses two or a far overrun.
+        // At u=1.1 the largest continued control step is .1 and the weight cross term is .1.
+        // With least weight 1, largest 2.1 and enclosing radius <.503, the debit is <.663.
+        await Compare(surface, [0, 0, 0, -1, -1, -1],
+        [
+            (new(1 + 1e-3, .5), 1), (new(.5, 1 + 1e-7), 1e-4), (new(1.1, .5), 1),
+            (new(1 + 1e-3, 1 + 1e-3), 1), (new(3, .5), 1), (new(1 + 1e-3, .5), 0),
+        ]);
+    }
+
+    /// <summary>Charges a certified rational derivative strip across the whole cylinder with a strict reach boundary.</summary>
+    [Test]
+    public async Task Should_charge_the_whole_continued_quarter_cylinder_strip()
+    {
+        var w = Math.Sqrt(.5);
+        var spline = new BSplineSurface(2, 1,
+            [new(3, 0, 0), new(3, 0, 2), new(3, 3, 0), new(3, 3, 2), new(0, 3, 0), new(0, 3, 2)],
+            QuadraticKnots, LinearKnots, [1, 1, w, w, 1, 1]);
+        var surface = new PeriodicSplineSurface3d(spline);
+        const double overrun = 1e-4;
+        var point = new Point2d(1 + overrun, .5);
+        var bounded = CertifiedSplinePartials.TryBoundKnotRangeShift(new(spline), point, out var uv, out var debit, out var moved);
+        await Assert.That(bounded && moved).IsTrue();
+        await Assert.That(uv).IsEqualTo(new Point2d(1, .5));
+        var spent = debit.ToDouble();
+        await Assert.That(spent).IsGreaterThanOrEqualTo(2 * overrun * 2 * w * 3);
+        await Assert.That(spent).IsLessThan(2 * overrun * 20);
+        await Compare(surface, [-1, -1, 0], [(point, .0001), (point, spent), (point, .005)]);
+    }
+
+    /// <summary>Answers a rational boundary pole within reach and refuses a continuation whose weight reaches zero.</summary>
+    [Test]
+    public async Task Should_keep_the_denominator_certificate_separate_from_the_pole_test()
+    {
+        var pole = new PeriodicSplineSurface3d(new BSplineSurface(1, 1,
+            [default, new(0, 10, 0), new(10, 5, 0), new(10, 5, 0)], LinearKnots, LinearKnots, [1, 1, 1, 2]));
+        await Compare(pole, [2, -1], [(new(1 + 1e-6, .3), 1e-3), (new(1 + 1e-6, .3), 2e-6)]);
+
+        var singular = new PeriodicSplineSurface3d(new BSplineSurface(1, 1,
+            [default, new(0, 1, 0), new(1, 0, 0), new(1, 1, 0)], LinearKnots, LinearKnots, [1, 1, .5, .5]));
+        await Compare(singular, [-1], [(new(2, .5), 10)]);
     }
 
     [Test]

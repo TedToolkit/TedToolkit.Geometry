@@ -14,10 +14,16 @@ public sealed partial class Brep
     /// <returns>A new outward solid with the displaced supports.</returns>
     /// <remarks>Supports convex planar solids, circular cylinders and frusta with disk caps, and parallel face
     /// moves on planar solids where the adjoining supports extend along the move direction.
+    /// A rectangular end can move outward along four straight planar sides when the retained features clear the move.
+    /// The parallel caps of a certified prism with a cylindrical through bore can move along the prism axis.
+    /// The outer wall of a certified coaxial circular tube can move radially between its stationary annular caps.
+    /// The sole face of a certified closed sphere can move radially while retaining its meridian and poles.
+    /// A planar cap on a certified spherical cell can move along its normal between the sphere's poles.
     /// Moving only part of a partitioned planar support creates walls along the stationary fragments,
     /// including bounded curved partitions inside a convex planar body.
     /// Independent constant-radius rounds on a rectangular solid and a circular round on a moved
     /// cylindrical wall follow the offset.
+    /// The crown of a rectangular solid with four equal, mitred top rounds can move outward as a unit.
     /// The source snapshot and its face IDs remain valid.</remarks>
     /// <exception cref="ArgumentException">The selection is empty or repeated, or the body is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A face ID, distance or tolerance is invalid.</exception>
@@ -62,6 +68,28 @@ public sealed partial class Brep
         if (!IsManifoldSolid || GetMaterialCensus() != (1, 0))
             throw new NotSupportedException("Offsetting faces requires one solid with a single exterior boundary.");
 
+        if (faces.Length == 1 && ReadShellSphere() is { } sphere &&
+            (_faces[0].SurfaceLabel is null || _faces[0].SurfaceLabel is SphereFaceLabel label &&
+                label.Frame == sphere.Frame && label.Radius == sphere.Radius))
+        {
+            var movedSphere = OffsetSolidCore(distance, reach, requireSourceResolution: false, cancellationToken);
+            if (movedSphere.HasNoTopology())
+                throw new InvalidOperationException("The selected spherical offset consumes the boundary.");
+            // The spherical offset scales the existing topology, including both uses of its only edge.
+            lineage?.Set([[0]], [[0]]);
+            return movedSphere;
+        }
+
+        if (lineage is null && faces.Length == 1 && ReadSphericalPlanarCapMove(faces[0], reach) is { } spherical)
+        {
+            if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+                throw new ArgumentException("Offsetting faces requires a valid outward solid.");
+            return CheckDisplacedBoundary(MoveSphericalPlanarCap(spherical, distance, reach));
+        }
+
+        if (faces.Length == 1 && TryOffsetAnnularCylinderWall(faces[0], distance, reach, cancellationToken, lineage) is { } annular)
+            return CheckDisplacedBoundary(annular);
+
         var conic = ReadCappedConic(reach, cancellationToken);
         if (distance < 0)
         {
@@ -75,15 +103,38 @@ public sealed partial class Brep
         var moved = conic is null ? MoveWithPlanarRounds(faces, distance, reach, cancellationToken, lineage)
                 ?? MoveWithRingRound(faces, distance, reach, cancellationToken, lineage)
                 ?? TryMoveCurvedPartitions(faces, stationary, distance, reach, cancellationToken, lineage)
+                ?? TryOffsetRetainedBoreCaps(faces, stationary, distance, reach, cancellationToken, lineage)
+                ?? (distance > 0 && faces.Length == 1 ? TryMoveOutwardEnd(faces[0]) : null)
                 ?? OffsetPlanarFaces(faces, stationary, distance, reach, cancellationToken, lineage)
             : BuildConicOffsetCell(conic, stationary, distance, reach).Transform(Transform3d.FromFrame(conic.Axis));
         if (conic is not null)
             lineage?.ReadConic(conic);
-        if (moved.GetMaterialCensus() != (1, 0) ||
-            !moved.HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
-            throw new InvalidOperationException($"The displaced faces do not enclose one outward solid " +
-                $"({moved.CheckOutwardSolid(cancellationToken: cancellationToken).Status}).");
-        return moved;
+        return CheckDisplacedBoundary(moved);
+
+        Brep? TryMoveOutwardEnd(BrepFaceId face)
+        {
+            if (TryOffsetMitredCrown(face, distance, reach, cancellationToken) is { } crown)
+            {
+                // The crown constructor maps copied geometry at each source index and reuses boundary topology.
+                lineage?.Set(Enumerable.Range(0, _faces.Length).Select(i => new[] { i }).ToArray(),
+                    Enumerable.Range(0, _edges.Length).Select(i => new[] { i }).ToArray());
+                return crown;
+            }
+
+            return lineage is null
+                ? TryOffsetCylindricalNotch(face, distance, reach, cancellationToken)
+                    ?? TryExtendPlanarEndPastDistantFeatures(face, distance, reach, cancellationToken)
+                : null;
+        }
+
+        Brep CheckDisplacedBoundary(Brep candidate)
+        {
+            if (candidate.GetMaterialCensus() != (1, 0) ||
+                !candidate.HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+                throw new InvalidOperationException($"The displaced faces do not enclose one outward solid " +
+                    $"({candidate.CheckOutwardSolid(cancellationToken: cancellationToken).Status}).");
+            return candidate;
+        }
     }
 
     private Brep OffsetPlanarFaces(ReadOnlySpan<BrepFaceId> faces, bool[] stationary, double distance, double tolerance,

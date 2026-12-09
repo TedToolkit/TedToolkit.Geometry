@@ -144,14 +144,39 @@ public static partial class CurveProximity
         }
     }
 
-    private static TangentCone? ReadTangentCone(ICurve3d curve, ParameterInterval range, CancellationToken cancellationToken)
+    internal static bool HasOpenBoundaryTangentCone(BSplineCurve curve, ParameterInterval range, CancellationToken cancellationToken) =>
+        ReadTangentCone(curve, range, cancellationToken) is not null ||
+        ReadTangentCone(curve, range, cancellationToken, subdivisionDepth: 2) is not null;
+
+    internal static bool TryReadCommonBoundaryAxis(BSplineCurve first, ParameterInterval firstSpan, BSplineCurve second,
+        ParameterInterval secondSpan, CancellationToken cancellationToken, out Vector3d axis)
+    {
+        axis = default;
+        if (ReadTangentCone(first, firstSpan, cancellationToken) is not { } a ||
+            ReadTangentCone(second, secondSpan, cancellationToken) is not { } b)
+            return false;
+        var reference = new RoundedVector3d(a.Axis);
+        var facing = new RoundedVector3d(b.Axis);
+        var dot = reference.Dot(facing);
+        var alignment = Math.Max(dot.Low, -dot.High);
+        if (!(alignment > 0))
+            return false;
+        var angle = Math.Atan2(reference.Cross(facing).ScaledLength().High, alignment) + AngleRoundOff;
+        if (!(((RoundedInterval)angle + b.HalfAngle).High < Math.PI / 2))
+            return false;
+        axis = a.Axis;
+        return true;
+    }
+
+    private static TangentCone? ReadTangentCone(ICurve3d curve, ParameterInterval range, CancellationToken cancellationToken,
+        int subdivisionDepth = 0)
     {
         if (!CanEnclose(curve) || !(range.Length > 0 && double.IsFinite(range.Length)))
             return null;
         try
         {
             if (!IsConnected(curve, range) ||
-                !CertifiedCurveSegments.TryRead(curve, range, reversed: false, subdivisionDepth: 0, out var nets))
+                !CertifiedCurveSegments.TryRead(curve, range, reversed: false, subdivisionDepth, out var nets))
                 return null;
             var start = Project(nets[0][0]);
             var end = Project(nets[^1][^1]);

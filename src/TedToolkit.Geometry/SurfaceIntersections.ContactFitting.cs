@@ -66,6 +66,8 @@ public static partial class SurfaceIntersections
             if (mode == SplineContactTraceMode.Tangent && nodes.Any(node => node.NormalGap(sign).Length > TangentNormalLimit))
                 return false;
 
+            var retryPasses = MaximumUnenclosedContactPasses;
+            var retryProbes = MaximumUnenclosedContactProbes;
             try
             {
                 for (var pass = 0; pass <= 12; pass++)
@@ -84,9 +86,19 @@ public static partial class SurfaceIntersections
                             continue;
                         }
                     }
-                    if (!FitAvoidsCoincidence(fit) || !BoundContactLift(fit.Spatial, fit.FirstUv, first, firstDomain, out var firstGap) ||
-                        !BoundContactLift(fit.Spatial, fit.SecondUv, second, secondDomain, out var secondGap))
+                    if (!FitAvoidsCoincidence(fit))
                         return false;
+                    var firstCertified = BoundContactLift(fit.Spatial, fit.FirstUv, first, firstDomain, out var firstGap, out var failed);
+                    if (!firstCertified || !BoundContactLift(fit.Spatial, fit.SecondUv, second, secondDomain, out var secondGap, out failed))
+                    {
+                        if (closed || mode != SplineContactTraceMode.Crossing || pass == 12 || retryPasses-- == 0 ||
+                            failed is not { } interval ||
+                            RefineUnenclosedContactSpan(nodes, fit, interval, failedOnFirst: !firstCertified,
+                                sign, maximumNodes, ref retryProbes) is not { } recovered)
+                            return false;
+                        nodes = recovered;
+                        continue;
+                    }
                     section = new(fit.Spatial, fit.FirstUv, fit.SecondUv, firstGap, secondGap,
                         mode == SplineContactTraceMode.Tangent ? SplineSectionKind.Tangent : SplineSectionKind.Crossing);
                     return true;
@@ -177,15 +189,17 @@ public static partial class SurfaceIntersections
             return refined.Count > nodes.Count ? refined : null;
         }
 
-        private bool BoundContactLift(BSplineCurve curve, BSplineCurve trim, BSplineSurface support, Bounds2d domain, out double gap)
+        private bool BoundContactLift(BSplineCurve curve, BSplineCurve trim, BSplineSurface support, Bounds2d domain,
+            out double gap, out ParameterInterval? failedInterval)
         {
             gap = default;
+            failedInterval = null;
             // Checking the control hull keeps the complete parameter curve in the working rectangle.
             foreach (var control in trim.ControlPoints)
                 if (!domain.Contains(new(control.X, control.Y)))
                     return false;
-            return curve.TryBoundLiftGap(trim, support, out gap, resolution: Tolerance / 16, sufficientBound: Tolerance,
-                cancellationToken: Cancellation) && gap <= Tolerance;
+            return CurveGapQueries.TryBoundContactLiftGap(curve, trim, support, Tolerance, Cancellation,
+                out gap, out failedInterval) && gap <= Tolerance;
         }
 
         private static double GapToLift(Point3d point, Point3d trim, BSplineSurface support, Bounds2d domain) =>

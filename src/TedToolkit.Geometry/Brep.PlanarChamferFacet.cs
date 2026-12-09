@@ -64,6 +64,106 @@ public sealed partial class Brep
         }
     }
 
+    // On an orthogonal corner the native mitre's linear forms give strict triangle inequalities.
+    internal bool TryReadOrthogonalChamferFit(BrepVertexId vertex, ReadOnlySpan<BrepEdgeChamfer> chamfers,
+        ReadOnlySpan<(BrepEdgeId Edge, double Setback)> requested, double tolerance, CancellationToken cancellationToken,
+        out int limiting, out Point3d midpoint, out double retrySetback)
+    {
+        limiting = -1;
+        midpoint = default;
+        retrySetback = 0;
+        if (requested.Length != 3 || !CanRebuildPlanarChamferCorner())
+            return false;
+
+        var widest = 0;
+        for (var i = 1; i < requested.Length; i++)
+            if (requested[i].Setback > requested[widest].Setback)
+                widest = i;
+
+        var a = requested[(widest + 1) % 3].Setback;
+        var b = requested[(widest + 2) % 3].Setback;
+        var (sum, residual) = FloatingPointExpansion.AddWithResidual(a, b);
+        var width = requested[widest].Setback;
+        if (width < sum || (width == sum && residual > 0))
+            return false;
+
+        var limitingEdge = GetEdge(requested[widest].Edge);
+        var zone = limitingEdge.Tolerance;
+        // Native too_wide_refusal uses the raw limiting edge tolerance (1000 times) in setback units.
+        var upper = ((RoundedInterval)sum).TightAdd(residual);
+        var retry = upper.TightSubtract(((RoundedInterval)zone).TightMultiply(1000)).Low;
+        if (!(zone > 0 && retry > 0 && retry < width && retry < upper.Low))
+            return false;
+
+        var origin = GetVertex(vertex).Point;
+        var maximumOffset = ValidateChamferCornerArguments(vertex, chamfers, tolerance);
+        var (_, resolution) = ReadPlanarCellFrame(maximumOffset, tolerance);
+        var supports = ReadPlanarFaceSupports(new bool[_faces.Length], origin, resolution, cancellationToken);
+        if (!IsConvexCell(supports, origin, resolution, cancellationToken) ||
+            !HasValidShellOrientation(allowCurvedProof: false, cancellationToken) ||
+            !TryReadChamferFacetFan(vertex, origin, chamfers, tolerance, cancellationToken, out _, out var faces))
+            return false;
+
+        var axes = 0;
+        foreach (var face in faces)
+        {
+            var normal = supports[face.Index].Normal;
+            var axis = GetChamferPrincipalAxis(normal);
+            if (axis == 0 || (axes & axis) != 0 || supports[face.Index].Level != 0 ||
+                GetFace(face).Plane is not { } plane || !ContainsCornerPlane(plane, axis, origin))
+                return false;
+            axes |= axis;
+        }
+
+        foreach (var (id, _) in requested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var edge = GetEdge(id);
+            if (edge.Curve is not LineSegment3d &&
+                edge.Curve is not BSplineCurve { Degree: 1, ControlPoints.Length: 2, Weights.Length: 0 })
+                return false;
+            if (edge.StartVertex is not { } start || edge.EndVertex is not { } end)
+                return false;
+            var first = GetVertex(start).Point;
+            var last = GetVertex(end).Point;
+            if (edge.Curve.Evaluate(edge.Interval.Min) != first || edge.Curve.Evaluate(edge.Interval.Max) != last)
+                return false;
+
+            foreach (var use in GetRadialEdgeUses(id))
+            {
+                var face = GetFace(use.Face);
+                var axis = GetChamferPrincipalAxis(supports[use.Face.Index].Normal);
+                var trim = GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex);
+                if (axis == 0 || face.Plane is not { } plane || !ContainsCornerPlane(plane, axis, first) ||
+                    !ContainsCornerPlane(plane, axis, last) || trim.Edge != id || trim.ParameterCurve is not { } curve ||
+                    curve.DomainStart != edge.Interval.Min || curve.DomainEnd != edge.Interval.Max)
+                    return false;
+            }
+
+            if (!TryBoundEdgeTrimGap(id, Math.Max(Tolerance, edge.Tolerance), out _, cancellationToken))
+                return false;
+        }
+
+        midpoint = limitingEdge.Curve.Evaluate(limitingEdge.Interval.Evaluate(.5));
+        if (!midpoint.IsFinite)
+            return false;
+        limiting = widest;
+        retrySetback = retry;
+        return true;
+
+        static int GetChamferPrincipalAxis(Vector3d normal) =>
+            Math.Abs(normal.X) == 1 && normal.Y == 0 && normal.Z == 0 ? 1 :
+            Math.Abs(normal.Y) == 1 && normal.X == 0 && normal.Z == 0 ? 2 :
+            Math.Abs(normal.Z) == 1 && normal.X == 0 && normal.Y == 0 ? 4 : 0;
+
+        static bool ContainsCornerPlane(PlanarSurface3d plane, int axis, Point3d point) => axis switch
+        {
+            1 => plane.Origin.X == point.X && plane.AxisU.X == 0 && plane.AxisV.X == 0,
+            2 => plane.Origin.Y == point.Y && plane.AxisU.Y == 0 && plane.AxisV.Y == 0,
+            _ => plane.Origin.Z == point.Z && plane.AxisU.Z == 0 && plane.AxisV.Z == 0,
+        };
+    }
+
     private static bool MatchesPlanarChamferFacet(Brep result, BrepFaceId facet, BrepLoopId loop, PlanarChamferCorner corner)
     {
         var count = corner.Crossings.Length;

@@ -49,7 +49,7 @@ internal sealed partial class ProtoTopologyManager
         foreach (var index in originalSections)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var id = new ProtoEdgeId(index);
+            var id = ClipPairedOutsideSection(new(index), known, edgeOnly: false, cancellationToken);
             ordered.Add(id);
             var section = GetEdge(id);
             if (!HasSingleGuide(section) || section.Definition?.Sources is not { } sources ||
@@ -81,6 +81,12 @@ internal sealed partial class ProtoTopologyManager
                 ordered.Add(upper);
                 id = upper;
             }
+        }
+        // A new boundary station must see aliases split throughout the entire first pass.
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ordered[i] = ClipPairedOutsideSection(ordered[i], known, edgeOnly: true, cancellationToken);
         }
         return ordered;
     }

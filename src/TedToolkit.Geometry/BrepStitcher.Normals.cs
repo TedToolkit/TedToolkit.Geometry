@@ -85,7 +85,7 @@ public static partial class BrepStitcher
                 if (sides.Any(side => changed.Contains(side.Face)))
                     shells[i] = new(shell.Region, sides.Select(side =>
                         changed.Contains(side.Face) ? side with { IsReversed = !side.IsReversed } : side).ToArray(),
-                        shell.WireEdges.ToArray(), shell.Vertex);
+                        shell.WireEdges.ToArray(), shell.Vertex, shell.AuthoredFaces.Length);
             }
         }
         return new(source.Vertices.ToArray(), source.Edges.ToArray(), loops, faces, shells, source.Regions.ToArray(),

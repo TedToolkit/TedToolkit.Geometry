@@ -6,7 +6,7 @@ public static partial class BrepStitcher
 {
     internal static bool TrySplitFaceByPlanarLines(Brep source, BrepFaceId face,
         ReadOnlySpan<ICurve3d> cutters, double tolerance, CancellationToken cancellationToken,
-        out (Brep Body, ImmutableArray<BrepTrimRegion> Regions)? cut)
+        out (Brep Body, ImmutableArray<BrepTrimRegion> Regions)? cut, BrepPlanarFaceSplitTracking? tracking = null)
     {
         cut = null;
         if (PlanarImprintPatch.TryCreate(source, face) is not { } patch)
@@ -47,9 +47,13 @@ public static partial class BrepStitcher
 
         var patches = new Dictionary<BrepFaceId, PlanarImprintPatch> { [face] = patch };
         var cells = new Dictionary<BrepFaceId, PlanarArrangement.Cell[]> { [face] = pieces };
-        var split = InsertImprintVertices(source, patches, cells, preserveMatchedTrimParameters: true);
+        Dictionary<BrepEdgeId, List<BrepEdgeId>>? edgePieces = tracking is null ? null : [];
+        Dictionary<BrepEdgeId, BrepEdgeId>? compactedEdges = tracking is null ? null : [];
+        Dictionary<BrepVertexId, BrepVertexId>? compactedVertices = tracking is null ? null : [];
+        var split = InsertImprintVertices(source, patches, cells, preserveMatchedTrimParameters: true, edgePieces: edgePieces);
         var fragments = new List<(BrepFaceId Source, Point3d? Interior)>();
-        var result = BuildImprintedBody(split, face, patches, cells, [], fragments);
+        var result = BuildImprintedBody(split, face, patches, cells, [], fragments, compactedEdges, compactedVertices);
+        tracking?.Record(source, face, fragments, edgePieces!, compactedEdges!, compactedVertices!);
         var regions = ImmutableArray.CreateBuilder<BrepTrimRegion>(pieces.Length);
         for (var i = 0; i < fragments.Count; i++)
             if (fragments[i].Source == face && fragments[i].Interior is { } inside)

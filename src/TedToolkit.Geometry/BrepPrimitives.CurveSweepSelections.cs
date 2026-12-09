@@ -18,6 +18,7 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">A selection is empty or outside the snapshot, or the sweep inputs are invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The fitting tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">An edge or the sweep cannot be represented.</exception>
+    /// <exception cref="NotSupportedException">The path runs along the upright direction.</exception>
     public static CurveSweepResult CreateCurveSweepFromFaces(Brep source, ReadOnlySpan<BrepFaceId> faces,
         BSplineCurve path, CurveSweepOptions? options = null, CurveSweepScale? scale = null)
     {
@@ -39,6 +40,7 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">A selection is empty or outside the snapshot, or the sweep inputs are invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The fitting tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">An edge or the sweep cannot be represented.</exception>
+    /// <exception cref="NotSupportedException">The path runs along the upright direction.</exception>
     public static CurveSweepResult CreateCurveSweepFromEdges(Brep source, ReadOnlySpan<BrepEdgeId> edges,
         BSplineCurve path, CurveSweepOptions? options = null, CurveSweepScale? scale = null)
     {
@@ -60,6 +62,7 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">The selection is empty, has an invalid face ID, or cannot form the requested sweep.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is nonpositive or cannot be represented.</exception>
     /// <exception cref="ArithmeticException">A bounded edge or the swept geometry cannot be represented.</exception>
+    /// <exception cref="NotSupportedException">The path runs along the upright direction.</exception>
     public static CurveSweepResult CreateCurveSweepFromFaces(ReadOnlySpan<(Brep Body, BrepFaceId Face)> faces,
         BSplineCurve path, CurveSweepOptions? options = null, CurveSweepScale? scale = null)
     {
@@ -93,6 +96,7 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">The selection is empty, has an invalid edge ID, or cannot form the requested sweep.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is nonpositive or cannot be represented.</exception>
     /// <exception cref="ArithmeticException">A bounded edge or the swept geometry cannot be represented.</exception>
+    /// <exception cref="NotSupportedException">The path runs along the upright direction.</exception>
     public static CurveSweepResult CreateCurveSweepFromEdges(ReadOnlySpan<(Brep Body, BrepEdgeId Edge)> edges,
         BSplineCurve path, CurveSweepOptions? options = null, CurveSweepScale? scale = null)
     {

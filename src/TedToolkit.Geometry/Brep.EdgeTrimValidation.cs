@@ -146,7 +146,7 @@ public sealed partial class Brep
             if (knotIssue is { } knot)
                 issues |= knot.Kind == BSplineKnotIssueKind.Unmeasured ? BrepEdgeTrimIssues.Unmeasured :
                     BrepEdgeTrimIssues.IrregularSplineKnot;
-            lowSpeed = spline?.FindFirstLowSpeed(cancellationToken);
+            lowSpeed = FindValidationLowSpeed(spline, cancellationToken);
             if (lowSpeed.HasValue)
                 issues |= BrepEdgeTrimIssues.LowSplineSpeed;
             if (spline is not null)

@@ -6,6 +6,7 @@ namespace TedToolkit.Geometry;
 
 internal sealed partial class ProtoTopologyManager
 {
+    private const double TwoBranchesBeyondReach = 10;
     private bool KeepDistinctBooleanRims { get; init; }
 
     internal (ProtoEdgeId Edge, bool IdenticalDefinition)? FindEdge(ProtoEdge candidate,
@@ -14,9 +15,10 @@ internal sealed partial class ProtoTopologyManager
         cancellationToken.ThrowIfCancellationRequested();
         if (candidate.Start is not { } start || candidate.End is not { } end)
             return null;
-        _ = RequireVertex(start);
+        var startVertex = RequireVertex(start);
+        var endVertex = RequireVertex(end);
         var candidateCurve = candidate.PrimaryCurve;
-        foreach (var id in RequireVertex(end).Edges)
+        foreach (var id in endVertex.Edges)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var existing = GetEdge(id);
@@ -33,14 +35,33 @@ internal sealed partial class ProtoTopologyManager
 
             bool Compare(ProtoEdgeCurve curve)
             {
-                if (!HaveSameSampledShape(curve, candidateCurve, _captureDistance) ||
+                if (!HaveSameSampledShape(curve, candidateCurve, _captureDistance, out var match) ||
                     KeepDistinctBooleanRims && ProvesDistinctBooleanRimRuns(curve, candidateCurve, cancellationToken))
                     return false;
+                var identical = HaveSameSources(curve, candidateCurve);
+                if (identical && match is { } drop && ProvesDistinctFaceBranches(curve, drop, startVertex, endVertex))
+                    return false;
                 sameShape = true;
-                return HaveSameSources(curve, candidateCurve);
+                return identical;
             }
         }
         return null;
+    }
+
+    private bool ProvesDistinctFaceBranches(ProtoEdgeCurve first, SampledEdgeMatch match, Vertex start, Vertex end)
+    {
+        if (first.Definition is not { Sources: { } sources } definition || !sources.First.IsOnFace || !sources.Second.IsOnFace ||
+            ReferenceEquals(sources.First.Body, sources.Second.Body) || start.AbsorptionIsIncomplete || end.AbsorptionIsIncomplete)
+            return false;
+
+        // SolidCore's IsSameEdgeDefinition uses the capture distance to find a candidate. The definition and
+        // working endpoint balls decide whether two runs of the same interior face pair can be one edge.
+        var midpoint = new RoundedVector3d(match.Midpoint);
+        var gap = (midpoint - new RoundedVector3d(match.Foot)).Length().Low;
+        var reach = ((RoundedInterval)definition.Tolerance + _contactTolerance) * TwoBranchesBeyondReach;
+        return gap > reach.High && gap > Math.Min(start.Tolerance, end.Tolerance) &&
+            (midpoint - new RoundedVector3d(start.Position)).Length().Low > start.Tolerance &&
+            (midpoint - new RoundedVector3d(end.Position)).Length().Low > end.Tolerance;
     }
 
     private bool ProvesDistinctBooleanRimRuns(ProtoEdgeCurve first, ProtoEdgeCurve second, CancellationToken cancellationToken)
@@ -319,15 +340,24 @@ internal sealed partial class ProtoTopologyManager
         }
     }
 
-    private static bool HaveSameSampledShape(ProtoEdgeCurve first, ProtoEdgeCurve second, double tolerance)
+    private readonly record struct SampledEdgeMatch(Point3d Midpoint, Point3d Foot);
+
+    private static bool HaveSameSampledShape(ProtoEdgeCurve first, ProtoEdgeCurve second, double tolerance) =>
+        HaveSameSampledShape(first, second, tolerance, out _);
+
+    private static bool HaveSameSampledShape(ProtoEdgeCurve first, ProtoEdgeCurve second, double tolerance, out SampledEdgeMatch? match)
     {
+        match = null;
         if (ReferenceEquals(first.Curve, second.Curve))
             return first.Interval == second.Interval;
         try
         {
             var point = first.Curve.Evaluate(first.Interval.Evaluate(.5));
             var options = new CurvePointDropOptions(CurvePointQuery.Intersect, tolerance, second.Interval.Evaluate(.5));
-            return second.Curve.DropPoint(point, options, second.Interval).Solution is { } drop && drop.Distance < tolerance;
+            if (second.Curve.DropPoint(point, options, second.Interval).Solution is not { } drop || !(drop.Distance < tolerance))
+                return false;
+            match = new(point, drop.Point);
+            return true;
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
         {

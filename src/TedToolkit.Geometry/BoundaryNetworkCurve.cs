@@ -34,7 +34,10 @@ public sealed class BoundaryNetworkCurve
     /// <summary>Gets the ordered unit parameters where the directed chain's spans join.</summary>
     public ReadOnlySpan<double> JointParameters => _joints;
 
-    /// <summary>Gets the position and direction change at the sharpest joint with defined tangents.</summary>
+    /// <summary>Gets the position and direction change in radians at the sharpest joint with defined tangents.</summary>
+    /// <remarks>For a chain prepared with <see cref="FromChain"/>, this considers the transitions between the supplied pieces.
+    /// Equal turns select the first transition in traversal order.</remarks>
+    /// <value>The joint and its turn, or <see langword="null"/> when no transition has two defined tangents.</value>
     public (Point3d Point, double TurnRadians)? SharpestJoint { get; }
 
     /// <summary>Gets the model-space displacement bound from unifying adjoining endpoints.</summary>
@@ -112,6 +115,7 @@ public sealed class BoundaryNetworkCurve
         var total = 0d;
         var gapBound = 0d;
         BSplineCurve? previous = null;
+        BSplineCurve? previousPiece = null;
         (Point3d Point, double TurnRadians)? sharpest = null;
         foreach (var piece in pieces)
         {
@@ -130,6 +134,17 @@ public sealed class BoundaryNetworkCurve
                 throw new NotSupportedException("A boundary chain piece requires an exact spline representation.");
             if (piece.IsReversed)
                 bounded = bounded.Reverse();
+
+            if (!sampledEdges)
+            {
+                if (previousPiece is { } before)
+                {
+                    var exit = before.EvaluateWithDerivative(before.DomainEnd, SplineKnotSide.Left);
+                    var entry = bounded.EvaluateWithDerivative(bounded.DomainStart);
+                    IncludeTurn(exit.Point, exit.Derivative, entry.Derivative);
+                }
+                previousPiece = bounded;
+            }
 
             var knots = bounded.Knots;
             var first = bounded.DomainStart;
@@ -180,16 +195,21 @@ public sealed class BoundaryNetworkCurve
                     throw new ArgumentException("Consecutive boundary curves do not meet within tolerance.", nameof(pieces));
                 gapBound = Math.Max(gapBound, distance);
                 starts.Add(total);
-                if (exit.FirstDerivative.TryNormalizeDirection(out var outgoing) && entry.FirstDerivative.TryNormalizeDirection(out var incoming))
-                {
-                    var turn = Math.Atan2(outgoing.Cross(incoming).Length, outgoing.Dot(incoming));
-                    if (sharpest is null || turn > sharpest.Value.TurnRadians)
-                        sharpest = (exit.Position, turn);
-                }
+                if (sampledEdges)
+                    IncludeTurn(exit.Position, exit.FirstDerivative, entry.FirstDerivative);
             }
             segments.Add(new(span.Reparameterize(new(total, end))));
             previous = span;
             total = end;
+        }
+
+        void IncludeTurn(Point3d point, Vector3d exit, Vector3d entry)
+        {
+            if (!exit.TryNormalizeDirection(out var outgoing) || !entry.TryNormalizeDirection(out var incoming))
+                return;
+            var turn = Math.Atan2(outgoing.Cross(incoming).Length, outgoing.Dot(incoming));
+            if (sharpest is null || turn > sharpest.Value.TurnRadians)
+                sharpest = (point, turn);
         }
     }
 

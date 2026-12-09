@@ -21,6 +21,8 @@ public static partial class BrepPrimitives
     /// <param name="loopGapTolerance">The finite nonnegative endpoint gap allowed for a drafted loop.</param>
     /// <param name="perpendicularTolerance">The finite nonnegative perpendicularity tolerance as a ratio of profile size.</param>
     /// <returns>The resulting B-rep.</returns>
+    /// <remarks>A capped circle that closes during axial inward draft ends at the first apex. A nearly complete
+    /// circular arc can use this construction when the omitted sector fits the model tolerance.</remarks>
     /// <exception cref="ArgumentException">The direction or profile is invalid, or the drafted profile fails a geometry check.</exception>
     /// <exception cref="ArgumentNullException">A profile curve is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The displacement, a tolerance, or a draft value is invalid.</exception>
@@ -66,7 +68,17 @@ public static partial class BrepPrimitives
             throw new ArgumentOutOfRangeException(nameof(draft));
         if (CurvePlanarity.CompareProfilePerpendicular(splines, unit, perpendicularTolerance) != ToleranceVerdict.Yes)
             throw new ArgumentException("The draft profile must be proved perpendicular to the direction.", nameof(profile));
-        if (!CurvePlanarity.TryGetSweepProfileNormal(splines, out var normal))
+        if (capEnds && profile.Length == 1 &&
+            TryCreateCappedDraftCircleAtApex(profile[0], unit, distance, taper, modelTolerance) is { } pointed)
+            return pointed;
+        var corner = taper.Corner;
+        var polygon = corner is CurveOffsetCorner.LinearExtension or CurveOffsetCorner.CurveExtension or CurveOffsetCorner.Fillet
+            ? ReadConcaveOrthogonalDraftLoop(splines)
+            : null;
+        if (polygon is not null && unit != polygon.Normal && unit != polygon.Normal.Scale(-1))
+            polygon = null;
+        var normal = polygon?.Normal ?? default;
+        if (polygon is null && !CurvePlanarity.TryGetSweepProfileNormal(splines, out normal))
             throw new ArgumentException("The draft profile must have an oriented normal.", nameof(profile));
         var unitError = CertifiedGeometry.UnitComponentError;
         var alignment = CertifiedGeometry.DotUnitVectors(normal, unit, unitError, unitError);
@@ -76,7 +88,6 @@ public static partial class BrepPrimitives
         // The taper's chart snaps a normal close to the Z axis and keeps its oriented side.
         var axis = Math.Abs(normal.Z) > .98 ? new Vector3d(0, 0, Math.Sign(normal.Z)) : normal;
         var height = Math.CopySign(distance, alignment.Value);
-        var corner = taper.Corner;
         if (corner is CurveOffsetCorner.LinearExtension or CurveOffsetCorner.CurveExtension)
         {
             var walls = SplitSweepCurves(splines, modelTolerance, normalizeParameters: false);
@@ -88,6 +99,9 @@ public static partial class BrepPrimitives
                     return draftWalls;
                 if (corner == CurveOffsetCorner.CurveExtension)
                 {
+                    if (polygon is not null)
+                        return CreateDraftSweepCore(splines, height, taper.AngleDegrees, CurveOffsetCorner.LinearExtension,
+                            capEnds ? SweepEndCaps.Both : SweepEndCaps.None, axis, modelTolerance, requireProvedMiter: true);
                     foreach (var wall in walls)
                         if (!IsStraightDraftWall(wall, modelTolerance) && !wall.TryReadOffsetCircle(modelTolerance / 1000, out _, out _))
                             throw new ExtrusionCornerException(ExtrusionCornerRefusal.NotExact, wall.ControlPoints[0]);
@@ -98,5 +112,77 @@ public static partial class BrepPrimitives
         }
         return CreateDraftSweep(splines, height, taper.AngleDegrees, corner,
             capEnds ? SweepEndCaps.Both : SweepEndCaps.None, axis, modelTolerance);
+    }
+
+    private static Brep? TryCreateCappedDraftCircleAtApex(ICurve3d profile, Vector3d direction, double distance,
+        ExtrusionDraft draft, double tolerance)
+    {
+        var (circle, startAngle) = profile switch
+        {
+            Circle3d whole => (whole, 0d),
+            CircularArc3d arc when arc.SweepAngle == Math.Tau || ProvesDraftCircleClosure(arc, tolerance) =>
+                (arc.Circle, arc.StartAngleRadians),
+            _ => default,
+        };
+        var frame = circle.Frame;
+        if (!(circle.Radius > Math.Max(tolerance, SolidEffectiveZero) && draft.AngleDegrees > 0) ||
+            draft.Corner is not (CurveOffsetCorner.LinearExtension or CurveOffsetCorner.CurveExtension or CurveOffsetCorner.Fillet) ||
+            frame.CheckAxes() != FrameAxisIssues.None || !CertifiedGeometry.TryGetUnitDirection(frame.ZAxis, out var axis))
+            return null;
+
+        if (startAngle != 0)
+        {
+            // The native cone starts its seam at the authored beginning of a whole turn.
+            var (sin, cos) = Math.SinCos(startAngle);
+            var first = frame.XAxis.Scale(cos).Add(frame.YAxis.Scale(sin));
+            var second = frame.YAxis.Scale(cos).Subtract(frame.XAxis.Scale(sin));
+            if (!Frame3d.TryReadOrthonormalAxes(frame.Origin, first, second, out frame) ||
+                frame.CheckAxes() != FrameAxisIssues.None ||
+                !CertifiedGeometry.TryGetUnitDirection(frame.ZAxis, out var clockAxis) || clockAxis != axis)
+                return null;
+        }
+
+        // Reversing Y keeps the authored start ray while placing the cone along the requested axis.
+        if (direction != axis && (direction != axis.Scale(-1) ||
+            !Frame3d.TryReadOrthonormalAxes(frame.Origin, frame.XAxis, frame.YAxis.Scale(-1), out frame)))
+            return null;
+
+        var slope = Math.Tan(draft.AngleDegrees * (Math.PI / 180));
+        var shrink = ((RoundedInterval)distance).TightMultiply(slope);
+        if (!(slope > 0 && shrink.IsFinite && ((RoundedInterval)circle.Radius).TightSubtract(shrink).High <= tolerance))
+            return null;
+
+        // SolidCore taper_walls.rs::circle_closing_at_apex keeps the requested height only when
+        // the circle is within the model tolerance of closing there. No far cap can remain.
+        var apexHeight = Math.Min(distance, circle.Radius / slope);
+        if (!(apexHeight > Math.Max(tolerance, SolidEffectiveZero) && double.IsFinite(apexHeight)))
+            return null;
+        return CreateCone(frame, circle.Radius, 0, apexHeight).WithTolerance(tolerance);
+    }
+
+    private static bool ProvesDraftCircleClosure(CircularArc3d arc, double tolerance)
+    {
+        var sweep = ((RoundedInterval)arc.EndAngleRadians).TightSubtract(arc.StartAngleRadians);
+        var missing = RoundedInterval.Outward(Math.Tau, Math.Tau).TightSubtract(sweep);
+        if (!(sweep.Low > Math.BitIncrement(Math.PI) && missing.Low > 0 && missing.High < Math.PI) ||
+            !arc.TryEvaluateWithErrorBound(arc.StartAngleRadians, 0, out var start, out var startError) ||
+            !arc.TryEvaluateWithErrorBound(arc.EndAngleRadians, 0, out var end, out var endError))
+            return false;
+
+        var evaluationError = ((RoundedInterval)startError).TightAdd(endError);
+        var chord = CertifiedGeometry.Distance(start, end);
+        var gap = ((RoundedInterval)chord.Value).TightAdd(chord.ErrorBound).TightAdd(evaluationError);
+        if (!(gap.High <= tolerance))
+            return false;
+
+        var x = new RoundedVector3d(arc.Circle.Frame.XAxis);
+        var y = new RoundedVector3d(arc.Circle.Frame.YAxis);
+        var stretchSquared = ((RoundedInterval)Math.Max(x.LengthSquared().High, y.LengthSquared().High))
+            .TightAdd(x.Dot(y).Magnitude).High;
+        var stretch = Math.BitIncrement(Math.Sqrt(stretchSquared));
+        // Each point of the added rim is at most half the missing arc length from one held end.
+        // Sections of the cone shrink toward the apex, so the rim bounds the whole completion.
+        var addedReach = missing.TightMultiply(.5).TightMultiply(arc.Circle.Radius).TightMultiply(stretch);
+        return addedReach.TightAdd(evaluationError).High <= tolerance;
     }
 }

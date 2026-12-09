@@ -64,7 +64,9 @@ public sealed partial class Brep
             Brep FinishCorners(Brep result)
             {
                 var placed = result.PlaceBooleanFaceCorners(cancellationToken);
-                return classified.HasGrazingPair ? placed.FitBooleanEndpointRoundoff(cancellationToken) : placed;
+                if (classified.HasGrazingPair)
+                    placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
+                return operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
             }
         }
 
@@ -81,26 +83,42 @@ public sealed partial class Brep
             var b = second.GetEdge(secondEdge);
             sections.Add((firstEdge, secondEdge, ReferenceEquals(a.Curve, b.Curve) && a.Interval == b.Interval));
         }
+        var firstFaces = selected.First.Select(side => side.Face).ToHashSet();
+        var secondFaces = selected.Second.Select(side => side.Face).ToHashSet();
         if (sections.Any(section => !section.SharedGuide))
         {
             // A contact coincident with an existing seam can keep that edge's own chart.
             // Detach the retrace before welding so the surviving seam keeps both of its UV uses.
-            var firstFaces = selected.First.Select(side => side.Face).ToHashSet();
-            var secondFaces = selected.Second.Select(side => side.Face).ToHashSet();
             first = first.DetachSectionSlitsWithIndependentGuides(firstFaces, second, secondFaces, sections, cancellationToken);
             second = second.DetachSectionSlitsWithIndependentGuides(secondFaces, first, firstFaces,
                 sections.Select(section => (section.Second, section.First, section.SharedGuide)), cancellationToken);
             firstEdges = selected.First.SelectMany(side => first.GetFaceEdgeIds(side.Face)).ToHashSet();
             secondEdges = selected.Second.SelectMany(side => second.GetFaceEdgeIds(side.Face)).ToHashSet();
         }
-        var mates = new List<BooleanEdgeMate>();
-        foreach (var (a, b, shared) in sections)
+        var retainedSections = sections.Where(section => firstEdges.Contains(section.First) && secondEdges.Contains(section.Second)).ToArray();
+        var mates = new List<BooleanEdgeMate>(retainedSections.Length);
+        var hasIndependentGuides = retainedSections.Any(section => !section.SharedGuide);
+        var firstUseCounts = hasIndependentGuides
+            ? retainedSections.GroupBy(section => section.First).ToDictionary(group => group.Key, group => group.Count()) : [];
+        var secondUseCounts = hasIndependentGuides
+            ? retainedSections.GroupBy(section => section.Second).ToDictionary(group => group.Key, group => group.Count()) : [];
+        foreach (var (a, b, shared) in retainedSections)
         {
-            if (!firstEdges.Contains(a) || !secondEdges.Contains(b))
+            if (shared)
+            {
+                mates.Add(new(a, b, false));
                 continue;
-            if (!shared)
+            }
+
+            // An existing edge can carry the section on one operand in its original clock.
+            // Only a unique same-section perimeter pair may use the full guide and trim proof.
+            if (firstUseCounts[a] != 1 || secondUseCounts[b] != 1 ||
+                !HasOneRetainedUse(first, a, firstFaces) || !HasOneRetainedUse(second, b, secondFaces) ||
+                FindBooleanPerimeterMates(first, second, [a], [b], tolerance, cancellationToken, certifyCurves: true,
+                    retainedFaces: (firstFaces, secondFaces), imprintedPairs: new HashSet<(BrepEdgeId, BrepEdgeId)> { (a, b) })
+                    is not [var mate])
                 throw new NotSupportedException("Matched Boolean edges must share an increasing guide and interval.");
-            mates.Add(new(a, b, false));
+            mates.Add(mate);
         }
         // Tracked imprints identify shortened source edges and distinguish new sections.
         if (classified.First.Imprint.Edges.Count != 0 || classified.Second.Imprint.Edges.Count != 0 ||
@@ -116,6 +134,17 @@ public sealed partial class Brep
         return AssembleBooleanBoundary(first, second, selected.First.AsSpan(), selected.Second.AsSpan(), mates, tolerance, cancellationToken,
             matchSplineTrimIntervals: true, lineage: lineage, provenance: provenance,
             guardUnionMaterial: operation == BrepBooleanOperation.Union).PlaceBooleanFaceCorners(cancellationToken);
+    }
+
+    private static bool HasOneRetainedUse(Brep body, BrepEdgeId edge, HashSet<BrepFaceId> faces)
+    {
+        var count = 0;
+        foreach (var use in body.GetRadialEdgeUses(edge))
+        {
+            if (faces.Contains(use.Face) && ++count > 1)
+                return false;
+        }
+        return count == 1;
     }
 
     private static Brep AssembleBooleanBoundary(Brep first, Brep second, ReadOnlySpan<BrepFaceUse> firstSides,

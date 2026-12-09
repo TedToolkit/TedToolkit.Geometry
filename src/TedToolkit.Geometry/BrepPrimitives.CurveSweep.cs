@@ -15,6 +15,11 @@ public sealed record CurveSweepOptions(bool CapEnds = false, bool TranslateProfi
 {
     /// <summary>Uses the path's first point as the section anchor, preserving the authored position at the first station.</summary>
     public bool ProfileAtPathStart { get; init; }
+
+    /// <summary>Gets the world-space direction used to keep rotating sweep sections upright.</summary>
+    /// <value>A finite nonzero vector, or <see langword="null"/> to use the default moving frame.</value>
+    /// <remarks>The moving frame projects this direction perpendicular to the path tangent. Translational sweeps ignore it.</remarks>
+    public Vector3d? UpDirection { get; init; }
 }
 
 /// <summary>Defines the scale of a transported profile from the distance between two curves.</summary>
@@ -67,6 +72,7 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">The profile, requested caps, path, or reference distance is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The fitting tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">The scale, connecting sections, or output geometry cannot be represented.</exception>
+    /// <exception cref="NotSupportedException">The path runs along the upright direction.</exception>
     public static CurveSweepResult CreateCurveSweep(ReadOnlySpan<BSplineCurve> profileCurves, BSplineCurve path,
         CurveSweepOptions? options = null, CurveSweepScale? scale = null) =>
         CreateCurveSweepCore(profileCurves, path, options ?? new(), scale);
@@ -76,6 +82,14 @@ public static partial class BrepPrimitives
         Vector3d? upDirection = null, bool? closedPath = null)
     {
         ArgumentNullException.ThrowIfNull(path);
+        if (options.TranslateProfile)
+            upDirection = null;
+        else if (options.UpDirection is { } requested)
+        {
+            if (!requested.TryNormalizeDirection(out var unit))
+                throw new ArgumentException("An upright sweep needs a finite nonzero up direction.", nameof(options));
+            upDirection = unit;
+        }
         var tolerance = options.Tolerance;
         var input = SplitSweepCurves(profileCurves, tolerance);
         var trajectory = path.Extract(new(path.DomainStart, path.DomainEnd));
@@ -85,13 +99,11 @@ public static partial class BrepPrimitives
             !Frame3d.TryCreateAxes(tangent, null, out _, out var transverse, out _))
             throw new ArgumentException("The trajectory is missing a regular initial tangent.", nameof(path));
         var frame = MakeFrame(default, tangent, transverse);
-        if (!placements.IsEmpty)
-        {
-            if (upDirection is { } up)
-                frame = MakeFrame(default, tangent, BSplineSurface.GetUprightSweepNormal(tangent, up).Cross(tangent));
-            else if (CurvePlanarity.TryGetPlane([trajectory], 1e-5, out var planar) && Math.Abs(planar.Plane.Normal.Dot(tangent)) < 1e-6)
-                frame = MakeFrame(default, tangent, planar.Plane.Normal.Cross(tangent));
-        }
+        if (upDirection is { } up)
+            frame = MakeFrame(default, tangent, BSplineSurface.GetUprightSweepNormal(tangent, up).Cross(tangent));
+        else if (!placements.IsEmpty && CurvePlanarity.TryGetPlane([trajectory], 1e-5, out var planar) &&
+            Math.Abs(planar.Plane.Normal.Dot(tangent)) < 1e-6)
+            frame = MakeFrame(default, tangent, planar.Plane.Normal.Cross(tangent));
         var scaleField = scale is null || options.TranslateProfile ? null : BuildCurveSweepScale(trajectory, scale);
         var anchor = options.ProfileAtPathStart ? pathStart : options.CenterProfile ? GetProfileCenter(input) : input[0].ControlPoints[0];
         if (options.MoveToProfile)
@@ -111,7 +123,8 @@ public static partial class BrepPrimitives
         for (var band = 0; band < walls.Length; band++)
         {
             var span = pieces[band];
-            var translate = options.TranslateProfile || placements.IsEmpty && scaleField is null && span.TryReadOffsetLine(tolerance / 1000, out _);
+            var translate = options.TranslateProfile || placements.IsEmpty && upDirection is null && scaleField is null &&
+                span.TryReadOffsetLine(tolerance / 1000, out _);
             var surfaces = new BSplineSurface[profile.Edges.Length];
             var definitions = new BrepSweepSurface3d?[surfaces.Length];
             for (var edge = 0; edge < surfaces.Length; edge++)
@@ -119,12 +132,12 @@ public static partial class BrepPrimitives
                 var section = profile.Edges[edge].Curve;
                 if (translate)
                     surfaces[edge] = BSplineSurface.CreateTranslationalSweep(MapProfile(section, frame.ToWorld), span).SwapUV();
-                else if (placements.IsEmpty)
+                else if (placements.IsEmpty && upDirection is null)
                     surfaces[edge] = BSplineSurface.CreatePathFrameSweep(section, span, frame.ZAxis, tolerance, scaleField);
                 else
                 {
                     surfaces[edge] = BSplineSurface.CreatePlacedPathFrameSweep(section, span, frame.ZAxis, upDirection,
-                        tolerance, edge == 0 ? placements : default, out var definition);
+                        tolerance, edge == 0 ? placements : default, scaleField, out var definition);
                     if (definition is not null)
                         definitions[edge] = new(definition);
                 }

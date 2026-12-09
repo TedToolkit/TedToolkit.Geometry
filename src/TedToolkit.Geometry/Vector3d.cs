@@ -65,6 +65,56 @@ public readonly record struct Vector3d(double X, double Y, double Z)
         return true;
     }
 
+    /// <summary>Finds the first through third parametric derivatives of this vector's unit direction.</summary>
+    /// <param name="derivatives">One to three consecutive derivatives of this vector, starting with the first.</param>
+    /// <param name="unitDerivatives">Receives the same number of derivatives of the unit direction, in order.</param>
+    /// <returns>True when the requested derivatives can be computed with finite components and the vector length is at least 1e-12.</returns>
+    /// <remarks>The destination can overlap the input. Its values are preserved if the calculation fails.</remarks>
+    public bool TryGetUnitDirectionDerivatives(ReadOnlySpan<Vector3d> derivatives, Span<Vector3d> unitDerivatives)
+    {
+        const double minimumLength = 1e-12;
+        if (derivatives.Length is < 1 or > 3 || unitDerivatives.Length < derivatives.Length || !IsFinite || this == default)
+            return false;
+
+        var scale = MaximumMagnitude;
+        var scaled = Divide(scale);
+        var length = scaled.Length;
+        if (scale < minimumLength / length)
+            return false;
+
+        // Differentiate v = |v| * unit. Divide in two steps when |v| exceeds the finite range.
+        var unit = scaled.Divide(length);
+        var magnitude = scale * length;
+        var first = RelativeToMagnitude(derivatives[0]);
+        var speedRate = unit.Dot(first);
+        Span<Vector3d> computed = stackalloc Vector3d[3];
+        computed[0] = first.Subtract(unit.Scale(speedRate));
+        if (derivatives.Length >= 2)
+        {
+            var second = RelativeToMagnitude(derivatives[1]);
+            var speedAcceleration = computed[0].Dot(first) + unit.Dot(second);
+            computed[1] = second.Subtract(computed[0].Scale(speedRate).Scale(2)).Subtract(unit.Scale(speedAcceleration));
+            if (derivatives.Length == 3)
+            {
+                var third = RelativeToMagnitude(derivatives[2]);
+                var speedThird = computed[1].Dot(first) + 2 * computed[0].Dot(second) + unit.Dot(third);
+                computed[2] = third.Subtract(computed[1].Scale(speedRate).Scale(3))
+                    .Subtract(computed[0].Scale(speedAcceleration).Scale(3)).Subtract(unit.Scale(speedThird));
+            }
+        }
+
+        var result = computed[..derivatives.Length];
+        foreach (var value in result)
+            if (!value.IsFinite)
+                return false;
+        result.CopyTo(unitDerivatives);
+        return true;
+
+        Vector3d RelativeToMagnitude(Vector3d derivative) => double.IsFinite(magnitude)
+            ? derivative.Divide(magnitude)
+            : derivative.Divide(scale).Divide(length);
+    }
+
     /// <summary>Differentiates the cross product with another vector by the product rule.</summary>
     /// <param name="other">The other vector at the same parameter.</param>
     /// <param name="derivative">The derivative of this vector.</param>

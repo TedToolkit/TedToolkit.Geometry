@@ -13,8 +13,9 @@ public static partial class BrepPrimitives
     /// <param name="capEnds">Whether to close the first and last planar profiles when they bound regions.</param>
     /// <param name="tolerance">The positive model-space distance for joining profile vertices.</param>
     /// <returns>The resulting solid, sheets, or stationary profile.</returns>
-    /// <remarks>A single circular wall uses the native arc-length chart when the transverse end displacement
-    /// fits within the model tolerance. The spline retains the supplied displacement and profile geometry.</remarks>
+    /// <remarks>A single-step wall on a certified complete cylinder uses the native arc-length chart and carries its cylinder label.
+    /// The label starts at the profile station with its X axis at the seam and its Z axis along the signed displacement.
+    /// The spline retains the supplied displacement and profile geometry.</remarks>
     /// <exception cref="ArgumentException">The profile is empty or degenerate, or the direction is invalid for a moving sweep.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The distance, repetitions, or tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">A sweep transform or geometry exceeds double precision.</exception>
@@ -23,7 +24,8 @@ public static partial class BrepPrimitives
         CreateLinearSweepCore(curves, direction, distance, repetitions, capEnds, tolerance, null);
 
     private static Brep CreateLinearSweepCore(ReadOnlySpan<BSplineCurve> curves, Vector3d direction, double distance,
-        int repetitions, bool capEnds, double tolerance, Func<BSplineCurve, IBrepFaceLabel?>? labelWall, bool analyticCaps = false)
+        int repetitions, bool capEnds, double tolerance, Func<BSplineCurve, IBrepFaceLabel?>? labelWall, bool analyticCaps = false,
+        bool analyticWalls = false)
     {
         if (repetitions < 0 || capEnds && repetitions == 0)
             throw new ArgumentOutOfRangeException(nameof(repetitions));
@@ -83,11 +85,12 @@ public static partial class BrepPrimitives
             for (var j = 0; j < profile.Edges.Length; j++)
             {
                 var edge = profile.Edges[j];
-                var surface = CreateLinearWall(current.Curves[j], step, unit, Math.Abs(distance), repetitions == 1, tolerance);
+                var (surface, cylinder) = CreateLinearWall(current.Curves[j], step, unit, Math.Abs(distance), repetitions == 1, tolerance);
                 var start = nextInLoop is null ? edge.Start : j;
                 var end = nextInLoop is null ? edge.End : nextInLoop[j];
                 AddSweptFace(boundary, surface, rails[start], rails[end], current.Edges[j], following.Edges[j],
-                    label: labelWall?.Invoke(current.Curves[j]));
+                    label: labelWall is null ? cylinder : labelWall(current.Curves[j]),
+                    planarWall: analyticWalls ? ReadLinearPrismWall(current.Curves[j], step, surface, tolerance) : null);
             }
             current = following;
         }
@@ -114,23 +117,88 @@ public static partial class BrepPrimitives
         }
     }
 
-    private static BSplineSurface CreateLinearWall(BSplineCurve profile, Vector3d step, Vector3d direction,
-        double length, bool singleStep, double tolerance)
+    private static BrepFace? ReadLinearPrismWall(BSplineCurve profile, Vector3d step, BSplineSurface surface, double tolerance)
+    {
+        if (profile.Degree != 1 || !profile.Weights.IsEmpty || profile.ControlPoints.Length != 2 ||
+            surface.ControlPoints.Length != 4)
+            return null;
+        var (u0, u1) = surface.DomainU;
+        var (v0, v1) = surface.DomainV;
+        var start = profile.ControlPoints[0];
+        var axisU = step.Divide(u1 - u0);
+        var axisV = profile.ControlPoints[1].OffsetFrom(start).Divide(v1 - v0);
+        var origin = start.Along(axisU, -u0).Along(axisV, -v0);
+        if (!origin.IsFinite || !axisU.TryNormalizeDirection(out var uDirection) ||
+            !axisV.TryNormalizeDirection(out var vDirection) || uDirection.Cross(vDirection) == default)
+            return null;
+
+        var plane = new PlanarSurface3d(origin, axisU, axisV);
+        BrepFace wall;
+        try
+        {
+            wall = new(plane, surface.ActiveSurfaceBounds, []);
+        }
+        catch (ArithmeticException)
+        {
+            return null;
+        }
+
+        // Bound both the declared plane and its stored spline corners in the authored chart.
+        var limit = Math.Min(tolerance, Brep.DefaultTolerance) / 32;
+        var controls = surface.ControlPoints;
+        var stored = wall.Surface.ControlPoints;
+        return Within(controls[0], stored[0], u0, v0) && Within(controls[1], stored[1], u0, v1) &&
+            Within(controls[2], stored[2], u1, v0) && Within(controls[3], stored[3], u1, v1) ? wall : null;
+
+        bool Within(Point3d control, Point3d candidate, double u, double v)
+        {
+            var reference = new RoundedVector3d(control);
+            var error = (new RoundedVector3d(origin) - reference) +
+                new RoundedVector3d(axisU) * u + new RoundedVector3d(axisV) * v;
+            return error.ScaledLength().High <= limit &&
+                (new RoundedVector3d(candidate) - reference).ScaledLength().High <= limit;
+        }
+    }
+
+    private static (BSplineSurface Surface, CylinderFaceLabel? Cylinder) CreateLinearWall(
+        BSplineCurve profile, Vector3d step, Vector3d direction, double length, bool singleStep, double tolerance)
     {
         var surface = BSplineSurface.CreateExtrusion(profile, step, SurfaceParameterAxis.U);
         if (!singleStep)
-            return surface;
+            return (surface, null);
 
         if (profile.TryReadOffsetLine(tolerance, out var chord) &&
             chord.TryNormalizeDirection(out var tangent) && Math.Abs(tangent.Dot(direction)) < SolidEffectiveZero)
-            return surface;
+            return (surface, null);
 
-        var transverseWidth = 1d;
-        if (profile.ControlPoints[0].OffsetFrom(profile.ControlPoints[^1]).Length <= tolerance &&
-            profile.TryReadOffsetCircle(tolerance, out var circle, out var sweep) &&
-            Math.Abs(sweep - Math.Tau) <= tolerance * (Math.PI / 180) &&
-            circle.Frame.ZAxis.Cross(direction).Length * length <= tolerance)
-            transverseWidth = Math.Tau * circle.Radius;
-        return surface.Reparameterize(new(0, 0, length, transverseWidth));
+        var cylinder = ReadCompleteLinearCylinder(profile, surface, step);
+        var transverseWidth = cylinder is null ? 1 : Math.Tau * cylinder.Radius;
+        return (surface.Reparameterize(new(0, 0, length, transverseWidth)), cylinder);
+    }
+
+    private static CylinderFaceLabel? ReadCompleteLinearCylinder(BSplineCurve profile, BSplineSurface wall, Vector3d step)
+    {
+        // SolidCore #1507 reserves the cylindrical chart for a circle. The wall proof
+        // certifies the support, and the source section must traverse exactly one turn.
+        var seam = profile.ControlPoints[0];
+        if (profile.Weights.IsEmpty || seam != profile.ControlPoints[^1] ||
+            wall.RecognizeAnalyticSupport(torusClearance: 0) is not CylinderSurface3d cylinder)
+            return null;
+
+        var frame = cylinder.Frame;
+        var axis = frame.ZAxis;
+        var section = frame.Translate(axis.Scale(seam.OffsetFrom(frame.Origin).Dot(axis)));
+        if (!section.Origin.IsFinite)
+            return null;
+
+        var conic = ConicSectionForm.FromSpline(new Circle3d(section, cylinder.Radius), profile);
+        if (conic is not { } turn || turn.Angles.Length < Math.Tau - CertifiedGeometry.Gamma(128) * Math.Tau)
+            return null;
+
+        // The certified axis meets the starting profile at section.Origin. Use the
+        // actual seam for the angular origin and align the axis to the signed sweep.
+        var signedAxis = axis.Dot(step) < 0 ? axis.Scale(-1) : axis;
+        return Frame3d.TryCreateFromStep(section.Origin, signedAxis, seam.OffsetFrom(section.Origin), out var labelFrame)
+            ? new(labelFrame, cylinder.Radius) : null;
     }
 }

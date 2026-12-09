@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts topology reference and incidence checks from topology/brep/validation/pointers.rs.
+// Adapts reference and incidence checks from topology/brep/validation/pointers.rs and topology/integrity.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -32,7 +32,7 @@ public enum BrepTopologyIssueKind
     InvalidOwnership,
     /// <summary>A loop does not close at matching vertex IDs.</summary>
     OpenLoop,
-    /// <summary>An entity's point, curve, parameter interval or tolerance is invalid.</summary>
+    /// <summary>An entity has inconsistent stored topology or an invalid point, curve, interval or tolerance.</summary>
     InvalidDefinition,
     /// <summary>The exterior region is missing or out of order.</summary>
     InvalidExteriorRegion,
@@ -214,8 +214,11 @@ public sealed partial class Brep
         void CheckLoop(int index, BrepFaceId face, int position)
         {
             var loop = _loops[index];
+            var cachedEdges = loop.Edges;
             if (loop.Vertex is { } vertex)
             {
+                if (!cachedEdges.IsEmpty)
+                    issues.Add(new(BrepTopologyIssueKind.InvalidDefinition, BrepTopologyEntity.Loop, index));
                 if (!MarkVertex(vertex))
                     issues.Add(new(BrepTopologyIssueKind.InvalidReference, BrepTopologyEntity.Loop, index));
                 for (var j = 0; j < loop.TrimCount; j++)
@@ -234,10 +237,18 @@ public sealed partial class Brep
             BrepVertexId? first = null;
             BrepVertexId? last = null;
             var canClose = true;
+            var cacheMatches = true;
+            var edgeCount = 0;
             for (var j = 0; j < loop.TrimCount; j++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var trim = loop.GetTrim(j);
+                if (trim.Edge is { } cached)
+                {
+                    cacheMatches &= edgeCount < cachedEdges.Length && cachedEdges[edgeCount].Edge == cached &&
+                        cachedEdges[edgeCount].IsReversed == trim.IsReversed;
+                    edgeCount++;
+                }
                 var start = trim.SingularVertex;
                 var end = start;
                 if (trim.Edge is { } id && !trim.SingularVertex.HasValue && (uint)id.Index < validEdges.Length)
@@ -263,6 +274,8 @@ public sealed partial class Brep
             }
             if (canClose && last != first)
                 issues.Add(new(BrepTopologyIssueKind.OpenLoop, BrepTopologyEntity.Loop, index));
+            if (!cacheMatches || edgeCount != cachedEdges.Length)
+                issues.Add(new(BrepTopologyIssueKind.InvalidDefinition, BrepTopologyEntity.Loop, index));
         }
     }
 

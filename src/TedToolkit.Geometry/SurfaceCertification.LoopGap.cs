@@ -22,7 +22,8 @@ public static partial class SurfaceCertification
             var domain = fixedU ? gap.V : gap.U;
             var degree = fixedU ? pv : pu;
             if (!CertifiedSplinePieceBounds.CanClip(knots, degree, domain) ||
-                !TryReadIsoControls(support, controls, fixedU, fixedU ? gap.Min.X : gap.Min.Y, out var line))
+                !TryReadIsoControls(support, controls, fixedU, fixedU ? gap.Min.X : gap.Min.Y,
+                    SplineKnotSide.Right, out var line))
                 return false;
             controls = CertifiedSplinePieceBounds.Clip(line, knots, degree, 1, domain);
         }
@@ -48,13 +49,13 @@ public static partial class SurfaceCertification
         return controls.Length != 0;
     }
 
-    private static bool TryReadIsoControls(BSplineSurface support, RoundedSplineControl[] controls, bool fixedU,
-        double value, out RoundedSplineControl[] line)
+    internal static bool TryReadIsoControls(BSplineSurface support, RoundedSplineControl[] controls, bool fixedU,
+        double value, SplineKnotSide side, out RoundedSplineControl[] line)
     {
         var knots = fixedU ? support.KnotsU : support.KnotsV;
         var degree = fixedU ? support.DegreeU : support.DegreeV;
         var basis = new Interval[degree + 1];
-        var span = SplineBasis.FindSpan(knots, degree, value, SplineKnotSide.Right);
+        var span = SplineBasis.FindSpan(knots, degree, value, side);
         line = [];
         if (!TryReadBasis(knots, span, value, basis, [], out var first))
             return false;

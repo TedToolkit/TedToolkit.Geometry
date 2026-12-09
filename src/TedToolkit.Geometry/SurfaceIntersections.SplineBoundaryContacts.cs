@@ -152,8 +152,8 @@ public static partial class SurfaceIntersections
                         var (uv, st) = onFirst ? (iso, targetTrim) : (targetTrim, iso);
                         if (curves.Any(section => SameBoundaryRun(section, uv, st)))
                             continue;
-                        if (!BoundContactLift(spatial, uv, first, firstDomain, out var gapA) ||
-                            !BoundContactLift(spatial, st, second, secondDomain, out var gapB))
+                        if (!BoundContactLift(spatial, uv, first, firstDomain, out var gapA, out _) ||
+                            !BoundContactLift(spatial, st, second, secondDomain, out var gapB, out _))
                             throw new ArithmeticException("The spline boundary section cannot be lifted within tolerance.");
                         var p = uv.Evaluate(range.Midpoint);
                         var q = st.Evaluate(range.Midpoint);

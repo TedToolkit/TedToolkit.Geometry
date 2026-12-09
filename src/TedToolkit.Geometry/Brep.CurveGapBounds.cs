@@ -2,6 +2,59 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
+    /// <summary>Bounds the distance from a point to a witness on the modeled face support.</summary>
+    /// <param name="face">The face ID in this snapshot.</param>
+    /// <param name="point">The finite query point in model coordinates.</param>
+    /// <param name="parameterHint">The finite coordinates of the witness, clamped to the modeled UV rectangle.</param>
+    /// <param name="upperBound">The outward distance bound in model units on success, or zero on failure.</param>
+    /// <param name="cancellationToken">Cancels the query before evaluating the witness.</param>
+    /// <returns>True when the witness and distance can be enclosed.</returns>
+    /// <remarks>
+    /// The supplied UV coordinates select the witness after clamping. They can select a point in a hole or
+    /// outside a trimming loop. The modeled spline uses the higher-parameter span at an interior knot and
+    /// the in-domain span at a domain end. A retained sweep includes its certified form deviation. An
+    /// unsupported exact support or unrepresentable finite bound returns <see langword="false"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public bool TryBoundPointToFaceGap(BrepFaceId face, Point3d point, Point2d parameterHint, out double upperBound,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        upperBound = 0;
+        if (!point.IsFinite || !parameterHint.IsFinite)
+            return false;
+        var entity = RequireFaceForQuery(face);
+        if (entity.ProceduralBlend is not null)
+            return false;
+
+        // SolidCore point_face_gap_bound uses the modeled rectangle and an explicit point on its support.
+        var domain = entity.ModeledDomain ?? entity.Surface.ActiveSurfaceBounds;
+        var uv = domain.Clamp(parameterHint);
+        RoundedVector3d witness;
+        if (entity.Plane is { } plane)
+        {
+            if (!plane.TryGetPointBounds(uv, out var box))
+                return false;
+            witness = new(new(box.Min.X, box.Max.X), new(box.Min.Y, box.Max.Y), new(box.Min.Z, box.Max.Z));
+        }
+        else
+        {
+            // The clamped boundary belongs to the extracted modeled patch. The order-zero jet
+            // uses the same knot side as ordinary modeled spline evaluation.
+            if (!SurfaceCertification.TryReadGapSurfaceJet(entity.Surface, uv.X, uv.Y, 0, out var site))
+                return false;
+            witness = site.Position;
+        }
+
+        var delta = witness - new RoundedVector3d(point);
+        var bound = delta.ScaledLength().TightAdd(entity.ProceduralSweep?.FormDeviationBound ?? 0).High;
+        if (!double.IsFinite(bound))
+            return false;
+        upperBound = bound;
+        return true;
+    }
+
     /// <summary>Bounds the maximum distance from a spatial spline to a face's surface rectangle.</summary>
     /// <param name="face">The face supplying the spline support and modeled rectangle.</param>
     /// <param name="curve">The Cartesian or homogeneous spatial B-spline.</param>

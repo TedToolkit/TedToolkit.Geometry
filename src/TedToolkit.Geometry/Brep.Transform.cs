@@ -41,17 +41,36 @@ public sealed partial class Brep
             Point = MapPoint(transform, vertex.Point),
             Tolerance = Transform3d.ScaleTolerance(vertex.Tolerance, stretch),
         });
-        var edges = Array.ConvertAll(_edges, edge => edge with
+        var edges = Array.ConvertAll(_edges, edge =>
         {
-            Curve = MapCurve(edge.Curve, transform),
-            CurveLabel = MapEdgeLabel(edge.CurveLabel, transform),
-            Tolerance = Transform3d.ScaleTolerance(edge.Tolerance, stretch),
+            var mapped = edge with
+            {
+                Curve = MapCurve(edge.Curve, transform),
+                CurveLabel = MapEdgeLabel(edge.CurveLabel, transform),
+                Tolerance = Transform3d.ScaleTolerance(edge.Tolerance, stretch),
+            };
+            return mapped.WithNativeCarrier(edge.IsNativeBareLine, MapNativeLineBasis(edge.NativeLineBasis, transform));
         });
         var faces = Array.ConvertAll(_faces, face => MapFace(face, transform, reverse)
             .WithTolerance(Transform3d.ScaleTolerance(face.Tolerance, stretch)));
         var shells = reverse ? Array.ConvertAll(_shells, ReverseFaceUses) : _shells;
         return new(vertices, edges, _loops, faces, shells, _regions, _authoredRadialUses, reverse,
             Transform3d.ScaleTolerance(Tolerance, stretch));
+    }
+
+    private static LineSegment3d? MapNativeLineBasis(LineSegment3d? basis, Transform3d transform)
+    {
+        if (basis is not { } line)
+            return null;
+        try
+        {
+            return new(MapPoint(transform, line.Start), MapPoint(transform, line.End));
+        }
+        catch (ArithmeticException)
+        {
+            // The optional native basis may extend beyond the finite mapped edge interval.
+            return null;
+        }
     }
 
     /// <summary>Translates the B-rep by a model-space displacement.</summary>
@@ -141,7 +160,7 @@ public sealed partial class Brep
         var uses = shell.Faces.ToArray();
         for (var i = 0; i < uses.Length; i++)
             uses[i] = uses[i] with { IsReversed = !uses[i].IsReversed };
-        return new(shell.Region, uses, shell.WireEdges.ToArray());
+        return new(shell.Region, uses, shell.WireEdges.ToArray(), shell.Vertex, shell.AuthoredFaces.Length);
     }
 
     internal static ICurve3d MapCurve(ICurve3d curve, Transform3d transform) => curve switch

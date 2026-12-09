@@ -18,7 +18,7 @@ public enum CurvePointQuery
     /// <summary>Finds local distance minima at or below the distance tolerance.</summary>
     Intersect,
 
-    /// <summary>Finds points or ranges at the requested distance on a B-spline.</summary>
+    /// <summary>Finds points or ranges at the requested distance on a B-spline, circle, or circular arc.</summary>
     AtDistance,
 }
 
@@ -55,7 +55,9 @@ public static class AnalyticCurvePointQueries
 
     /// <summary>Finds point-query results in increasing curve-parameter order.</summary>
     /// <param name="curve">A B-spline, line, segment, polyline, circle, circular arc, ellipse, elliptical arc, parabola, or hyperbola.
-    /// A homogeneous spline is supported when its controls have one strict weight sign and finite Cartesian projections.</param>
+    /// A homogeneous spline is supported when its controls have one strict weight sign and finite Cartesian projections.
+    /// Closest and normal queries also support a regular polynomial surface section with one clamped degree-one span
+    /// in its varying coordinate.</param>
     /// <param name="point">The finite target point.</param>
     /// <param name="options">The query, distance tolerance, selection, and optional bound.</param>
     /// <param name="interval">A closed subinterval of the curve domain. Required for an infinite line.</param>
@@ -80,8 +82,18 @@ public static class AnalyticCurvePointQueries
             return cartesian.SolvePointInSpans(point, options, domain);
         if (curve is Polyline3d polyline)
             return polyline.ToBSplineCurve().SolvePointInSpans(point, options, domain);
+        if (curve is SurfaceIsoCurve3d iso && options.Query is CurvePointQuery.Closest or CurvePointQuery.Normal)
+            return SolveAffineIsocurve(iso, point, options, domain);
         if (options.Query == CurvePointQuery.AtDistance)
-            throw new NotSupportedException("Target-distance queries require a B-spline.");
+        {
+            var circle = curve switch
+            {
+                Circle3d full => full,
+                CircularArc3d arc => arc.Circle,
+                _ => throw new NotSupportedException("Target-distance queries require a B-spline, circle, or circular arc."),
+            };
+            return SolveCircularAtDistance(curve, circle, point, domain, options);
+        }
 
         var stationary = new List<double>(6);
         var isEquidistant = CollectStationary(curve, point, domain, stationary);
@@ -174,6 +186,100 @@ public static class AnalyticCurvePointQueries
         _ => true,
     };
 
+    private static CurvePointSolution[] SolveCircularAtDistance(ICurve3d curve, Circle3d circle, Point3d point,
+        ParameterInterval domain, CurvePointSearchOptions options)
+    {
+        var local = circle.Frame.ToLocal(point);
+        var radial = double.Hypot(local.X, local.Y);
+        if (!local.IsFinite || !double.IsFinite(radial))
+            throw new ArithmeticException("The target's local circle coordinates exceed the finite range.");
+        if (radial == 0 || circle.Radius == 0 || domain.Min == domain.Max)
+        {
+            var range = EvaluateSolution(curve, point, domain);
+            return MeetsDistanceLimit(range.Distance, options) ? [range] : [];
+        }
+
+        // The squared-distance equation gives the cosine of the angle from the target's planar direction.
+        // Subtract the largest square first to retain the residual at widely separated scales.
+        Span<double> magnitudes = [radial, circle.Radius, Math.Abs(local.Z)];
+        magnitudes.Sort();
+        var largest = ScaledNumber.From(magnitudes[2]);
+        var middle = ScaledNumber.From(magnitudes[1]);
+        var smallest = ScaledNumber.From(magnitudes[0]);
+        var target = ScaledNumber.From(options.TargetDistance);
+        var numerator = ScaledNumber.DifferenceOfProducts(largest, largest, target, target)
+            .Add(middle.Multiply(middle)).Add(smallest.Multiply(smallest));
+        var denominator = ScaledNumber.From(2).Multiply(ScaledNumber.From(circle.Radius)).Multiply(ScaledNumber.From(radial));
+        var cosine = numerator.Divide(denominator).ToDouble();
+        if (!(Math.Abs(cosine) <= 1 + 8 * Roundoff))
+            return [];
+
+        var nearFarEnd = cosine < 0;
+        var bearing = nearFarEnd ? Math.Atan2(-local.Y, -local.X) : Math.Atan2(local.Y, local.X);
+        var opening = ReadCircularLevelOpening(cosine, radial, circle.Radius, local.Z, target, denominator);
+        var parameters = new List<double>(4);
+        var nearestTurn = Math.Round((domain.Min - bearing) / Math.Tau);
+        var origin = 0d;
+        if (Math.Abs(nearestTurn) > 1)
+        {
+            // Anchor the clock to its evaluated phase to avoid accumulating the rounding of a full turn.
+            origin = domain.Min;
+            var (sinStart, cosStart) = PlanarConic.SinCos(origin);
+            bearing -= Math.Atan2(sinStart, cosStart);
+            nearestTurn = Math.Round(-bearing / Math.Tau);
+        }
+        for (var offset = -1; offset <= 1; offset++)
+        {
+            // Shift the bearing before applying the opening so a small crossing survives both wrapping and clipping.
+            var center = Math.FusedMultiplyAdd(nearestTurn + offset, Math.Tau, bearing);
+            AddAngle(origin + (center - opening));
+            if (opening > 0)
+                AddAngle(origin + (center + opening));
+        }
+        parameters.Sort();
+
+        var results = new List<CurvePointSolution>(parameters.Count);
+        foreach (var parameter in parameters)
+        {
+            var solution = EvaluateSolution(curve, point, new(parameter));
+            if (MeetsDistanceLimit(solution.Distance, options) &&
+                (results.Count == 0 || parameter != results[^1].Parameters.Min))
+                results.Add(solution);
+        }
+        return SelectResults(results, options);
+
+        void AddAngle(double angle)
+        {
+            if (domain.Contains(angle))
+                parameters.Add(angle);
+        }
+    }
+
+    private static double ReadCircularLevelOpening(double cosine, double radial, double radius, double height,
+        ScaledNumber target, ScaledNumber denominator)
+    {
+        var nearFarEnd = cosine < 0;
+        var radialStep = nearFarEnd ? radius : -radius;
+        var extreme = radial + radialStep;
+        if (!double.IsFinite(extreme) || !ExactVectorAlignment.HasExactOffset(radial, extreme, radialStep))
+            return Math.Acos(Math.Min(1, Math.Abs(cosine)));
+
+        // Measure from the nearer distance extremum so a small angle does not round to a tangent.
+        var radialGap = ScaledNumber.From(Math.Abs(extreme));
+        var axialGap = ScaledNumber.From(Math.Abs(height));
+        if (radialGap.MagnitudeWithin(axialGap))
+            (radialGap, axialGap) = (axialGap, radialGap);
+        var residual = ScaledNumber.DifferenceOfProducts(target, target, radialGap, radialGap)
+            .Subtract(axialGap.Multiply(axialGap));
+        if (nearFarEnd)
+            residual = default(ScaledNumber).Subtract(residual);
+        if (residual.Significand < 0)
+            return Math.Acos(Math.Min(1, Math.Abs(cosine)));
+
+        var sine = residual.Divide(denominator.Multiply(ScaledNumber.From(2))).SquareRoot().ToDouble();
+        return 2 * Math.Asin(Math.Min(1, sine));
+    }
+
     private static int DistanceSlope(ICurve3d curve, Point3d point, double parameter)
     {
         var jet = curve.EvaluateJet(parameter, SplineKnotSide.Right);
@@ -184,13 +290,63 @@ public static class AnalyticCurvePointQueries
             ? Math.Sign(delta.Dot(tangent)) : 0;
     }
 
-    private static CurvePointSolution EvaluateSolution(ICurve3d curve, Point3d point, ParameterInterval parameters)
+    private static CurvePointSolution EvaluateSolution(ICurve3d curve, Point3d point, ParameterInterval parameters,
+        SplineKnotSide side = SplineKnotSide.Right)
     {
-        var location = curve.EvaluateJet(parameters.Min, SplineKnotSide.Right).Position;
+        var location = curve.EvaluateJet(parameters.Min, side).Position;
         var distance = location.OffsetFrom(point).Length;
         if (!double.IsFinite(distance))
             throw new ArithmeticException("The curve-point distance exceeds the finite range.");
-        return new(parameters, location, distance);
+        return new(parameters, location, distance) { Side = side };
+    }
+
+    private static CurvePointSolution[] SolveAffineIsocurve(SurfaceIsoCurve3d iso, Point3d point,
+        CurvePointSearchOptions options, ParameterInterval domain)
+    {
+        var variesV = iso.FixedAxis == SurfaceParameterAxis.U;
+        var degree = variesV ? iso.Surface.DegreeV : iso.Surface.DegreeU;
+        var knots = variesV ? iso.Surface.KnotsV : iso.Surface.KnotsU;
+        // Fixing one coordinate leaves a linear combination of two varying-axis basis functions.
+        if (!iso.Surface.Weights.IsEmpty || degree != 1 || knots.Length != 4 ||
+            knots[0] != knots[1] || knots[2] != knots[3])
+            throw new NotSupportedException("The surface section requires one clamped polynomial linear span.");
+
+        var startSide = domain.Min == iso.DomainEnd ? SplineKnotSide.Left : SplineKnotSide.Right;
+        var origin = ScaledNumber.From(domain.Min);
+        var offset = ProjectAffineIsocurve(iso, point, domain.Min, startSide);
+        var end = ScaledNumber.From(domain.Max);
+        var halfWidth = end.Subtract(origin).Multiply(ScaledNumber.From(.5));
+        var upperHalf = offset.Significand > 0 && !offset.MagnitudeWithin(halfWidth);
+        if (upperHalf && domain.Min < domain.Max)
+        {
+            // The nearer origin keeps a small residual from being lost over a wide domain.
+            origin = end;
+            offset = ProjectAffineIsocurve(iso, point, domain.Max, SplineKnotSide.Left);
+        }
+        var outside = upperHalf ? offset.Significand > 0 : offset.Significand < 0;
+        if (options.Query == CurvePointQuery.Normal && outside)
+            return [];
+
+        var parameter = outside ? origin.ToDouble() : Math.Clamp(origin.Add(offset).ToDouble(), domain.Min, domain.Max);
+        var side = parameter == domain.Max && (parameter > domain.Min || parameter == iso.DomainEnd)
+            ? SplineKnotSide.Left : SplineKnotSide.Right;
+        var solution = EvaluateSolution(iso, point, new(parameter), side);
+        return MeetsDistanceLimit(solution.Distance, options) ? [solution] : [];
+    }
+
+    private static ScaledNumber ProjectAffineIsocurve(SurfaceIsoCurve3d iso, Point3d point, double parameter,
+        SplineKnotSide side)
+    {
+        var (origin, tangent) = iso.EvaluateWithDerivative(parameter, side);
+        if (tangent == default)
+            throw new NotSupportedException("The affine surface section requires a nonzero tangent.");
+
+        var direction = ScaledVector3d.From(tangent);
+        var displacement = new ScaledVector3d(
+            ScaledNumber.From(point.X).Subtract(ScaledNumber.From(origin.X)),
+            ScaledNumber.From(point.Y).Subtract(ScaledNumber.From(origin.Y)),
+            ScaledNumber.From(point.Z).Subtract(ScaledNumber.From(origin.Z)));
+        return displacement.Dot(direction).Divide(direction.Dot(direction));
     }
 
     private static bool CollectStationary(ICurve3d curve, Point3d point, ParameterInterval domain, List<double> roots)
@@ -256,8 +412,8 @@ public static class AnalyticCurvePointQueries
         if (a == b)
         {
             var angle = Math.Atan2(y, x);
-            AddAngle(angle);
-            AddAngle(angle + Math.PI);
+            AppendAngularParameter(angle, phase, sweep, rate, domain, roots);
+            AppendAngularParameter(angle + Math.PI, phase, sweep, rate, domain, roots);
             return false;
         }
 
@@ -279,33 +435,34 @@ public static class AnalyticCurvePointQueries
             {
                 var angle = values[i] == 1 ? (quadrant + 1) * (Math.PI * .5)
                     : quadrant * (Math.PI * .5) + 2 * Math.Atan(values[i]);
-                AddAngle(angle);
+                AppendAngularParameter(angle, phase, sweep, rate, domain, roots);
             }
             (a, b, x, y) = (b, a, y, -x);
         }
         return false;
+    }
 
-        void AddAngle(double angle)
+    private static void AppendAngularParameter(double angle, double phase, double sweep, double rate,
+        ParameterInterval domain, List<double> roots)
+    {
+        var offset = ((angle - phase) * Math.Sign(rate)) % Math.Tau;
+        if (offset < 0)
+            offset += Math.Tau;
+        if (offset > Math.Tau - AngleRoundoff)
+            offset = 0;
+        if (offset <= AngleRoundoff)
         {
-            var offset = ((angle - phase) * Math.Sign(rate)) % Math.Tau;
-            if (offset < 0)
-                offset += Math.Tau;
-            if (offset > Math.Tau - AngleRoundoff)
-                offset = 0;
-            if (offset <= AngleRoundoff)
-            {
-                roots.Add(domain.Min);
-                if (sweep >= Math.Tau - AngleRoundoff)
-                    roots.Add(domain.Max);
-            }
-            else if (Math.Abs(offset - sweep) <= AngleRoundoff)
-            {
+            roots.Add(domain.Min);
+            if (sweep >= Math.Tau - AngleRoundoff)
                 roots.Add(domain.Max);
-            }
-            else if (offset < sweep)
-            {
-                roots.Add(Math.Clamp(domain.Min + offset / Math.Abs(rate), domain.Min, domain.Max));
-            }
+        }
+        else if (Math.Abs(offset - sweep) <= AngleRoundoff)
+        {
+            roots.Add(domain.Max);
+        }
+        else if (offset < sweep)
+        {
+            roots.Add(Math.Clamp(domain.Min + offset / Math.Abs(rate), domain.Min, domain.Max));
         }
     }
 

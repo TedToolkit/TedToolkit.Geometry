@@ -40,6 +40,11 @@ public static partial class CurveGapQueries
                 .TryBound(range, out upperBound);
     }
 
+    internal static bool TryBoundContactLiftGap(BSplineCurve spatial, BSplineCurve guide, BSplineSurface target,
+        double tolerance, CancellationToken cancellationToken, out double upperBound, out ParameterInterval? failedInterval) =>
+        new LiftGapSearch(spatial, target, target.ActiveSurfaceBounds, guide, null, tolerance / 16, tolerance, cancellationToken)
+            .TryBound(new(spatial.DomainStart, spatial.DomainEnd), out upperBound, out failedInterval);
+
     /// <summary>Encloses the pointwise distance from a spatial spline to its paired UV lift.</summary>
     /// <param name="source">The Cartesian or homogeneous spatial B-spline.</param>
     /// <param name="parameters">The paired B-spline with UV coordinates in X and Y and zero Z, or a planar B-spline.</param>
@@ -182,9 +187,12 @@ public static partial class CurveGapQueries
             return true;
         }
 
-        internal bool TryBound(ParameterInterval range, out double upperBound)
+        internal bool TryBound(ParameterInterval range, out double upperBound) => TryBound(range, out upperBound, out _);
+
+        internal bool TryBound(ParameterInterval range, out double upperBound, out ParameterInterval? failedInterval)
         {
             upperBound = default;
+            failedInterval = null;
             var sites = new SortedSet<double>();
             var breaks = new HashSet<double>();
             for (var i = 0; i <= FirstPieces; i++)
@@ -198,7 +206,10 @@ public static partial class CurveGapQueries
             var pending = new Stack<GapPiece>();
             var max = 0d;
             if (!TryReadSite(range.Min, out var previous))
+            {
+                failedInterval = new(range.Min, range.Min);
                 return false;
+            }
             foreach (var t in sites)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -206,13 +217,21 @@ public static partial class CurveGapQueries
                     continue;
                 var atBreak = breaks.Contains(t);
                 if (!TryReadSite(t, out var at, previous.Foot, atBreak ? SplineKnotSide.Left : SplineKnotSide.Right))
+                {
+                    failedInterval = new(previous.Parameter, t);
                     return false;
+                }
                 pending.Push(new(previous, at, 0));
                 previous = at;
                 if (atBreak)
                 {
                     if (!TryReadSite(t, out previous, at.Foot))
+                    {
+                        failedInterval = new(t, t);
                         return false;
+                    }
+                    if (sufficientBound is { } limit && previous.Gap.High > Math.Max(max, limit))
+                        failedInterval = new(t, t);
                     max = Math.Max(max, previous.Gap.High);
                 }
             }
@@ -228,6 +247,8 @@ public static partial class CurveGapQueries
                     if (double.IsFinite(bound) && (bound <= max || sufficientBound is double enough && bound <= enough ||
                         correction <= Math.Max(resolution, Math.Max(1e-13, endpoint * .001))))
                     {
+                        if (sufficientBound is { } limit && bound > Math.Max(max, limit))
+                            failedInterval = new(piece.A.Parameter, piece.B.Parameter);
                         max = Math.Max(max, bound);
                         continue;
                     }
@@ -236,7 +257,10 @@ public static partial class CurveGapQueries
                 var middle = double.Lerp(piece.A.Parameter, piece.B.Parameter, .5);
                 if (pieces >= MaxPieces || piece.Depth >= MaxDepth || middle <= piece.A.Parameter || middle >= piece.B.Parameter ||
                     !TryReadSite(middle, out var at, Midpoint(piece.A.Foot, piece.B.Foot)))
+                {
+                    failedInterval = new(piece.A.Parameter, piece.B.Parameter);
                     return false;
+                }
                 pieces++;
                 pending.Push(new(at, piece.B, piece.Depth + 1));
                 pending.Push(new(piece.A, at, piece.Depth + 1));

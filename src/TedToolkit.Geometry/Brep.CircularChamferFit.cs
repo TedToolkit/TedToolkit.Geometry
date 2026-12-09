@@ -13,6 +13,9 @@ public readonly record struct BrepChamferOffsetFold(BrepFaceId Support, double R
 
 public sealed partial class Brep
 {
+    // SolidCore reserves one thousand stored edge tolerances at an open fit limit.
+    private static double GetChamferOpenFitMargin(double edgeTolerance) => 1000 * edgeTolerance;
+
     /// <summary>Finds a cylindrical offset fold caused by a chamfer with unequal offsets on a closed circular edge.</summary>
     /// <param name="edge">The selected closed edge.</param>
     /// <param name="firstSupport">The face used for the first dimension.</param>
@@ -63,7 +66,7 @@ public sealed partial class Brep
                 return null;
 
             var limit = cylinder.Radius / offset;
-            var margin = 500 * edge.Tolerance / Math.Max(prepared.FirstNormalOffset, prepared.SecondNormalOffset);
+            var margin = GetChamferOpenFitMargin(edge.Tolerance) / Math.Max(prepared.FirstNormalOffset, prepared.SecondNormalOffset);
             return new(faceId, offset, cylinder.Radius, Math.Max(0, limit - margin));
         }
     }

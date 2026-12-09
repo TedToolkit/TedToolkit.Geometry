@@ -52,6 +52,8 @@ public sealed partial class BSplineCurve
         var limit = ReadSplineRegularityThreshold(domain);
         var start = measureExemptStretch?.Invoke(SplineKnotSide.Right, limit);
         var end = measureExemptStretch?.Invoke(SplineKnotSide.Left, limit);
+        if (ReadBezierRegularityBounds(cancellationToken) is { } bezier && BezierBoundClears(bezier.Radius, limit))
+            return null;
         var minimum = SearchMinimumCurvatureRadius(domain, KeepCandidate, cancellationToken);
         return minimum is { } found && found.Radius < limit ? new(found, limit) : null;
 

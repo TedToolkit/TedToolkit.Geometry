@@ -67,8 +67,16 @@ public static partial class ExactRoundBuilder
         double setback, [NotNullWhen(true)] out Brep? rounded, out CurvedSetbackLimit? limit, double tolerance = 1e-8) =>
         TryInsertCurvedSetbackCore(body, corner, rounds, setback, out rounded, out limit, tolerance, findCurvatureLimit: true);
 
+    internal static bool TryInsertCurvedSetbackWithRailPriority(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
+        double setback, [NotNullWhen(true)] out Brep? rounded, out CurvedSetbackLimit? limit, double tolerance,
+        Func<Brep, CancellationToken, bool> validateCurvatureCandidate, CancellationToken cancellationToken) =>
+        TryInsertCurvedSetbackCore(body, corner, rounds, setback, out rounded, out limit, tolerance, findCurvatureLimit: true,
+            preferFarRailLimit: true, validateCurvatureCandidate: validateCurvatureCandidate, cancellationToken: cancellationToken);
+
     private static bool TryInsertCurvedSetbackCore(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
-        double? setback, [NotNullWhen(true)] out Brep? rounded, out CurvedSetbackLimit? limit, double tolerance, bool findCurvatureLimit)
+        double? setback, [NotNullWhen(true)] out Brep? rounded, out CurvedSetbackLimit? limit, double tolerance, bool findCurvatureLimit,
+        bool preferFarRailLimit = false, Func<Brep, CancellationToken, bool>? validateCurvatureCandidate = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(body);
         if ((uint)corner.Index >= body.Vertices.Length)
@@ -103,20 +111,26 @@ public static partial class ExactRoundBuilder
         Span<double> stations = stackalloc double[setback.HasValue ? incident.Length : 0];
         if (setback is { } supplied)
             stations.Fill(supplied);
-        if (!TryPrepareSetback(body, corner, incident, tolerance, out var prepared, out limit, stations, useSetbackRule: !setback.HasValue))
+        if (!TryPrepareSetback(body, corner, incident, tolerance, out var prepared, out limit, stations,
+                useSetbackRule: !setback.HasValue, preferFarRailLimit: preferFarRailLimit))
             return false;
+        var survivingSourceVertices = new List<BrepVertexId>();
         if (!TryBuildCurvedSetbackShell(body, corner, incident, prepared, tolerance, out var shell, out var fill, out var uncertified,
-                continuation))
+                continuation, survivingSourceVertices))
         {
             if (findCurvatureLimit && uncertified)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 TryPrepareSetback(body, corner, incident, tolerance, out _, out limit, stations, useSetbackRule: false,
-                    findCurvatureLimit: true, continuation: continuation);
+                    findCurvatureLimit: true, continuation: continuation, validateCurvatureCandidate: validateCurvatureCandidate,
+                    cancellationToken: cancellationToken);
+            }
             return false;
         }
 
         try
         {
-            return fill.TryClosePreparedShell(shell, out rounded);
+            return fill.TryClosePreparedShell(shell, out rounded, survivingSourceVertices, body.Tolerance);
         }
         catch (ArgumentException)
         {
@@ -130,7 +144,8 @@ public static partial class ExactRoundBuilder
 
     internal static bool TryBuildCurvedSetbackShell(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> selected,
         SetbackPreparation preparation, double tolerance, [NotNullWhen(true)] out Brep? shell,
-        [NotNullWhen(true)] out SetbackFillDefinition3d? definition, out bool uncertified, BrepEdgeRound? continuation = null)
+        [NotNullWhen(true)] out SetbackFillDefinition3d? definition, out bool uncertified, BrepEdgeRound? continuation = null,
+        List<BrepVertexId>? survivingSourceVertices = null)
     {
         shell = null;
         definition = null;
@@ -143,7 +158,7 @@ public static partial class ExactRoundBuilder
         try
         {
             return new CurvedSetbackAttachment(body, corner, selected.ToArray(), preparation, tolerance, continuation)
-                .TryBuild(out shell, out definition, out uncertified);
+                .TryBuild(out shell, out definition, out uncertified, survivingSourceVertices);
         }
         catch (ArgumentException)
         {
@@ -174,7 +189,7 @@ public static partial class ExactRoundBuilder
         private readonly BrepVertexId[,] _near = new BrepVertexId[selected.Length, 2];
 
         internal bool TryBuild([NotNullWhen(true)] out Brep? shell, [NotNullWhen(true)] out SetbackFillDefinition3d? definition,
-            out bool uncertified)
+            out bool uncertified, List<BrepVertexId>? survivingSourceVertices)
         {
             shell = null;
             definition = null;
@@ -212,6 +227,7 @@ public static partial class ExactRoundBuilder
             shell = new(_vertices.ToArray(), _edges.ToArray(), _loops.ToArray(), _faces.ToArray(),
                 [new(new(0), sides)], [new(true, [new(0)])]);
             definition = committedFill;
+            survivingSourceVertices?.AddRange(_oldVertices.Values);
             return true;
         }
 

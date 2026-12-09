@@ -154,7 +154,8 @@ public sealed partial class PeriodicSplineSurface3d : ISurface3d
     /// <param name="directions">The axes whose isocurves are classified as collapsed, or none when the query fails.</param>
     /// <param name="reach">A finite nonnegative model-space tolerance for classification, including any movement onto the knot range.</param>
     /// <returns>True when the query can be decided within its reach.</returns>
-    /// <remarks>Parameters past endpoint rounding use a bound on the polynomial end spans. The bound must be strictly below the reach, and the affected control strips must have one common positive weight.</remarks>
+    /// <remarks>Parameters past endpoint rounding consume part of the reach. A variable-weight end strip can continue along one axis
+    /// when its denominator can be certified positive throughout the extrapolation. Twice the movement bound must stay strictly below the reach.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">A parameter or reach is invalid.</exception>
     public bool TryClassifyCollapsedIsocurvesNear(double u, double v, out SurfaceSingularDirections directions, double reach = 0)
     {

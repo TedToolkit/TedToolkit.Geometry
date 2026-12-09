@@ -63,6 +63,10 @@ public static partial class BrepStitcher
     internal static BrepStitchResult ClosePreparedOpening(Brep retained, Brep fill, double tolerance) =>
         ClosePreparedOpenings([retained, fill], tolerance);
 
+    internal static BrepStitchResult ClosePreparedOpeningWithVertexMap(Brep retained, Brep fill, double tolerance,
+        out BrepVertexId[] vertexMap) => new StitchState(Compose([retained, fill]), true, true)
+            .Run(tolerance, Math.BitIncrement(tolerance), preserveSourceData: false, out vertexMap);
+
     internal static BrepStitchResult ClosePreparedOpening(Brep retained, Brep fill, double tolerance, out int[][] edgeOrigins)
     {
         var state = new StitchState(Compose([retained, fill]), true, true, trackOrigins: true);
@@ -164,7 +168,8 @@ public static partial class BrepStitcher
             foreach (var shell in body.Shells)
                 shells.Add(new(regionMap[shell.Region.Index],
                     shell.Faces.ToArray().Select(use => use with { Face = new BrepFaceId(faceOffset + use.Face.Index) }).ToArray(),
-                    shell.WireEdges.ToArray().Select(id => new BrepEdgeId(edgeOffset + id.Index)).ToArray(), MapVertex(shell.Vertex)));
+                    shell.WireEdges.ToArray().Select(id => new BrepEdgeId(edgeOffset + id.Index)).ToArray(), MapVertex(shell.Vertex),
+                    shell.AuthoredFaces.Length));
 
             BrepVertexId? MapVertex(BrepVertexId? id) =>
                 id is { } vertex ? new(vertexOffset + vertex.Index) : null;

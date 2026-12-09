@@ -104,26 +104,28 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
     {
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
-        if (left.IsEmpty || right.IsEmpty || left.Length + (long)right.Length + 2 > PlanarProfileTopology.MaximumProfileSegments)
-            throw new ArgumentException("Supply two nonempty walls within the planar profile segment limit.");
+        if (left.IsEmpty || right.IsEmpty)
+            throw new ArgumentException("Supply two nonempty walls.");
         cancellationToken.ThrowIfCancellationRequested();
-        var a = ReadChain(left, nameof(left), cancellationToken);
-        var b = ReadChain(right, nameof(right), cancellationToken);
-        var allowance = 1e-9 * Math.Max(1, Math.Max(Extent(a), Extent(b)));
+        var a = InspectWall(left, nameof(left), cancellationToken);
+        var b = InspectWall(right, nameof(right), cancellationToken);
+        var allowance = 1e-9 * Math.Max(1, Math.Max(a.Extent, b.Extent));
         CheckJoins(a, 10 * allowance, nameof(left));
         CheckJoins(b, 10 * allowance, nameof(right));
+        if (!options.Depth.HasValue)
+            CheckProfileBudget(left.Length + (long)right.Length + 1);
         fill = null;
         refusal = new(PlanarChannelFillFailure.InvalidSection);
 
-        var chord = b[0].Start.OffsetFrom(a[0].Start);
+        var chord = b.Start.OffsetFrom(a.Start);
         var width = chord.Length;
         if (!(width > allowance && double.IsFinite(width)))
             return false;
         var chordNormal = new Vector2d(-chord.Y / width, chord.X / width);
-        var leftEnd = a[^1].End;
-        var rightEnd = b[^1].End;
-        if (leftEnd.OffsetFrom(a[0].Start).Dot(chordNormal) >= -allowance ||
-            rightEnd.OffsetFrom(a[0].Start).Dot(chordNormal) >= -allowance)
+        var leftEnd = a.End;
+        var rightEnd = b.End;
+        if (leftEnd.OffsetFrom(a.Start).Dot(chordNormal) >= -allowance ||
+            rightEnd.OffsetFrom(a.Start).Dot(chordNormal) >= -allowance)
             return false;
 
         var normal = chordNormal;
@@ -134,9 +136,9 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
                 !new Vector2d(specified.X / scale, specified.Y / scale).TryUnitize(out normal) || normal.Dot(chordNormal) <= 0)
                 throw new ArgumentException("The depth normal must be finite and directed out of the channel.", nameof(depthNormal));
         }
-        var origin = depthNormal.HasValue && a[0].Start.OffsetFrom(b[0].Start).Dot(normal) > 0 ? b[0].Start : a[0].Start;
+        var origin = depthNormal.HasValue && a.Start.OffsetFrom(b.Start).Dot(normal) > 0 ? b.Start : a.Start;
         var down = normal * -1;
-        var depth = Math.Max(Deepest(a, origin, down), Deepest(b, origin, down));
+        var depth = Math.Max(Deepest(left, origin, down, cancellationToken), Deepest(right, origin, down, cancellationToken));
         if (!(depth > allowance && double.IsFinite(depth)))
             return false;
 
@@ -144,25 +146,44 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
         var fullDepth = through ? Math.Min(leftEnd.OffsetFrom(origin).Dot(down), rightEnd.OffsetFrom(origin).Dot(down)) : depth;
         double? cutDepth = null;
         double? exceededDepthLimit = null;
+        var retainedLeft = new WallCut(left.Length, null);
+        var retainedRight = new WallCut(right.Length, null);
         if (options.Depth is { } requested)
         {
             if (requested < fullDepth - allowance)
             {
-                if (CutChain(left, a, requested, origin, down, allowance, cancellationToken) is not { } leftCut ||
-                    CutChain(right, b, requested, origin, down, allowance, cancellationToken) is not { } rightCut)
+                if (FindWallCut(left, requested, origin, down, allowance, cancellationToken) is not { } leftCut ||
+                    FindWallCut(right, requested, origin, down, allowance, cancellationToken) is not { } rightCut)
                     return false;
-                left = leftCut;
-                right = rightCut;
-                leftEnd = left[^1].End;
-                rightEnd = right[^1].End;
+                retainedLeft = leftCut;
+                retainedRight = rightCut;
+                leftEnd = leftCut.GetEnd(left);
+                rightEnd = rightCut.GetEnd(right);
                 cutDepth = requested;
             }
             else if (requested > fullDepth + allowance)
                 exceededDepthLimit = fullDepth;
         }
 
-        var leftToe = a[0].Start;
-        var rightToe = b[0].Start;
+        var leftToe = a.Start;
+        var rightToe = b.Start;
+        var hasFar = leftEnd.DistanceTo(rightEnd) > allowance;
+        var farClosure = hasFar && !cutDepth.HasValue ? options.Far : PlanarChannelClosure.Flat;
+        var nearSlots = ClosureSegmentCount(options.Near, tolerance);
+        var farSlots = hasFar ? ClosureSegmentCount(farClosure, tolerance) : 0;
+        if (!depthNormal.HasValue && (nearSlots == 5 || farSlots == 5))
+        {
+            refusal = new(PlanarChannelFillFailure.BlendedToesOffChord,
+                nearSlots == 5 ? PlanarChannelFillSide.Near : PlanarChannelFillSide.Far);
+            return false;
+        }
+        // Both walls must reach the cut before the retained outline is budgeted or either prefix is copied.
+        var segmentCount = CheckProfileBudget(retainedLeft.Count + (long)retainedRight.Count + nearSlots + farSlots);
+        if (cutDepth.HasValue)
+        {
+            left = retainedLeft.CopyFrom(left);
+            right = retainedRight.CopyFrom(right);
+        }
         Vector2d? outward = depthNormal.HasValue ? normal : null;
         var near = Close(rightToe, leftToe, options.Near, PlanarChannelFillSide.Near, outward, allowance, tolerance);
         if (near.Parts is null && options.Near.Sagitta >= 0)
@@ -171,8 +192,6 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
             return false;
         }
         ClosurePath far = default;
-        var hasFar = leftEnd.DistanceTo(rightEnd) > allowance;
-        var farClosure = hasFar && !cutDepth.HasValue ? options.Far : PlanarChannelClosure.Flat;
         if (hasFar)
         {
             far = Close(leftEnd, rightEnd, farClosure, PlanarChannelFillSide.Far, depthNormal.HasValue ? down : null,
@@ -222,9 +241,6 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
             return false;
         }
         var farParts = far.Parts ?? [];
-        var segmentCount = left.Length + right.Length + nearParts.Length + farParts.Length;
-        if (segmentCount > PlanarProfileTopology.MaximumProfileSegments)
-            throw new ArgumentException("The section and its closures exceed the planar profile segment limit.");
         var boundary = new List<PlanarProfileSegment>(segmentCount);
         foreach (var wall in left)
             boundary.Add(wall);
@@ -264,6 +280,16 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
         return true;
     }
 
+    private static int ClosureSegmentCount(PlanarChannelClosure closure, double tolerance) =>
+        closure.Sagitta > tolerance && closure.ToeOverlap > tolerance ? 5 : 1;
+
+    private static int CheckProfileBudget(long segments)
+    {
+        if (segments > PlanarProfileTopology.MaximumProfileSegments)
+            throw new ArgumentException("The section and its closures exceed the planar profile segment limit.");
+        return (int)segments;
+    }
+
     private readonly record struct ClosurePath(PlanarProfileSegment[]? Parts, bool BuiltFlat = false,
         PlanarChannelSharpToes? SharpToes = null, PlanarChannelFillRefusal Refusal = default);
 
@@ -290,10 +316,8 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
                 if (size <= tolerance)
                     return new([new ProfileLine(start, end)], true, sharpToes);
             }
-            else
+            else if (depthNormal is { } normal)
             {
-                if (depthNormal is not { } normal)
-                    return new(null, Refusal: new(PlanarChannelFillFailure.BlendedToesOffChord, side));
                 var chord = start.OffsetFrom(end);
                 if (Math.Abs(chord.Dot(normal)) > allowance)
                 {
@@ -384,30 +408,44 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
             return new(sagitta, sagitta, sagitta, sagitta / channelDepth);
 
         var piece = CellGridPiece.Arc(arc.Center, arc.Radius, arc.StartAngleRadians, arc.SweepRadians);
-        ReadOnlySpan<CellGridPiece> span = [piece];
-        return new(sagitta, Deepest(span, left, direction), Deepest(span, right, direction), sagitta / channelDepth);
+        var angle = Math.Atan2(direction.Y, direction.X);
+        return new(sagitta, GetPieceDepth(piece, left, direction, angle), GetPieceDepth(piece, right, direction, angle), sagitta / channelDepth);
     }
 
-    private static PlanarProfileSegment[]? CutChain(ReadOnlySpan<PlanarProfileSegment> chain, CellGridPiece[] pieces,
+    private readonly record struct WallCut(int Count, PlanarProfileSegment? TrimmedLast)
+    {
+        internal Point2d GetEnd(ReadOnlySpan<PlanarProfileSegment> wall) => (TrimmedLast ?? wall[Count - 1]).End;
+
+        internal PlanarProfileSegment[] CopyFrom(ReadOnlySpan<PlanarProfileSegment> wall)
+        {
+            var retained = wall[..Count].ToArray();
+            if (TrimmedLast is { } trimmed)
+                retained[^1] = trimmed;
+            return retained;
+        }
+    }
+
+    private static WallCut? FindWallCut(ReadOnlySpan<PlanarProfileSegment> chain,
         double depth, Point2d origin, Vector2d down, double allowance, CancellationToken cancellationToken)
     {
-        for (var i = 0; i < pieces.Length; i++)
+        for (var i = 0; i < chain.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var piece = pieces[i];
+            var piece = PlanarChannelBridge.ReadWall(chain[i], nameof(chain));
             var fraction = piece.IsArc ? ArcCut(piece) : LineCut(piece);
             var length = piece.Length;
             if (!double.IsFinite(fraction))
                 continue;
             if (fraction * length <= allowance)
-                return i == 0 ? null : chain[..i].ToArray();
-
-            var cut = chain[..(i + 1)].ToArray();
+                return i == 0 ? null : new WallCut(i, null);
             if ((1 - fraction) * length > allowance)
-                cut[i] = cut[i] is ProfileArc arc
+            {
+                PlanarProfileSegment trimmed = chain[i] is ProfileArc arc
                     ? arc with { SweepRadians = arc.SweepRadians * fraction }
                     : new ProfileLine(piece.Start, piece.Start.Along(piece.End.OffsetFrom(piece.Start), fraction));
-            return cut;
+                return new(i + 1, trimmed);
+            }
+            return new(i + 1, null);
         }
         return null;
 
@@ -435,49 +473,58 @@ public sealed record PlanarChannelFill(PlanarProfileRegion Region, double Channe
         }
     }
 
-    private static CellGridPiece[] ReadChain(ReadOnlySpan<PlanarProfileSegment> wall, string parameter, CancellationToken cancellationToken)
+    private readonly record struct WallOutline(Point2d Start, Point2d End, double Extent, double MaximumJoinGap);
+
+    private static WallOutline InspectWall(ReadOnlySpan<PlanarProfileSegment> wall, string parameter, CancellationToken cancellationToken)
     {
-        var pieces = new CellGridPiece[wall.Length];
+        Point2d start = default;
+        Point2d end = default;
+        var extent = 0d;
+        var joinGap = 0d;
         for (var i = 0; i < wall.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            pieces[i] = PlanarChannelBridge.ReadWall(wall[i], parameter);
-            if (pieces[i].IsArc && Math.Abs(pieces[i].Sweep) >= Math.Tau)
+            var piece = PlanarChannelBridge.ReadWall(wall[i], parameter);
+            if (piece.IsArc && Math.Abs(piece.Sweep) >= Math.Tau)
                 throw new ArgumentException("A channel wall arc must turn less than a full circle.", parameter);
-        }
-        return pieces;
-    }
-
-    private static void CheckJoins(CellGridPiece[] wall, double tolerance, string parameter)
-    {
-        for (var i = 1; i < wall.Length; i++)
-            if (wall[i - 1].End.DistanceTo(wall[i].Start) > tolerance)
-                throw new ArgumentException("Consecutive segments of a channel wall must join.", parameter);
-    }
-
-    private static double Extent(CellGridPiece[] wall)
-    {
-        var extent = 0d;
-        foreach (var piece in wall)
-        {
+            if (i == 0)
+                start = piece.Start;
+            else
+                joinGap = Math.Max(joinGap, end.DistanceTo(piece.Start));
+            end = piece.End;
             var bounds = piece.GetBounds();
             extent = Math.Max(extent, Math.Max(Math.Max(Magnitude(bounds.Min), Magnitude(bounds.Max)), 1e-6 * piece.Radius));
         }
-        return extent;
+        return new(start, end, extent, joinGap);
 
         static double Magnitude(Point2d point) => Math.Max(Math.Abs(point.X), Math.Abs(point.Y));
     }
 
-    private static double Deepest(ReadOnlySpan<CellGridPiece> wall, Point2d origin, Vector2d down)
+    private static void CheckJoins(WallOutline wall, double tolerance, string parameter)
+    {
+        if (wall.MaximumJoinGap > tolerance)
+            throw new ArgumentException("Consecutive segments of a channel wall must join.", parameter);
+    }
+
+    private static double Deepest(ReadOnlySpan<PlanarProfileSegment> wall, Point2d origin, Vector2d down,
+        CancellationToken cancellationToken)
     {
         var depth = 0d;
         var angle = Math.Atan2(down.Y, down.X);
-        foreach (var piece in wall)
+        foreach (var segment in wall)
         {
-            depth = Math.Max(depth, Math.Max(piece.Start.OffsetFrom(origin).Dot(down), piece.End.OffsetFrom(origin).Dot(down)));
-            if (piece.IsArc && piece.IncludesAngle(angle, 1e-12 / piece.Radius))
-                depth = Math.Max(depth, piece.Center.OffsetFrom(origin).Dot(down) + piece.Radius);
+            cancellationToken.ThrowIfCancellationRequested();
+            var piece = PlanarChannelBridge.ReadWall(segment, nameof(wall));
+            depth = Math.Max(depth, GetPieceDepth(piece, origin, down, angle));
         }
+        return depth;
+    }
+
+    private static double GetPieceDepth(CellGridPiece piece, Point2d origin, Vector2d down, double angle)
+    {
+        var depth = Math.Max(0, Math.Max(piece.Start.OffsetFrom(origin).Dot(down), piece.End.OffsetFrom(origin).Dot(down)));
+        if (piece.IsArc && piece.IncludesAngle(angle, 1e-12 / piece.Radius))
+            depth = Math.Max(depth, piece.Center.OffsetFrom(origin).Dot(down) + piece.Radius);
         return depth;
     }
 }

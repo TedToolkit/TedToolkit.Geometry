@@ -209,7 +209,7 @@ public static partial class BrepPrimitives
 
     private static void AddSweptFace(SolidBoundary boundary, BSplineSurface surface, SweepVertex lower, SweepVertex upper,
         BrepEdgeId? start, BrepEdgeId? end, bool transpose = false, IBrepFaceLabel? label = null,
-        BrepSweepSurface3d? sweep = null)
+        BrepSweepSurface3d? sweep = null, BrepFace? planarWall = null)
     {
         var (u0, u1) = surface.DomainU;
         var (v0, v1) = surface.DomainV;
@@ -232,8 +232,12 @@ public static partial class BrepPrimitives
                 trims[i] = trims[i] with { IsReversed = !trims[i].IsReversed };
             surface = surface.SwapUV();
             sweep = sweep?.WithSwappedParameters(surface);
+            planarWall = planarWall?.SwapParameterAxes(preservePrimarySide: false);
         }
-        boundary.AddTrimmedFace(surface, trims, label, sweep);
+        if (planarWall is not null)
+            boundary.AddTrimmedFaceLoops(planarWall, [new BrepLoop(trims)]);
+        else
+            boundary.AddTrimmedFace(surface, trims, label, sweep);
     }
 
     private static void AddAxialSector(SolidBoundary boundary, Frame3d frame, Point3d from, Point3d to, double sweepDegrees,

@@ -278,7 +278,8 @@ public static partial class SurfaceIntersections
 
         private readonly record struct TangentSectionEnd(SectionUvPair Site, Point3d Point, Vector3d Direction);
 
-        private void FitSpan(SectionTraceFit fit, ParameterInterval interval, Func<double, SectionUvPair> read)
+        private void FitSpan(SectionTraceFit fit, ParameterInterval interval, Func<double, SectionUvPair> read,
+            Func<double, (Vector2d First, Vector2d Second)>? derivative = null, double duration = 1)
         {
             var mid = read(.5);
             var a = SectionPatch.At(first, firstDomain, mid.First, _origin);
@@ -288,7 +289,8 @@ public static partial class SurfaceIntersections
                 var uv = read(f);
                 return new(a.Active.Clamp(SnapToSplineKnots(first, firstDomain, uv.First)),
                     b.Active.Clamp(SnapToSplineKnots(second, secondDomain, uv.Second)));
-            }, monotoneU: false);
+            }, monotoneU: false, derivative, duration, maximumDepth: derivative is null ? 24 : 18,
+                maximumAcceptedSpans: derivative is null ? int.MaxValue : 256);
         }
 
         private static Point2d SnapToSplineKnots(BSplineSurface surface, Bounds2d domain, Point2d uv) =>

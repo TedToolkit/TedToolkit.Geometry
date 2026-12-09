@@ -66,6 +66,7 @@ public static partial class BrepPrimitives
         var solidIntent = profile.CapFrame.HasValue && (closed || caps == SweepEndCaps.Both);
         double? miterReach = null;
         BSplineCurve[]? extendedPath = null;
+        HashSet<BrepEdgeId>? arcRailsWithEndpointRoundoff = null;
 
         var boundary = new SolidBoundary();
         var stations = new PathSweepStation[joints.Length];
@@ -105,7 +106,13 @@ public static partial class BrepPrimitives
                         {
                             var rail = surface.CreateIsoCurveAtV(v);
                             if (start != end || rail.ControlPoints.IndexOfAnyExcept(rail.ControlPoints[0]) >= 0)
-                                rails[vertex] = boundary.AddSplineEdge(rail, start, end);
+                            {
+                                var id = boundary.AddSplineEdge(rail, start, end);
+                                rails[vertex] = id;
+                                if (solidIntent && !closed && span.Circle.HasValue &&
+                                    (rail.ControlPoints[0] != boundary.GetPoint(start) || rail.ControlPoints[^1] != boundary.GetPoint(end)))
+                                    (arcRailsWithEndpointRoundoff ??= []).Add(id);
+                            }
                         }
                     }
                     return new(start, end, rails[vertex], null);
@@ -122,7 +129,9 @@ public static partial class BrepPrimitives
             if ((caps & SweepEndCaps.End) != 0)
                 Cap(stations[^1], spans[^1].Leaving, reverse: true);
         }
-        return boundary.BuildSweep();
+        var body = boundary.BuildSweep();
+        return arcRailsWithEndpointRoundoff is null ? body
+            : body.WithCoveredPlanarSweepArcRailRoundoff(arcRailsWithEndpointRoundoff, tolerance);
 
         PathSweepStation AddStation(PathSweepJoint joint, Vector3d direction, int station)
         {

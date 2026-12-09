@@ -71,6 +71,56 @@ internal sealed class CheckTopologyTests
         ]);
     }
 
+    /// <summary>Reports a stale edge-use projection while the authoritative box trims still close.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_report_a_stale_loop_edge_projection(bool missingEdge)
+    {
+        var box = BrepPrimitives.CreateBox(Frame3d.Identity, 1, 2, 3);
+        await Assert.That(box.CheckTopology()).IsEmpty();
+        var loops = box.Loops.ToArray();
+        var id = box.Faces[0].Loops[0];
+        var original = loops[id.Index];
+        var trims = Enumerable.Range(0, original.TrimCount).Select(original.GetTrim).ToArray();
+        var first = trims[0];
+
+        // Model a stale cache by restoring the authored trim after the edge projection is built.
+        trims[0] = missingEdge ? first with { Edge = null, SingularVertex = new(0) }
+            : first with { IsReversed = !first.IsReversed };
+        var stale = new BrepLoop(trims);
+        trims[0] = first;
+        loops[id.Index] = stale;
+        var body = new Brep(box.Vertices.ToArray(), box.Edges.ToArray(), loops, box.Faces.ToArray(),
+            box.Shells.ToArray(), box.Regions.ToArray());
+        await Assert.That(body.CheckTopology().Single()).IsEqualTo(
+            new BrepTopologyIssue(BrepTopologyIssueKind.InvalidDefinition, BrepTopologyEntity.Loop, id.Index));
+
+        var refreshedLoops = (BrepLoop[])loops.Clone();
+        refreshedLoops[id.Index] = new BrepLoop(trims);
+        var refreshed = new Brep(box.Vertices.ToArray(), box.Edges.ToArray(), refreshedLoops, box.Faces.ToArray(),
+            box.Shells.ToArray(), box.Regions.ToArray());
+        await Assert.That(refreshed.CheckTopology()).IsEmpty();
+    }
+
+    /// <summary>Checks the edge-use projection of normal singular trims and a vertex-only loop.</summary>
+    [Test]
+    public async Task Should_allow_singular_and_point_loops_with_matching_edge_projections()
+    {
+        var sphere = BrepPrimitives.CreateSphere(Frame3d.Identity, 2);
+        var loop = sphere.Loops[0];
+        await Assert.That(loop.TrimCount).IsGreaterThan(loop.Edges.Length);
+        await Assert.That(sphere.CheckTopology()).IsEmpty();
+
+        var sheet = BrepPrimitives.CreatePlanarRectangle(Frame3d.Identity, 1, 1);
+        var pointId = new BrepVertexId(sheet.Vertices.Length);
+        var pointLoop = new BrepLoop(Array.Empty<BrepTrim>(), pointId);
+        var sheetFace = sheet.Faces[0].WithLoops([.. sheet.Faces[0].Loops, new(sheet.Loops.Length)]);
+        var withPoint = new Brep([.. sheet.Vertices, new BrepVertex(new(.5, .5, 0))], sheet.Edges.ToArray(),
+            [.. sheet.Loops, pointLoop], [sheetFace], sheet.Shells.ToArray(), sheet.Regions.ToArray());
+        await Assert.That(withPoint.CheckTopology()).IsEmpty();
+    }
+
     internal static Brep MakeFacePair(int scenario)
     {
         var source = BrepFaceLoopValidationTests.MakeFace(12);

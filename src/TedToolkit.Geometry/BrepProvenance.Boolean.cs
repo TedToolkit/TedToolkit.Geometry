@@ -36,7 +36,9 @@ public sealed partial class BrepProvenance
     /// Retained boundary mates copy values for application IDs missing on the primary entity.
     /// Coincident boundary assembly carries values through cleanup with exact entity origins.
     /// Joining opposed planar boundaries carries values through the supported edge and vertex
-    /// cleanup. A merge of attributed planar faces requires the original radial ordering.</remarks>
+    /// cleanup. A merge of attributed planar faces requires the original radial ordering.
+    /// At a supported tangent cylinder and panel contact, the cylinder supplies the shared seam and its endpoints.
+    /// The imprinted panel and split boundary edges carry their own values through the split rules.</remarks>
     /// <exception cref="ArgumentNullException">An operand is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The operation or tolerance is invalid.</exception>
     /// <exception cref="NotSupportedException">An edit cannot identify its application value transfers.</exception>
@@ -62,6 +64,8 @@ public sealed partial class BrepProvenance
             var operand = trace.RetainedOperand == 0 ? first : second;
             return new(body, operand._faces, operand._edges, operand._vertices);
         }
+        if (trace.TangentUnion is { } tangent)
+            return AfterTangentUnion(body, first, second, tangent, cancellationToken);
         if (trace.Boundary is not { } boundary)
             throw new NotSupportedException("This Boolean boundary cannot identify its application value transfers.");
         if (trace.PlanarCleanup is { } cleanup)
@@ -273,6 +277,7 @@ internal sealed class BrepBooleanTrace
     internal BrepBooleanPeriodicCleanup? PeriodicCleanup { get; set; }
     internal (Brep Input, IReadOnlyList<BrepCleanupProvenanceStage> Stages)? RedundantCleanup { get; set; }
     internal BrepPlanarContactRestoration? RejoinedContact { get; set; }
+    internal BrepTangentUnionSelection? TangentUnion { get; set; }
     internal bool CopyMatedBoundaryValues { get; set; }
 }
 

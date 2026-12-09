@@ -5,7 +5,7 @@ namespace TedToolkit.Geometry;
 public sealed partial class Brep
 {
     private sealed partial class ShellLineage(bool outerOffset, SupportOffsetLineage? outerOrigins = null,
-        SupportOffsetLineage? innerOrigins = null)
+        SupportOffsetLineage? innerOrigins = null, (BrepFaceId Face, BrepEdgeId Edge)? innerFaceAlongEdge = null)
     {
         private readonly SupportOffsetLineage _outer = outerOrigins ?? new();
         private readonly SupportOffsetLineage _inner = innerOrigins ?? new();
@@ -202,15 +202,21 @@ public sealed partial class Brep
         public void ReadTransverseImprints(ProtoFaceSectionImprint left, ProtoFaceSectionImprint right) =>
             ReadImprints(ReadTrackedPlanarImprint(left, _outer.Edges!.Length), ReadTrackedPlanarImprint(right, _inner.Edges!.Length));
 
+        public void ReadBoundary(ShellLineage assembled) =>
+            (Faces, Edges, FaceSourcesAlongEdges) = (assembled.Faces, assembled.Edges, assembled.FaceSourcesAlongEdges);
+
         public void ReadBoundary(ReadOnlySpan<BrepFaceUse> first, ReadOnlySpan<BrepFaceUse> second,
             Dictionary<(bool Other, BrepEdgeId Edge), BrepEdgeId> edgeIds, List<BooleanEdgeMate> mates, int edgeCount)
         {
             var faces = new (bool Offset, int Source)[first.Length + second.Length][];
+            var alongEdges = innerFaceAlongEdge is null ? null : new int?[faces.Length];
             for (var i = 0; i < first.Length; i++)
-                faces[i] = ReadFace(first[i], other: false);
+                faces[i] = ReadFace(first[i], other: false, i);
             for (var i = 0; i < second.Length; i++)
-                faces[first.Length + i] = ReadFace(second[i], other: true);
+                faces[first.Length + i] = ReadFace(second[i], other: true, first.Length + i);
             Faces = faces;
+            if (alongEdges is not null)
+                FaceSourcesAlongEdges = alongEdges;
 
             var edges = new List<int>?[edgeCount];
             foreach (var ((other, source), result) in edgeIds)
@@ -220,7 +226,7 @@ public sealed partial class Brep
                     AddEdge(mate.Second, other: true, result);
             Edges = Array.ConvertAll(edges, origins => origins is null ? [] : origins.Distinct().Order().ToArray());
 
-            (bool, int)[] ReadFace(BrepFaceUse side, bool other)
+            (bool, int)[] ReadFace(BrepFaceUse side, bool other, int result)
             {
                 if (_slices is { } slices)
                 {
@@ -229,6 +235,11 @@ public sealed partial class Brep
                 }
                 var imprint = other ? _right : _left;
                 var index = imprint?.Fragments[side.Face.Index].Source.Index ?? side.Face.Index;
+                if (other && innerFaceAlongEdge is { } bridge && bridge.Face.Index == index)
+                {
+                    alongEdges![result] = bridge.Edge.Index;
+                    return [];
+                }
                 return CopyFace(new(index), other);
             }
 

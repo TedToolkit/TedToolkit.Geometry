@@ -63,7 +63,7 @@ public sealed partial class BSplineCurve
         var end = ReadRefitDirection(endDirection, domain.Max, SplineKnotSide.Left, nameof(endDirection));
         List<double> breaks = [domain.Min, domain.Max];
         if (splitQuadratic)
-            breaks.Insert(1, domain.Midpoint);
+            breaks.Insert(1, double.Lerp(domain.Min, domain.Max, .5));
         var sites = ReadRefitSamples(breaks, degree) ?? throw new ArgumentException("The source domain is too small to sample.");
         var floor = ReadRefitCertificateFloor(Math.Max(degree, Degree), degree);
 

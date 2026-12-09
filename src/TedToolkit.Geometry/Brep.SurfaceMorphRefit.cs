@@ -16,6 +16,9 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels all fit, trim, and solid verification work.</param>
     /// <returns>True when an affine transform or a certified whole-body refit succeeds.</returns>
     /// <remarks>Nonlinear refitting supports a closed single solid with spline charts and line or spline edges.
+    /// A rectangular solid can follow a translation along a Cartesian axis while its edges and side faces stay fixed.
+    /// A single rectangular planar sheet can follow a full translation morph when its complete source chart
+    /// coincides with the base rectangle and the matched target chart has a certified one-to-one projection.
     /// Its map must be proved one-to-one on the enclosing box. Refitting retains topology IDs, mass attributes and
     /// UV trims. The new supports and edges are splines. Procedural face supports and singular trims require another path.</remarks>
     /// <exception cref="ArgumentNullException">The map is null.</exception>
@@ -28,7 +31,8 @@ public sealed partial class Brep
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         cancellationToken.ThrowIfCancellationRequested();
-        if (TryMorphAffine(map, out body))
+        if (TryMorphAffine(map, out body) || TryMorphRectangularSheet(map, tolerance, cancellationToken, out body) ||
+            TryMorphFixedRimShear(map, tolerance, cancellationToken, out body))
             return true;
 
         var fitLimit = tolerance / 4;

@@ -259,7 +259,10 @@ public sealed partial class CellGridLattice
         {
             if (arcs[i] is { } arc)
             {
-                if (!HasFiniteLength(arc.Start, arc.End))
+                var hasFiniteSpan = pieces.Length == 1 && Math.Abs(arc.SweepRadians) == Math.Tau
+                    ? HasRepresentableCircle(arc)
+                    : HasFiniteLength(arc.Start, arc.End);
+                if (!hasFiniteSpan)
                     return null;
                 segments.Add(arc);
                 continue;
@@ -292,6 +295,11 @@ public sealed partial class CellGridLattice
         var length = start.DistanceTo(end);
         return length > 0 && double.IsFinite(length);
     }
+
+    private static bool HasRepresentableCircle(ProfileArc arc) =>
+        arc.Start.IsFinite && arc.End.IsFinite &&
+        HasFiniteLength(arc.PointAtAngle(0), arc.PointAtAngle(Math.PI)) &&
+        HasFiniteLength(arc.PointAtAngle(Math.PI / 2), arc.PointAtAngle(-Math.PI / 2));
 
     private CellGridOpening? ClipVoronoiContainedKeepout(CellGridField region, CellGridContour keepout,
         CellGridIndex index, Vector2d site, (Point2d[] Core, ProfileArc[] Arcs, double Area) round,
@@ -441,11 +449,14 @@ public sealed partial class CellGridLattice
         if (roundsCorners && spec.Margin > 0)
             throw new NotSupportedException("Rounded Voronoi fields require zero margin.");
         var withKeepout = roundsCorners && free && keepout == CellGridClipping.Free && field.Length == 2;
+        var circularKeepout = withKeepout && (IsCircularVoronoiLoop(field[0]) || IsCircularVoronoiLoop(field[1]));
         if (free || roundsCorners)
             RequireConvexVoronoiOutline(field, roundsCorners, withKeepout, cancellationToken);
 
         var region = CellGridField.Create(field, spec, _pitch, cancellationToken);
         var fieldKeepout = withKeepout ? region.SingleKeepout ?? throw UnsupportedVoronoiKeepout() : null;
+        if (circularKeepout && fieldKeepout?.Pieces is not [{ IsArc: true }])
+            throw UnsupportedVoronoiKeepout();
         if (region.Bounds is not { } bounds)
             return new([], 0, 0, 0, region.Warnings);
 
@@ -493,7 +504,7 @@ public sealed partial class CellGridLattice
                         throw UnsupportedVoronoiKeepout();
 
                     var opening = ClipVoronoiContainedKeepout(region, fieldKeepout, index, cell.Site, completeRound, cancellationToken) ??
-                        ClipVoronoiKeepoutSplit(region, fieldKeepout, index, cell.Site, completeRound, cancellationToken) ??
+                        (circularKeepout ? null : ClipVoronoiKeepoutSplit(region, fieldKeepout, index, cell.Site, completeRound, cancellationToken)) ??
                         throw UnsupportedVoronoiKeepout();
 
                     cells.Add(opening);
@@ -595,15 +606,26 @@ public sealed partial class CellGridLattice
         CancellationToken cancellationToken)
     {
         var error = withKeepout
-            ? "Rounded Voronoi Free clipping requires one closed convex straight outer outline and one closed convex straight keep-out."
+            ? "Rounded Voronoi Free clipping requires one closed convex straight outer outline and one convex straight or contained circular keep-out."
             : rounded
                 ? "Rounded Voronoi fields require one closed convex outline of straight edges without holes."
                 : "Voronoi free clipping requires one closed convex outline of straight edges without holes.";
         if (field.Length > (withKeepout ? 2 : 1))
             throw new NotSupportedException(error);
+        var allowedCircle = withKeepout;
         foreach (var loop in field)
+        {
+            if (allowedCircle && IsCircularVoronoiLoop(loop))
+            {
+                allowedCircle = false;
+                continue;
+            }
             RequireConvexVoronoiLoop(loop, error, cancellationToken);
+        }
     }
+
+    private static bool IsCircularVoronoiLoop(PlanarProfileLoop loop) =>
+        loop is not null && loop.Segments is [ProfileArc arc] && Math.Abs(arc.SweepRadians) == Math.Tau;
 
     private static void RequireConvexVoronoiLoop(PlanarProfileLoop loop, string error, CancellationToken cancellationToken)
     {

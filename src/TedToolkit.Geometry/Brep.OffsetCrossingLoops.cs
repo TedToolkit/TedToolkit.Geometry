@@ -44,8 +44,11 @@ public sealed partial class Brep
         var g = prism.Geometry;
         var bottom = open[g.LowerFace.Index];
         var top = open[g.UpperFace.Index];
-        if (open.Count(option => option) != (bottom ? 1 : 0) + (top ? 1 : 0))
-            return null;
+        var openCount = open.Count(option => option);
+        if (openCount != (bottom ? 1 : 0) + (top ? 1 : 0))
+            return openCount == 1
+                ? TryShellPrismCylinderOpening(prism, new(Array.IndexOf(open, true)), distance, tolerance, cancellationToken, lineage)
+                : null;
         if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
             throw new ArgumentException("The shell requires a valid outward solid.");
         var innerOrigins = lineage is null ? null : new SupportOffsetLineage();

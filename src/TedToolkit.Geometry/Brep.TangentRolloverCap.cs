@@ -115,7 +115,8 @@ public sealed partial class Brep
         var loops = _loops.ToArray();
         var faces = _faces.ToArray();
         loops[loopId.Index] = new(trims.ToArray());
-        faces[faceId.Index] = new(plane, bounds, face.Loops.ToArray(), face.FirstSideIsReversed, face.MassAttribute);
+        faces[faceId.Index] = new BrepFace(plane, bounds, face.Loops.ToArray(), face.FirstSideIsReversed, face.MassAttribute)
+            .WithTolerance(face.Tolerance);
         body = new(_vertices, [.. _edges, new(section, range, a, b) { Tolerance = tolerance }], loops, faces, _shells, _regions,
             tolerance: Tolerance);
         installed = rib;

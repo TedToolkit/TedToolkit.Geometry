@@ -14,7 +14,7 @@ public sealed partial class Brep
         var loops = Array.ConvertAll(_loops, loop => loop.Copy());
         var faces = Array.ConvertAll(_faces, face => face.WithLoops(face.Loops.ToArray()));
         var shells = Array.ConvertAll(_shells, shell =>
-            new BrepShell(shell.Region, shell.Faces.ToArray(), shell.WireEdges.ToArray(), shell.Vertex));
+            new BrepShell(shell.Region, shell.Faces.ToArray(), shell.WireEdges.ToArray(), shell.Vertex, shell.AuthoredFaces.Length));
         var regions = Array.ConvertAll(_regions, region => new BrepRegion(region.IsExterior, region.Shells.ToArray(), region.IsVoid));
         return new((BrepVertex[])_vertices.Clone(), (BrepEdge[])_edges.Clone(), loops, faces, shells, regions, _authoredRadialUses,
             tolerance: Tolerance);

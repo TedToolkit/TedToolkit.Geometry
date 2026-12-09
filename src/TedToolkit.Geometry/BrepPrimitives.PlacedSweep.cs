@@ -56,6 +56,8 @@ public static partial class BrepPrimitives
     /// <param name="upDirection">The finite direction used for upright transport.</param>
     /// <param name="modelTolerance">The positive finite tolerance for constructing and sewing faces.</param>
     /// <returns>The body with its station motions and route.</returns>
+    /// <remarks>The curve route joins forward runs of polynomial line pieces into single spans when their positions
+    /// and directions agree over the run within the smaller of the construction and default B-rep tolerances.</remarks>
     /// <exception cref="ArgumentException">A curve list, transport, or section cannot be used for the sweep.</exception>
     /// <exception cref="SweepSectionPastCornerException">A linear section is proved to extend past a corner of a tangent Follow path.</exception>
     /// <exception cref="SweepPathException">An exact follow route is undecided, or a fallback path has an unproved joint or closure.</exception>
@@ -140,9 +142,14 @@ public static partial class BrepPrimitives
             CheckPlacedSweepCornerClearance(profile, closedSegments.AsSpan());
 
         var proofTolerance = Math.Min(pathGap, modelTolerance);
-        if (capEnds && !closedSegments.IsDefault &&
-            ReadClosedSweepSection(profile, path, closedSegments.AsSpan(), modelTolerance, proofTolerance) is { } linearSection)
-            return CreateClosedFollowSweep(profile, path, linearSection, closedSegments.AsSpan(), modelTolerance, proofTolerance);
+        if (capEnds && !closedSegments.IsDefault)
+        {
+            if (ReadClosedSweepSection(profile, path, closedSegments.AsSpan(), modelTolerance, proofTolerance) is { } linearSection)
+                return CreateClosedFollowSweep(profile, path, linearSection, closedSegments.AsSpan(), modelTolerance, proofTolerance);
+            if (ReadClosedNestedSweepSection(profile, path, closedSegments.AsSpan(), modelTolerance, proofTolerance) is { } nestedSection)
+                return CreateClosedFollowSweep(profile, path, nestedSection.Splines, closedSegments.AsSpan(), modelTolerance,
+                    proofTolerance, nestedSection);
+        }
 
         var trajectory = JoinPlacedSweepPath(path, modelTolerance);
         var section = ReadSweepProfile(profile, modelTolerance);
@@ -203,7 +210,8 @@ public static partial class BrepPrimitives
     }
 
     private static PlacedSweepResult CreateClosedFollowSweep(ReadOnlySpan<ICurve3d> profile, ReadOnlySpan<ICurve3d> path,
-        BSplineCurve[] section, ReadOnlySpan<SweepPathSegment> segments, double modelTolerance, double proofTolerance)
+        BSplineCurve[] section, ReadOnlySpan<SweepPathSegment> segments, double modelTolerance, double proofTolerance,
+        ClosedNestedSweepSection? nestedSection = null)
     {
         Span<Transform3d> stations = stackalloc Transform3d[3];
         PlacedSweepResult fitted;
@@ -216,23 +224,99 @@ public static partial class BrepPrimitives
         }
         catch (Exception error) when (IsClosedSweepGeometryFailure(error))
         {
-            if (TryClosedSweepWalls(profile, segments, modelTolerance, proofTolerance) is { } recovered)
+            if (TryRecoverClosedFollowSweep(profile, segments, modelTolerance, proofTolerance, nestedSection) is { } recovered)
                 return recovered;
             throw;
         }
 
         if (IsValidClosedSweep(fitted.Body))
             return fitted;
-        return TryClosedSweepWalls(profile, segments, modelTolerance, proofTolerance) ?? fitted;
+        return TryRecoverClosedFollowSweep(profile, segments, modelTolerance, proofTolerance, nestedSection) ?? fitted;
     }
 
     private static BSplineCurve JoinPlacedSweepPath(ReadOnlySpan<ICurve3d> path, double modelTolerance)
     {
-        var pieces = new BSplineJoinSegment[path.Length];
-        for (var i = 0; i < pieces.Length; i++)
-            pieces[i] = new(ReadSweepSpline(path[i], modelTolerance, nameof(path)));
-        return pieces.Length == 1 ? pieces[0].Curve : BSplineCurve.Join(pieces) ??
+        var curves = new BSplineCurve[path.Length];
+        for (var i = 0; i < curves.Length; i++)
+            curves[i] = ReadSweepSpline(path[i], modelTolerance, nameof(path));
+        if (curves.Length == 1)
+            return curves[0];
+
+        var pieces = CollapsePlacedSweepPathLines(curves, Math.Min(modelTolerance, Brep.DefaultTolerance));
+        if (pieces.Length == 1)
+            return pieces[0];
+        return BSplineCurve.Join(Array.ConvertAll(pieces, curve => new BSplineJoinSegment(curve))) ??
             throw new ArgumentException("The sweep trajectory cannot be represented as a joined spline.", nameof(path));
+    }
+
+    // SolidCore #24492. One span for a forward collinear run keeps an uneven split from
+    // introducing a change of wall parameter speed at an otherwise smooth joint.
+    internal static BSplineCurve[] CollapsePlacedSweepPathLines(ReadOnlySpan<BSplineCurve> path, double tolerance)
+    {
+        if (!double.IsFinite(tolerance))
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+
+        var lines = new LineSegment3d?[path.Length];
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var curve = path[i];
+            if (curve.Degree == 1 && curve.Weights.IsEmpty && curve.ControlPoints is [var start, var end])
+                lines[i] = new(start, end);
+        }
+
+        var pieces = new List<BSplineCurve>(path.Length);
+        for (var start = 0; start < path.Length;)
+        {
+            var end = start + 1;
+            if (lines[start] is { } first)
+            {
+                var last = first.End;
+                while (end < lines.Length && lines[end] is { } next &&
+                    next.Start.OffsetFrom(last).Length <= tolerance &&
+                    PlacedSweepPathRunFollowsChord(lines.AsSpan(start, end - start + 1), first.Start, next.End, tolerance))
+                {
+                    last = next.End;
+                    end++;
+                }
+                pieces.Add(end == start + 1 ? path[start] : new LineSegment3d(first.Start, last).ToBSplineCurve());
+            }
+            else
+                pieces.Add(path[start]);
+            start = end;
+        }
+        return pieces.ToArray();
+    }
+
+    private static bool PlacedSweepPathRunFollowsChord(ReadOnlySpan<LineSegment3d?> lines, Point3d start, Point3d end,
+        double tolerance)
+    {
+        var chord = end.OffsetFrom(start);
+        var lengthSquared = chord.LengthSquared;
+        if (!(lengthSquared > 0 && double.IsFinite(lengthSquared)))
+            return false;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i]!.Value;
+            if ((i != 0 && !InteriorToChord(line.Start)) || (i + 1 != lines.Length && !InteriorToChord(line.End)))
+                return false;
+
+            // Carry each leg's direction over the whole chord. A short angled leg can have
+            // both endpoints near the chord and still send the transported section off course.
+            var leg = line.End.OffsetFrom(line.Start);
+            var across = leg.Cross(chord).Length;
+            if (!double.IsFinite(across) || !(across <= tolerance * leg.Length))
+                return false;
+        }
+        return true;
+
+        bool InteriorToChord(Point3d point)
+        {
+            var offset = point.OffsetFrom(start);
+            var along = offset.Dot(chord);
+            return along > 0 && along < lengthSquared &&
+                offset.Subtract(chord.Scale(along / lengthSquared)).Length <= tolerance;
+        }
     }
 
     private static PlacedSweepResult? TryClosedSweepWalls(ReadOnlySpan<ICurve3d> profile, ReadOnlySpan<SweepPathSegment> segments,

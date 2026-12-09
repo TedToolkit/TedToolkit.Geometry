@@ -45,6 +45,46 @@ public sealed partial class Brep
     private const double CoincidentAngle = Math.PI / 360;
     private const double StepAngle = Math.PI / 18;
 
+    private bool TryClassifySharedSectionAtClearAngle(BrepEdgeUseReference sectorUse, BrepFaceUse sectorSide,
+        BrepEdgeUseReference candidateUse, BrepFaceUse candidateSide, Brep candidateBody, out BrepRadialFaceClass classification,
+        CancellationToken cancellationToken)
+    {
+        classification = default;
+        var (neighbor, neighborSide, edge, lamina) = ReadRadialSector(sectorUse, sectorSide);
+        var (_, _, candidateEdge) = candidateBody.RequireFaceEdgeUse(candidateUse, candidateSide, 0);
+        if (neighbor is not { } partner || lamina || !ReferenceEquals(edge.Curve, candidateEdge.Curve) ||
+            edge.Interval != candidateEdge.Interval)
+            return false;
+
+        // The native search starts at the midpoint, then tries the other interior stations.
+        // A narrow face can recross its mate before a step from a nearly tangent station separates them.
+        for (var station = 0; station < 10; station++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var parameter = edge.Interval.Evaluate(station == 0 ? .5 : station / 11d);
+            try
+            {
+                if (!TryGetEdgeUseBinormal(sectorUse, parameter, sectorSide, out var first) ||
+                    !TryGetEdgeUseBinormal(partner, parameter, neighborSide, out var second) ||
+                    !candidateBody.TryGetEdgeUseBinormal(candidateUse, parameter, candidateSide, out var candidate) ||
+                    !first.Tangent.TryNormalizeDirection(out var axis) ||
+                    !TryReadSectorDirections(first.Binormal, second.Binormal, ProjectAcross(axis, candidate.Binormal),
+                        out var a, out var b, out var c) ||
+                    new SectorAngles(a.AngleTo(b), a.AngleTo(c), b.AngleTo(c)).NeedsMoreSteps)
+                    continue;
+
+                classification = IsDirectionInsideSector(c, a, first.FaceNormal, b)
+                    ? BrepRadialFaceClass.Inside : BrepRadialFaceClass.Outside;
+                return true;
+            }
+            catch (ArithmeticException)
+            {
+                // An unresolved station leaves the other stations and the stepped search available.
+            }
+        }
+        return false;
+    }
+
     /// <summary>Classifies a face leaving a common boundary relative to the sector of another oriented edge use.</summary>
     /// <param name="sectorUse">The first bounding occurrence in natural loop order.</param>
     /// <param name="sectorSide">The oriented side selecting the radial partner.</param>

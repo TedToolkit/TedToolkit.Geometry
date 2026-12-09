@@ -2,8 +2,50 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineSurface
 {
+    internal static bool TryBoundLineToleranceTrace(Line3d line, CurveOnSurface trace, double tolerance,
+        CancellationToken cancellationToken, out double gap)
+    {
+        gap = default;
+        var guide = trace.ParameterCurve;
+        // The guide hull must stay in the trace's own rectangle so its lift and the
+        // certification use the same chart, including after a rounded UV extraction.
+        if (guide.Degree != 1 || !guide.Weights.IsEmpty || guide.ControlPoints.Length != 2 ||
+            !trace.SurfaceDomain.Contains(new(guide.ControlPoints[0].X, guide.ControlPoints[0].Y)) ||
+            !trace.SurfaceDomain.Contains(new(guide.ControlPoints[1].X, guide.ControlPoints[1].Y)))
+            return false;
+        var interval = new ParameterInterval(trace.DomainStart, trace.DomainEnd);
+        var start = line.Evaluate(interval.Min);
+        var end = line.Evaluate(interval.Max);
+        if (!(interval.Length > 0 && double.IsFinite(interval.Length) && start.IsFinite && end.IsFinite))
+            return false;
+        var heldLine = BSplineCurve.FromControlNet(1, [start, end], [interval.Min, interval.Min, interval.Max, interval.Max]);
+
+        // Both held and analytic spatial lines are affine, so the endpoint discrepancy
+        // bounds their entire difference. Debit the public line evaluator's two operations too.
+        var stationScale = Math.Max(Math.Abs(interval.Min), Math.Abs(interval.Max));
+        var lineScale = (RoundedInterval)line.Origin.MaximumMagnitude + (RoundedInterval)line.Direction.MaximumMagnitude * stationScale;
+        var roundoff = lineScale * (2 * CertifiedGeometry.Gamma(2)) + 8 * double.Epsilon;
+        var lineGap = ((RoundedInterval)BoundHeldLineGap(line, heldLine) + roundoff).High;
+        var available = ((RoundedInterval)tolerance - lineGap).Low;
+        if (!(available > 0) || !heldLine.TryBoundLiftGap(guide, trace.Surface, out var liftGap, interval,
+            resolution: available / 16, sufficientBound: available, cancellationToken: cancellationToken))
+            return false;
+        gap = ((RoundedInterval)liftGap + lineGap).High;
+        return gap <= tolerance;
+    }
+
+    private static double BoundHeldLineGap(Line3d line, BSplineCurve heldLine)
+    {
+        var origin = new RoundedVector3d(line.Origin);
+        var direction = new RoundedVector3d(line.Direction);
+        var from = (origin + direction * heldLine.DomainStart - new RoundedVector3d(heldLine.ControlPoints[0])).ScaledLength();
+        var to = (origin + direction * heldLine.DomainEnd - new RoundedVector3d(heldLine.ControlPoints[^1])).ScaledLength();
+        return Math.Max(from.High, to.High);
+    }
+
     private sealed class CurveSurfaceSearch(BSplineSurface surface, ICurve3d original, BSplineCurve curve,
-        ParameterInterval range, Bounds2d bounds, double tolerance, bool includePoints, CancellationToken cancellationToken)
+        ParameterInterval range, Bounds2d bounds, double tolerance, bool includePoints, CancellationToken cancellationToken,
+        bool includeToleranceContactRanges)
     {
         private const int MaximumNodes = 200_000;
         private const int MaximumDepth = 57;
@@ -56,11 +98,7 @@ public sealed partial class BSplineSurface
 
             // The ordinary solver uses a spline through the two rounded endpoints. Enclose
             // its difference from the analytic line before using the strip to reject contacts.
-            var origin = new RoundedVector3d(line.Origin);
-            var direction = new RoundedVector3d(line.Direction);
-            var from = (origin + direction * range.Min - new RoundedVector3d(curve.ControlPoints[0])).ScaledLength();
-            var to = (origin + direction * range.Max - new RoundedVector3d(curve.ControlPoints[^1])).ScaledLength();
-            var clearance = ((RoundedInterval)Math.Max(tolerance, 32 * _precision) + Math.Max(from.High, to.High)).High;
+            var clearance = ((RoundedInterval)Math.Max(tolerance, 32 * _precision) + BoundHeldLineGap(line, curve)).High;
             if (!(clearance > 0 && double.IsFinite(clearance)))
                 return false;
 
@@ -71,11 +109,98 @@ public sealed partial class BSplineSurface
                 surface.EncloseLineContactBand(line, bounds, feet, clearance, boxBudget: 24, cancellationToken: cancellationToken).IsExcluded;
         }
 
-        private CurveSurfaceIntersectionResult Finish() => new(
-            _points.Where(hit => !_overlaps.Any(overlap => CoversContact(overlap, hit)))
+        private CurveSurfaceIntersectionResult Finish()
+        {
+            var points = _points.Where(hit => !_overlaps.Any(overlap => CoversContact(overlap, hit)))
                 .OrderBy(hit => hit.CurveParameter).ThenBy(hit => hit.SurfaceParameters.X)
-                .ThenBy(hit => hit.SurfaceParameters.Y).ToArray(),
-            _overlaps.OrderBy(hit => hit.CurveParameters.Min).ToArray());
+                .ThenBy(hit => hit.SurfaceParameters.Y).ToArray();
+            var overlaps = _overlaps.OrderBy(hit => hit.CurveParameters.Min).ToArray();
+            return includeToleranceContactRanges && overlaps.Length == 0 && points.Length == 2 &&
+                TryGetContactLine(points[0].CurveParameter, points[1].CurveParameter, out var line) &&
+                TryReadToleranceContactRange(line, points[0], points[1], out var contact)
+                ? new(points, overlaps, [contact]) : new(points, overlaps);
+        }
+
+        private bool TryGetContactLine(double start, double end, out Line3d line)
+        {
+            switch (original)
+            {
+                case Line3d source:
+                    line = source;
+                    return true;
+                case LineSegment3d segment when start > 0 && end < 1:
+                    // The segment stores its literal endpoints. Its interior uses this affine evaluator.
+                    line = new(segment.Start, segment.End.OffsetFrom(segment.Start));
+                    return true;
+                default:
+                    line = default;
+                    return false;
+            }
+        }
+
+        private bool TryReadToleranceContactRange(Line3d line, CurveSurfacePointIntersection first,
+            CurveSurfacePointIntersection last, out CurveSurfaceToleranceContactRange contact)
+        {
+            contact = default;
+            var from = first.SurfaceParameters;
+            var to = last.SurfaceParameters;
+            var rootGap = Math.Min(8 * _precision, tolerance);
+            if (!(first.CurveParameter < last.CurveParameter && first.Distance <= rootGap && last.Distance <= rootGap) ||
+                from == to || !InsideSmoothChart(from) || !InsideSmoothChart(to) || !line.Direction.TryNormalizeDirection(out var direction))
+                return false;
+
+            try
+            {
+                var interval = new ParameterInterval(first.CurveParameter, last.CurveParameter);
+                var firstCrossing = Crossing(first, direction);
+                var lastCrossing = Crossing(last, direction);
+                const double transverse = 1e-5;
+                if (!(firstCrossing > transverse && lastCrossing < -transverse ||
+                    firstCrossing < -transverse && lastCrossing > transverse))
+                    return false;
+
+                // p8.rs consolidates nearby line crossings with a midpoint contact. Here the
+                // affine UV chord stays in the query rectangle and needs a whole-interval lift bound.
+                var guide = BSplineCurve.FromControlNet(1, [new(from.X, from.Y, 0), new(to.X, to.Y, 0)],
+                    [interval.Min, interval.Min, interval.Max, interval.Max]);
+                var trace = new CurveOnSurface(surface, guide, bounds);
+                var middle = interval.Evaluate(.5);
+                if (!(line.Evaluate(middle).OffsetFrom(trace.Evaluate(middle)).Length <= tolerance))
+                    return false;
+
+                if (!TryBoundLineToleranceTrace(line, trace, tolerance, cancellationToken, out var gap))
+                    return false;
+                contact = new(line, trace, gap);
+                return true;
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                return false;
+            }
+
+            bool InsideSmoothChart(Point2d uv) => uv.X > bounds.Min.X && uv.X < bounds.Max.X &&
+                uv.Y > bounds.Min.Y && uv.Y < bounds.Max.Y &&
+                !NearDerivativeBreak(surface.KnotsU, surface.DegreeU, uv.X, bounds.Width) &&
+                !NearDerivativeBreak(surface.KnotsV, surface.DegreeV, uv.Y, bounds.Height);
+
+            static bool NearDerivativeBreak(ReadOnlySpan<double> knots, int degree, double coordinate, double chartLength)
+            {
+                // Use the same UV window as point deduplication. Outward rounding also
+                // covers adjacent representable values when chart coordinates are large.
+                var pad = 1e-8 * chartLength;
+                var neighborhood = new RoundedInterval(Math.Max(knots[degree], Math.BitDecrement(coordinate - pad)),
+                    Math.Min(knots[^(degree + 1)], Math.BitIncrement(coordinate + pad)));
+                return SurfaceCertification.CrossesFirstDerivativeBreak(knots, degree, neighborhood);
+            }
+
+            double Crossing(CurveSurfacePointIntersection point, Vector3d unitLine)
+            {
+                var (u, v) = point.SurfaceParameters;
+                var (_, derivativeU, derivativeV) = surface.EvaluateWithDerivatives(u, v, point.SurfaceUSide, point.SurfaceVSide);
+                return derivativeU.TryNormalizeDirection(out var unitU) && derivativeV.TryNormalizeDirection(out var unitV) &&
+                    unitU.Cross(unitV).TryNormalizeDirection(out var normal) ? normal.Dot(unitLine) : 0;
+            }
+        }
 
         private bool CoversContact(CurveSurfaceOverlap overlap, CurveSurfacePointIntersection hit)
         {

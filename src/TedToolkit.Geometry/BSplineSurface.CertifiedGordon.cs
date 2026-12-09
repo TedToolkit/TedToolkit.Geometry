@@ -112,6 +112,11 @@ public sealed class GordonNetworkException : InvalidOperationException
     /// <summary>Gets the affected V-directed curve index, when a single pair is identified.</summary>
     public int? VCurveIndex { get; }
 
+    /// <summary>Gets the second input curve index when two neighboring loft sections meet at an end.</summary>
+    /// <value>The index in the same input family as the first section, identified by <see cref="UCurveIndex"/>
+    /// or <see cref="VCurveIndex"/>. This is <see langword="null"/> for other failures.</value>
+    public int? MeetingCurveIndex { get; internal init; }
+
     /// <summary>Gets the measured input-crossing detail for a boundary tangency failure.</summary>
     /// <value>The tangent failure detail for the pair identified by <see cref="UCurveIndex"/> and <see cref="VCurveIndex"/>,
     /// or <see langword="null"/> when no measured crossing failure is available.</value>

@@ -105,7 +105,8 @@ public sealed partial class BSplineSurface
 
     private sealed partial class DropSearch(BSplineSurface surface, Point3d target, Bounds2d domain, SurfacePointQuery mode,
         double scale, double distanceTolerance, Point2d? preference, SurfacePointSearchOptions? queryOptions = null,
-        DirectionalSearchNet? support = null, double closestCutoff = double.PositiveInfinity)
+        DirectionalSearchNet? support = null, double closestCutoff = double.PositiveInfinity,
+        CancellationToken cancellationToken = default)
     {
         private const double Resolution = 1d / (1 << 19);
         private const double NormalAccuracy = 4e-12;
@@ -124,6 +125,7 @@ public sealed partial class BSplineSurface
 
         public bool Run(out SurfacePointDrop drop)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Traverse();
             drop = default;
             if (!double.IsFinite(_bestScore))
@@ -147,6 +149,7 @@ public sealed partial class BSplineSurface
             foreach (var (u, spanU) in uSpans)
                 foreach (var (v, spanV) in vSpans)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var rectangle = new Bounds2d(u, v);
                     var patch = surface.CreateDropPatch(rectangle, spanU, spanV, target, scale, support?.Coordinates);
                     _queryPatches?.Add((patch, rectangle));
@@ -173,6 +176,7 @@ public sealed partial class BSplineSurface
 
             void SearchEdge(bool alongU, double fixedParameter)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var isNormal = mode == SurfacePointQuery.Normal;
                 var edgeMode = mode switch
                 {
@@ -249,6 +253,7 @@ public sealed partial class BSplineSurface
             pending.Push((root, unit, unit));
             while (pending.TryPop(out var cell))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var lower = ReadLowerScore(cell.Patch);
                 if (lower > ScoreCutoff + RelativeDistanceRoundoff || !cell.Patch.MayHaveStationaryPoint(support is not null))
                     continue;

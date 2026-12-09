@@ -8,7 +8,7 @@ public static partial class ExactRoundBuilder
 {
     private sealed record OpenRoundEnd(BrepFaceId Face, BrepLoopId Loop, BrepEdgeId FirstEdge, BrepEdgeId SecondEdge,
         BSplineCurve Cut, ICurve3d RoundTrim, ICurve3d CapTrim, OpenRoundShortening First, OpenRoundShortening Second,
-        BrepFace? ExtendedCap = null);
+        BrepFace? ExtendedCap = null, bool UsesHeldEndClocks = false);
 
     private sealed record OpenRoundRail(BrepFaceId Face, BrepLoopId Loop, Func<BrepEdgeId, ICurve3d, ICurve3d> Trim);
 
@@ -16,13 +16,15 @@ public static partial class ExactRoundBuilder
 
     private static bool TryAssembleOpenRound(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         PlanarTaperFace first, PlanarTaperFace second, PlanarTaperCap capStart, PlanarTaperCap capEnd,
-        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded)
+        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded,
+        bool preserveShortenedForms = false, bool clipAuthoredClocks = false)
     {
         var u = surface.ActiveSurfaceBounds.U;
         var v = surface.ActiveSurfaceBounds.V;
         var a = ReadPlanarCut(capStart, start, u.Min);
         var b = ReadPlanarCut(capEnd, end, u.Max);
-        return TryAssembleOpenRound(body, selected, start, end, first, second, a, b, surface, label, out rounded);
+        return TryAssembleOpenRound(body, selected, start, end, first, second, a, b, surface, label, out rounded,
+            preserveShortenedForms, clipAuthoredClocks);
 
         OpenRoundEnd ReadPlanarCut(PlanarTaperCap cap, BrepVertexId vertex, double station)
         {
@@ -55,16 +57,21 @@ public static partial class ExactRoundBuilder
 
     private static bool TryAssembleOpenRound(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         PlanarTaperFace first, PlanarTaperFace second, OpenRoundEnd capStart, OpenRoundEnd capEnd,
-        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded) =>
+        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded,
+        bool preserveShortenedForms = false, bool clipAuthoredClocks = false, double contactReach = 0,
+        bool preserveLocalEndClocks = false) =>
         TryAssembleOpenRound(body, selected, start, end, PlanarRoundRail(first), PlanarRoundRail(second),
-            capStart, capEnd, surface, label, out rounded);
+            capStart, capEnd, surface, label, out rounded, preserveShortenedForms, clipAuthoredClocks, contactReach,
+            preserveLocalEndClocks);
 
     private static OpenRoundRail PlanarRoundRail(PlanarTaperFace face) =>
         new(face.Id, face.Loop, (_, curve) => ProjectOpenTrim(curve, face));
 
     private static bool TryAssembleOpenRound(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         OpenRoundRail first, OpenRoundRail second, OpenRoundEnd capStart, OpenRoundEnd capEnd,
-        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded)
+        BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded,
+        bool preserveShortenedForms = false, bool clipAuthoredClocks = false, double contactReach = 0,
+        bool preserveLocalEndClocks = false)
     {
         rounded = null;
         var startB = new BrepVertexId(body.Vertices.Length);
@@ -83,6 +90,11 @@ public static partial class ExactRoundBuilder
         vertices[startB.Index] = new(startCut.ControlPoints[^1]);
         vertices[end.Index] = new(lastCut.ControlPoints[0]);
         vertices[endB.Index] = new(lastCut.ControlPoints[^1]);
+        if (preserveLocalEndClocks)
+        {
+            vertices[start.Index] = vertices[start.Index] with { Tolerance = body.GetVertex(start).Tolerance };
+            vertices[end.Index] = vertices[end.Index] with { Tolerance = body.GetVertex(end).Tolerance };
+        }
 
         var edges = new BrepEdge[body.Edges.Length + 3];
         body.Edges.CopyTo(edges);
@@ -105,9 +117,34 @@ public static partial class ExactRoundBuilder
             var edge = edges[id.Index];
             var a = edge.StartVertex == at ? replacement : edge.StartVertex!.Value;
             var b = edge.EndVertex == at ? replacement : edge.EndVertex!.Value;
-            edges[id.Index] = edge with { StartVertex = a, EndVertex = b,
-                Interval = new(cut.Edge.DomainStart, cut.Edge.DomainEnd), CurveLabel = null, Curve = cut.Edge };
+            if (preserveLocalEndClocks && (at == start ? capStart.UsesHeldEndClocks : capEnd.UsesHeldEndClocks))
+            {
+                if (!TryKeepLocalCylinderClock(edge, at, cut.Edge, contactReach, out var kept))
+                    return false;
+                edges[id.Index] = kept with { StartVertex = a, EndVertex = b };
+            }
+            else if (contactReach > 0)
+            {
+                if (!TryKeepPairedEndClock(edge, at, cut.Edge, contactReach, out var kept))
+                    return false;
+                edges[id.Index] = kept with { StartVertex = a, EndVertex = b };
+            }
+            else if (clipAuthoredClocks)
+            {
+                if (!TryClipInnerLPrismEdge(edge, at, vertices[replacement.Index].Point, out var kept))
+                    return false;
+                edges[id.Index] = kept with { StartVertex = a, EndVertex = b };
+            }
+            else
+            {
+                var curve = MatchShortenedForm(cut.Edge, edge.Curve);
+                edges[id.Index] = edge with { StartVertex = a, EndVertex = b,
+                    Interval = new(curve.DomainStart, curve.DomainEnd), CurveLabel = null, Curve = curve };
+            }
         }
+        if (contactReach > 0 && (!ReadContactZone(start) || !ReadContactZone(startB) ||
+                !ReadContactZone(end) || !ReadContactZone(endB)))
+            return false;
 
         var loops = new BrepLoop[body.Loops.Length + 1];
         body.Loops.CopyTo(loops);
@@ -153,6 +190,30 @@ public static partial class ExactRoundBuilder
         rounded = result;
         return true;
 
+        bool ReadContactZone(BrepVertexId id)
+        {
+            var vertex = vertices[id.Index];
+            var zone = vertex.Tolerance;
+            foreach (var edge in edges)
+            {
+                var atStart = edge.StartVertex == id;
+                if (!atStart && edge.EndVertex != id)
+                    continue;
+                var endpoint = atStart ? edge.Curve.Evaluate(edge.Interval.Min, SplineKnotSide.Right) :
+                    edge.Curve.Evaluate(edge.Interval.Max, SplineKnotSide.Left);
+                if (endpoint == vertex.Point)
+                    continue;
+                if (!CurveGapQueries.TryBoundPointDistance(endpoint, vertex.Point, out var gap))
+                    return false;
+                var measured = ((RoundedInterval)gap).TightMultiply(2).TightMultiply(1.1).High;
+                if (!(measured <= contactReach))
+                    return false;
+                zone = Math.Max(zone, measured);
+            }
+            vertices[id.Index] = vertex with { Tolerance = zone };
+            return true;
+        }
+
         void Rewrite(OpenRoundRail face, BrepEdgeId rail)
         {
             var uses = body.GetLoop(face.Loop).Edges;
@@ -162,7 +223,8 @@ public static partial class ExactRoundBuilder
                 if (use.Edge == selected)
                     trims.Add(new(rail, use.IsReversed, MatchInterval(rail, face.Trim(rail, edges[rail.Index].Curve))));
                 else if (shortened.ContainsKey(use.Edge))
-                    trims.Add(use with { ParameterCurve = MatchInterval(use.Edge, face.Trim(use.Edge, edges[use.Edge.Index].Curve)) });
+                    trims.Add(use with { ParameterCurve = clipAuthoredClocks || contactReach > 0 ? ClipAuthoredTrim(use) : MatchInterval(use.Edge,
+                        MatchShortenedForm(face.Trim(use.Edge, edges[use.Edge.Index].Curve), use.ParameterCurve)) });
                 else
                     trims.Add(use);
             }
@@ -180,7 +242,8 @@ public static partial class ExactRoundBuilder
                     trims.Add(use);
                     continue;
                 }
-                trims.Add(use with { ParameterCurve = MatchInterval(use.Edge, shortened[use.Edge].Cut.CapTrim) });
+                trims.Add(use with { ParameterCurve = clipAuthoredClocks || contactReach > 0 ? ClipAuthoredTrim(use) : MatchInterval(use.Edge,
+                    MatchShortenedForm(shortened[use.Edge].Cut.CapTrim, use.ParameterCurve)) });
                 var old = body.GetEdge(use.Edge);
                 if ((use.IsReversed ? old.StartVertex : old.EndVertex) == vertex)
                     trims.Add(new(section, use.Edge == cap.SecondEdge, MatchInterval(section, cap.CapTrim)));
@@ -195,17 +258,82 @@ public static partial class ExactRoundBuilder
             return side.IsReversed ^ trim.IsReversed;
         }
 
+        ICurve3d MatchShortenedForm(ICurve3d curve, ICurve3d original) =>
+            preserveShortenedForms ? (curve, original) switch
+            {
+                (LineSegment3d line, BSplineCurve) => line.ToBSplineCurve(),
+                (BSplineCurve spline, LineSegment3d) => new LineSegment3d(spline.ControlPoints[0], spline.ControlPoints[^1]),
+                _ => curve,
+            } : curve;
+
+        ICurve3d ClipAuthoredTrim(BrepEdgeUse use)
+        {
+            var original = body.GetEdge(use.Edge).Interval;
+            var held = edges[use.Edge.Index].Interval;
+            if (preserveLocalEndClocks)
+                return new BoundedUvCurve(use.ParameterCurve, held);
+            if (contactReach > 0 && use.ParameterCurve is HomogeneousBSplineCurve2d rational)
+            {
+                var piece = rational.EmbeddedCurve.Extract(held);
+                var controls = Array.ConvertAll(piece.ControlPoints.ToArray(), control => new HomogeneousPoint2d(
+                    new(control.Numerator.X, control.Numerator.Y), control.Weight));
+                return new HomogeneousBSplineCurve2d(piece.Degree, controls, piece.Knots);
+            }
+            var originalForm = contactReach > 0 ? BrepCurveGeometry.ReadExactAffineSpline(use.ParameterCurve, original) :
+                ReadInnerLPrismAffineForm(use.ParameterCurve, original);
+            var clipped = originalForm?.Extract(held) ?? throw new ArithmeticException("The retained trim has no authored curve to clip.");
+            return use.ParameterCurve is BSplineCurve2d ? BSplineCurve2d.FromPolynomialFit(clipped) : clipped;
+        }
+
         ICurve3d MatchInterval(BrepEdgeId id, ICurve3d trim)
         {
             var range = edges[id.Index].Interval;
             var authored = new ParameterInterval(trim.DomainStart, trim.DomainEnd);
-            if (range == authored)
-                return trim;
-            return BrepCurveGeometry.ReadExactAffineSpline(trim, authored)?.Reparameterize(range)
+            var matched = range == authored ? trim : BrepCurveGeometry.ReadExactAffineSpline(trim, authored)?.Reparameterize(range)
                 ?? throw new ArithmeticException("An edited trim must use the parameter interval of its edge.");
+            return contactReach > 0 && matched is BSplineCurve { Weights.IsEmpty: true } spline ?
+                BSplineCurve2d.FromPolynomialFit(spline) : matched;
         }
 
         static BrepEdge Edge(BSplineCurve curve, BrepVertexId a, BrepVertexId b) =>
             new(curve, new(curve.DomainStart, curve.DomainEnd), a, b);
+    }
+
+    private static bool TryKeepPairedEndClock(BrepEdge original, BrepVertexId contact, ICurve3d shortened,
+        double reach, out BrepEdge kept)
+    {
+        kept = default;
+        var capClock = new ParameterInterval(shortened.DomainStart, shortened.DomainEnd);
+        var authored = original.Interval;
+        if (original is not { CurveLabel: null, IsNativeBareLine: null, MassAttribute: null } ||
+            original.StartVertex != contact && original.EndVertex != contact ||
+            !(capClock.Length > 0 && double.IsFinite(capClock.Length)) ||
+            BrepCurveGeometry.ReadExactAffineSpline(original.Curve, authored) is not { } source)
+            return false;
+
+        var fromStart = original.StartVertex == contact;
+        // The circumferential cap cut may already have the original edge's clock.
+        if (capClock.IsContainedBy(authored) && capClock.Length < authored.Length &&
+            (fromStart ? capClock.Max == authored.Max : capClock.Min == authored.Min) &&
+            capClock.IsContainedBy(new(source.DomainStart, source.DomainEnd)) &&
+            source.TryBoundCorrespondenceGap(capClock, shortened, capClock, out var sameClockGap) && sameClockGap <= reach)
+        {
+            kept = original with { Curve = source.Extract(capClock), Interval = capClock };
+            return true;
+        }
+
+        // An axial cap isocurve can instead use model distance as its clock. Project its
+        // contact onto the original affine edge and prove the whole retained correspondence
+        // on the two increasing intervals separately. The original far endpoint stays held.
+        if (source is not { Degree: 1, ControlPoints.Length: 2 } ||
+            !(source.Weights.IsEmpty || source.Weights is [var weight, var equal] && weight == equal && weight > 0))
+            return false;
+        var point = fromStart ? shortened.Evaluate(capClock.Min, SplineKnotSide.Right) :
+            shortened.Evaluate(capClock.Max, SplineKnotSide.Left);
+        if (!TryClipInnerLPrismEdge(original with { Curve = source }, contact, point, out var clipped) ||
+            !clipped.Curve.TryBoundCorrespondenceGap(clipped.Interval, shortened, capClock, out var gap) || !(gap <= reach))
+            return false;
+        kept = original with { Curve = clipped.Curve, Interval = clipped.Interval };
+        return true;
     }
 }

@@ -37,7 +37,8 @@ public static partial class BrepPrimitives
         if (!region.Holes.IsDefaultOrEmpty)
             foreach (var hole in region.Holes)
                 LiftLoop(hole);
-        var sweep = CreateLinearSweep(curves, frame.ZAxis, height, tolerance: 10 * joinTolerance);
+        var sweep = CreateLinearSweepCore(curves, frame.ZAxis, height, 1, capEnds: true, tolerance: 10 * joinTolerance,
+            labelWall: null, analyticWalls: true);
         if (!sweep.IsManifoldSolid || sweep.GetMaterialCensus().SolidCount != 1)
             throw new ArgumentException("The supplied loops cannot form a single capped solid.", nameof(region));
         return sweep;

@@ -60,7 +60,9 @@ public static partial class CurveBounds
         {
             var read = outside
                 ? CertifiedCurveSegments.TryReadContinuedProfile(curve, interval, cancellationToken, out var nets)
-                : CertifiedCurveSegments.TryReadProfile(curve, interval, out nets);
+                : curve is SurfaceIsoCurve3d iso
+                    ? CertifiedCurveSegments.TryReadIsocurve(iso, interval, out nets)
+                    : CertifiedCurveSegments.TryReadProfile(curve, interval, out nets);
             if (!read ||
                 !TryBoundAxis(nets, 0, tolerance, cancellationToken, out var x) ||
                 !TryBoundAxis(nets, 1, tolerance, cancellationToken, out var y) ||

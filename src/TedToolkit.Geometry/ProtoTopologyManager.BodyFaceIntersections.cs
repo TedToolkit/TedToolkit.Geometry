@@ -74,6 +74,8 @@ internal sealed partial class ProtoTopologyManager
         {
             graph.SetCoincidentLineEdges(first, second, linePairs!);
             DropCurvedStripCrossings(prepared, tolerance, cancellationToken);
+            foreach (var pair in prepared)
+                DropDuplicateEdgeRuns(pair, tolerance, cancellationToken);
             if (tryRoundedSlabContact)
                 graph.HasRoundedSlabContact = TryPairRoundedSlabContact(prepared, tolerance, cancellationToken);
             graph.SetDeclaredContacts(ReadPlanarStripContacts(prepared, tolerance, cancellationToken));

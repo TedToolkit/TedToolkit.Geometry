@@ -65,7 +65,10 @@ public sealed partial class Brep
             return IsMaterial(sample.Point) ? null : (this, this);
         }
         if (!intersections.CoincidentFaces.IsEmpty)
-            return null;
+            return intersections.CoincidentFaces.Length == 1 && rectangle is { } window
+                ? TrySplitCoplanarShoulder(plane, window, tolerance, cancellationToken)
+                    ?? TrySplitCoplanarStep(plane, window, tolerance, cancellationToken)
+                : null;
 
         var graph = intersections.Topology;
         var degrees = new Dictionary<ProtoVertexId, int>();

@@ -32,8 +32,9 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels the direction and angle scans.</param>
     /// <returns>The outcome and the first invalid angle or unmeasured occurrence.</returns>
     /// <remarks>The check reads the cycle from <see cref="GetRadialEdgeUses"/> at fraction 0.456 of the edge.
-    /// If neighboring binormals agree within half a degree, the check attempts to compare directions from the edge
-    /// to points twenty edge tolerances into each face. A failed step keeps that occurrence's boundary direction.</remarks>
+    /// If neighboring binormals agree within half a degree, a cylinder seam shared by two panels in the same plane
+    /// uses their analytic contact sections where the reading can be certified. Other sectors use the step at twenty edge tolerances. A failed
+    /// step keeps that occurrence's boundary direction.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID is outside the snapshot.</exception>
     /// <exception cref="OperationCanceledException">The check was canceled.</exception>
     public BrepEdgeRadialOrderCheck CheckEdgeRadialOrder(BrepEdgeId edge, CancellationToken cancellationToken = default)
@@ -72,7 +73,8 @@ public sealed partial class Brep
         for (var i = 0; i < directions.Length; i++)
             stepOff |= directions[i].Dot(directions[(i + 1) % directions.Length]) > tieLimit;
         var distance = 20 * entity.Tolerance;
-        if (stepOff && distance > 0 && double.IsFinite(distance))
+        if (stepOff && distance > 0 && double.IsFinite(distance) &&
+            !TryReadTangentSectionDirections(edge, entity, parameter, tangent, uses, directions, tieLimit, distance, cancellationToken))
         {
             for (var i = 0; i < uses.Length; i++)
             {

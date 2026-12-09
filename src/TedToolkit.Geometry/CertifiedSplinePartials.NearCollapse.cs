@@ -44,10 +44,50 @@ internal static partial class CertifiedSplinePartials
         var spanV = ReadEndSpan(source.KnotsV, source.DegreeV, onRange.Y, source.CountV);
         if (!TryBoundAxisShift(source, alongU: true, offU, offV, spanU, spanV.Shortest, out var shiftU) ||
             !TryBoundAxisShift(source, alongU: false, offV, offU, spanV, spanU.Shortest, out var shiftV))
-            return false;
+        {
+            if (offU.IsZero == offV.IsZero)
+                return false;
+            return offU.IsZero
+                ? TryBoundRationalKnotRangeShift(source, alongU: false, point.Y, onRange.Y, offV, spanV, uRange, out debit)
+                : TryBoundRationalKnotRangeShift(source, alongU: true, point.X, onRange.X, offU, spanU, vRange, out debit);
+        }
         // Both isocurves can move by the bound, so their diameter can grow by twice that amount.
         debit = Grow(shiftU.Add(shiftV).Multiply(ScaledNumber.From(2)), 64);
         return true;
+    }
+
+    private static bool TryBoundRationalKnotRangeShift(Net source, bool alongU, double parameter, double onRange,
+        ScaledNumber outside, EndSpan endSpan, ParameterInterval across, out ScaledNumber debit)
+    {
+        debit = default;
+        // The polynomial shortcut already owns common weights. A rational retry only covers one
+        // continued axis because the independent transverse parameter is bounded by its active range.
+        if (!HasVariableEndStripWeights(source, alongU, endSpan) ||
+            !TryBoundRationalPartial(source, alongU, new(Math.Min(parameter, onRange), Math.Max(parameter, onRange)),
+                across, ScaledNumber.From(double.MaxValue), out var bound, out var translationError))
+            return false;
+
+        // The centered net differs from the original by at most the translation error at each
+        // endpoint of the move. A diameter can grow by twice the resulting movement bound.
+        var two = ScaledNumber.From(2);
+        var movement = outside.Multiply(bound).Add(translationError.Multiply(two));
+        debit = Grow(movement.Multiply(two), 64);
+        return double.IsFinite(debit.ToDouble());
+    }
+
+    private static bool HasVariableEndStripWeights(Net source, bool alongU, EndSpan endSpan)
+    {
+        var firstWeight = source.Read(0, 0, default).Weight;
+        var degree = alongU ? source.DegreeU : source.DegreeV;
+        var acrossCount = alongU ? source.CountV : source.CountU;
+        for (var i = endSpan.First; i <= endSpan.First + degree; i++)
+            for (var j = 0; j < acrossCount; j++)
+            {
+                var control = alongU ? source.Read(i, j, default) : source.Read(j, i, default);
+                if (control.Weight != firstWeight)
+                    return true;
+            }
+        return false;
     }
 
     private static ScaledNumber OutsideRounding(double value, double boundary, ParameterInterval range) =>

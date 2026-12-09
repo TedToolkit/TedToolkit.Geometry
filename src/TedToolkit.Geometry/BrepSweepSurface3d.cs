@@ -25,7 +25,7 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
             ChartAxis.Identity(form.DomainV), false, Transform3d.Identity) { }
 
     private BrepSweepSurface3d(ISurface3d definition, BSplineSurface form, double bound,
-        double definitionSize, ChartAxis u, ChartAxis v, bool swapped, Transform3d placement)
+        double definitionSize, ChartAxis u, ChartAxis v, bool swapped, Transform3d placement, bool certifyAuthoredFormWithinBound = false)
     {
         _definition = definition;
         _definitionSize = definitionSize;
@@ -35,6 +35,7 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
         _placement = placement;
         NurbsForm = form;
         FormDeviationBound = bound;
+        CertifyAuthoredFormWithinBound = certifyAuthoredFormWithinBound;
     }
 
     /// <summary>Gets the spline form in the current face chart.</summary>
@@ -95,23 +96,28 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
 
     /// <summary>Restricts the support rectangle while keeping the original parameter coordinates.</summary>
     public BrepSweepSurface3d Extract(Bounds2d domain) =>
-        new(_definition, NurbsForm.Extract(domain), FormDeviationBound, _definitionSize, _u, _v, _swapped, _placement);
+        new(_definition, NurbsForm.Extract(domain), FormDeviationBound, _definitionSize, _u, _v, _swapped, _placement,
+            CertifyAuthoredFormWithinBound);
 
     /// <summary>Swaps both the approximation and definition parameter axes.</summary>
     public BrepSweepSurface3d SwapUV() => WithSwappedParameters(NurbsForm.SwapUV());
 
     /// <summary>Reverses the U parameter of both the approximation and the definition.</summary>
+    /// <exception cref="ArithmeticException">The reversed chart cannot preserve the authored form certificate.</exception>
     public BrepSweepSurface3d ReverseU() => WithChart(NurbsForm.ReverseU(), reverseU: true, reverseV: false);
 
     /// <summary>Reverses the V parameter of both the approximation and the definition.</summary>
+    /// <exception cref="ArithmeticException">The reversed chart cannot preserve the authored form certificate.</exception>
     public BrepSweepSurface3d ReverseV() => WithChart(NurbsForm.ReverseV(), reverseU: false, reverseV: true);
 
     /// <summary>Maps both representations affinely into the target parameter rectangle.</summary>
+    /// <exception cref="ArithmeticException">The new chart cannot preserve the authored form certificate.</exception>
     public BrepSweepSurface3d Reparameterize(Bounds2d domain) =>
         WithChart(NurbsForm.Reparameterize(domain), reverseU: false, reverseV: false);
 
     internal BrepSweepSurface3d WithSwappedParameters(BSplineSurface form) =>
-        new(_definition, form, FormDeviationBound, _definitionSize, _v, _u, !_swapped, _placement);
+        new(_definition, form, FormDeviationBound, _definitionSize, _v, _u, !_swapped, _placement,
+            CertifyAuthoredFormWithinBound);
 
     internal BrepSweepSurface3d? Follow(BSplineSurface form, Transform3d transform, bool reversesOrientation)
     {
@@ -127,7 +133,7 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
         var bound = ((RoundedInterval)norm * FormDeviationBound + rounding).High;
         return double.IsFinite(bound) && placement.Origin.IsFinite && placement.XAxis.IsFinite &&
             placement.YAxis.IsFinite && placement.ZAxis.IsFinite
-            ? new(_definition, form, bound, _definitionSize, _u, _v, _swapped, placement) : null;
+            ? new(_definition, form, bound, _definitionSize, _u, _v, _swapped, placement, CertifyAuthoredFormWithinBound) : null;
 
         static double Stretch(Transform3d t) => Transform3d.ScaleTolerance(1,
             Transform3d.MaximumStretchBound(ScaledVector3d.From(t.XAxis), ScaledVector3d.From(t.YAxis), ScaledVector3d.From(t.ZAxis)));
@@ -139,7 +145,9 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
         var v = _v.Remap(NurbsForm.DomainV, form.DomainV, reverseV);
         if (!(double.IsFinite(u.Scale) && u.Scale != 0 && double.IsFinite(v.Scale) && v.Scale != 0))
             throw new ArithmeticException("The sweep chart derivative exceeds double precision.");
-        return new(_definition, form, FormDeviationBound, _definitionSize, u, v, _swapped, _placement);
+        if (CertifyAuthoredFormWithinBound && (!u.IsIdentity || !v.IsIdentity))
+            throw new ArithmeticException("The new sweep chart cannot preserve the authored form certificate.");
+        return new(_definition, form, FormDeviationBound, _definitionSize, u, v, _swapped, _placement, CertifyAuthoredFormWithinBound);
     }
 
     private (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateDefinition(
@@ -175,12 +183,14 @@ public sealed partial class BrepSweepSurface3d : ISurface3d
     {
         internal double Scale => (SourceTo - SourceFrom) / (To - From);
 
+        internal bool IsIdentity => From == SourceFrom && To == SourceTo;
+
         internal static ChartAxis Identity((double Start, double End) domain) =>
             new(domain.Start, domain.End, domain.Start, domain.End);
 
         internal double Map(double value)
         {
-            if (From == SourceFrom && To == SourceTo)
+            if (IsIdentity)
                 return value;
             if (value == From || value == To)
                 return value == From ? SourceFrom : SourceTo;

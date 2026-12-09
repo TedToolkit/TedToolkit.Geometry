@@ -221,7 +221,7 @@ internal sealed class CellGridField
 
             var boundary = _pieces[i];
             if (CellGridFreeClip.Intersections(opening, boundary, intersections) != 0 ||
-                !(opening.DistanceToSegment(boundary.Start, boundary.End) >= web - CellGridPiece.BoundaryTolerance))
+                !(opening.DistanceToDisjointPiece(boundary) >= web - CellGridPiece.BoundaryTolerance))
                 return false;
         }
         return true;

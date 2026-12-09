@@ -1,3 +1,5 @@
+using ProjectiveControl = TedToolkit.Geometry.HomogeneousBSplineCurve.ProjectiveControl;
+
 namespace TedToolkit.Geometry;
 
 internal interface ISplineControl<T> where T : struct, ISplineControl<T>
@@ -134,6 +136,22 @@ internal static class SplineControlNet
             scratch[right - offset] = recover(controls[right - offset], scratch[right - offset + 1], rightWidth, rightDistance);
         }
         return (left, right, leftFactor, rightFactor);
+    }
+
+    internal static double EstimateKnotRemovalResidual(ReadOnlySpan<double> knots, int degree,
+        double parameter, int first, int last, ReadOnlySpan<ProjectiveControl> controls, Span<ProjectiveControl> work)
+    {
+        var offset = first - 1;
+        var (left, right, _, _) = RecoverKnotRemovalSides(knots, degree, controls, work,
+            first, last, removed: 0, parameter, ProjectiveControl.Recover);
+        var a = work[left - offset - 1];
+        var b = work[right - offset + 1];
+        var error = right < left ? a.Subtract(b) : controls[left - offset].Subtract(
+            ProjectiveControl.Blend(a, b, parameter, knots[left], knots[left + degree + 1]));
+        var residual = error.SquaredNorm().SquareRoot().ToDouble();
+        if (!double.IsFinite(residual))
+            throw new ArithmeticException("The knot-removal residual exceeds the finite double range.");
+        return residual;
     }
 
     internal static double BatchRemovalBlend(ReadOnlySpan<double> knots, int degree, int left, double parameter)

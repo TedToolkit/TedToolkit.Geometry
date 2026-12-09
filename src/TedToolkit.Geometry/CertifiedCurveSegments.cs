@@ -58,6 +58,13 @@ internal static partial class CertifiedCurveSegments
             }
             while (source is BoundedUvCurve bounded)
                 source = bounded.Source;
+            if (source is NormalizedCurveSpan normalized)
+            {
+                if (!(slice.Curve.DomainStart <= slice.Range.Min && slice.Range.Max <= slice.Curve.DomainEnd) ||
+                    !AppendNormalizedLine(normalized, slice.Range, slice.Reversed, nets))
+                    return false;
+                continue;
+            }
             if (source is MappedParameterCurve3d mapped)
             {
                 if (!(mapped.DomainStart <= slice.Range.Min && slice.Range.Max <= mapped.DomainEnd))
@@ -95,6 +102,43 @@ internal static partial class CertifiedCurveSegments
             }
         }
         return nets.Count != 0;
+    }
+
+    private static bool AppendNormalizedLine(NormalizedCurveSpan span, ParameterInterval range, bool reversed,
+        List<RoundedSplineControl[]> nets)
+    {
+        ICurve3d source = span;
+        while (true)
+        {
+            if (!(source.DomainStart <= range.Min && range.Max <= source.DomainEnd))
+                return false;
+            if (source is BoundedUvCurve bounded)
+            {
+                source = bounded.Source;
+                continue;
+            }
+            if (source is not NormalizedCurveSpan normalized)
+                break;
+            if (range is not { Min: 0, Max: 1 } || normalized.ReadFullSourceClock() is not { } clock)
+                return false;
+            (source, range) = (clock.Curve, clock.Interval);
+            reversed ^= clock.Reversed;
+        }
+
+        // The affine clock takes a single affine Bernstein cell to the same net on the
+        // unit interval, with its coefficients in reverse order when the clock decreases.
+        // Use the original clock for outward interval extraction of the authored controls.
+        var index = nets.Count;
+        if (source is not (LineSegment3d or BSplineCurve { Degree: 1 } or BSplineCurve2d { Degree: 1 } or
+                HomogeneousBSplineCurve { Degree: 1 } or HomogeneousBSplineCurve2d { Degree: 1 }) ||
+            !AppendSource(source, range, 0, nets) || nets.Count != index + 1 ||
+            nets[index] is not [var first, var last] ||
+            first.Weight != last.Weight || first.Weight.Low != first.Weight.High || !(first.Weight.Low > 0))
+            return false;
+
+        if (reversed)
+            Array.Reverse(nets[index]);
+        return true;
     }
 
     private static bool AppendPoint(ICurve3d curve, double parameter, List<RoundedSplineControl[]> nets,

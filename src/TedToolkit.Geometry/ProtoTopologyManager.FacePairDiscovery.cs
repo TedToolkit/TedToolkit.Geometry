@@ -71,6 +71,14 @@ internal sealed partial class ProtoTopologyManager
         }
         else
         {
+            var torus = planeB is not null
+                ? SurfaceIntersections.IntersectLabeledTorusEquator(a.Face, a.Domain, planeB, b.Domain, tolerance, torusFirst: true)
+                : planeA is not null
+                    ? SurfaceIntersections.IntersectLabeledTorusEquator(b.Face, b.Domain, planeA, a.Domain, tolerance, torusFirst: false)
+                    : null;
+            if (torus is not null && TryPrepareTorus(torus))
+                return new(first, second, sections, points);
+
             var analytic = planeB is not null ? ReadAnalyticSection(a, planeB, b.Domain, true)
                 : planeA is not null ? ReadAnalyticSection(b, planeA, a.Domain, false)
                 : Brep.TryIntersectScrewCylinderFaces(a.Face, b.Face, b.Domain, true, tolerance, cancellationToken)
@@ -113,6 +121,23 @@ internal sealed partial class ProtoTopologyManager
         }
 
         return new(first, second, sections, points);
+
+        bool TryPrepareTorus((SplineSurfaceIntersectionCurve Section, ConicSectionForm Conic)[] rings)
+        {
+            try
+            {
+                foreach (var (section, conic) in rings)
+                    PrepareSection(section.Curve, section.FirstParameters, section.SecondParameters, coincident: false, conic);
+                if (sections.All(section => section.Section.Pieces.Count > 0))
+                    return true;
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                // Nothing has been published to the proto graph. The spline path can still classify the pair.
+            }
+            sections.Clear();
+            return false;
+        }
 
         SplineSurfaceIntersection? ReadAnalyticSection(FacePairOperand curved, PlanarSurface3d plane, Bounds2d planeDomain, bool first) =>
             curved.Face.SurfaceLabel is CylinderFaceLabel

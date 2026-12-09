@@ -243,7 +243,15 @@ public static partial class BrepStitcher
             if (sides.Length == 0 && wires.Length == 0 && vertex is null)
                 continue;
             memberships[shell.Region.Index].Add(new(shells.Count));
-            shells.Add(new(shell.Region, sides, wires, vertex));
+            var authoredCount = sides.Length;
+            if (shell.AuthoredFaces.Length != shell.Faces.Length)
+            {
+                authoredCount = 0;
+                foreach (var use in shell.AuthoredFaces)
+                    if (keep[use.Face.Index])
+                        authoredCount++;
+            }
+            shells.Add(new(shell.Region, sides, wires, vertex, authoredCount));
         }
         var regions = source.Regions.ToArray().Select((region, i) =>
             new BrepRegion(region.IsExterior, memberships[i].ToArray(), region.IsVoid)).ToArray();

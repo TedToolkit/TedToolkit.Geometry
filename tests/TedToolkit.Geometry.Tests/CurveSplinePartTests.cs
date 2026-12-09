@@ -31,17 +31,56 @@ internal sealed class CurveSplinePartTests
     }
 
     [Test]
+    [Arguments(-1234567d, 1234567d)]
+    [Arguments(-1234567d, 4d)]
+    [Arguments(-2d, 1234567d)]
+    [Arguments(-1111.111d, 1111.111d)]
+    [Arguments(-1111.111d, 4d)]
+    [Arguments(-2d, 1111.111d)]
+    public async Task Should_reject_unbounded_line_interval_encodings(double min, double max)
+    {
+        var line = new Line3d(new(1, 2, 3), new(2, -3, 1));
+        var interval = new ParameterInterval(min, max);
+
+        var error = await Assert.That(() => line.GetSplinePart(interval)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(error!.ParamName).IsEqualTo(nameof(interval));
+    }
+
+    [Test]
+    [Arguments(1234567d)]
+    [Arguments(1111.111d)]
+    public async Task Should_keep_finite_line_interval_endpoints_next_to_unbounded_encodings(double bound)
+    {
+        var line = new Line3d(new(1, 2, 3), new(2, -3, 1));
+        ParameterInterval[] intervals =
+        [
+            new(Math.BitDecrement(-bound), Math.BitIncrement(bound)),
+            new(Math.BitIncrement(-bound), Math.BitDecrement(bound)),
+        ];
+
+        foreach (var interval in intervals)
+        {
+            var spline = line.GetSplinePart(interval);
+            await Assert.That((spline.DomainStart, spline.DomainEnd)).IsEqualTo((interval.Min, interval.Max));
+        }
+    }
+
+    [Test]
     public async Task Should_convert_the_bounded_analytic_kinds_without_changing_their_ordered_endpoints()
     {
         var origin = new Point3d(4, -3, 2);
         var frame = Frame3d.Identity.Translate(origin.OffsetFrom(default));
         var circle = new Circle3d(frame, 3);
         var ellipse = new Ellipse3d(frame, 4, 2);
+        var hasArc = CircularArc3d.TryCreateThroughPoints(
+            circle.Evaluate(-0.2), circle.Evaluate(-1.1), circle.Evaluate(-2), out var circularArc);
+        await Assert.That(hasArc).IsTrue();
+
         ICurve3d[] curves =
         [
             new LineSegment3d(origin, new(7, 3, 1)),
             circle,
-            new CircularArc3d(circle, -0.2, -2),
+            circularArc,
             ellipse,
             new EllipticalArc3d(ellipse, 0.4, -2),
             new Hyperbola3d(frame, 2, 3, new ParameterInterval(-0.7, 1.1)),

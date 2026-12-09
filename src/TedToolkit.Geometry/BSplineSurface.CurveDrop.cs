@@ -93,10 +93,31 @@ public sealed partial class BSplineSurface
     /// <exception cref="ArgumentOutOfRangeException">The branch selection, tolerance, interval, or rectangle is invalid.</exception>
     /// <exception cref="ArithmeticException">A detected branch could not be fitted within the tolerance in finite precision.</exception>
     public SurfaceCurveDrop[] DropAndTrimCurve(ICurve3d curve, SurfaceCurveDropBranchSelection branchSelection, double tolerance,
-        ParameterInterval? interval = null, Bounds2d? surfaceDomain = null, bool keepDistant = true)
+        ParameterInterval? interval = null, Bounds2d? surfaceDomain = null, bool keepDistant = true) =>
+        DropAndTrimCurve(curve, branchSelection, tolerance, interval, surfaceDomain, keepDistant, curveIsOnSurface: false);
+
+    /// <summary>Traces and clips projections with an explicit on-surface assumption for singular boundary starts.</summary>
+    /// <param name="curve">The source spatial curve.</param>
+    /// <param name="branchSelection">Whether to start with one closest branch or all equivalent closest branches.</param>
+    /// <param name="tolerance">The positive, finite model-space tolerance for the sampled normal-line deviation and singular step-off distance.</param>
+    /// <param name="interval">A positive-length subinterval of the source, or null for its natural interval.</param>
+    /// <param name="surfaceDomain">The positive-area search rectangle, or null for the active surface domain.</param>
+    /// <param name="keepDistant">Whether to keep pieces whose sampled drop distance exceeds the tolerance.</param>
+    /// <param name="curveIsOnSurface">Whether the caller expects the source on the target surface and requests
+    /// a bounded departure at detected singular boundary starts.</param>
+    /// <param name="cancellationToken">The token that cancels tracing and the singular step-off search.</param>
+    /// <returns>The nonempty traces in increasing source parameter order.</returns>
+    /// <exception cref="ArgumentNullException">The source curve is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The branch selection, tolerance, interval, or rectangle is invalid.</exception>
+    /// <exception cref="ArithmeticException">A detected branch could not be fitted or its bounded singular departure could not be determined.</exception>
+    /// <exception cref="OperationCanceledException">The caller requested cancellation.</exception>
+    public SurfaceCurveDrop[] DropAndTrimCurve(ICurve3d curve, SurfaceCurveDropBranchSelection branchSelection, double tolerance,
+        ParameterInterval? interval, Bounds2d? surfaceDomain, bool keepDistant, bool curveIsOnSurface,
+        CancellationToken cancellationToken = default)
     {
         var (range, bounds) = ValidateCurveDrop(curve, tolerance, interval, surfaceDomain);
-        var traces = new CurveDropTrace(this, curve, tolerance, bounds, trim: true).Run(range, branchSelection);
+        var traces = new CurveDropTrace(this, curve, tolerance, bounds, trim: true, cancellationToken, curveIsOnSurface)
+            .Run(range, branchSelection);
         return keepDistant ? traces : Array.FindAll(traces, trace => trace.MaximumSampledDistance <= tolerance);
     }
 
@@ -117,7 +138,7 @@ public sealed partial class BSplineSurface
     }
 
     private sealed partial class CurveDropTrace(BSplineSurface surface, ICurve3d curve, double tolerance,
-        Bounds2d bounds, bool trim, CancellationToken cancellationToken = default)
+        Bounds2d bounds, bool trim, CancellationToken cancellationToken = default, bool curveIsOnSurface = false)
     {
         private bool? _closedU;
         private bool? _closedV;
@@ -179,7 +200,8 @@ public sealed partial class BSplineSurface
                 return ReadClosestStartParameters(curve.Evaluate(range.Min));
 
             var index = 0;
-            while (trim && index + 1 < cuts.Count && boundary.Poles.TryGetValue(cuts[index + 1], out var ending) &&
+            while (trim && !curveIsOnSurface && index + 1 < cuts.Count &&
+                   boundary.Poles.TryGetValue(cuts[index + 1], out var ending) &&
                    IsBeyondPole(new(cuts[index], cuts[index + 1]), ending))
                 index++;
             if (index + 1 == cuts.Count)
@@ -237,8 +259,23 @@ public sealed partial class BSplineSurface
                 boundary.Crossings.TryGetValue(end, out var atEnd);
                 boundary.Poles.TryGetValue(start, out var startingPoles);
                 boundary.Poles.TryGetValue(end, out var endingPoles);
-                if ((startingPoles is not null && IsBeyondPole(new(start, end), startingPoles)) ||
-                    (endingPoles is not null && IsBeyondPole(new(start, end), endingPoles)))
+                Point2d? singularDeparture = null;
+                if (curveIsOnSurface && boundary.ConstantPole is null &&
+                    startingPoles?.Exists(contact => contact.Representative is null) == true)
+                {
+                    singularDeparture = ReadBoundedSingularStart(new(start, end), seed);
+                    if (singularDeparture is null)
+                    {
+                        // The distance proof excludes all starts at the departure station. An unbounded
+                        // interior sample could start that distant branch again before the next cut.
+                        Flush();
+                        seed = null;
+                        continue;
+                    }
+                }
+                if (singularDeparture is null &&
+                    ((startingPoles is not null && IsBeyondPole(new(start, end), startingPoles)) ||
+                     (endingPoles is not null && IsBeyondPole(new(start, end), endingPoles))))
                 {
                     Flush();
                     seed = null;
@@ -276,7 +313,8 @@ public sealed partial class BSplineSurface
                     Sample midpoint;
                     try
                     {
-                        midpoint = Project(parameter, SplineKnotSide.Right, hasAnchor ? previous.Uv : null, requireLocal);
+                        midpoint = Project(parameter, SplineKnotSide.Right,
+                            singularDeparture ?? (hasAnchor ? previous.Uv : null), requireLocal);
                     }
                     catch (ArithmeticException) when (trim && !hasAnchor && atStart is not null && atEnd is not null)
                     {
@@ -304,7 +342,7 @@ public sealed partial class BSplineSurface
                     }
                 }
                 if (startingPoles is not null)
-                    previous = ResolvePole(start, SplineKnotSide.Right, end, startingPoles, seed);
+                    previous = ResolvePole(start, SplineKnotSide.Right, end, startingPoles, seed, singularDeparture);
                 if (atStart is not null && startingPoles is null)
                     previous = SnapToBoundaryCrossing(previous, SplineKnotSide.Right, atStart, seed ?? previous.Uv);
                 else if (seed is null && previous.Accepted && IsOnClosedSeam(previous.Uv))

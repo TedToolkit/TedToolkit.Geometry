@@ -9,6 +9,13 @@ namespace TedToolkit.Geometry;
 /// <param name="Radius">The finite model-space radius, greater than 1e-12.</param>
 public readonly record struct BrepEdgeRound(BrepEdgeId Edge, double Radius);
 
+/// <summary>Represents a constant circular round proved too small to change the part or to build.</summary>
+/// <param name="Edge">The edge ID in the input snapshot.</param>
+/// <param name="TurnRadians">The least turn of the two material faces' normals in radians.</param>
+/// <param name="Tolerance">The greater of the edge and body tolerances in model units.</param>
+/// <param name="SmallestRadius">The minimum radius in model units that satisfies both resolution limits.</param>
+public readonly record struct BrepRoundTooSmallRefusal(BrepEdgeId Edge, double TurnRadians, double Tolerance, double SmallestRadius);
+
 public static partial class ExactRoundBuilder
 {
     /// <summary>Applies a constant-radius round to selected edges of a closed rectangular B-rep.</summary>
@@ -48,9 +55,18 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentException">One edge is specified with conflicting radii.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID, the tolerance, or a radius is outside its valid range.</exception>
     public static bool TryRoundEdges(Brep body, ReadOnlySpan<BrepEdgeRound> rounds,
-        [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8)
+        [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8) =>
+        TryRoundEdgesCore(body, rounds, out rounded, tolerance, false, out _, default);
+
+    internal static bool TryRoundSelectedBoxEdges(Brep body, ReadOnlySpan<BrepEdgeRound> rounds,
+        [NotNullWhen(true)] out Brep? rounded, out BrepRoundTooSmallRefusal? refusal, double tolerance, CancellationToken cancellationToken) =>
+        TryRoundEdgesCore(body, rounds, out rounded, tolerance, true, out refusal, cancellationToken);
+
+    private static bool TryRoundEdgesCore(Brep body, ReadOnlySpan<BrepEdgeRound> rounds, [NotNullWhen(true)] out Brep? rounded,
+        double tolerance, bool checkResolution, out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
+        refusal = null;
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         rounded = null;
@@ -73,7 +89,10 @@ public static partial class ExactRoundBuilder
         Span<BrepFaceId> sideFaces = stackalloc BrepFaceId[6];
         try
         {
-            if (!TryReadRoundBox(body, rounds[0].Edge, tolerance, vertexMasks, sideFaces, out var frame, out var size))
+            // Ordinary all-edge selection retains the canonical frame independent of application order.
+            var whole = selection.Count == 12;
+            var reference = checkResolution && whole ? new BrepEdgeId(0) : rounds[0].Edge;
+            if (!TryReadRoundBox(body, reference, tolerance, vertexMasks, sideFaces, out var frame, out var size))
                 return false;
 
             var atCorner = new int[8];
@@ -92,23 +111,25 @@ public static partial class ExactRoundBuilder
                 cornerRadii[a] = cornerRadii[b] = radius;
                 parallel &= axis == 4;
             }
+            if (whole && !(Math.Min(size.X, Math.Min(size.Y, size.Z)) - 2 * cornerRadii[0] > tolerance) ||
+                !whole && parallel &&
+                !(FitsSide(0, 1, size.X) && FitsSide(2, 3, size.X) && FitsSide(0, 2, size.Y) && FitsSide(1, 3, size.Y)))
+                return false;
+
+            refusal = checkResolution && (whole || parallel) ? ReadRoundTooSmallRefusal(body, rounds, cancellationToken) : null;
+            if (refusal.HasValue)
+                return false;
+
             Brep result;
             var expectedFaces = 6 + selection.Count;
-            if (selection.Count == 12)
+            if (whole)
             {
-                var radius = cornerRadii[0];
-                if (!(Math.Min(size.X, Math.Min(size.Y, size.Z)) - 2 * radius > tolerance))
-                    return false;
-                result = BrepPrimitives.CreateRoundedBox(frame, size.X, size.Y, size.Z, radius);
+                result = BrepPrimitives.CreateRoundedBox(frame, size.X, size.Y, size.Z, cornerRadii[0]);
                 expectedFaces += 8;
             }
             else if (parallel)
             {
-                if (!(FitsSide(0, 1, size.X) && FitsSide(2, 3, size.X) && FitsSide(0, 2, size.Y) && FitsSide(1, 3, size.Y)))
-                    return false;
                 result = BrepPrimitives.CreateParallelBoxRounds(frame, size, cornerRadii.AsSpan(0, 4), tolerance);
-
-                bool FitsSide(int a, int b, double length) => length - cornerRadii[a] - cornerRadii[b] > tolerance;
             }
             else
             {
@@ -119,6 +140,8 @@ public static partial class ExactRoundBuilder
                 return false;
             rounded = CopyRoundBoxMassAttributes(body, result, frame, size, sideFaces, tolerance);
             return true;
+
+            bool FitsSide(int a, int b, double length) => length - cornerRadii[a] - cornerRadii[b] > tolerance;
         }
         catch (ArithmeticException)
         {
@@ -128,6 +151,88 @@ public static partial class ExactRoundBuilder
         {
             return false;
         }
+    }
+
+    // SolidCore's round_too_small applies before construction. Planar material supports have the
+    // same normal turn at all five native stations, with blend eligibility evaluated at .34.
+    private static BrepRoundTooSmallRefusal? ReadRoundTooSmallRefusal(Brep source, ReadOnlySpan<BrepEdgeRound> rounds,
+        CancellationToken cancellationToken)
+    {
+        if (!source.IsManifoldSolid || source.GetMaterialCensus() != (1, 0))
+            return null;
+
+        foreach (var round in rounds)
+            if (TryReadPlanarRoundResolution(source, round, requireTrimProof: false, cancellationToken, out var refusal) &&
+                refusal.HasValue)
+                return refusal;
+
+        return null;
+    }
+
+    private static bool TryReadPlanarRoundResolution(Brep source, BrepEdgeRound round, bool requireTrimProof,
+        CancellationToken cancellationToken, out BrepRoundTooSmallRefusal? refusal)
+    {
+        refusal = null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var (id, radius) = round;
+        var creaseDot = Math.Cos(89.5 * (Math.PI / 180));
+        var edge = source.GetEdge(id);
+        if (edge.Curve is not LineSegment3d || edge.CurveLabel is not null ||
+            edge.StartVertex is null || edge.EndVertex is null || edge.StartVertex == edge.EndVertex)
+            return false;
+
+        var uses = source.GetRadialEdgeUses(id);
+        if (uses.Length != 2 || uses[0].Face == uses[1].Face ||
+            source.GetFace(uses[0].Face) is not { Plane: not null, ProceduralBlend: null } ||
+            source.GetFace(uses[1].Face) is not { Plane: not null, ProceduralBlend: null } ||
+            !source.TryReadRadialFaceSides(uses[0].Face, uses[1].Face, out var firstSide, out var secondSide, requireMaterial: true) ||
+            (uses[0].IsUpper ^ firstSide.IsReversed) == (uses[1].IsUpper ^ secondSide.IsReversed))
+            return false;
+
+        BrepEdgeUseBinormal first, second;
+        try
+        {
+            var parameter = edge.Interval.Evaluate(.34);
+            if (!source.TryGetEdgeUseBinormal(uses[0], parameter, firstSide, out first) ||
+                !source.TryGetEdgeUseBinormal(uses[1], parameter, secondSide, out second))
+                return false;
+        }
+        catch (ArithmeticException)
+        {
+            return false;
+        }
+
+        if (first.Binormal.Dot(second.Binormal) <= 0 &&
+            (Math.Abs(first.Binormal.Dot(second.FaceNormal)) < creaseDot ||
+             Math.Abs(second.Binormal.Dot(first.FaceNormal)) < creaseDot))
+            return false;
+
+        var turn = Math.Atan2(first.FaceNormal.Cross(second.FaceNormal).Length, first.FaceNormal.Dot(second.FaceNormal));
+        var halfTurn = turn * .5;
+        var reach = 1 / Math.Cos(halfTurn) - 1;
+        if (!(turn > Math.PI / 360 && reach > 0 && double.IsFinite(reach)))
+            return false;
+
+        var chord = 2 * Math.Sin(halfTurn);
+        var narrowest = 8 * source.Tolerance / chord * (1 + 1e-6);
+        var zone = Math.Max(edge.Tolerance, source.Tolerance);
+        var tooSmall = radius * reach < zone || radius < narrowest;
+        if ((tooSmall || requireTrimProof) &&
+            (!HasHeldRoundTrim(source, uses[0], id, edge.Interval) || !HasHeldRoundTrim(source, uses[1], id, edge.Interval) ||
+             !source.TryBoundEdgeTrimGap(id, zone, out _, cancellationToken)))
+            return false;
+
+        if (tooSmall)
+            refusal = new(id, turn, zone, Math.Max(zone / reach, narrowest));
+        return true;
+    }
+
+    private static bool HasHeldRoundTrim(Brep body, BrepEdgeUseReference use, BrepEdgeId edge, ParameterInterval clock)
+    {
+        var face = body.GetFace(use.Face);
+        var trim = body.GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex);
+        return trim.Edge == edge && trim.ParameterCurve is { } curve &&
+            curve.DomainStart == clock.Min && curve.DomainEnd == clock.Max;
     }
 
     private static bool TryReadRoundBox(Brep body, BrepEdgeId reference, double tolerance, Span<int> masks,

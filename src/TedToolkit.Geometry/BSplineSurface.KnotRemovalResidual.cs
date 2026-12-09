@@ -54,16 +54,9 @@ public sealed partial class BSplineSurface
                 controls[i] = _weights.Length == 0 ? value : value.Scale(ScaledNumber.From(_weights[index]));
             }
 
-            var (left, right, _, _) = SplineControlNet.RecoverKnotRemovalSides<ProjectiveControl>(
-                knots, degree, controls, work, first, last, removed: 0, parameter, ProjectiveControl.Recover);
-            var a = work[left - offset - 1];
-            var b = work[right - offset + 1];
-            var error = right < left ? a.Subtract(b) : controls[left - offset].Subtract(
-                ProjectiveControl.Blend(a, b, parameter, knots[left], knots[left + degree + 1]));
-            maximum = Math.Max(maximum, error.SquaredNorm().SquareRoot().ToDouble());
+            var residual = SplineControlNet.EstimateKnotRemovalResidual(knots, degree, parameter, first, last, controls, work);
+            maximum = Math.Max(maximum, residual);
         }
-        if (!double.IsFinite(maximum))
-            throw new ArithmeticException("The knot-removal residual exceeds the finite double range.");
         return maximum;
     }
 }

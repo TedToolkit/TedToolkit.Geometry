@@ -50,6 +50,79 @@ internal sealed class PlanRoundChainSeamTurnsTests
         await Assert.That(endpoints[1].Y).IsEqualTo(native[6]).Within(Tolerance);
     }
 
+    /// <summary>Verifies that two equal explicit picks can move a seam that cuts off a short rim piece.</summary>
+    [Test]
+    [Arguments(92d, true)]
+    [Arguments(135d, false)]
+    public async Task Should_plan_a_turn_for_a_short_selected_piece_of_a_complete_round(double seamDegrees, bool shortPiece)
+    {
+        const double radius = .35;
+        var (body, wall) = MoveSectorSeam(seamDegrees);
+        var a = FindSectorRim(body, wall, (90 + seamDegrees) / 2, 3);
+        var b = FindSectorRim(body, wall, (seamDegrees + 180) / 2, 3);
+        var first = body.GetEdge(a);
+        var longGuide = body.GetEdge(b);
+
+        await Assert.That(first.Curve.TryProveLengthAtMost(first.Interval, radius, out var firstIsShort)).IsTrue();
+        await Assert.That(firstIsShort).IsEqualTo(shortPiece);
+        await Assert.That(longGuide.Curve.TryProveLengthAtMost(longGuide.Interval, radius, out var secondIsShort)).IsTrue();
+        await Assert.That(secondIsShort).IsFalse();
+        await Assert.That(body.PlanRoundChainSeamTurns([new(a, radius)])).IsEmpty();
+        await Assert.That(body.PlanRoundChainSeamTurns([new(a, radius), new(b, .5)])).IsEmpty();
+
+        var plans = body.PlanRoundChainSeamTurns([new(a, radius), new(b, radius)]);
+        await Assert.That(plans.Length).IsEqualTo(shortPiece ? 1 : 0);
+        if (shortPiece)
+            await CheckSectorTurn(plans[0], wall, [a, b]);
+    }
+
+    /// <summary>Verifies that unrelated radii do not disqualify a short pair and a closed rim does not constrain its gap.</summary>
+    [Test]
+    public async Task Should_keep_a_short_pair_eligible_with_other_round_sizes_on_the_cylinder()
+    {
+        var (body, wall) = MoveSectorSeam(92);
+        var a = FindSectorRim(body, wall, 91, 3);
+        var b = FindSectorRim(body, wall, 120, 3);
+        var lower = FindSectorRim(body, wall, 120, 1);
+        var closed = FindSectorRim(body, wall, 270, 4);
+        var edge = body.GetEdge(closed);
+        await Assert.That(edge.StartVertex.HasValue && edge.StartVertex == edge.EndVertex).IsTrue();
+
+        var plans = body.PlanRoundChainSeamTurns([new(a, .35), new(b, .35), new(lower, .5), new(closed, .6)]);
+
+        await Assert.That(plans.Length).IsEqualTo(1);
+        await CheckSectorTurn(plans[0], wall, [a, b, lower]);
+    }
+
+    private static async Task CheckSectorTurn(BrepRoundChainSeamTurn plan, BrepFaceId wall, BrepEdgeId[] expectedGuides)
+    {
+        await Assert.That(plan.Face).IsEqualTo(wall);
+        await Assert.That(plan.HasWholeJointSection).IsTrue();
+        await Assert.That(plan.Guides.Count).IsEqualTo(expectedGuides.Length);
+        await Assert.That(expectedGuides.All(plan.Guides.Contains)).IsTrue();
+        await Assert.That(plan.Seam.Gap!.Value.Length).IsEqualTo(1.5 * Math.PI).Within(Tolerance);
+        var worldDirection = plan.Surface.Frame.XAxis;
+        var radial = Math.Sqrt(.5);
+        await Assert.That(worldDirection.Subtract(new(radial, -radial, 0)).Length).IsLessThan(Tolerance);
+    }
+
+    private static (Brep Body, BrepFaceId Wall) MoveSectorSeam(double degrees)
+    {
+        var (source, wall) = TryMoveCylindricalBandSeamTests.CreateCylinderWithSectorFeature(outward: true);
+        var (sine, cosine) = Math.SinCos(degrees * Math.PI / 180);
+        return source.TryMoveCylindricalBandSeam(wall, new(cosine, sine, 0), out var moved)
+            ? (moved, wall)
+            : throw new InvalidOperationException("The sector seam could not be moved.");
+    }
+
+    private static BrepEdgeId FindSectorRim(Brep body, BrepFaceId wall, double degrees, double height)
+    {
+        var (sine, cosine) = Math.SinCos(degrees * Math.PI / 180);
+        var point = new Point3d(3 * cosine, 3 * sine, height);
+        return body.GetFaceEdgeIds(wall).Single(id =>
+            body.ClosestPointOnEdge(id, point, Tolerance) is { Distance: <= Tolerance });
+    }
+
     private static BrepEdgeId FindArc(Brep body, double angle)
     {
         var point = new Point3d(2 * Math.Cos(angle), 2 * Math.Sin(angle), 4);

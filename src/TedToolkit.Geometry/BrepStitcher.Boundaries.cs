@@ -86,7 +86,10 @@ public static partial class BrepStitcher
                         _edgeFaces[use.Edge.Index].Add(i);
         }
 
-        public BrepStitchResult Run(double firstPass, double limit, bool preserveSourceData = false)
+        public BrepStitchResult Run(double firstPass, double limit, bool preserveSourceData = false) =>
+            Run(firstPass, limit, preserveSourceData, out _);
+
+        public BrepStitchResult Run(double firstPass, double limit, bool preserveSourceData, out BrepVertexId[] vertexMap)
         {
             for (var tolerance = firstPass == 0 ? limit : firstPass;
                  tolerance > 0 && (_solid ? tolerance < limit : tolerance <= limit) && _edgeFaces.Any(faces => faces.Count == 1);)
@@ -103,7 +106,8 @@ public static partial class BrepStitcher
                 tolerance = _solid ? 2 * tolerance : Math.Min(2 * tolerance, limit);
             }
 
-            var body = _edited ? BuildBody(preserveSourceData, out _, out _) : _source;
+            vertexMap = [];
+            var body = _edited ? BuildBody(preserveSourceData, out _, out vertexMap) : _source;
             if (_solid && _edgeFaces.All(faces => faces.Count != 1))
                 body = ClassifyVoids(body);
             return new(body, body.IsManifoldSolid, _joined.Count, _vertexGap, _edgeGap);
@@ -169,13 +173,13 @@ public static partial class BrepStitcher
         }
 
         public Brep SplitImprintBoundaries(Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>> cuts, double tolerance,
-            bool preserveMatchedTrimParameters)
+            bool preserveMatchedTrimParameters, Dictionary<BrepEdgeId, List<BrepEdgeId>>? edgePieces = null)
         {
             foreach (var (id, edgeCuts) in cuts)
             {
                 edgeCuts.Sort((a, b) => a.Parameter.CompareTo(b.Parameter));
                 SplitBoundary(id, _edges[id.Index], edgeCuts.Select(cut => (cut.Parameter, cut.Vertex, tolerance)).ToList(),
-                    preserveMatchedTrimParameters);
+                    preserveMatchedTrimParameters, edgePieces: edgePieces);
             }
             return new(_source.Vertices.ToArray(), _edges.ToArray(), _loops, _source.Faces.ToArray(),
                 _source.Shells.ToArray(), _source.Regions.ToArray(), tolerance: _source.Tolerance);
@@ -473,7 +477,7 @@ public static partial class BrepStitcher
 
         private void SplitBoundary(BrepEdgeId first, BrepEdge edge,
             List<(double Parameter, BrepVertexId Vertex, double Tolerance)> cuts, bool preserveMatchedTrimParameters = false,
-            bool placeSqueezeVertices = false)
+            bool placeSqueezeVertices = false, Dictionary<BrepEdgeId, List<BrepEdgeId>>? edgePieces = null)
         {
             var pieces = new List<BrepEdgeId> { first };
             var parameter = edge.Interval.Min;
@@ -492,6 +496,7 @@ public static partial class BrepStitcher
             if (parameter == edge.Interval.Min)
                 return;
             AddPiece(new(parameter, edge.Interval.Max), start, edge.EndVertex!.Value);
+            edgePieces?.Add(first, pieces);
             foreach (var id in IncidentLoops(first))
             {
                 var loop = _loops[id.Index];

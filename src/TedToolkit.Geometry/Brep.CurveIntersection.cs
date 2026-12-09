@@ -4,7 +4,7 @@
 namespace TedToolkit.Geometry;
 
 /// <summary>A curve contact with the face that supplied its UV correspondence.</summary>
-/// <typeparam name="T">A point or overlap contact.</typeparam>
+/// <typeparam name="T">A point, overlap, or tolerance-contact range.</typeparam>
 /// <param name="Face">The face ID in the queried B-rep.</param>
 /// <param name="Contact">The result on that face.</param>
 public readonly record struct BrepFaceCurveContact<T>(BrepFaceId Face, T Contact);
@@ -29,12 +29,15 @@ public sealed class BrepCurveIntersectionResult
 {
     private readonly BrepCurveContactGroup<CurveSurfacePointIntersection>[] _points;
     private readonly BrepCurveContactGroup<CurveSurfaceOverlap>[] _overlaps;
+    private readonly BrepFaceCurveContact<CurveSurfaceToleranceContactRange>[] _toleranceContactRanges;
 
     internal BrepCurveIntersectionResult(BrepCurveContactGroup<CurveSurfacePointIntersection>[] points,
-        BrepCurveContactGroup<CurveSurfaceOverlap>[] overlaps)
+        BrepCurveContactGroup<CurveSurfaceOverlap>[] overlaps,
+        BrepFaceCurveContact<CurveSurfaceToleranceContactRange>[]? toleranceContactRanges = null)
     {
         _points = points;
         _overlaps = overlaps;
+        _toleranceContactRanges = toleranceContactRanges ?? [];
     }
 
     /// <summary>Gets the point groups ordered by their representative curve parameters.</summary>
@@ -42,6 +45,9 @@ public sealed class BrepCurveIntersectionResult
 
     /// <summary>Gets the overlap groups ordered by the start of their representative intervals.</summary>
     public ReadOnlySpan<BrepCurveContactGroup<CurveSurfaceOverlap>> Overlaps => _overlaps;
+
+    /// <summary>Gets the certified tolerance-contact ranges with their source face IDs, ordered by interval start and face ID.</summary>
+    public ReadOnlySpan<BrepFaceCurveContact<CurveSurfaceToleranceContactRange>> ToleranceContactRanges => _toleranceContactRanges;
 }
 
 public sealed partial class Brep
@@ -52,8 +58,8 @@ public sealed partial class Brep
     /// <param name="tolerance">The nonnegative finite model-space distance for curve and surface contact.</param>
     /// <param name="curveDomain">The closed range to search on the input curve, or its finite active range.</param>
     /// <param name="trimTolerance">The nonnegative finite model-space tolerance for treating a point as on a trim.</param>
-    /// <returns>Isolated contacts on the face and overlap traces clipped to the face's UV loops.</returns>
-    /// <remarks>Boundary contacts qualify. Each overlap is split at transitions across the outer loop or an inner loop.
+    /// <returns>Isolated face contacts, overlaps, and certified line tolerance-contact ranges clipped to the face's UV loops.</returns>
+    /// <remarks>Points and overlaps include boundary contacts. Tolerance-range interiors must lie inside the face.
     /// The resulting traces retain the input curve parameterization.</remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The face ID, curve range, or a tolerance is invalid.</exception>
@@ -75,7 +81,7 @@ public sealed partial class Brep
     /// <param name="tolerance">The nonnegative finite distance for curve and surface contact and for grouping hits.</param>
     /// <param name="curveDomain">The closed range to search on the input curve, or its finite active range.</param>
     /// <param name="trimTolerance">The nonnegative finite model-space tolerance for treating a point as on a trim.</param>
-    /// <returns>Spatial point and overlap groups with witnesses identifying each contributing face.</returns>
+    /// <returns>Spatial point and overlap groups, and certified line tolerance-contact ranges with their source face IDs.</returns>
     /// <remarks>Two hits with the same position can have distinct curve parameters or UV coordinates.
     /// The group retains those witnesses. Overlap grouping checks the trace as well as its endpoints.</remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
@@ -89,6 +95,7 @@ public sealed partial class Brep
         ValidateTrimTolerance(trimTolerance);
         var points = new List<List<BrepFaceCurveContact<CurveSurfacePointIntersection>>>();
         var overlaps = new List<List<BrepFaceCurveContact<CurveSurfaceOverlap>>>();
+        var toleranceContactRanges = new List<BrepFaceCurveContact<CurveSurfaceToleranceContactRange>>();
         for (var i = 0; i < _faces.Length; i++)
         {
             var face = new BrepFaceId(i);
@@ -109,11 +116,14 @@ public sealed partial class Brep
                 else
                     group.Add(new(face, overlap));
             }
+            foreach (var contact in result.ToleranceContactRanges)
+                toleranceContactRanges.Add(new(face, contact));
         }
         return new(points.OrderBy(group => group[0].Contact.CurveParameter)
                 .Select(group => new BrepCurveContactGroup<CurveSurfacePointIntersection>(group)).ToArray(),
             overlaps.OrderBy(group => group[0].Contact.CurveParameters.Min)
-                .Select(group => new BrepCurveContactGroup<CurveSurfaceOverlap>(group)).ToArray());
+                .Select(group => new BrepCurveContactGroup<CurveSurfaceOverlap>(group)).ToArray(),
+            toleranceContactRanges.OrderBy(contact => contact.Contact.CurveParameters.Min).ThenBy(contact => contact.Face.Index).ToArray());
     }
 
     private CurveSurfaceIntersectionResult IntersectFace(BrepFaceId face, ICurve3d curve, double tolerance,
@@ -127,11 +137,13 @@ public sealed partial class Brep
     private static CurveSurfaceIntersectionResult IntersectFace(BSplineSurface surface, FaceUvRegion region,
         ICurve3d curve, double tolerance, ParameterInterval range, double trimTolerance, Bounds2d surfaceDomain)
     {
-        return ClipFaceIntersections(surface.IntersectCurve(curve, tolerance, range, surfaceDomain), region, trimTolerance);
+        var supported = surface.FindCurveContacts(curve, tolerance, range, surfaceDomain, includePoints: true, CancellationToken.None,
+            includeToleranceContactRanges: true);
+        return ClipFaceIntersections(supported, region, trimTolerance, rangeTolerance: tolerance);
     }
 
     private static CurveSurfaceIntersectionResult ClipFaceIntersections(CurveSurfaceIntersectionResult supported,
-        FaceUvRegion region, double trimTolerance)
+        FaceUvRegion region, double trimTolerance, double? rangeTolerance = null)
     {
         var points = new List<CurveSurfacePointIntersection>();
         foreach (var hit in supported.Points)
@@ -140,7 +152,41 @@ public sealed partial class Brep
         var overlaps = new List<CurveSurfaceOverlap>();
         foreach (var overlap in supported.Overlaps)
             region.Clip(overlap, points, overlaps);
-        return new(points.OrderBy(hit => hit.CurveParameter).ToArray(), overlaps.OrderBy(hit => hit.CurveParameters.Min).ToArray());
+        var toleranceContactRanges = new List<CurveSurfaceToleranceContactRange>();
+        if (rangeTolerance is { } tolerance)
+            foreach (var contact in supported.ToleranceContactRanges)
+                ClipToleranceContactRange(contact, region, tolerance, toleranceContactRanges);
+        return new(points.OrderBy(hit => hit.CurveParameter).ToArray(), overlaps.OrderBy(hit => hit.CurveParameters.Min).ToArray(),
+            toleranceContactRanges.ToArray());
+    }
+
+    private static void ClipToleranceContactRange(CurveSurfaceToleranceContactRange contact, FaceUvRegion region, double tolerance,
+        List<CurveSurfaceToleranceContactRange> results)
+    {
+        try
+        {
+            // face/p4.rs classifies the UV chord and retains the spans whose midpoint lies in the face.
+            foreach (var interval in region.ClipInteriorParameterIntervals(contact.Trace.ParameterCurve, CancellationToken.None))
+            {
+                if (interval == contact.CurveParameters)
+                {
+                    results.Add(contact);
+                    continue;
+                }
+
+                var trace = contact.Trace.Extract(interval);
+                // Extraction can round the UV controls. Check the actual restricted trace on
+                // the face and prove its model-space bound again in the original line clock.
+                var accepted = region.ClipInteriorParameterIntervals(trace.ParameterCurve, CancellationToken.None);
+                if (accepted.Count == 1 && accepted[0] == interval &&
+                    BSplineSurface.TryBoundLineToleranceTrace(contact.SourceLine, trace, tolerance, CancellationToken.None, out var gap))
+                    results.Add(new(contact.SourceLine, trace, gap));
+            }
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            // An unrepresentable range does not affect isolated contacts or true overlaps.
+        }
     }
 
     private static bool SameTrace(CurveSurfaceOverlap first, CurveSurfaceOverlap second, double tolerance)

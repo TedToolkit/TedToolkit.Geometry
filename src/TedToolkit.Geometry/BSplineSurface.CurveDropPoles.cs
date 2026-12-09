@@ -403,12 +403,17 @@ public sealed partial class BSplineSurface
             return new(new CurveOnSurface(surface, uv, bounds), distance, 0);
         }
 
-        private Sample ResolvePole(double parameter, SplineKnotSide side, double toward, List<PoleContact> poles, Point2d? seed)
+        private Sample ResolvePole(double parameter, SplineKnotSide side, double toward, List<PoleContact> poles,
+            Point2d? seed, Point2d? singularDeparture = null)
         {
             var source = curve.EvaluateJet(parameter, side);
-            var probeParameter = double.Lerp(parameter, toward, 1d / 64);
-            var probe = Project(probeParameter, SplineKnotSide.Right, seed);
-            if (!probe.Accepted || probeParameter == parameter)
+            var probeParameter = singularDeparture is null
+                ? double.Lerp(parameter, toward, 1d / 64)
+                : new ParameterInterval(parameter, toward).Evaluate(SingularStepOffFraction);
+            var probe = singularDeparture is { } foot
+                ? ReadProjection(probeParameter, curve.EvaluateJet(probeParameter, SplineKnotSide.Right), foot)
+                : Project(probeParameter, SplineKnotSide.Right, seed);
+            if (singularDeparture is null && (!probe.Accepted || probeParameter == parameter))
                 return Project(parameter, side, seed);
 
             Sample best = default;
@@ -437,9 +442,11 @@ public sealed partial class BSplineSurface
                     else if (source.ThirdDerivative is { } thirdDerivative && thirdDerivative.TryNormalizeDirection(out var third))
                         aim = side == SplineKnotSide.Left ? third.Scale(-1) : third;
                 }
-                var representative = contact.Representative ?? (pole.ControlHull is not null && offset != default
-                    ? ReadPoleDepartureLimit(pole, parameter, probe, free)
-                    : FindPoleDirection(pole, free, initial, aim, offset));
+                var representative = contact.Representative ?? (singularDeparture is not null
+                    ? initial
+                    : pole.ControlHull is not null && offset != default
+                        ? ReadPoleDepartureLimit(pole, parameter, probe, free)
+                        : FindPoleDirection(pole, free, initial, aim, offset));
                 var uv = BoundaryCoordinates(pole.Side, representative);
                 var deviation = ReadDeviation(source.Position, uv);
                 var distance = source.Position.OffsetFrom(surface.Evaluate(uv.X, uv.Y)).Length;

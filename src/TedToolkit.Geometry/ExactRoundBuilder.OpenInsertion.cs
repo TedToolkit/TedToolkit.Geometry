@@ -47,10 +47,30 @@ public static partial class ExactRoundBuilder
         [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, double tolerance = 1e-8) =>
         TryInsertOpenBlend(body, edge, setback, nameof(setback), chamfer: true, out chamfered, out chamferFace, tolerance);
 
+    internal static bool TryInsertSelectedPlanarEndedRound(Brep body, BrepEdgeRound round, double tolerance,
+        CancellationToken cancellationToken, [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace,
+        out BrepRoundTooSmallRefusal? refusal)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        roundFace = default;
+        if (!TryInsertOpenBlendCore(body, round.Edge, round.Radius, chamfer: false, out rounded, tolerance,
+                certifyPlanarSelection: true, out refusal, cancellationToken))
+            return false;
+
+        roundFace = new(body.Faces.Length);
+        return true;
+    }
+
     private static bool TryInsertOpenBlendCore(Brep body, BrepEdgeId edge, double size, bool chamfer,
-        [NotNullWhen(true)] out Brep? rounded, double tolerance)
+        [NotNullWhen(true)] out Brep? rounded, double tolerance) =>
+        TryInsertOpenBlendCore(body, edge, size, chamfer, out rounded, tolerance, certifyPlanarSelection: false, out _, default);
+
+    private static bool TryInsertOpenBlendCore(Brep body, BrepEdgeId edge, double size, bool chamfer,
+        [NotNullWhen(true)] out Brep? rounded, double tolerance, bool certifyPlanarSelection,
+        out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken)
     {
         rounded = null;
+        refusal = null;
         var source = body.GetEdge(edge);
         if (source.StartVertex is not { } start || source.EndVertex is not { } end || start == end)
             return false;
@@ -59,11 +79,14 @@ public static partial class ExactRoundBuilder
             var origin = body.GetVertex(start).Point;
             var last = body.GetVertex(end).Point;
             if (!FollowsBoxSegment(source, origin, last, tolerance))
-                return TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
+                return !certifyPlanarSelection && TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
             if (!last.OffsetFrom(origin).TryNormalizeDirection(out var axis))
                 return false;
             if (!TryReadTaperFaces(body, tolerance, out var faces))
-                return TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
+                return !certifyPlanarSelection && TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
+            if (certifyPlanarSelection && faces.Any(face => body.GetFace(face.Id) is not
+                { SurfaceLabel: null, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null }))
+                return false;
             var adjacent = faces.Where(face => face.Uses.Any(use => use.Edge == edge)).ToArray();
             if (adjacent.Length != 2)
                 return false;
@@ -77,8 +100,32 @@ public static partial class ExactRoundBuilder
                 return false;
 
             var side = ReadOpenRoundSide(first, second, capStart.FirstEnd, capStart.SecondEnd, origin);
-            if (side == 0 || ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) != side ||
-                !TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
+            if (side == 0 || ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) != side)
+                return false;
+
+            var clipAuthoredClocks = false;
+            if (certifyPlanarSelection)
+            {
+                if (startOrientation < 1 - AngularRoundoff || endOrientation < 1 - AngularRoundoff)
+                    return false;
+                if (side == 1)
+                {
+                    if (!CanRewriteSelectedPlanarRoundEnds(body, source, start, end, capStart, capEnd))
+                        return false;
+                }
+                else
+                {
+                    clipAuthoredClocks = CanRoundInnerLPrism(body, edge, start, end, faces, capStart, capEnd, axis, tolerance,
+                        cancellationToken);
+                    if (!clipAuthoredClocks)
+                        return false;
+                }
+                if (!TryReadPlanarRoundResolution(body, new(edge, size), requireTrimProof: true, cancellationToken, out refusal) ||
+                    refusal.HasValue || !(size > tolerance))
+                    return false;
+            }
+
+            if (!TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
                 return false;
             // A cap facing the other way exchanges which side of its original corner is retained.
             var startCorner = side * startOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
@@ -103,7 +150,9 @@ public static partial class ExactRoundBuilder
                 !FitsOpenRail(body, second, secondRail, capStart.SecondEdge, capEnd.SecondEdge, tolerance) ||
                 (label is CylinderFaceLabel cylindrical && !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylindrical.Frame, cylindrical.Radius))) ||
                 !ClearsPlanarFaces(faces, first, second, capStart, capEnd, surface, tolerance, body) ||
-                !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate))
+                !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate,
+                    preserveShortenedForms: certifyPlanarSelection, clipAuthoredClocks: clipAuthoredClocks) ||
+                clipAuthoredClocks && !CertifyInnerLPrismRound(body, candidate, edge, capStart, capEnd, tolerance, cancellationToken))
                 return false;
             rounded = candidate;
             return true;
@@ -117,6 +166,37 @@ public static partial class ExactRoundBuilder
             return false;
         }
     }
+
+    private static bool CanRewriteSelectedPlanarRoundEnds(Brep body, BrepEdge source, BrepVertexId start, BrepVertexId end,
+        PlanarTaperCap first, PlanarTaperCap second) =>
+        source is { MassAttribute: null, Tolerance: 0, RayTraversalIsReversed: false, IsNativeBareLine: null } &&
+        body.GetVertex(start) is { MassAttribute: null, Tolerance: 0 } &&
+        body.GetVertex(end) is { MassAttribute: null, Tolerance: 0 } &&
+        CanShortenPlanarRoundEndEdge(body, first.FirstEdge) && CanShortenPlanarRoundEndEdge(body, first.SecondEdge) &&
+        CanShortenPlanarRoundEndEdge(body, second.FirstEdge) && CanShortenPlanarRoundEndEdge(body, second.SecondEdge);
+
+    private static bool CanShortenPlanarRoundEndEdge(Brep body, BrepEdgeId id)
+    {
+        var edge = body.GetEdge(id);
+        var uses = body.GetRadialEdgeUses(id);
+        if (edge.CurveLabel is not null || edge.IsNativeBareLine.HasValue ||
+            edge.Interval is not { Min: 0, Max: 1 } || !IsUnitPlanarRoundEndForm(edge.Curve) ||
+            uses.Length != 2 || uses[0].Face == uses[1].Face)
+            return false;
+
+        foreach (var use in uses)
+        {
+            var face = body.GetFace(use.Face);
+            var trim = body.GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex);
+            if (trim.Edge != id || !IsUnitPlanarRoundEndForm(trim.ParameterCurve))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool IsUnitPlanarRoundEndForm(ICurve3d? curve) =>
+        curve is LineSegment3d ||
+        curve is BSplineCurve { Degree: 1, Weights.IsEmpty: true } spline && spline.Knots is [0, 0, 1, 1];
 
     private static bool TryBuildStraightBlendSection(PlanarTaperFace first, PlanarTaperFace second, Point3d origin,
         Point3d last, Vector3d axis, int side, double size, bool chamfer, double tolerance,

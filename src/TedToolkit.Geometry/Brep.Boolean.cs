@@ -29,7 +29,7 @@ public sealed partial class Brep
     /// coincident spline bodies with matching charts, complete opposed caps with matching spline rims, and
     /// complete coaxial bands with matching walls or aligned cylinder and frustum seams. Partially overlapping
     /// cylindrical sectors can share a wall when the imprints and retained edge guides have certified
-    /// chart correspondences.</remarks>
+    /// chart correspondences. A cylindrical seam aligned with or extending past a box panel can retain touching material regions.</remarks>
     /// <exception cref="ArgumentNullException">An operand is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The operation or tolerance is invalid.</exception>
     /// <exception cref="NotSupportedException">An operand, surface intersection, or boundary correspondence is unsupported.</exception>
@@ -74,6 +74,13 @@ public sealed partial class Brep
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionNestedCircularCapContact(first, second, zone, cancellationToken) is { } nestedContact)
             return nestedContact;
+        if (operation is BrepBooleanOperation.Intersection or BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            TryCombineOpposedCircularCaps(first, second, operation, zone, cancellationToken) is { } capContact)
+            return capContact;
+        if (operation == BrepBooleanOperation.Union && lineage is null &&
+            (TryUnionTangentCylinderPlane(first, second, zone, cancellationToken, provenance) ??
+                TryUnionLongTangentCylinderPlane(first, second, zone, cancellationToken, provenance)) is { } tangentContact)
+            return tangentContact;
         if (TryCombineCompletePlanarContacts(first, second, operation, zone, cancellationToken, lineage,
                 provenance: provenance) is { } contactResult)
             return ReadRetainedOperand(contactResult);

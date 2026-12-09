@@ -22,6 +22,7 @@ public sealed partial class Brep
     /// Closed inward and outward shells support a convex cylinder with a full constant-radius conic round
     /// at its slanted cap. The offset must retain a positive-radius round and an enclosed cavity.
     /// Inward shells of polygonal prisms with circular through holes can open either cap.
+    /// An inward shell can open the equatorial face of a half ring torus with one blind cylindrical drill.
     /// A planar branch on a convex planar base can open at its cap or at a side perpendicular to the attachment.
     /// Inward shells can retain the exterior of consumed planar or rounded ribs that join persistent stock walls.
     /// For straight polygonal extrusions, a single open side can remain stationary when the inset outline stays simple.
@@ -34,7 +35,17 @@ public sealed partial class Brep
     /// when the continuation meets the sphere past the first band's far edge.
     /// A capsule with a convex quarter-torus bottom round can open at both ends.
     /// The inset extends to the spherical dome and joins the bottom opening by a cylindrical wall.
+    /// For an isolated convex edge round beside an open planar cap of rectangular stock, the inset round joins
+    /// the opening through a planar bridge.
+    /// An inward shell can open the narrow cap of a rectangular solid bordered by four equal mitred rounds.
+    /// With a wall thinner than the round radius and thicker than half that radius, a planar step joins each inset round to the opening.
+    /// When the wall consumes all four rounds, the inset is rectangular. A narrower opening can retain a planar collar.
+    /// A rectangular bar swept along two straight legs and a tangent quarter circle can open at its start cap.
     /// Inward shells can open a curved end of a straight stadium extrusion.
+    /// A straight slot with a planar back can open both quarters of its rounded end. The inset side walls
+    /// meet the original cylinder and retain the strips between its tangent rails and the crossings.
+    /// An inward half-unit wall on a Cartesian ring-cut frame with a half-unit separating floor can open
+    /// the positive-X outer ring wall and retain a sealed void inside the frame core.
     /// Coplanar faces must agree on whether they are opened.
     /// The source snapshot and its face IDs remain valid.</remarks>
     /// <exception cref="ArgumentException">The solid is invalid or a face is specified more than once.</exception>
@@ -91,6 +102,7 @@ public sealed partial class Brep
             RequireShellClearance(thickness, openFaces, allowCurvedProof: true, cancellationToken);
 
         Brep shell;
+        DrilledHalfTorusShell? drilledHalfTorus = null;
         if (sphere is not null)
         {
             shell = ShellSphere(sphere, thickness, reach, cancellationToken);
@@ -156,6 +168,13 @@ public sealed partial class Brep
             shell = ShellStadiumOpening(stadium, -thickness, reach, cancellationToken, lineage);
             allowCurvedProof = true;
         }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellDrilledHalfTorus(openFaces[0], -thickness, reach, cancellationToken, lineage is not null) is { } drilledTorus)
+        {
+            shell = drilledTorus.Body;
+            drilledHalfTorus = drilledTorus;
+            allowCurvedProof = true;
+        }
         else if (thickness < 0 && TryShellHoledOffsetPrism(open, -thickness, reach, cancellationToken, lineage) is { } holed)
         {
             shell = holed;
@@ -168,6 +187,36 @@ public sealed partial class Brep
             TryShellRoundedBranch(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } roundedBranch)
         {
             shell = roundedBranch;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellRoundedTopOpening(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } roundedTop)
+        {
+            shell = roundedTop;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellMitredBottomOpening(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } mitredBottom)
+        {
+            shell = mitredBottom;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellConsumedMitredBottomOpening(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } consumedBottom)
+        {
+            shell = consumedBottom;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellSweptRectangularOpening(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } sweptOpening)
+        {
+            shell = sweptOpening;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.Length == 2 &&
+                 TryShellSplitRoundSlot(openFaces, -thickness, reach, cancellationToken, lineage) is { } splitSlot)
+        {
+            shell = splitSlot;
             allowCurvedProof = true;
         }
         else if (thickness < 0 && openFaces.IsEmpty &&
@@ -183,6 +232,10 @@ public sealed partial class Brep
         }
         else
         {
+            if (lineage is null && thickness < 0 && openFaces.Length == 1 &&
+                RingCutFloorShell.TryCreate(this, openFaces[0], -thickness, reach, cancellationToken) is { } ringCut)
+                return ringCut;
+
             var (origin, resolution) = ReadPlanarCellFrame(thickness, reach);
             var supports = ReadPlanarFaceSupports(open, origin, resolution, cancellationToken);
             if (!IsConvexCell(supports, origin, resolution, cancellationToken))
@@ -210,9 +263,12 @@ public sealed partial class Brep
 
         var (solidCount, voidCount) = shell.GetMaterialCensus();
         if ((openFaces.IsEmpty ? solidCount != 1 || voidCount == 0 : solidCount == 0 || voidCount != 0) ||
-            !(torusPartition is null ? shell.HasValidShellOrientation(allowCurvedProof, cancellationToken)
+            !(drilledHalfTorus is not null ? HasValidDrilledHalfTorusOrientation(drilledHalfTorus, cancellationToken)
+                : torusPartition is null ? shell.HasValidShellOrientation(allowCurvedProof, cancellationToken)
                 : shell.HasValidPartitionedRingTorusOrientation(cancellationToken)))
             throw new InvalidOperationException("The offset boundaries do not enclose a manifold wall with the requested openings.");
+        if (lineage is not null && drilledHalfTorus is not null)
+            ReadDrilledHalfTorusLineage(drilledHalfTorus, openFaces[0], lineage, cancellationToken);
         return shell;
     }
 

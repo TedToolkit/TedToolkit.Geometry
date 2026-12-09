@@ -7,6 +7,15 @@ internal sealed class NormalizedCurveSpan(ICurve3d curve, double start, double e
 
     internal NormalizedCurveSpan MapSource(Func<ICurve3d, ICurve3d> map) => new(map(curve), start, end);
 
+    internal (ICurve3d Curve, ParameterInterval Interval, bool Reversed)? ReadFullSourceClock()
+    {
+        if ((start, end) is not (0, 1) and not (1, 0))
+            return null;
+        var interval = new ParameterInterval(curve.DomainStart, curve.DomainEnd);
+        return curve.DomainStart < curve.DomainEnd && double.IsFinite(interval.Length)
+            ? (curve, interval, start == 1) : null;
+    }
+
     internal (ICurve3d Curve, ParameterInterval Interval, bool Reversed) ReadSourceWindow() => ReadSourceWindow(new(0, 1));
 
     internal (ICurve3d Curve, ParameterInterval Interval, bool Reversed) ReadSourceWindow(ParameterInterval domain)

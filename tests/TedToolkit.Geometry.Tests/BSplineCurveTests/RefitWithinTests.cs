@@ -78,6 +78,28 @@ internal sealed class RefitWithinTests
         await Assert.That(() => new Circle3d(Frame3d.Identity, 1).ToBSplineCurve().RefitWithin(1e-4, 16)).Throws<ArgumentException>();
     }
 
+    /// <summary>Verifies that a finite knot interval can seed a quadratic fit when adding its bounds would overflow.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_start_a_quadratic_refit_on_large_finite_knot_domains(bool negative)
+    {
+        var scale = Math.ScaleB(1d, 1023);
+        var start = negative ? -1.25 * scale : scale;
+        var end = negative ? -scale : 1.25 * scale;
+        var middle = (negative ? -1.125 : 1.125) * scale;
+        var source = new BSplineCurve(2, [default, new(1, 0, 0), new(2, 1, 0)], [start, start, start, end, end, end]);
+
+        var result = source.RefitWithin(1e-9, 4, degree: 2, startDirection: new(1, 0, 0), endDirection: new(1, 1, 0));
+
+        await Assert.That(result.FitCount).IsEqualTo(1);
+        await Assert.That((result.Curve.DomainStart, result.Curve.Knots[3], result.Curve.DomainEnd)).IsEqualTo((start, middle, end));
+        await Assert.That(result.EndsHeld).IsTrue();
+        await Assert.That(result.DeviationBound).IsLessThanOrEqualTo(1e-9);
+        await Assert.That(result.Curve.Evaluate(middle).OffsetFrom(new(1, .25, 0)).Length).IsLessThan(1e-12);
+        await CheckSamples(source, result);
+    }
+
     private static BSplineCurve NativeArcSpline() => BSplineCurve.Interpolate(Enumerable.Range(0, 31).Select(i =>
     {
         var (sine, cosine) = Math.SinCos(2 * i / 30d);

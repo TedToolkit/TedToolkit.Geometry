@@ -17,7 +17,11 @@ public static class ParametricDirectionalDerivatives
     /// <param name="result">Derivatives through the smaller of the two input orders, capped at three.</param>
     /// <returns>False for an invalid grid, a zero or non-finite direction when derivatives are available, or a non-finite result.</returns>
     public static bool TryEvaluateSurface(ReadOnlySpan<Vector3d> evaluations, int maximumUOrder, int maximumVOrder,
-        Vector2d direction, out DirectionalDerivatives3d result)
+        Vector2d direction, out DirectionalDerivatives3d result) =>
+        TryEvaluateSurface(evaluations, maximumUOrder, maximumVOrder, direction, normalizeDirection: true, out result);
+
+    internal static bool TryEvaluateSurface(ReadOnlySpan<Vector3d> evaluations, int maximumUOrder, int maximumVOrder,
+        Vector2d direction, bool normalizeDirection, out DirectionalDerivatives3d result)
     {
         result = default;
         var width = (long)maximumVOrder + 1;
@@ -31,12 +35,17 @@ public static class ParametricDirectionalDerivatives
         Vector3d? third = null;
         if (order > 0)
         {
-            if (!new Vector3d(direction.X, direction.Y, 0).TryNormalizeDirection(out var unit))
-                return false;
+            var parameters = new Vector3d(direction.X, direction.Y, 0);
+            if (normalizeDirection)
+            {
+                if (!parameters.TryNormalizeDirection(out var normalized))
+                    return false;
+                parameters = normalized;
+            }
 
             var stride = (int)width;
-            var u = unit.X;
-            var v = unit.Y;
+            var u = parameters.X;
+            var v = parameters.Y;
             first = SurfaceFirst(evaluations[stride], evaluations[1], u, v);
             if (order >= 2)
             {

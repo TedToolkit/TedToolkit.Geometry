@@ -8,6 +8,8 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineCurve
 {
+    private const double ShortChordParameterThreshold = 1e-12;
+
     /// <summary>Integrates the speed over an interval in the active domain.</summary>
     /// <param name="interval">The interval to measure, or null to use the full active domain.</param>
     /// <param name="relativeTolerance">The finite positive relative integration tolerance, at most one.</param>
@@ -44,6 +46,8 @@ public sealed partial class BSplineCurve
         var span = SplineBasis.FindSpan(_knots, Degree, start);
         if (Degree == 1)
             return MeasureLinearLength(span, start, end);
+        if (end - start < ShortChordParameterThreshold && TryMeasureShortQuadraticChord(span, start, end, relativeTolerance, out var chord))
+            return chord;
 
         BSplineSpanSpeed speed;
         double estimate;
@@ -91,6 +95,58 @@ public sealed partial class BSplineCurve
         double Integrate(double tolerance) =>
             Math.ScaleB(OdeIntegrator.IntegrateScalar(0, 1, tolerance, Evaluate, rounding, rate), lengthPower);
         double Evaluate(double fraction) => Math.ScaleB(speed.Evaluate(double.Lerp(start, end, fraction)), speedPower) * unitWidth;
+    }
+
+    internal bool TryMeasureShortQuadraticChord(int span, double start, double end, double relativeTolerance, out double length)
+    {
+        length = 0;
+        if (Degree != 2 || _weights.Length != 0 || span < Degree || span >= _controlPoints.Length)
+            return false;
+        var lower = _knots[span];
+        var upper = _knots[span + 1];
+        var width = ((RoundedInterval)upper).TightSubtract(lower);
+        var step = ((RoundedInterval)end).TightSubtract(start);
+        if (!(lower <= start && end <= upper && width.Low > 0 && step.Low > 0 && step.High < ShortChordParameterThreshold) ||
+            _knots[span - 1] != lower || _knots[span + 2] != upper)
+            return false;
+
+        var first = _controlPoints[span - 2];
+        var middle = _controlPoints[span - 1];
+        var last = _controlPoints[span];
+        var direction = Difference(middle, first);
+        var change = Difference(last, middle) - direction;
+        var from = ((RoundedInterval)start).TightSubtract(lower).TightDivide(width);
+        var to = ((RoundedInterval)end).TightSubtract(lower).TightDivide(width);
+        var center = from.TightAdd(to).TightMultiply(.5);
+        var increment = step.TightDivide(width);
+
+        // The average derivative of a quadratic is its derivative at the midpoint.
+        // Use this chord in difference form, independent of the model origin.
+        var velocity = (direction + change * center) * 2;
+        var chord = velocity.ScaledLength().TightMultiply(increment);
+        if (!(chord.IsFinite && chord.Low > 0))
+            return false;
+
+        // Integrating the norm of the affine velocity's departure from its average
+        // bounds length minus chord by |2 * change| times increment squared over four.
+        var excess = change.ScaledLength().TightMultiply(increment).TightMultiply(increment).TightMultiply(.5);
+        var error = ((RoundedInterval)chord.High).TightSubtract(chord.Low).TightAdd(excess).High;
+        var budget = ((RoundedInterval)chord.Low).TightMultiply(relativeTolerance).Low;
+        if (!(error <= budget))
+            return false;
+        length = chord.Low;
+        return true;
+
+        static RoundedVector3d Difference(Point3d a, Point3d b) =>
+            new(Subtract(a.X, b.X), Subtract(a.Y, b.Y), Subtract(a.Z, b.Z));
+
+        static RoundedInterval Subtract(double a, double b)
+        {
+            var (value, remainder) = FloatingPointExpansion.AddWithResidual(a, -b);
+            if (!double.IsFinite(value) || !double.IsFinite(remainder))
+                return RoundedInterval.Whole;
+            return new(remainder < 0 ? Math.BitDecrement(value) : value, remainder > 0 ? Math.BitIncrement(value) : value);
+        }
     }
 
     private static double EstimateArcLength(BSplineSpanSpeed speed, double start, double end)

@@ -23,7 +23,8 @@ public static partial class ExactRoundBuilder
     private static bool TryPrepareSetback(Brep body, BrepVertexId vertex, ReadOnlySpan<BrepEdgeRound> selected,
         double tolerance, [NotNullWhen(true)] out SetbackPreparation? preparation, out CurvedSetbackLimit? limit,
         ReadOnlySpan<double> setbacks, bool useSetbackRule, int order = 1, double? thumbweight = null, double easeLength = 0,
-        bool findCurvatureLimit = false, BrepEdgeRound? continuation = null)
+        bool findCurvatureLimit = false, BrepEdgeRound? continuation = null, bool preferFarRailLimit = false,
+        Func<Brep, CancellationToken, bool>? validateCurvatureCandidate = null, CancellationToken cancellationToken = default)
     {
         preparation = null;
         limit = null;
@@ -88,6 +89,17 @@ public static partial class ExactRoundBuilder
                     ReadSetbackCrossingLimit(selected, distances, selectedStations, tolerance)) is { } stationLimit)
             {
                 limit = stationLimit;
+                if (preferFarRailLimit && stationLimit is { Kind: CurvedSetbackLimitKind.PastGuide, Distance: > 0 } &&
+                    double.IsFinite(stationLimit.Distance))
+                {
+                    // Native overlap_or_past_rails compares the proved remote cut with the original guide limit.
+                    var overlapStations = new double[selectedStations.Length];
+                    Array.Fill(overlapStations, stationLimit.Distance);
+                    if (Place(overlapStations) is { } overlapPlacement &&
+                        ReadSetbackMiterLimit(body, vertex, selected, overlapPlacement.Labels, faceArray, faceIds.ToArray(),
+                            overlapStations, tolerance) is { } tighterRailLimit)
+                        limit = tighterRailLimit;
+                }
                 return false;
             }
             var maximum = new double[edges.Length];
@@ -158,10 +170,13 @@ public static partial class ExactRoundBuilder
             }
             if (findCurvatureLimit)
             {
+                List<BrepVertexId>? survivingSourceVertices = validateCurvatureCandidate is null ? null : [];
                 if (curved && requested && TryReadCurvatureCandidate(selected.ToArray()) is { } candidate &&
                     ReadSetbackGuideLimit(selected, guides, rooms, candidate.Setbacks, tolerance) is null &&
-                    TryBuildCurvedSetbackShell(body, vertex, selected, candidate, tolerance, out var shell, out var fill, out _, continuation) &&
-                    fill.TryClosePreparedShell(shell, out _))
+                    TryBuildCurvedSetbackShell(body, vertex, selected, candidate, tolerance, out var shell, out var fill, out _,
+                        continuation, survivingSourceVertices) &&
+                    fill.TryClosePreparedShell(shell, out var retry, survivingSourceVertices, body.Tolerance) &&
+                    (validateCurvatureCandidate is null || validateCurvatureCandidate(retry, cancellationToken)))
                     limit = new(CurvedSetbackLimitKind.ConcaveFill, null, candidate.Setbacks[0]);
                 return false;
             }
@@ -183,6 +198,7 @@ public static partial class ExactRoundBuilder
 
                 bool Probe(int step)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var trial = SetbackScale.At(selectedStations, step / 1000d, maximum: null);
                     var placed = Place(trial);
                     if (placed is null || ReadSetbackMiterLimit(body, vertex, selection, placed.Labels, faceArray, supportIds,

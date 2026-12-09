@@ -67,7 +67,7 @@ public sealed partial class BSplineCurve
             if (!double.IsFinite(distance))
                 throw new ArithmeticException("The curve-point distance exceeds the finite range.");
             if (options.Query == CurvePointQuery.Normal &&
-                !IsLocalOrthogonal(gap, GetLocalPointJet(curve, parameter, side).Tangent, 1e-8))
+                !IsLocalOrthogonal(gap, GetLocalPointJet(curve, parameter, side, stabilizeOffsetTangent: true).Tangent, 1e-8))
                 return null;
             return AnalyticCurvePointQueries.MeetsDistanceLimit(distance, options)
                 ? new CurvePointSolution(new(parameter), point, distance) { Side = side }
@@ -76,7 +76,8 @@ public sealed partial class BSplineCurve
 
         bool EvaluateSlope(double parameter, bool signalErrors, out LocalFunctionSample sample)
         {
-            var (position, tangent, second) = GetLocalPointJet(curve, parameter, GetLocalPointSide(curve, parameter, domain));
+            var (position, tangent, second) = GetLocalPointJet(curve, parameter, GetLocalPointSide(curve, parameter, domain),
+                stabilizeOffsetTangent: true);
             var gap = position.OffsetFrom(target);
             if (scale == 0)
             {
@@ -232,30 +233,40 @@ public sealed partial class BSplineCurve
     }
 
     internal static (Point3d Point, Vector3d Tangent, Vector3d Second) GetLocalPointJet(ICurve3d curve, double parameter,
-        SplineKnotSide side)
+        SplineKnotSide side, bool stabilizeOffsetTangent = false)
     {
         if (curve is CurveOnSurface embedded)
             return embedded.EvaluatePointDropJet(parameter, side);
-        if (curve is not BSplineCurve spline)
+        if (curve is BSplineCurve spline)
         {
-            var jet = curve.EvaluateJet(parameter, side);
-            return (jet.Position, jet.FirstDerivative, jet.SecondDerivative);
+            Span<Vector3d> derivatives = stackalloc Vector3d[2];
+            var point = spline.EvaluateDerivatives(parameter, derivatives, side);
+            return (point, spline.LocalPointTangent(parameter, point, derivatives), derivatives[1]);
         }
 
-        Span<Vector3d> derivatives = stackalloc Vector3d[2];
-        var point = spline.EvaluateDerivatives(parameter, derivatives, side);
-        return (point, spline.LocalPointTangent(parameter, point, derivatives), derivatives[1]);
+        var jet = curve.EvaluateJet(parameter, side);
+        var tangent = jet.FirstDerivative;
+        if (stabilizeOffsetTangent && curve is OffsetCurve3d offset)
+        {
+            // SolidCore's OffsetCurve::evaluate uses the base parameter to orient the optional tangent.
+            var midpoint = offset.DomainStart + offset.Domain.Length * .5;
+            var pastSourceMidpoint = offset.IsReversed ? parameter < midpoint : parameter > midpoint;
+            tangent = StabilizeLocalPointTangent(jet.Position, tangent, jet.SecondDerivative, pastSourceMidpoint);
+        }
+        return (jet.Position, tangent, jet.SecondDerivative);
     }
 
-    private Vector3d LocalPointTangent(double parameter, Point3d point, ReadOnlySpan<Vector3d> derivatives)
+    private Vector3d LocalPointTangent(double parameter, Point3d point, ReadOnlySpan<Vector3d> derivatives) =>
+        StabilizeLocalPointTangent(point, derivatives[0], derivatives[1],
+            parameter > DomainStart + (DomainEnd - DomainStart) * .5);
+
+    private static Vector3d StabilizeLocalPointTangent(Point3d point, Vector3d tangent, Vector3d second,
+        bool pastMidpoint)
     {
         var minimumSpeed = 1.1 * LocalPointZero * (1 + point.MaximumMagnitude);
-        var tangent = derivatives[0];
-        if (tangent.Length >= minimumSpeed || derivatives[1].Length <= minimumSpeed ||
-            !derivatives[1].TryNormalizeDirection(out var unit))
+        if (tangent.Length >= minimumSpeed || second.Length <= minimumSpeed || !second.TryNormalizeDirection(out var unit))
             return tangent;
-        var midpoint = DomainStart + (DomainEnd - DomainStart) * .5;
-        return unit.Scale(parameter > midpoint ? -minimumSpeed : minimumSpeed);
+        return unit.Scale(pastMidpoint ? -minimumSpeed : minimumSpeed);
     }
 
     private static bool IsLocalOrthogonal(Vector3d gap, Vector3d tangent, double tolerance) =>

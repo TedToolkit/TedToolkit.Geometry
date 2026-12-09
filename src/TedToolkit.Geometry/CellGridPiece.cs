@@ -168,6 +168,34 @@ internal readonly record struct CellGridPiece(Point2d Start, Point2d End,
         return distance;
     }
 
+    internal double DistanceToDisjointPiece(CellGridPiece other)
+    {
+        if (!other.IsArc)
+            return DistanceToSegment(other.Start, other.End);
+        if (!IsArc)
+            return other.DistanceToSegment(Start, End);
+
+        var distance = Math.Min(Math.Min(DistanceTo(other.Start), DistanceTo(other.End)),
+            Math.Min(other.DistanceTo(Start), other.DistanceTo(End)));
+        var centers = other.Center.OffsetFrom(Center);
+        var length = centers.Length;
+        if (length == 0)
+            return distance;
+
+        // Apart from endpoints, the closest points of disjoint circular arcs lie on the line of centers.
+        var axis = new Vector2d(centers.X / length, centers.Y / length);
+        foreach (var side in (ReadOnlySpan<double>)[-1, 1])
+        {
+            if (!IncludesAngle(Math.Atan2(side * axis.Y, side * axis.X), 0))
+                continue;
+            var point = Center.Along(axis, side * Radius);
+            foreach (var otherSide in (ReadOnlySpan<double>)[-1, 1])
+                if (other.IncludesAngle(Math.Atan2(otherSide * axis.Y, otherSide * axis.X), 0))
+                    distance = Math.Min(distance, point.DistanceTo(other.Center.Along(axis, otherSide * other.Radius)));
+        }
+        return distance;
+    }
+
     internal static double ToSegment(Point2d point, Point2d first, Point2d last)
     {
         if (last.OffsetFrom(point).LengthSquared < first.OffsetFrom(point).LengthSquared)

@@ -331,6 +331,9 @@ public static partial class SurfaceIntersections
                     index = nodes[node].Edges.FirstOrDefault(part => !visited[part], -1);
                 } while (index >= 0);
 
+                if (chain.Count > 1 && chain.All(part => _segments[part.Edge].RegularClock is not null) &&
+                    TryFitRegularChain())
+                    return;
                 var fit = new SectionTraceFit(_origin, tolerance);
                 foreach (var (part, from, to) in chain)
                 {
@@ -340,12 +343,56 @@ public static partial class SurfaceIntersections
                         nodes[to].Site : segment.Read(reversed ? 1 - f : f));
                 }
                 AddFit(fit, kind);
+
+                bool TryFitRegularChain()
+                {
+                    try
+                    {
+                        var regular = new SectionTraceFit(_origin, tolerance / 8);
+                        foreach (var (part, from, to) in chain)
+                        {
+                            var segment = _segments[part];
+                            var clock = segment.RegularClock!.Value;
+                            var reversed = endpoints[part].Start != from;
+                            FitSpan(regular, segment.Range, f => f == 0 ? nodes[from].Site : f == 1 ?
+                                nodes[to].Site : clock.Read(reversed ? 1 - f : f), Rate, clock.Duration);
+
+                            (Vector2d, Vector2d) Rate(double fraction)
+                            {
+                                var (one, two) = clock.Rate(reversed ? 1 - fraction : fraction);
+                                return reversed ? (new(-one.X, -one.Y), new(-two.X, -two.Y)) : (one, two);
+                            }
+                        }
+                        if (!TryCompactRegularSection(regular.Build(), out var curve) ||
+                            !ClearsRegularity(curve.Curve) ||
+                            !ClearsRegularity(curve.First, first, firstDomain) ||
+                            !ClearsRegularity(curve.Second, second, secondDomain))
+                            return false;
+                        _curves.Add(new(curve.Curve, curve.First, curve.Second, curve.FirstBound, curve.SecondBound, kind));
+                        return true;
+                    }
+                    catch (Exception error) when (error is ArithmeticException or ArgumentException)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            static bool ClearsRegularity(BSplineCurve curve, BSplineSurface? support = null, Bounds2d domain = default)
+            {
+                if (curve.FindFirstKnotContinuityIssue() is not null || curve.FindFirstLowSpeed() is not null)
+                    return false;
+                if (support is null)
+                    return curve.FindSmallCurvatureRadius() is null;
+
+                return ReadSectionTrimMetric(curve, support, domain) is { } metric &&
+                    metric.FindSmallCurvatureRadius() is null;
             }
         }
 
         private sealed record SplineSectionDraft(SectionUvPair Start, SectionUvPair Middle, SectionUvPair End,
             Point3d StartPoint, Point3d EndPoint, ParameterInterval Range, Func<double, SectionUvPair> Read,
-            bool IsTangent = false, SectionUvPair[]? Samples = null);
+            bool IsTangent = false, SectionUvPair[]? Samples = null, RegularRuledClock? RegularClock = null);
 
         private sealed record SplineSectionNode(SectionUvPair Site, Point3d Point, List<int> Edges);
 

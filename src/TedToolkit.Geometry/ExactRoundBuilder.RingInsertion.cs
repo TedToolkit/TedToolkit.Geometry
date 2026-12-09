@@ -31,8 +31,9 @@ public static partial class ExactRoundBuilder
     /// <param name="rounded">The new solid on success. The source remains available for reuse.</param>
     /// <param name="roundFace">The inserted face ID in the result.</param>
     /// <returns>True when the round and the adjoining trims fit and can be assembled into a manifold solid.</returns>
-    /// <remarks>Supports coaxial circular rims and full rims between an affine plane and a perpendicular spline extrusion.
-    /// The cut on the extrusion follows a full isocurve in the original chart.</remarks>
+    /// <remarks>Supports coaxial circular rims, full rims between an affine plane and a perpendicular spline extrusion,
+    /// and supported bent tube ends with a single periodic spline wall and two planar caps. The cut on the extrusion
+    /// follows an isocurve. A bent tube cut keeps its wall chart and moves the seam on the new round.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID, radius, or deviation is invalid.</exception>
     public static bool TryInsertClosedRound(Brep body, BrepEdgeId edge, double radius, double maximumDeviation,
@@ -67,9 +68,15 @@ public static partial class ExactRoundBuilder
             var second = ReadInsertionRail(body, radial[1], vertex);
             var toroidal = spine.TryCreateToroidalRoundSheet(source.Interval, tolerance, out var sheet);
             var splineSupports = default(SplineRingSupports);
-            if (!toroidal && (!allowSplineRound || !TryReadSplineRingSupports(body, first, second, out splineSupports) ||
-                !spine.TryCreateRoundSheet(tolerance, out sheet, source.Interval)))
-                return false;
+            if (!toroidal)
+            {
+                if (!allowSplineRound)
+                    return false;
+                if (!TryReadSplineRingSupports(body, first, second, out splineSupports))
+                    return TryInsertBentTubeRim(body, edge, radius, tolerance, default, out rounded, out roundFace, spine);
+                if (!spine.TryCreateRoundSheet(tolerance, out sheet, source.Interval))
+                    return false;
+            }
             var round = sheet!.Faces[0];
             if (!TryTrimInsertionSide(body, first, sheet.Edges[0], contact.FirstParameters, tolerance, !toroidal, out var a) ||
                 !TryTrimInsertionSide(body, second, sheet.Edges[1], contact.SecondParameters, tolerance, !toroidal, out var b) ||

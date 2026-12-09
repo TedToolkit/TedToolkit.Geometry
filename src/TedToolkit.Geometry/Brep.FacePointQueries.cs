@@ -102,14 +102,29 @@ public sealed partial class Brep
     /// If those lines miss the interior, the scan repeats strictly within the outer trim's UV bounds.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid.</exception>
     /// <exception cref="ArithmeticException">The UV trim or surface cannot be resolved at the available precision.</exception>
-    public bool TryGetFaceInteriorPoint(BrepFaceId face, out BrepFacePoint point)
+    public bool TryGetFaceInteriorPoint(BrepFaceId face, out BrepFacePoint point) =>
+        TryGetFaceInteriorPoint(face, out point, CancellationToken.None);
+
+    /// <summary>Finds a point strictly inside a trimmed face, with cancellation support.</summary>
+    /// <param name="face">The face ID in this snapshot.</param>
+    /// <param name="point">The sampled support point and UV coordinates on success, or default.</param>
+    /// <param name="cancellationToken">Cancels before preparing the face or during the chart scan.</param>
+    /// <returns>Whether a strict interior sample was found.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid.</exception>
+    /// <exception cref="ArithmeticException">The UV trim or surface cannot be resolved at the available precision.</exception>
+    /// <exception cref="OperationCanceledException">The search was canceled.</exception>
+    public bool TryGetFaceInteriorPoint(BrepFaceId face, out BrepFacePoint point, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var entity = RequireFaceForQuery(face);
         var surface = entity.Surface;
         var region = new FaceUvRegion(this, entity);
         var domain = surface.ActiveSurfaceBounds;
-        return Scan(domain, firstSite: 0, out point) ||
-            region.Domain != domain && Scan(region.Domain, firstSite: 1, out point);
+        var found = Scan(domain, firstSite: 0, out var candidate) ||
+            region.Domain != domain && Scan(region.Domain, firstSite: 1, out candidate);
+        cancellationToken.ThrowIfCancellationRequested();
+        point = candidate;
+        return found;
 
         bool Scan(Bounds2d search, int firstSite, out BrepFacePoint sample)
         {
@@ -119,8 +134,9 @@ public sealed partial class Brep
                 var fixedRange = fixedU ? search.U : search.V;
                 for (var i = 0; i < 20; i++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var coordinate = fixedRange.Evaluate((i + firstSite) / 21d);
-                    if (region.FirstInteriorIsocurveSample(fixedU, coordinate, .45, search) is not { } uv)
+                    if (region.FirstInteriorIsocurveSample(fixedU, coordinate, .45, search, cancellationToken) is not { } uv)
                         continue;
                     sample = new(uv, surface.Evaluate(uv.X, uv.Y));
                     return true;

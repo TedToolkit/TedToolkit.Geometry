@@ -467,9 +467,24 @@ public static partial class BrepStitcher
 
         private static Point3d PointOnBoundary(BrepFace face, BrepLoop[] loops)
         {
-            var trim = loops[face.Loops[0].Index].GetTrim(0).ParameterCurve;
-            var uv = trim.Evaluate(double.Lerp(trim.DomainStart, trim.DomainEnd, .5));
-            return face.Surface.Evaluate(uv.X, uv.Y);
+            var surface = face.Surface;
+            var domain = surface.ActiveSurfaceBounds;
+            // A represented trim can lie just beyond the held chart. Another trim on the same face can supply the witness.
+            foreach (var id in face.Loops)
+            {
+                var loop = loops[id.Index];
+                for (var i = 0; i < loop.TrimCount; i++)
+                {
+                    var uv = Midpoint(loop.GetTrim(i).ParameterCurve);
+                    if (domain.U.Contains(uv.X) && domain.V.Contains(uv.Y))
+                        return surface.Evaluate(uv.X, uv.Y);
+                }
+            }
+
+            var first = Midpoint(loops[face.Loops[0].Index].GetTrim(0).ParameterCurve);
+            return surface.Evaluate(first.X, first.Y);
+
+            static Point3d Midpoint(ICurve3d trim) => trim.Evaluate(double.Lerp(trim.DomainStart, trim.DomainEnd, .5));
         }
 
         private double Flux(BrepFaceUse[] sides, BrepLoop[] loops, Point3d origin, double scale, bool winding)

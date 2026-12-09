@@ -21,7 +21,8 @@ public static partial class BrepPrimitives
     /// <returns>The loft and an upper bound on the deviation of each guided path from its rail.</returns>
     /// <remarks>The authored sections are retained. Between them, each interpolated section is moved and
     /// scaled to follow one or two rails. Three or more rails use an affine fit and a smooth correction field.
-    /// Every rail must meet the same deviation tolerance.</remarks>
+    /// A straight section curve with unit weights can adopt the weights of its rational counterpart.
+    /// This can change the parameterization along the straight rim. Every rail must meet the same deviation tolerance.</remarks>
     /// <exception cref="ArgumentException">The input or an intermediate rail crossing does not define a regular loft.</exception>
     /// <exception cref="NotSupportedException">The corresponding section curves use incompatible spline bases.</exception>
     /// <exception cref="RailSkinToleranceException">The wire budget cannot certify the requested deviation.</exception>
@@ -46,7 +47,8 @@ public static partial class BrepPrimitives
     /// <param name="cancellationToken">Cancels guide location, station construction and certification.</param>
     /// <returns>The loft and one certified deviation bound per rail in input order.</returns>
     /// <remarks>A section without a plane uses its nearest guide contact and the unguided loft's run direction.
-    /// Its contact gap must fit the larger of the rail and model tolerances. A capped loft requires planar end loops.</remarks>
+    /// Its contact gap must fit the larger of the rail and model tolerances. A straight section curve with unit weights
+    /// can adopt the weights of its rational counterpart. A capped loft requires planar end loops.</remarks>
     /// <inheritdoc cref="CreateRailLoft" path="/exception"/>
     public static RailSkinResult CreateSpatialRailLoft(ReadOnlySpan<SpatialRailLoftSection> sections, ReadOnlySpan<ICurve3d> rails,
         RailSkinOptions options, CancellationToken cancellationToken = default)
@@ -116,7 +118,7 @@ public static partial class BrepPrimitives
                     var step = 0d;
                     for (var j = 0; j < first.Length; j++)
                     {
-                        RequirePairedRailCurves(first[j], curves[j]);
+                        RequirePairedRailCurveBases(first[j], curves[j]);
                         step += curves[j].ControlPoints[0].OffsetFrom(_sections[i - 1].Curves[j].ControlPoints[0]).Length;
                     }
                     _sites[i] = _sites[i - 1] + step / first.Length;
@@ -124,6 +126,7 @@ public static partial class BrepPrimitives
                 _sections[i] = new(0, curves, new RailContact[rails.Length]);
                 _anchors[i] = new RailAnchor[rails.Length];
             }
+            PairRailLoftWeights(_sections, cancellationToken);
             _size = box.Size.Length;
             var total = _sites[^1];
             if (!(total > 1e-9 && double.IsFinite(_size)))
@@ -264,18 +267,95 @@ public static partial class BrepPrimitives
 
     private static void RequirePairedRailCurves(BSplineCurve first, BSplineCurve next)
     {
+        RequirePairedRailCurveBases(first, next);
+        if (!RailLoftWeightsMatch(first, next))
+            throw new NotSupportedException("Corresponding curves must have matching knots and weights.");
+    }
+
+    private static void RequirePairedRailCurveBases(BSplineCurve first, BSplineCurve next)
+    {
         if (first.Degree != next.Degree || first.ControlPoints.Length != next.ControlPoints.Length)
             throw new NotSupportedException("The loft section curves must have corresponding spline bases.");
         for (var i = 0; i < first.Knots.Length; i++)
-            RequireNear(first.Knots[i], next.Knots[i]);
-        for (var i = 0; i < first.ControlPoints.Length; i++)
-            RequireNear(first.Weights.IsEmpty ? 1 : first.Weights[i], next.Weights.IsEmpty ? 1 : next.Weights[i]);
+            if (!RailLoftCoefficientsMatch(first.Knots[i], next.Knots[i]))
+                throw new NotSupportedException("Corresponding curves must have matching knots and weights.");
+    }
 
-        static void RequireNear(double a, double b)
+    private static void PairRailLoftWeights(RailWire[] sections, CancellationToken cancellationToken)
+    {
+        for (var column = 0; column < sections[0].Curves.Length; column++)
         {
-            if (Math.Abs(a - b) > 1e-9 * (1 + Math.Abs(a)))
+            cancellationToken.ThrowIfCancellationRequested();
+            var lead = sections[0].Curves[column];
+            if (sections.All(section => RailLoftWeightsMatch(lead, section.Curves[column])))
+                continue;
+
+            // Pair the entire column before finding anchor parameters or refining the warp controls.
+            var partner = sections.Select(section => section.Curves[column]).FirstOrDefault(HasNonunitRailLoftWeights);
+            if (partner is not null)
+                foreach (var section in sections)
+                {
+                    var curve = section.Curves[column];
+                    if (!HasNonunitRailLoftWeights(curve) && AreRailLoftControlsCollinear(curve.ControlPoints))
+                        section.Curves[column] = BSplineCurve.FromControlNet(curve.Degree, curve.ControlPoints, curve.Knots, partner.Weights);
+                }
+
+            lead = sections[0].Curves[column];
+            if (sections.Any(section => !RailLoftWeightsMatch(lead, section.Curves[column])))
                 throw new NotSupportedException("Corresponding curves must have matching knots and weights.");
         }
+    }
+
+    private static bool RailLoftWeightsMatch(BSplineCurve first, BSplineCurve next)
+    {
+        var a = first.Weights;
+        var b = next.Weights;
+        for (var i = 0; i < first.ControlPoints.Length; i++)
+            if (!RailLoftCoefficientsMatch(a.IsEmpty ? 1 : a[i], b.IsEmpty ? 1 : b[i]))
+                return false;
+        return true;
+    }
+
+    private static bool HasNonunitRailLoftWeights(BSplineCurve curve)
+    {
+        foreach (var weight in curve.Weights)
+            if (Math.Abs(weight - 1) > 1e-12)
+                return true;
+        return false;
+    }
+
+    private static bool RailLoftCoefficientsMatch(double a, double b) => Math.Abs(a - b) <= 1e-9 * (1 + Math.Abs(a));
+
+    private static bool AreRailLoftControlsCollinear(ReadOnlySpan<Point3d> points)
+    {
+        var anchor = points[0];
+        var bounds = new Bounds3d(anchor);
+        var farthest = default(Vector3d);
+        var reach = 0d;
+        foreach (var point in points[1..])
+        {
+            bounds = bounds.Include(point);
+            var offset = point.OffsetFrom(anchor);
+            var length = offset.Length;
+            if (length >= reach)
+                (farthest, reach) = (offset, length);
+        }
+
+        var extent = bounds.Size.Length;
+        if (extent == 0 || reach < 1e-12)
+            return true;
+        if (!double.IsFinite(extent) || !farthest.TryNormalizeDirection(out var direction))
+            return false;
+
+        // Fractional distance to the supporting line, measured at the control polygon's scale.
+        // A cubic can have controls beyond its endpoints and still traverse the chord monotonically.
+        foreach (var point in points[1..])
+        {
+            var offset = point.OffsetFrom(anchor);
+            if (!(offset.Subtract(direction.Scale(offset.Dot(direction))).Length <= 1e-9 * extent))
+                return false;
+        }
+        return true;
     }
 
     private static (RailAnchor Anchor, double Distance) FindRailAnchor(BSplineCurve[] curves, Point3d point)

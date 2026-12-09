@@ -39,7 +39,11 @@ public static partial class BrepPrimitives
     /// <exception cref="ArithmeticException">The offset changes the side-wall correspondence or the geometry cannot be represented.</exception>
     public static Brep CreateDraftSweep(ReadOnlySpan<BSplineCurve> curves, double height, double draftDegrees,
         CurveOffsetCorner corner = CurveOffsetCorner.LinearExtension, SweepEndCaps caps = SweepEndCaps.Both,
-        Vector3d? normal = null, double tolerance = 1e-5)
+        Vector3d? normal = null, double tolerance = 1e-5) =>
+        CreateDraftSweepCore(curves, height, draftDegrees, corner, caps, normal, tolerance, requireProvedMiter: false);
+
+    private static Brep CreateDraftSweepCore(ReadOnlySpan<BSplineCurve> curves, double height, double draftDegrees,
+        CurveOffsetCorner corner, SweepEndCaps caps, Vector3d? normal, double tolerance, bool requireProvedMiter)
     {
         if (!double.IsFinite(height) || height == 0)
             throw new ArgumentOutOfRangeException(nameof(height));
@@ -57,17 +61,24 @@ public static partial class BrepPrimitives
         var chain = chains[0];
         var originals = Array.ConvertAll(chain.Segments.ToArray(), segment =>
             segment.Reversed ? ((BSplineCurve)segment.Curve).Reverse() : (BSplineCurve)segment.Curve);
-        var inferred = InferProfileTurnNormal(originals, chain.IsClosed);
-        var axis = inferred;
-        if (normal is { } supplied)
+        var polygon = chain.IsClosed && corner is (CurveOffsetCorner.LinearExtension or CurveOffsetCorner.Fillet)
+            ? ReadConcaveOrthogonalDraftLoop(originals)
+            : null;
+        var axis = default(Vector3d);
+        if (normal is { } supplied && !supplied.TryNormalizeDirection(out axis))
+            throw new ArgumentException("A finite nonzero reference normal is required.", nameof(normal));
+        if (normal.HasValue && polygon is not null && axis != polygon.Normal && axis != polygon.Normal.Scale(-1))
+            polygon = null;
+        var inferred = polygon?.Normal ?? InferProfileTurnNormal(originals, chain.IsClosed);
+        if (normal.HasValue)
         {
-            if (!supplied.TryNormalizeDirection(out axis))
-                throw new ArgumentException("A finite nonzero reference normal is required.", nameof(normal));
             if (inferred.Dot(axis) < 0)
             {
                 Array.Reverse(originals);
                 for (var i = 0; i < originals.Length; i++)
                     originals[i] = originals[i].Reverse();
+                if (polygon is not null)
+                    polygon = ReadConcaveOrthogonalDraftLoop(originals);
             }
         }
         else if (!inferred.TryNormalizeDirection(out axis))
@@ -83,8 +94,16 @@ public static partial class BrepPrimitives
         var circularEnd = chain.IsClosed && originals.Length == 1
             ? CreateCircularDraftEnd(originals[0], axis, side, distance, tolerance / 1000)
             : null;
+        var continued = corner == CurveOffsetCorner.LinearExtension && polygon is not null && axis == polygon.Normal &&
+            (distance > 0 || requireProvedMiter)
+                ? ReadOrthogonalDraftMiter(polygon, height, draftDegrees < 0 ? -distance : distance, tolerance)
+                : null;
+        if (requireProvedMiter && continued is null)
+            throw new NotSupportedException("The continued draft walls cannot be proved to retain one outline throughout the height.");
         CompositeOffsetPiece[] offsets;
-        if (distance == 0)
+        if (continued is not null)
+            offsets = continued.Select(SectionOffset).ToArray();
+        else if (distance == 0)
             offsets = originals.Select(SectionOffset).ToArray();
         else if (circularEnd is { } circular)
             offsets = [SectionOffset(circular.Curve, 0)];
@@ -129,7 +148,10 @@ public static partial class BrepPrimitives
             AddDraftCap(boundary, start, movement.Scale(-1), tolerance);
         if (chain.IsClosed && caps.HasFlag(SweepEndCaps.End) && circularEnd is not { Radius: <= 0 })
             AddDraftCap(boundary, far, movement, tolerance);
-        return boundary.BuildSweep();
+        var result = boundary.BuildSweep();
+        if (continued is not null && ((caps == SweepEndCaps.Both && !result.IsManifoldSolid) || result.CheckTopology().Length != 0))
+            throw new ArithmeticException("The continued draft walls did not sew with the proved outline.");
+        return result;
 
         CompositeOffsetPiece SectionOffset(BSplineCurve curve, int index) =>
             new(curve, new(0, side, CurveOffsetPieceKind.Segment, new(index, new(0, 1), false)));

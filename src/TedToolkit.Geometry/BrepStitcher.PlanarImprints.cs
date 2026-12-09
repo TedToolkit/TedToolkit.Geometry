@@ -261,7 +261,8 @@ public static partial class BrepStitcher
     }
 
     private static Brep InsertImprintVertices(Brep source, Dictionary<BrepFaceId, PlanarImprintPatch> patches,
-        Dictionary<BrepFaceId, PlanarArrangement.Cell[]> cells, bool preserveMatchedTrimParameters = false, List<int>? splitOrigins = null)
+        Dictionary<BrepFaceId, PlanarArrangement.Cell[]> cells, bool preserveMatchedTrimParameters = false,
+        List<int>? splitOrigins = null, Dictionary<BrepEdgeId, List<BrepEdgeId>>? edgePieces = null)
     {
         var vertices = source.Vertices.ToArray().ToList();
         var cuts = new Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>>();
@@ -301,7 +302,7 @@ public static partial class BrepStitcher
         var expanded = new Brep(vertices.ToArray(), source.Edges.ToArray(), source.Loops.ToArray(),
             source.Faces.ToArray(), source.Shells.ToArray(), source.Regions.ToArray(), tolerance: source.Tolerance);
         var state = new StitchState(expanded, solid: false, wellFormed: false, trackOrigins: splitOrigins is not null);
-        var split = state.SplitImprintBoundaries(cuts, precision, preserveMatchedTrimParameters);
+        var split = state.SplitImprintBoundaries(cuts, precision, preserveMatchedTrimParameters, edgePieces);
         splitOrigins?.AddRange(state.ReadEdgeOrigins().Select(origins => origins.Single()));
         return split;
     }
@@ -310,7 +311,8 @@ public static partial class BrepStitcher
         Brep source, BrepFaceId? selection, Dictionary<BrepFaceId, PlanarImprintPatch> patches,
         Dictionary<BrepFaceId, PlanarArrangement.Cell[]> cells, List<PlanarImprintPatch> sharingPlane,
         List<(BrepFaceId Source, Point3d? Interior)>? fragments = null,
-        Dictionary<BrepEdgeId, BrepEdgeId>? compactedEdges = null)
+        Dictionary<BrepEdgeId, BrepEdgeId>? compactedEdges = null,
+        Dictionary<BrepVertexId, BrepVertexId>? compactedVertices = null)
     {
         var vertices = source.Vertices.ToArray().ToList();
         var edges = source.Edges.ToArray().ToList();
@@ -425,10 +427,13 @@ public static partial class BrepStitcher
         var body = new Brep(vertices.ToArray(), edges.ToArray(), loops.ToArray(), faces.ToArray(), shells, source.Regions.ToArray(),
             tolerance: source.Tolerance);
         // Remove superseded loop storage while preserving the new face indices.
-        body = KeepFaces(body, Enumerable.Repeat(true, faces.Count).ToArray(), out var edgeMap, out _);
+        body = KeepFaces(body, Enumerable.Repeat(true, faces.Count).ToArray(), out var edgeMap, out var vertexMap);
         if (compactedEdges is not null)
             foreach (var (previous, mapped) in edgeMap)
                 compactedEdges.Add(previous, mapped);
+        if (compactedVertices is not null)
+            foreach (var (previous, mapped) in vertexMap)
+                compactedVertices.Add(previous, mapped);
         return (body, selection is { } chosen ? faceIds[chosen.Index].ToHashSet() : [], duplicates);
     }
 

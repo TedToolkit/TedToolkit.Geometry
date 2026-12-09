@@ -15,9 +15,10 @@ public static partial class BrepPrimitives
     /// <param name="tolerance">The positive model-space distance for joining profile vertices and detecting axis incidence.</param>
     /// <returns>The swept B-rep with shared orbit and profile edges.</returns>
     /// <remarks>Multiple steps support open profiles and closed profiles without radial line segments.
-    /// A full turn shares the final station with the first and omits radial caps.</remarks>
+    /// A full turn shares the final station with the first and omits radial caps.
+    /// For a capped partial turn, the guard bounds how far each profile region can lift from its starting plane.</remarks>
     /// <exception cref="ArgumentException">The axis or profile is invalid, the axis crosses a profile region,
-    /// or a repeated closed profile has a radial line segment.</exception>
+    /// a capped profile region stays within tolerance of its starting plane, or a repeated closed profile has a radial line segment.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The angle, repetition count, or tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">A sweep transform or geometry exceeds double precision.</exception>
     public static Brep CreateRotationalSweep(ReadOnlySpan<BSplineCurve> curves, Point3d axisPoint, Vector3d axisDirection,
@@ -45,7 +46,7 @@ public static partial class BrepPrimitives
         var boundary = new SolidBoundary();
         if (repetitions == 0)
             return boundary.BuildSweep();
-        RejectInteriorAxis(profile, axisFrame, tolerance);
+        RejectInvalidRotationAxis(profile, axisFrame, capEnds, tolerance);
         if (sweepDegrees == 360 && profile.Edges.Length == 1 &&
             profile.Edges[0].Curve.TryReadOffsetCircle(tolerance, out var arc, out var span) &&
             Math.Abs(span - Math.PI) <= 1e-7 &&
@@ -249,7 +250,7 @@ public static partial class BrepPrimitives
             throw new ArgumentOutOfRangeException(nameof(repetitions), "A moving sweep can execute at most 4096 steps.");
     }
 
-    private static void RejectInteriorAxis(SweepProfile profile, Frame3d axis, double tolerance)
+    private static void RejectInvalidRotationAxis(SweepProfile profile, Frame3d axis, bool capEnds, double tolerance)
     {
         if (profile.CapFrame is not { } cap)
             return;
@@ -271,6 +272,8 @@ public static partial class BrepPrimitives
             for (var i = 0; i < section.Faces.Length; i++)
                 if (section.ClassifyFaceUv(new(i), hit, tolerance).Location == BrepFacePointLocation.Interior)
                     throw new ArgumentException("The rotation axis crosses the profile interior.", "curves");
+            if (capEnds && HasFlatCappedRotation(section, cap, axis, tolerance))
+                throw new ArgumentException("The capped rotation stays within tolerance of the profile plane.", "curves");
             return;
         }
 
@@ -283,5 +286,51 @@ public static partial class BrepPrimitives
         for (var i = 0; i < section.Faces.Length; i++)
             if (section.FaceHasInteriorAlongSegment(new(i), segment, tolerance))
                 throw new ArgumentException("The rotation axis crosses the profile interior.", "curves");
+    }
+
+    private static bool HasFlatCappedRotation(Brep section, Frame3d plane, Frame3d axis, double tolerance)
+    {
+        var planeOrigin = new RoundedVector3d(plane.Origin);
+        var axisOrigin = new RoundedVector3d(axis.Origin) - planeOrigin;
+        var normal = new RoundedVector3d(plane.ZAxis);
+        var direction = new RoundedVector3d(axis.ZAxis);
+        var normalLength = normal.ScaledLength();
+        var distanceAlongAxis = ((RoundedInterval)0).TightSubtract(normal.Dot(axisOrigin))
+            .TightDivide(normal.Dot(direction));
+        var pierce = axisOrigin + direction * distanceAlongAxis;
+        var sineTilt = normal.Cross(direction).ScaledLength()
+            .TightDivide(normalLength.TightMultiply(direction.ScaledLength()));
+        if (!pierce.IsFinite || !sineTilt.IsFinite)
+            return false;
+
+        // SolidCore #22036 bounds the normal component of a turn with Rodrigues' formula.
+        // The outward-rounded factor bounds the two angle terms for a whole turn.
+        var liftPerUnit = sineTilt.TightMultiply(Math.BitIncrement(1 + Math.Sqrt(2)));
+        for (var i = 0; i < section.Faces.Length; i++)
+        {
+            var edges = section.GetFaceEdgeIds(new(i));
+            if (edges.Length == 0)
+                continue;
+
+            // The positive-weight spline hulls enclose each edge, and the outer hull also
+            // encloses the projected cap. Add the profile's initial distance from the plane.
+            var deviation = 0d;
+            var reach = 0d;
+            foreach (var edge in edges)
+            {
+                var curve = (BSplineCurve)section.GetEdge(edge).Curve;
+                foreach (var control in curve.ControlPoints)
+                {
+                    var point = new RoundedVector3d(control) - planeOrigin;
+                    deviation = Math.Max(deviation, point.Dot(normal).TightDivide(normalLength).Magnitude);
+                    reach = Math.Max(reach, (point - pierce).ScaledLength().High);
+                }
+            }
+
+            var lift = liftPerUnit.TightMultiply(reach).TightAdd(deviation);
+            if (lift.IsFinite && lift.High <= tolerance)
+                return true;
+        }
+        return false;
     }
 }

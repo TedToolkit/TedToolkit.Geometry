@@ -61,13 +61,16 @@ public static partial class SurfaceIntersections
 
         public void FitPatch(SectionPatch firstPatch, SectionPatch secondPatch, ParameterInterval traceInterval,
             Func<double, SectionUvPair> read, bool monotoneU = true,
-            Func<double, (Vector2d First, Vector2d Second)>? derivative = null)
+            Func<double, (Vector2d First, Vector2d Second)>? derivative = null, double duration = 1,
+            int maximumDepth = 24, int maximumAcceptedSpans = int.MaxValue)
         {
             var startTime = _breaks[^1];
             Fit(0, 1, 0);
 
             void Fit(double from, double to, int depth)
             {
+                if (_breaks.Count - 1 >= maximumAcceptedSpans)
+                    throw new ArithmeticException("The section trace exceeded its span budget.");
                 var length = to - from;
                 var middle = from + length / 2;
                 var start = read(from);
@@ -92,10 +95,10 @@ public static partial class SurfaceIntersections
                 {
                     var firstLift = firstPatch.Compose(first, origin);
                     var secondLift = secondPatch.Compose(second, origin);
-                    if (TryAppend(first, second, firstLift, secondLift, startTime + to))
+                    if (TryAppend(first, second, firstLift, secondLift, Time(to)))
                         return;
                 }
-                if (depth == 24 || !(startTime + from < startTime + middle && startTime + middle < startTime + to))
+                if (depth == maximumDepth || !(Time(from) < Time(middle) && Time(middle) < Time(to)))
                     throw new ArithmeticException($"The section trace cannot be certified on [{traceInterval.Min:R}, {traceInterval.Max:R}].");
                 Fit(from, middle, depth + 1);
                 Fit(middle, to, depth + 1);
@@ -117,6 +120,8 @@ public static partial class SurfaceIntersections
                 }
                 return true;
             }
+
+            double Time(double fraction) => Math.FusedMultiplyAdd(duration, fraction, startTime);
         }
 
         public (BSplineCurve Curve, BSplineCurve First, BSplineCurve Second, double FirstBound, double SecondBound) Build()

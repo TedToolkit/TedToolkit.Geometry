@@ -324,7 +324,7 @@ public sealed partial class Brep
             Add(BrepValidationKind.CoincidentFaceVertices);
         if (pairs.EdgePairs.Length != 0 || pairs.HasUnmeasuredEdges)
             Add(BrepValidationKind.CoincidentFaceEdges, GetSeverity(pairs.EdgePairs.Length != 0));
-        var (overlap, unmeasured) = FindOverlappingFaceEdges(edgeIds, cancellationToken);
+        var (overlap, unmeasured) = FindOverlappingFaceEdges(edgeIds, cancellationToken, distinguishTerminalTouches: true);
         if (overlap.HasValue || unmeasured)
             Add(BrepValidationKind.OverlappingFaceEdges, GetSeverity(overlap.HasValue));
         var seams = CheckFaceSeams(face, cancellationToken: cancellationToken);

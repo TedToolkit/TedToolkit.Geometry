@@ -8,7 +8,7 @@ public sealed partial class Brep
     // Each cut references a vertex in the proposed snapshot. Retain the first child at the original edge ID.
     internal (Brep Body, Dictionary<BrepEdgeId, BrepEdgeId[]> EdgePieces) ApplyBoundarySplits(BrepVertex[] vertices,
         Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>> cuts, CancellationToken cancellationToken,
-        bool preserveMatchedTrimParameters = false, double? trimContactTolerance = null)
+        bool preserveMatchedTrimParameters = false, double? trimContactTolerance = null, bool cleanPoleTrimEnds = false)
     {
         var pieces = new Dictionary<BrepEdgeId, BrepEdgeId[]>();
         if (cuts.Count == 0)
@@ -47,10 +47,16 @@ public sealed partial class Brep
         var loops = (BrepLoop[])_loops.Clone();
         var starts = new int[]?[_loops.Length];
         var supports = trimContactTolerance.HasValue ? new BSplineSurface?[loops.Length] : null;
-        if (supports is not null)
+        var owners = cleanPoleTrimEnds && preserveMatchedTrimParameters ? new Dictionary<int, BrepFace?>() : null;
+        if (supports is not null || owners is not null)
             foreach (var face in _faces)
                 foreach (var id in face.Loops)
-                    supports[id.Index] = face.Surface;
+                {
+                    if (supports is not null)
+                        supports[id.Index] = face.Surface;
+                    if (owners is not null && !owners.TryAdd(id.Index, face))
+                        owners[id.Index] = null;
+                }
         for (var loopId = 0; loopId < loops.Length; loopId++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -76,7 +82,8 @@ public sealed partial class Brep
                     if (supports?[loopId] is { } surface && trimContactTolerance is { } tolerance)
                         AppendSpatialSplitTrims(trims, trim, children, edges, vertices, interval, surface, tolerance);
                     else
-                        AppendSplitTrims(trims, trim, children, edges, interval, preserveMatchedTrimParameters);
+                        AppendSplitTrims(trims, trim, children, edges, interval, preserveMatchedTrimParameters,
+                            owners?.GetValueOrDefault(loopId), Tolerance, cancellationToken);
                 }
                 else
                     trims.Add(trim);
@@ -190,7 +197,8 @@ public sealed partial class Brep
     }
 
     internal static void AppendSplitTrims(List<BrepTrim> trims, BrepTrim trim, IReadOnlyList<BrepEdgeId> pieces,
-        IReadOnlyList<BrepEdge> edges, ParameterInterval original, bool preserveMatchedTrimParameters = false)
+        IReadOnlyList<BrepEdge> edges, ParameterInterval original, bool preserveMatchedTrimParameters = false,
+        BrepFace? owner = null, double bodyTolerance = 0, CancellationToken cancellationToken = default)
     {
         var curve = trim.ParameterCurve;
         var matched = preserveMatchedTrimParameters && curve.DomainStart == original.Min && curve.DomainEnd == original.Max;
@@ -198,12 +206,16 @@ public sealed partial class Brep
         for (var i = 0; i < pieces.Count; i++)
         {
             var id = pieces[trim.IsReversed ? pieces.Count - 1 - i : i];
-            var interval = edges[id.Index].Interval;
+            var child = edges[id.Index];
+            var interval = child.Interval;
+            var regularized = matched && owner is not null
+                ? TryRegularizeBoundarySplitTrim(owner, source, child, bodyTolerance, cancellationToken)
+                : null;
             trims.Add(trim with
             {
                 Edge = id,
                 ParameterCurve = matched
-                    ? new BoundedUvCurve(source, interval)
+                    ? new BoundedUvCurve(regularized ?? source, interval)
                     : new NormalizedCurveSpan(curve, (interval.Min - original.Min) / original.Length,
                         (interval.Max - original.Min) / original.Length),
             });

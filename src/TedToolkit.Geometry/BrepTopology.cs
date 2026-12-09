@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
@@ -62,6 +63,32 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
 
     /// <summary>Gets the mass attribute, if present on this edge.</summary>
     public BrepEdgeMassAttribute? MassAttribute { get; internal init; }
+
+    private sealed record NativeCarrierBinding(ICurve3d Curve, ParameterInterval Interval, bool BareLine,
+        LineSegment3d? Basis);
+
+    private NativeCarrierBinding? NativeCarrier { get; init; }
+
+    // Only conversion or an explicit affine mapping can bind the source kind to the current form.
+    private NativeCarrierBinding? CurrentNativeCarrier => NativeCarrier is { } source && CurveLabel is null &&
+        ReferenceEquals(source.Curve, Curve) && source.Interval == Interval ? source : null;
+
+    internal bool? IsNativeBareLine => CurrentNativeCarrier?.BareLine;
+
+    internal LineSegment3d? NativeLineBasis => CurrentNativeCarrier?.Basis;
+
+    internal BrepEdge WithNativeCarrier(bool? bareLine, LineSegment3d? basis = null) => this with
+    {
+        NativeCarrier = bareLine is { } known && CurveLabel is null && HasDistinctCarrierControls(Curve)
+            ? new NativeCarrierBinding(Curve, Interval, known, known ? basis : null) : null,
+    };
+
+    private static bool HasDistinctCarrierControls(ICurve3d curve) => curve switch
+    {
+        BSplineCurve { ControlPoints: [var first, var last] } => first != last,
+        HomogeneousBSplineCurve { ControlPoints: [var first, var last] } => first != last,
+        _ => false,
+    };
 
     /// <inheritdoc />
     public bool Equals(BrepEdge other) => EqualityComparer<ICurve3d>.Default.Equals(Curve, other.Curve) &&
@@ -167,7 +194,8 @@ public sealed class BrepFace
     private BrepFace(BSplineSurface nurbsForm, BSplineSurface surface, BrepLoopId[] loops, bool firstSideIsReversed,
         BrepFaceMassAttribute? massAttribute, Bounds2d? modeledDomain, IBrepFaceLabel? surfaceLabel, PlanarSurface3d? plane = null,
         ProceduralBlendSurface3d? proceduralBlend = null, BrepSweepSurface3d? proceduralSweep = null, double tolerance = 0,
-        DraftedFaceSurface? draftedSurface = null, BrepSweepSurface3d? adoptedScrewSweep = null)
+        DraftedFaceSurface? draftedSurface = null, BrepSweepSurface3d? adoptedScrewSweep = null,
+        NativeScrewExchange? nativeScrew = null)
     {
         Surface = surface;
         NurbsForm = nurbsForm;
@@ -181,6 +209,7 @@ public sealed class BrepFace
         ProceduralSweep = proceduralSweep;
         DraftedSurface = draftedSurface;
         _adoptedScrewSweep = adoptedScrewSweep;
+        NativeScrewProvenance = nativeScrew;
         Tolerance = tolerance;
     }
 
@@ -236,13 +265,22 @@ public sealed class BrepFace
     /// <summary>Gets the authored face tolerance in model units. Zero uses the body tolerance for gap validation.</summary>
     public double Tolerance { get; }
 
+    // The immutable exchange payload follows face copies only if they retain this spline and modeled chart.
+    internal sealed record NativeScrewExchange(ImmutableArray<byte> Surface, string FormFingerprint);
+
+    internal NativeScrewExchange? NativeScrewProvenance { get; }
+
+    internal BrepFace WithNativeScrewProvenance(NativeScrewExchange provenance) =>
+        new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane,
+            ProceduralBlend, ProceduralSweep, Tolerance, DraftedSurface, _adoptedScrewSweep, provenance);
+
     internal BrepFace WithTolerance(double tolerance) => Tolerance == tolerance ? this :
         new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane,
-            ProceduralBlend, ProceduralSweep, tolerance, DraftedSurface, _adoptedScrewSweep);
+            ProceduralBlend, ProceduralSweep, tolerance, DraftedSurface, _adoptedScrewSweep, NativeScrewProvenance);
 
     internal BrepFace WithMassAttribute(BrepFaceMassAttribute? attribute) =>
         new(NurbsForm, Surface, _loops, FirstSideIsReversed, attribute, ModeledDomain, SurfaceLabel, Plane,
-            ProceduralBlend, ProceduralSweep, Tolerance, DraftedSurface, _adoptedScrewSweep);
+            ProceduralBlend, ProceduralSweep, Tolerance, DraftedSurface, _adoptedScrewSweep, NativeScrewProvenance);
 
     internal BrepFace WithSurfaceLabel(IBrepFaceLabel? label) =>
         new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, label, Plane,
@@ -250,7 +288,7 @@ public sealed class BrepFace
 
     internal BrepFace WithLoops(BrepLoopId[] loops, bool? firstSideIsReversed = null) =>
         new(NurbsForm, Surface, loops, firstSideIsReversed ?? FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane,
-            ProceduralBlend, ProceduralSweep, Tolerance, DraftedSurface, _adoptedScrewSweep);
+            ProceduralBlend, ProceduralSweep, Tolerance, DraftedSurface, _adoptedScrewSweep, NativeScrewProvenance);
 
     internal BrepFace WithDraftedSurface(DraftedFaceSurface draft) =>
         WithDraftedSurface(draft.OriginalForm, draft.OriginalSupport, draft.UsesOutwardNormal, draft.Draft);
@@ -317,16 +355,19 @@ public sealed class BrepFace
 public sealed class BrepShell
 {
     private readonly BrepFaceUse[] _faces;
+    private readonly int _authoredFaceUseCount;
     private readonly BrepEdgeId[] _wireEdges;
 
     internal BrepShell(BrepRegionId region, BrepFaceUse[] faces, BrepEdgeId[]? wireEdges = null)
         : this(region, faces, wireEdges, null) { }
 
-    internal BrepShell(BrepRegionId region, BrepFaceUse[] faces, BrepEdgeId[]? wireEdges, BrepVertexId? vertex)
+    internal BrepShell(BrepRegionId region, BrepFaceUse[] faces, BrepEdgeId[]? wireEdges, BrepVertexId? vertex,
+        int? authoredFaceUseCount = null)
     {
         Region = region;
         _faces = faces;
         _wireEdges = wireEdges ?? [];
+        _authoredFaceUseCount = authoredFaceUseCount ?? faces.Length;
         Vertex = vertex;
     }
 
@@ -335,6 +376,9 @@ public sealed class BrepShell
 
     /// <summary>Gets the oriented face uses in the shell. Both sides of a sheet face can belong to the same shell.</summary>
     public ReadOnlySpan<BrepFaceUse> Faces => _faces;
+
+    // Record import appends implied open-sheet opposites after the authored uses.
+    internal ReadOnlySpan<BrepFaceUse> AuthoredFaces => _faces.AsSpan(0, _authoredFaceUseCount);
 
     /// <summary>Gets the edges in this shell that have no incident face.</summary>
     public ReadOnlySpan<BrepEdgeId> WireEdges => _wireEdges;

@@ -9,9 +9,9 @@ public sealed partial class RollingBallSpine3d
     internal bool TryCreateToroidalRoundSheet(ParameterInterval range, double maximumDeviation, [NotNullWhen(true)] out Brep? sheet)
     {
         sheet = null;
-        if (_guide.Curve is not BSplineCurve orbit || maximumDeviation < 8 * _tolerance ||
+        if (maximumDeviation < 8 * _tolerance || !TryReadToroidalGuide(range, out var orbit, out var projectionDebit) ||
             !orbit.TryReadOffsetCircle(_tolerance, out var circle, out _) ||
-            !HomogeneousBSplineCurve.MatchesConic(orbit, circle.Frame, circle.Radius, circle.Radius) ||
+            !HomogeneousBSplineCurve.MatchesConic(_guide.Curve, circle.Frame, circle.Radius, circle.Radius) ||
             !HasCommonRoundAxis(_first, circle) || !HasCommonRoundAxis(_second, circle) ||
             !TryEvaluate(range.Min, out var section))
             return false;
@@ -46,6 +46,21 @@ public sealed partial class RollingBallSpine3d
             if (Math.Abs(point.Dot(transverse)) > _tolerance || point.Dot(outward) <= _tolerance)
                 return false;
 
+        if (projectionDebit > 0)
+        {
+            // The transverse projection has operator norm one when the squared axis length
+            // is within [0, 2]. Each profile then scales the projected guide by its radial
+            // control coordinate divided by the guide radius.
+            var radialScale = 0d;
+            var direction = new RoundedVector3d(outward);
+            foreach (var point in sectionControls)
+                radialScale = Math.Max(radialScale, new RoundedVector3d(point).Dot(direction).Magnitude);
+            var factor = ((RoundedInterval)radialScale).TightDivide(circle.Radius);
+            if (!(new RoundedVector3d(axis).LengthSquared().High <= 2 &&
+                  factor.TightMultiply(projectionDebit).High <= _tolerance / 8))
+                return false;
+        }
+
         var points = new Point3d[checked(guide.ControlPoints.Length * 3)];
         var weights = new double[points.Length];
         for (var i = 0; i < guide.ControlPoints.Length; i++)
@@ -78,6 +93,34 @@ public sealed partial class RollingBallSpine3d
             return false;
         sheet = closed ? BrepPrimitives.CreateCircularRoundSheet(form, label) :
             BrepPrimitives.CreateRectangularSplineSheet(form, label);
+        return true;
+    }
+
+    private bool TryReadToroidalGuide(ParameterInterval range, [NotNullWhen(true)] out BSplineCurve? orbit,
+        out double projectionDebit)
+    {
+        projectionDebit = 0;
+        orbit = _guide.Curve as BSplineCurve;
+        if (orbit is not null)
+            return true;
+        if (_guide.Curve is not HomogeneousBSplineCurve source || !range.HasSameBounds(source.DomainStart, source.DomainEnd) ||
+            !source.TryToBSplineCurve(out var projected) || !projected.IsClamped)
+            return false;
+
+        // The original guide still drives the contact solve. Its local Cartesian projection
+        // has the same knots and the same positive rational basis, up to a common weight sign.
+        // Convexity bounds the full-curve rounding difference by the largest control difference.
+        for (var index = 0; index < source.ControlPoints.Length; index++)
+        {
+            var control = source.ControlPoints[index];
+            var point = new RoundedVector3d(control.Numerator) / (RoundedInterval)control.Weight;
+            projectionDebit = Math.Max(projectionDebit,
+                (point - new RoundedVector3d(projected.ControlPoints[index])).ScaledLength().High);
+        }
+
+        if (!double.IsFinite(projectionDebit))
+            return false;
+        orbit = projected;
         return true;
     }
 

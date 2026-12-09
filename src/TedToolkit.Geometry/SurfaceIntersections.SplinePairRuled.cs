@@ -55,7 +55,16 @@ public static partial class SurfaceIntersections
                         var frame = new RulingProjection(_origin, normal.Divide(scale),
                             axisB.Cross(normal).Divide(a.Ruling.Length * cross.Length),
                             normal.Cross(axisA).Divide(b.Ruling.Length * cross.Length));
-                        if (TryIntersectCrossRuled(a, b, frame, roundoff, scale))
+                        var (regularClock, alignedClock) = (false, false);
+                        if (Math.Abs(axisA.Dot(axisB)) <= AngularRoundoff &&
+                            first.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderA &&
+                            second.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderB &&
+                            Math.Abs(cylinderA.Radius - cylinderB.Radius) <= roundoff)
+                        {
+                            regularClock = true;
+                            alignedClock = HasAlignedRuledAxisCenters(cylinderA, cylinderB, frame, roundoff / scale);
+                        }
+                        if (TryIntersectCrossRuled(a, b, frame, roundoff, scale, regularClock, alignedClock))
                             return true;
                     }
                 }
@@ -69,7 +78,8 @@ public static partial class SurfaceIntersections
             return false;
         }
 
-        private bool TryIntersectCrossRuled(RuledChart a, RuledChart b, RulingProjection frame, double roundoff, double scale)
+        private bool TryIntersectCrossRuled(RuledChart a, RuledChart b, RulingProjection frame, double roundoff, double scale,
+            bool regularClock, bool alignedClock)
         {
             var heightsA = ReadMonotoneProfiles(a.Profile, frame, roundoff / scale);
             var heightsB = ReadMonotoneProfiles(b.Profile, frame, roundoff / scale);
@@ -78,7 +88,7 @@ public static partial class SurfaceIntersections
             var contacts = new List<SectionUvPair>();
             foreach (var spanA in heightsA)
             foreach (var spanB in heightsB)
-                TraceRuledProfiles(a, spanA, b, spanB, frame, roundoff / scale, _segments, contacts);
+                TraceRuledProfiles(a, spanA, b, spanB, frame, roundoff / scale, _segments, contacts, regularClock, alignedClock);
 
             ReadRuledJunctions(_segments, roundoff);
             AssembleDistinctSections(point => _junctions.Any(junction => junction.Point.OffsetFrom(point).Length <= tolerance / 64));
@@ -161,7 +171,8 @@ public static partial class SurfaceIntersections
         }
 
         private void TraceRuledProfiles(RuledChart a, MonotoneProfile spanA, RuledChart b, MonotoneProfile spanB,
-            RulingProjection frame, double roundoff, List<SplineSectionDraft> segments, List<SectionUvPair> contacts)
+            RulingProjection frame, double roundoff, List<SplineSectionDraft> segments, List<SectionUvPair> contacts,
+            bool regularClock, bool alignedClock)
         {
             if (!spanA.Heights.TryIntersect(spanB.Heights, out var height))
             {
@@ -183,6 +194,10 @@ public static partial class SurfaceIntersections
                 ReadCuts(frame.SecondDual, b.AxialKnots, sign: -1);
             }
             var sites = cuts.ToArray();
+            var firstHeight = ReadProfileHeightShape(spanA, a.Ruling, frame, roundoff);
+            var secondHeight = ReadProfileHeightShape(spanB, b.Ruling, frame, roundoff);
+            var affineHeight = firstHeight == RuledProfileHeightShape.Regular && secondHeight == RuledProfileHeightShape.Regular &&
+                (height != spanA.Heights || height != spanB.Heights) && KeepsClippedProfileEnds();
             for (var i = 0; i < sites.Length; i++)
             {
                 var at = sites[i];
@@ -198,15 +213,164 @@ public static partial class SurfaceIntersections
                 var end = Read(range.Max, endpoint: true);
                 if (!Inside(site.Axial) || !Inside(end.Axial))
                     throw new ArithmeticException("A projected ruling cut is outside its axial window.");
-                segments.Add(new(site.Site, middle.Site, end.Site, EvaluateFirst(site.Site), EvaluateFirst(end.Site),
-                    range, fraction =>
+                var firstClock = secondHeight == RuledProfileHeightShape.Regular
+                    ? ReadProfileClock(spanA, firstHeight, spanB, range) : null;
+                var secondClock = firstHeight == RuledProfileHeightShape.Regular
+                    ? ReadProfileClock(spanB, secondHeight, spanA, range) : null;
+                var regularClips = firstClock is null && secondClock is null && !affineHeight &&
+                    range == height && range != spanA.Heights && range != spanB.Heights &&
+                    ProvesRegularRetainedProfile(spanA, range) && ProvesRegularRetainedProfile(spanB, range);
+                RegularRuledClock? clock = null;
+                if (alignedClock)
+                {
+                    try
                     {
-                        var eased = Math.Sin(Math.PI / 2 * fraction);
-                        return Read(range.Evaluate(eased * eased)).Site;
-                    }));
+                        clock = ReadAlignedRuledClock(a, spanA, b, spanB, frame, range, roundoff, ReadAlignedSite);
+                    }
+                    catch (ArithmeticException)
+                    {
+                        // The existing profile clock remains available when the aligned correspondence cannot be bounded.
+                    }
+                }
+                if (clock is null && regularClock)
+                    clock = ReadRegularClock(range, firstHeight, secondHeight);
+                segments.Add(new(site.Site, middle.Site, end.Site, EvaluateFirst(site.Site), EvaluateFirst(end.Site),
+                    range, ReadStation, RegularClock: clock));
+
+                SectionUvPair ReadStation(double fraction)
+                {
+                    if (fraction == 0)
+                        return site.Site;
+                    if (fraction == 1)
+                        return end.Site;
+
+                    // The native profile parameter crosses its flat projected height with nonzero
+                    // spatial speed. Inverting only the regular profile keeps that speed at both ends.
+                    if (firstClock is { } firstStations)
+                    {
+                        var u = double.Lerp(firstStations.Start, firstStations.End, fraction);
+                        var level = frame.ReadHeight(spanA.Curve.Evaluate(u));
+                        return ReadAt(u, spanB.Invert(level, frame, 0)).Site;
+                    }
+                    if (secondClock is { } secondStations)
+                    {
+                        var s = double.Lerp(secondStations.Start, secondStations.End, fraction);
+                        var level = frame.ReadHeight(spanB.Curve.Evaluate(s));
+                        return ReadAt(spanA.Invert(level, frame, 0), s).Site;
+                    }
+
+                    // A regular clipped height needs no easing. Flattening its clock at both
+                    // ends can make the cubic fit leave and re-enter the end trim.
+                    if ((affineHeight && range == height) || regularClips)
+                        return Read(range.Evaluate(fraction)).Site;
+
+                    var eased = Math.Sin(Math.PI / 2 * fraction);
+                    return Read(range.Evaluate(eased * eased)).Site;
+                }
+            }
+
+            RegularRuledClock? ReadRegularClock(ParameterInterval range, RuledProfileHeightShape shapeA,
+                RuledProfileHeightShape shapeB)
+            {
+                if (!ProvesRate(spanA, shapeA) || !ProvesRate(spanB, shapeB) ||
+                    !KeepsEndpoint(spanA, range.Min) || !KeepsEndpoint(spanA, range.Max) ||
+                    !KeepsEndpoint(spanB, range.Min) || !KeepsEndpoint(spanB, range.Max) ||
+                    FlatAt(spanA, shapeA, range.Min) && FlatAt(spanB, shapeB, range.Min) ||
+                    FlatAt(spanA, shapeA, range.Max) && FlatAt(spanB, shapeB, range.Max))
+                    return null;
+
+                var u0 = spanA.Invert(range.Min, frame, 0);
+                var u1 = spanA.Invert(range.Max, frame, 0);
+                var s0 = spanB.Invert(range.Min, frame, 0);
+                var s1 = spanB.Invert(range.Max, frame, 0);
+                var extentA = Math.Abs(u1 - u0);
+                var extentB = Math.Abs(s1 - s0);
+                var extent = extentA + extentB;
+                if (!(extentA > AngularRoundoff && extentB > AngularRoundoff))
+                    return null;
+                var signA = Math.Sign(u1 - u0);
+                var signB = Math.Sign(s1 - s0);
+                return new(extent, ReadClock, ReadRates);
+
+                bool ProvesRate(MonotoneProfile profile, RuledProfileHeightShape shape)
+                {
+                    foreach (var weight in profile.Curve.Weights)
+                        if (!(weight > 0 && double.IsFinite(weight)))
+                            return false;
+                    return shape != RuledProfileHeightShape.Unproved || ProvesRegularRetainedProfile(profile, range);
+                }
+
+                static bool FlatAt(MonotoneProfile profile, RuledProfileHeightShape shape, double level) =>
+                    shape == RuledProfileHeightShape.FlatAtStart && level == profile.Start ||
+                    shape == RuledProfileHeightShape.FlatAtEnd && level == profile.End;
+
+                // The sum of the two forward profile travels is a regular clock even when
+                // one height rate vanishes. At a fixed total travel the height difference
+                // increases as the first profile takes a greater share of that travel.
+                (double U, double S) ReadPair(double fraction)
+                {
+                    if (fraction == 0)
+                        return (u0, s0);
+                    if (fraction == 1)
+                        return (u1, s1);
+                    var total = fraction * extent;
+                    var lo = Math.Max(0, total - extentB);
+                    var hi = Math.Min(total, extentA);
+                    for (var i = 0; i < 56; i++)
+                    {
+                        var middle = lo + (hi - lo) / 2;
+                        if (!(middle > lo && middle < hi))
+                            break;
+                        var (u, s) = AtTravel(middle);
+                        var gap = spanA.Curve.Evaluate(u).OffsetFrom(spanB.Curve.Evaluate(s)).Dot(frame.Height);
+                        if (gap > 0)
+                            hi = middle;
+                        else if (gap < 0)
+                            lo = middle;
+                        else
+                            return (u, s);
+                    }
+                    return AtTravel(lo + (hi - lo) / 2);
+
+                    (double U, double S) AtTravel(double amount) =>
+                        (new ParameterInterval(u0, u1).Clamp(Math.FusedMultiplyAdd(signA, amount, u0)),
+                            new ParameterInterval(s0, s1).Clamp(Math.FusedMultiplyAdd(signB, total - amount, s0)));
+                }
+
+                SectionUvPair ReadClock(double fraction)
+                {
+                    var (u, s) = ReadPair(fraction);
+                    return ReadAt(u, s).Site;
+                }
+
+                (Vector2d First, Vector2d Second) ReadRates(double fraction)
+                {
+                    var (u, s) = ReadPair(fraction);
+                    var pa = Tangent(spanA.Curve, u).Scale(signA);
+                    var pb = Tangent(spanB.Curve, s).Scale(signB);
+                    var ha = Math.Max(0, pa.Dot(frame.Height));
+                    var hb = Math.Max(0, pb.Dot(frame.Height));
+                    var total = ha + hb;
+                    if (!(total > 0 && double.IsFinite(total)))
+                        throw new ArithmeticException("The ruled section has no regular profile clock.");
+                    var ua = extent * (hb / total);
+                    var sb = extent * (ha / total);
+                    var offset = pb.Scale(sb).Subtract(pa.Scale(ua));
+                    return (MapRate(a.Map, signA * ua, offset.Dot(frame.FirstDual)),
+                        MapRate(b.Map, signB * sb, -offset.Dot(frame.SecondDual)));
+                }
+
+                static Vector3d Tangent(BSplineCurve curve, double t) =>
+                    curve.EvaluateWithDerivative(t, t == curve.DomainEnd ? SplineKnotSide.Left : SplineKnotSide.Right).Derivative;
+
+                static Vector2d MapRate(SplineChartMap map, double profile, double axial) => map.Swap
+                    ? new(axial * map.Domain.Width, profile * map.Domain.Height)
+                    : new(profile * map.Domain.Width, axial * map.Domain.Height);
             }
 
             Point3d EvaluateFirst(SectionUvPair site) => first.Evaluate(site.First.X, site.First.Y);
+
+            SectionUvPair ReadAlignedSite(double u, double s) => ReadAt(u, s).Site;
 
             (SectionUvPair Site, Point2d Axial) Read(double level, bool endpoint = false)
             {
@@ -214,13 +378,82 @@ public static partial class SurfaceIntersections
                 // ulps. Inverting those ulps at a stationary end would move
                 // its UV by their square root and hide parallel normals.
                 var snap = endpoint ? roundoff : 0;
-                var u = spanA.Invert(level, frame, snap);
-                var s = spanB.Invert(level, frame, snap);
+                return ReadAt(spanA.Invert(level, frame, snap), spanB.Invert(level, frame, snap));
+            }
+
+            (SectionUvPair Site, Point2d Axial) ReadAt(double u, double s)
+            {
                 var offset = spanB.Curve.Evaluate(s).OffsetFrom(spanA.Curve.Evaluate(u));
                 var v = offset.Dot(frame.FirstDual);
                 var t = -offset.Dot(frame.SecondDual);
                 return (new(a.Map.ToInput(new Point2d(u, Math.Clamp(v, 0, 1))),
                     b.Map.ToInput(new Point2d(s, Math.Clamp(t, 0, 1)))), new(v, t));
+            }
+
+            bool KeepsClippedProfileEnds()
+            {
+                var (firstLow, firstHigh) = OrderedProfileEnds(spanA);
+                var (secondLow, secondHigh) = OrderedProfileEnds(spanB);
+                var direction = new RoundedVector3d(frame.Height);
+                return ProvesHeightOrder(spanA.Heights.Min, spanB.Heights.Min, RuledProfileStep(firstLow, secondLow).Dot(direction)) &&
+                    ProvesHeightOrder(spanA.Heights.Max, spanB.Heights.Max, RuledProfileStep(firstHigh, secondHigh).Dot(direction)) &&
+                    KeepsEndpoint(spanA, height.Min) && KeepsEndpoint(spanA, height.Max) &&
+                    KeepsEndpoint(spanB, height.Min) && KeepsEndpoint(spanB, height.Max);
+
+                // A rounded equality only certifies a shared end if the exact represented
+                // projection agrees. Require separate extrema to clear the snap allowance.
+                bool ProvesHeightOrder(double firstLevel, double secondLevel, RoundedInterval difference) =>
+                    firstLevel == secondLevel ? difference == default :
+                    firstLevel < secondLevel ? difference.Low > roundoff : difference.High < -roundoff;
+            }
+
+            (double Start, double End)? ReadProfileClock(MonotoneProfile owner, RuledProfileHeightShape shape,
+                MonotoneProfile companion, ParameterInterval range)
+            {
+                // An endpoint snap can hide a clip of the flat profile. A tiny height difference
+                // there can correspond to a much larger parameter difference in its native clock.
+                if (shape is not (RuledProfileHeightShape.FlatAtStart or RuledProfileHeightShape.FlatAtEnd) ||
+                    range != owner.Heights)
+                    return null;
+
+                var (ownerLow, ownerHigh) = OrderedProfileEnds(owner);
+                var (companionLow, companionHigh) = OrderedProfileEnds(companion);
+                var direction = new RoundedVector3d(frame.Height);
+                if (!MatchesOrInside(RuledProfileStep(companionLow, ownerLow).Dot(direction)) ||
+                    !MatchesOrInside(RuledProfileStep(ownerHigh, companionHigh).Dot(direction)) ||
+                    !KeepsEndpoint(companion, range.Min) || !KeepsEndpoint(companion, range.Max))
+                    return null;
+
+                return owner.Start < owner.End ? (owner.Curve.DomainStart, owner.Curve.DomainEnd) :
+                    (owner.Curve.DomainEnd, owner.Curve.DomainStart);
+
+                bool MatchesOrInside(RoundedInterval clearance) => clearance == default || clearance.Low > roundoff;
+            }
+
+            bool KeepsEndpoint(MonotoneProfile profile, double level) =>
+                profile.Invert(level, frame, roundoff) == profile.Invert(level, frame, 0);
+
+            bool ProvesRegularRetainedProfile(MonotoneProfile profile, ParameterInterval levels)
+            {
+                var from = profile.Invert(levels.Min, frame, 0);
+                var to = profile.Invert(levels.Max, frame, 0);
+                if (from == to || !KeepsEndpoint(profile, levels.Min) || !KeepsEndpoint(profile, levels.Max))
+                    return false;
+
+                // Binary inversion is ordered in its target level. Check the whole retained parameter
+                // interval. A stationary end on the uncut profile does not affect this clip.
+                var active = new ParameterInterval(from, to);
+                if (CurveTaylorSpan.Read(profile.Curve, active, frame.Origin, continuity: 0) is not [var span] ||
+                    !span.TryReadFirstJet(active.Min, active.Max, out _, out var derivative))
+                    return false;
+                var rate = new RoundedVector3d(derivative.X, derivative.Y, derivative.Z).Dot(new(frame.Height));
+                return rate.IsFinite && (from < to ? rate.Low > 0 : rate.High < 0);
+            }
+
+            static (Point3d Low, Point3d High) OrderedProfileEnds(MonotoneProfile profile)
+            {
+                var control = profile.Curve.ControlPoints;
+                return profile.Start < profile.End ? (control[0], control[^1]) : (control[^1], control[0]);
             }
 
             bool Inside(Point2d axial) => UnitSquare.Contains(axial, 8 * roundoff *
@@ -251,6 +484,41 @@ public static partial class SurfaceIntersections
             }
         }
 
+        private enum RuledProfileHeightShape { Unproved, Regular, FlatAtStart, FlatAtEnd }
+
+        private static RuledProfileHeightShape ReadProfileHeightShape(MonotoneProfile span, Vector3d ruling,
+            RulingProjection frame, double roundoff)
+        {
+            var controls = span.Curve.ControlPoints;
+            if (controls.Length != span.Curve.Degree + 1 || !span.Curve.IsClamped)
+                return RuledProfileHeightShape.Unproved;
+
+            var sign = (RoundedInterval)Math.Sign(span.End - span.Start);
+            var direction = new RoundedVector3d(frame.Height);
+            var axial = new RoundedVector3d(ruling);
+            var shape = RuledProfileHeightShape.Regular;
+            for (var i = 1; i < controls.Length; i++)
+            {
+                var step = RuledProfileStep(controls[i - 1], controls[i]);
+                var heightStep = step.Dot(direction).TightMultiply(sign);
+                if (heightStep.Low > roundoff)
+                    continue;
+
+                // Positive weights preserve this order on a Bézier span. An exact repeated
+                // end height is flat only at that end, and its profile velocity must leave the ruling.
+                if (heightStep != default || shape != RuledProfileHeightShape.Regular ||
+                    (i != 1 && i != controls.Length - 1) || !(step.Cross(axial).ScaledLength().Low > 0))
+                    return RuledProfileHeightShape.Unproved;
+                shape = i == 1 ? RuledProfileHeightShape.FlatAtStart : RuledProfileHeightShape.FlatAtEnd;
+            }
+            return shape;
+        }
+
+        private static RoundedVector3d RuledProfileStep(Point3d from, Point3d to) => new(
+            ((RoundedInterval)to.X).TightSubtract(from.X),
+            ((RoundedInterval)to.Y).TightSubtract(from.Y),
+            ((RoundedInterval)to.Z).TightSubtract(from.Z));
+
         private void ReadRuledJunctions(List<SplineSectionDraft> segments, double roundoff)
         {
             var tangentEnds = new List<TangentSectionEnd>();
@@ -274,6 +542,9 @@ public static partial class SurfaceIntersections
         }
 
         private readonly record struct RuledChart(BSplineCurve Profile, Vector3d Ruling, SplineChartMap Map, double[] AxialKnots);
+
+        private readonly record struct RegularRuledClock(double Duration, Func<double, SectionUvPair> Read,
+            Func<double, (Vector2d First, Vector2d Second)> Rate);
 
         private readonly record struct MonotoneProfile(BSplineCurve Curve, double Start, double End)
         {

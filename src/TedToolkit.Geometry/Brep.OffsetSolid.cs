@@ -7,7 +7,8 @@ namespace TedToolkit.Geometry;
 public sealed partial class Brep
 {
     /// <summary>Moves the entire solid boundary by the same normal distance and joins the displaced faces.</summary>
-    /// <param name="distance">The finite displacement in model units, with magnitude at most 1e6. Positive expands the solid.</param>
+    /// <param name="distance">The finite displacement in model units, with magnitude at most 1e6. Positive expands the solid.
+    /// A nonzero displacement must have a magnitude at least the source body's tolerance.</param>
     /// <param name="tolerance">The positive modeling tolerance, or the body's positive tolerance when omitted.</param>
     /// <param name="cancellationToken">Cancels validation or boundary construction.</param>
     /// <returns>A closed body containing the displaced material, or an empty body when a supported inset consumes the boundary.
@@ -28,7 +29,11 @@ public sealed partial class Brep
     /// <exception cref="InvalidOperationException">The displaced boundaries fail to enclose a solid.</exception>
     /// <exception cref="ArithmeticException">The offset cannot be represented at the available coordinate precision.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
-    public Brep OffsetSolid(double distance, double? tolerance = null, CancellationToken cancellationToken = default)
+    public Brep OffsetSolid(double distance, double? tolerance = null, CancellationToken cancellationToken = default) =>
+        OffsetSolidCore(distance, tolerance, requireSourceResolution: true, cancellationToken);
+
+    internal Brep OffsetSolidCore(double distance, double? tolerance, bool requireSourceResolution,
+        CancellationToken cancellationToken)
     {
         if (!(Math.Abs(distance) <= 1e6))
             throw new ArgumentOutOfRangeException(nameof(distance));
@@ -43,6 +48,9 @@ public sealed partial class Brep
             throw new ArgumentException("The offset requires a valid outward solid.");
         if (distance == 0)
             return this;
+        if (requireSourceResolution && Math.Abs(distance) < Tolerance)
+            throw new ArgumentOutOfRangeException(nameof(distance), distance,
+                FormattableString.Invariant($"The offset magnitude must be at least the source body tolerance ({Tolerance:R})."));
 
         Brep moved;
         var expectedSolidCount = 1;

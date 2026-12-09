@@ -29,16 +29,29 @@ public readonly record struct CurveSurfaceOverlap(ICurve3d SourceCurve, CurveOnS
     public ParameterInterval CurveParameters => new(Trace.DomainStart, Trace.DomainEnd);
 }
 
+/// <summary>A finite line interval with a certified same-parameter trace within the search tolerance.</summary>
+/// <param name="SourceLine">The supporting line in the input line or segment's parameterization.</param>
+/// <param name="Trace">The surface trace in the same parameterization, restricted to the reported interval.</param>
+/// <param name="GapUpperBound">The upper bound on pointwise model-space distance over the entire interval.</param>
+public readonly record struct CurveSurfaceToleranceContactRange(Line3d SourceLine, CurveOnSurface Trace, double GapUpperBound)
+{
+    /// <summary>Gets the closed interval on the original line.</summary>
+    public ParameterInterval CurveParameters => new(Trace.DomainStart, Trace.DomainEnd);
+}
+
 /// <summary>Isolated contacts and continuous traces from a bounded curve/surface search.</summary>
 public sealed class CurveSurfaceIntersectionResult
 {
     private readonly CurveSurfacePointIntersection[] _points;
     private readonly CurveSurfaceOverlap[] _overlaps;
+    private readonly CurveSurfaceToleranceContactRange[] _toleranceContactRanges;
 
-    internal CurveSurfaceIntersectionResult(CurveSurfacePointIntersection[] points, CurveSurfaceOverlap[] overlaps)
+    internal CurveSurfaceIntersectionResult(CurveSurfacePointIntersection[] points, CurveSurfaceOverlap[] overlaps,
+        CurveSurfaceToleranceContactRange[]? toleranceContactRanges = null)
     {
         _points = points;
         _overlaps = overlaps;
+        _toleranceContactRanges = toleranceContactRanges ?? [];
     }
 
     /// <summary>Gets isolated contacts ordered by the source curve parameter.</summary>
@@ -46,6 +59,12 @@ public sealed class CurveSurfaceIntersectionResult
 
     /// <summary>Gets the continuous overlap traces in source parameter order.</summary>
     public ReadOnlySpan<CurveSurfaceOverlap> Overlaps => _overlaps;
+
+    /// <summary>Gets the certified tolerance-contact ranges in source parameter order.</summary>
+    /// <remarks>A spline-surface search can report a range between two transverse line crossings.
+    /// A face query clips the range to the face. Each returned interval has a whole-interval bound for its paired UV trace.
+    /// Isolated contacts continue to appear in <see cref="Points"/>.</remarks>
+    public ReadOnlySpan<CurveSurfaceToleranceContactRange> ToleranceContactRanges => _toleranceContactRanges;
 }
 
 public sealed partial class BSplineSurface
@@ -55,7 +74,7 @@ public sealed partial class BSplineSurface
     /// <param name="tolerance">A nonnegative finite model-space distance tolerance.</param>
     /// <param name="curveDomain">The closed curve range to search. An infinite line requires a finite range.</param>
     /// <param name="surfaceDomain">The positive-area UV rectangle to search, or the active surface domain.</param>
-    /// <returns>Contacts with their curve and surface parameters, and continuous traces where found.</returns>
+    /// <returns>Contacts with source parameters, continuous overlaps, and any certified line tolerance-contact range.</returns>
     /// <remarks>Distinct source parameters are retained when they evaluate to the same point.
     /// Positive-radius circles support isolated contacts on an unweighted affine bilinear patch with a
     /// nonparallel plane. The circle parameters are radians, including both ends of its natural seam.
@@ -66,10 +85,11 @@ public sealed partial class BSplineSurface
     /// <exception cref="ArithmeticException">The search exceeds the available precision or subdivision budget.</exception>
     public CurveSurfaceIntersectionResult IntersectCurve(ICurve3d curve, double tolerance = .001,
         ParameterInterval? curveDomain = null, Bounds2d? surfaceDomain = null) =>
-        FindCurveContacts(curve, tolerance, curveDomain, surfaceDomain, includePoints: true, CancellationToken.None);
+        FindCurveContacts(curve, tolerance, curveDomain, surfaceDomain, includePoints: true, CancellationToken.None,
+            includeToleranceContactRanges: true);
 
     internal CurveSurfaceIntersectionResult FindCurveContacts(ICurve3d curve, double tolerance, ParameterInterval? curveDomain,
-        Bounds2d? surfaceDomain, bool includePoints, CancellationToken cancellationToken)
+        Bounds2d? surfaceDomain, bool includePoints, CancellationToken cancellationToken, bool includeToleranceContactRanges = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var range = ResolveIntersectionCurveDomain(curve, tolerance, curveDomain);
@@ -115,7 +135,8 @@ public sealed partial class BSplineSurface
         };
         return AffineSurfaceChart.TryCreate(this, out var chart)
             ? IntersectAffineCurve(curve, spline, range, bounds, tolerance, chart, includePoints, cancellationToken)
-            : new CurveSurfaceSearch(this, curve, spline, range, bounds, tolerance, includePoints, cancellationToken).Run();
+            : new CurveSurfaceSearch(this, curve, spline, range, bounds, tolerance, includePoints, cancellationToken,
+                includeToleranceContactRanges).Run();
     }
 
     internal static ParameterInterval ResolveIntersectionCurveDomain(ICurve3d curve, double tolerance, ParameterInterval? curveDomain)

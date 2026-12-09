@@ -46,7 +46,8 @@ public static partial class ExactRoundBuilder
 
         // Rounding the sharp expansion at the expansion distance puts the edge axes and corner centers
         // back on the original edge lines and vertices, giving the normal offset of the source box.
-        var expanded = body.OffsetSolid(distance, reach, cancellationToken);
+        // This intermediate uses the radius resolution checked above against the requested modeling tolerance.
+        var expanded = body.OffsetSolidCore(distance, reach, requireSourceResolution: false, cancellationToken);
         if (expanded.Edges.Length != 12)
             throw new InvalidOperationException("The sharp expansion did not retain the rectangular boundary.");
         Span<BrepEdgeId> edges = stackalloc BrepEdgeId[12];

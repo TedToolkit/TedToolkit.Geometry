@@ -206,9 +206,8 @@ public sealed partial class Brep
         var (a, b) = size.MeasureAt(wedge).GetSetbacks();
         if (a == b)
             return true;
-        // Brep edges store the full intersection width. The native fold test uses its zone radius.
-        var tolerance = group.Max(entry => GetEdge(entry.Edge).Tolerance) * .5;
-        var gap = Math.Max(64 * (double.BitIncrement(1) - 1), tolerance / (a + b));
+        var zone = group.Max(entry => GetEdge(entry.Edge).Tolerance);
+        var gap = Math.Max(64 * (double.BitIncrement(1) - 1), zone / (a + b));
         var widest = wedge;
         foreach (var entry in group)
         {
@@ -216,7 +215,7 @@ public sealed partial class Brep
                 return false;
             widest = Math.Max(widest, bound.MaximumAngleRadians);
         }
-        wedge = UnfoldChamferWedge(wedge, a, b, widest, 1000 * tolerance);
+        wedge = UnfoldChamferWedge(wedge, a, b, widest, 1000 * zone);
         return true;
     }
 

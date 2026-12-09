@@ -57,6 +57,55 @@ internal sealed class OffsetCurveKnotTests
         }
     }
 
+    /// <summary>Checks that the seeded drop can use a tangent at an offset cusp while the raw jet remains stationary.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_keep_an_exact_seeded_point_drop_at_an_offset_cusp(bool reversed)
+    {
+        // As in SolidCore's evolute test, the offset distance equals the source's radius of curvature.
+        // These dyadic controls make the two first-derivative terms cancel exactly at source parameter .75.
+        var source = new BSplineCurve(2, [new(0, 6.5390625, 0), new(2, -3.6796875, 0), new(4, 1.7265625, 0)],
+            [0, 0, 0, 1, 1, 1]);
+        var offset = new OffsetCurve3d(source, new(0, 0, 1), -1);
+        if (reversed)
+            offset = offset.Reverse();
+        var parameter = reversed ? .25 : .75;
+        var side = reversed ? SplineKnotSide.Right : SplineKnotSide.Left;
+        var jet = offset.EvaluateJet(parameter, side);
+        await Assert.That(jet.FirstDerivative).IsEqualTo(default(Vector3d));
+        await Assert.That(jet.SecondDerivative).IsEqualTo(new Vector3d(45, 33.75, 0));
+        await Assert.That(BSplineCurve.GetLocalPointJet(offset, parameter, side))
+            .IsEqualTo((jet.Position, jet.FirstDerivative, jet.SecondDerivative));
+
+        var solution = offset.DropPoint(jet.Position, new(InitialParameter: parameter)).Solution;
+        await Assert.That(solution.HasValue).IsTrue();
+        var hit = solution.GetValueOrDefault();
+        await Assert.That(hit.Parameters).IsEqualTo(new ParameterInterval(parameter));
+        await Assert.That(hit.Point).IsEqualTo(jet.Position);
+        await Assert.That(hit.Distance).IsEqualTo(0d);
+
+        var stabilized = BSplineCurve.GetLocalPointJet(offset, parameter, side, stabilizeOffsetTangent: true);
+        var size = Math.Max(Math.Abs(jet.Position.X), Math.Abs(jet.Position.Y));
+        await Assert.That(stabilized.Tangent.Length).IsEqualTo(1.1e-12 * (1 + size)).Within(1e-24);
+        await Assert.That(stabilized.Tangent.Dot(jet.SecondDerivative)).IsLessThan(0d);
+
+        var regularParameter = reversed ? .30 : .70;
+        var regular = offset.EvaluateJet(regularParameter, side);
+        await Assert.That(BSplineCurve.GetLocalPointJet(offset, regularParameter, side, stabilizeOffsetTangent: true))
+            .IsEqualTo((regular.Position, regular.FirstDerivative, regular.SecondDerivative));
+
+        if (reversed)
+        {
+            // Just inside this left end the offset heads along the second derivative.
+            var trimmed = offset.Trim(new(parameter, .625));
+            var snapped = trimmed.DropPoint(jet.Position, new(DistanceTolerance: 1e-6,
+                InitialParameter: parameter, InwardDirection: jet.SecondDerivative)).Solution;
+            await Assert.That(snapped.HasValue).IsTrue();
+            await Assert.That(snapped.GetValueOrDefault().Parameters).IsEqualTo(new ParameterInterval(parameter));
+        }
+    }
+
     private static Task<IReadOnlyDictionary<string, double[]>> ReadReference() =>
         SolidCoreReference.ReadObservations("offset_curve_knots", "TEDTOOLKIT_OFFSET_CURVE_KNOTS_REFERENCE");
 }

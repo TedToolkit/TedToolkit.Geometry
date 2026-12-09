@@ -27,7 +27,7 @@ public sealed partial class Brep
             var maximum = ReadKnifeChamferProfileLimit(shape.Region.Outer, site.Radius, reach);
             if (!(maximum > 0 && double.IsFinite(maximum)))
                 return false;
-            limit = new(maximum, Math.Max(0, maximum - 1000 * site.EdgeZone));
+            limit = new(maximum, Math.Max(0, maximum - site.FitMargin));
             prism = shape;
             return true;
         }

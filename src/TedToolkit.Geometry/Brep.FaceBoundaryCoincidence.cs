@@ -95,7 +95,7 @@ public sealed partial class Brep
     }
 
     private ((BrepEdgeId, BrepEdgeId)? Overlap, bool Unmeasured) FindOverlappingFaceEdges(ReadOnlySpan<BrepEdgeId> ids,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool distinguishTerminalTouches = false)
     {
         var edges = new List<BoundaryCurve>(ids.Length);
         var maximumTolerance = 0d;
@@ -144,7 +144,8 @@ public sealed partial class Brep
                     foreach (var overlap in first.Curve.FindCoincidentSpans(second.Curve, first.Domain, second.Domain, tolerance))
                     {
                         if (!IsPointSizedSpan(first.Curve, overlap.FirstParameters, tolerance) &&
-                            !IsPointSizedSpan(second.Curve, new(overlap.SecondStartParameter, overlap.SecondEndParameter), tolerance))
+                            !IsPointSizedSpan(second.Curve, new(overlap.SecondStartParameter, overlap.SecondEndParameter), tolerance) &&
+                            (!distinguishTerminalTouches || !IsSharedTerminalTouch(first, second, overlap, tolerance, cancellationToken)))
                             return ((first.Id, second.Id), unmeasured);
                     }
                 }
@@ -155,6 +156,135 @@ public sealed partial class Brep
             }
         }
         return (null, unmeasured);
+    }
+
+    private bool IsSharedTerminalTouch(BoundaryCurve first, BoundaryCurve second, SplineCurveOverlap overlap,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        if (!(tolerance > 0 && double.IsFinite(tolerance)))
+            return false;
+        var a = GetEdge(first.Id);
+        var b = GetEdge(second.Id);
+        if (a.Curve is not BSplineCurve || b.Curve is not BSplineCurve ||
+            a.StartVertex is not { } a0 || a.EndVertex is not { } a1 || a0 == a1 ||
+            b.StartVertex is not { } b0 || b.EndVertex is not { } b1 || b0 == b1)
+            return false;
+        var aStarts = a0 == b0 || a0 == b1;
+        var aEnds = a1 == b0 || a1 == b1;
+        if (aStarts == aEnds)
+            return false;
+        var bStarts = (aStarts ? a0 : a1) == b0;
+        var atA = aStarts ? first.Domain.Min : first.Domain.Max;
+        var atB = bStarts ? second.Domain.Min : second.Domain.Max;
+        if (!(overlap.FirstParameters.Min == atA && overlap.SecondStartParameter == atB) &&
+            !(overlap.FirstParameters.Max == atA && overlap.SecondEndParameter == atB))
+            return false;
+
+        try
+        {
+            // Native Face 34 requires two distinct whole-edge endpoint drops for an open pair.
+            // Internal Bézier span ends can bound a tolerance tube beside one shared vertex.
+            if (!TryReadTerminal(first, aStarts, out var sharedA) || !TryReadTerminal(first, !aStarts, out var farA) ||
+                !TryReadTerminal(second, bStarts, out var sharedB) || !TryReadTerminal(second, !bStarts, out var farB) ||
+                !((sharedA - sharedB).ScaledLength().High < tolerance) ||
+                !((farA - sharedA).ScaledLength().Low > tolerance) || !((farB - sharedB).ScaledLength().Low > tolerance) ||
+                !CurveProximity.HasOpenBoundaryTangentCone(first.Curve, first.Domain, cancellationToken) ||
+                !CurveProximity.HasOpenBoundaryTangentCone(second.Curve, second.Domain, cancellationToken) ||
+                !SnapsToSharedTerminal(first, aStarts, second, atB, tolerance) ||
+                !SnapsToSharedTerminal(second, bStarts, first, atA, tolerance))
+                return false;
+            return ProvePointApart(farA, second.Curve, second.Domain, tolerance, cancellationToken) &&
+                ProvePointApart(farB, first.Curve, first.Domain, tolerance, cancellationToken) &&
+                ProveAnalyticDeparture(first.Curve, overlap.FirstParameters, second.Curve,
+                    new(overlap.SecondStartParameter, overlap.SecondEndParameter), cancellationToken);
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+
+        static bool TryReadTerminal(BoundaryCurve edge, bool start, out RoundedVector3d point) =>
+            CertifiedCurveSegments.TryGetPoint(edge.Curve, start ? edge.Domain.Min : edge.Domain.Max,
+                start ? SplineKnotSide.Right : SplineKnotSide.Left, out point);
+
+        static bool SnapsToSharedTerminal(BoundaryCurve source, bool start, BoundaryCurve target, double expected,
+            double zone)
+        {
+            var side = start ? SplineKnotSide.Right : SplineKnotSide.Left;
+            var (point, derivative) = source.Curve.EvaluateWithDerivative(start ? source.Domain.Min : source.Domain.Max, side);
+            if (!derivative.TryNormalizeDirection(out var direction))
+                return false;
+            var inward = start ? direction : direction.Scale(-1);
+            var drop = target.Curve.DropPoint(point, new(CurvePointQuery.Intersect, zone, InwardDirection: inward), target.Domain);
+            return drop.Solution is { IsRange: false } foot && foot.Parameters.Min == expected && foot.Distance < zone;
+        }
+    }
+
+    private static bool ProveAnalyticDeparture(BSplineCurve first, ParameterInterval firstSpan,
+        BSplineCurve second, ParameterInterval secondSpan, CancellationToken cancellationToken)
+    {
+        if (!IsOneKnotSpan(first, firstSpan) || !IsOneKnotSpan(second, secondSpan) ||
+            !CurveProximity.TryReadCommonBoundaryAxis(first, firstSpan, second, secondSpan, cancellationToken, out var axis))
+            return false;
+
+        // Each knot span is an analytic graph along this axis. A separated point at a common
+        // longitudinal station rules out an identical open subarc anywhere in the two spans.
+        var direction = new RoundedVector3d(axis);
+        return SeparatesAtMiddle(first, firstSpan, second, secondSpan) || SeparatesAtMiddle(second, secondSpan, first, firstSpan);
+
+        bool SeparatesAtMiddle(BSplineCurve source, ParameterInterval range, BSplineCurve other, ParameterInterval target)
+        {
+            var mid = range.Midpoint;
+            if (!(range.Min < mid && mid < range.Max) ||
+                !CertifiedCurveSegments.TryGetPoint(source, mid, SplineKnotSide.Right, out var point) ||
+                !CertifiedCurveSegments.TryGetPoint(other, target.Min, SplineKnotSide.Right, out var start) ||
+                !CertifiedCurveSegments.TryGetPoint(other, target.Max, SplineKnotSide.Left, out var end))
+                return false;
+            var alongStart = (point - start).Dot(direction);
+            var alongEnd = (point - end).Dot(direction);
+            if (!(alongStart.Low > 0 && alongEnd.High < 0) && !(alongStart.High < 0 && alongEnd.Low > 0))
+                return false;
+            var modelScale = Math.Max(point.X.Magnitude, Math.Max(point.Y.Magnitude, point.Z.Magnitude));
+            var roundoff = CertifiedGeometry.Gamma(256) * (1 + modelScale);
+            return ProvePointApart(point, other, target, roundoff, cancellationToken);
+        }
+
+        static bool IsOneKnotSpan(BSplineCurve curve, ParameterInterval window)
+        {
+            if (!(window.Length > 0))
+                return false;
+            foreach (var knot in curve.Knots)
+                if (window.Min < knot && knot < window.Max)
+                    return false;
+            return true;
+        }
+    }
+
+    private static bool ProvePointApart(RoundedVector3d point, BSplineCurve target, ParameterInterval targetWindow,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        const int maximumBoxes = 128;
+        var pending = new Stack<ParameterInterval>();
+        pending.Push(targetWindow);
+        for (var visited = 0; pending.TryPop(out var range); visited++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (visited >= maximumBoxes || !target.TryGetCertifiedPieceBounds(range, out var bounds))
+                return false;
+            var gap = new RoundedVector3d(AxisGap(point.X, bounds.Min.X, bounds.Max.X),
+                AxisGap(point.Y, bounds.Min.Y, bounds.Max.Y), AxisGap(point.Z, bounds.Min.Z, bounds.Max.Z));
+            if (gap.ScaledLength().Low > tolerance)
+                continue;
+            var middle = range.Midpoint;
+            if (!(range.Min < middle && middle < range.Max))
+                return false;
+            pending.Push(new(range.Min, middle));
+            pending.Push(new(middle, range.Max));
+        }
+        return true;
+
+        static RoundedInterval AxisGap(RoundedInterval axis, double min, double max) =>
+            axis.High < min ? ((RoundedInterval)min).TightSubtract(axis) : axis.Low > max ? axis.TightSubtract(max) : default;
     }
 
     private static BSplineCurve? ExactBoundarySpline(BrepEdge edge) => edge.Curve switch

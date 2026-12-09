@@ -209,9 +209,12 @@ public sealed partial class Brep
                     foreach (var candidate in body.GetRadialEdgeUses(id))
                     {
                         if (locations[candidate.Face.Index] != BooleanFaceLocation.Undetermined ||
-                            sourceSides[candidate.Face.Index] is not { } side ||
+                            sourceSides[candidate.Face.Index] is not { } side)
+                            continue;
+                        if (!opposing.TryClassifySharedSectionAtClearAngle(sector, sectorSide, candidate, side, body,
+                                out var sectorClass, cancellationToken) &&
                             !opposing.TryClassifyFaceInRadialSector(sector, sectorSide, .5, candidate, side,
-                                out var sectorClass, body, cancellationToken))
+                                out sectorClass, body, cancellationToken))
                             continue;
                         if (sectorClass is BrepRadialFaceClass.Inside or BrepRadialFaceClass.Outside)
                             edgeMarks[candidate.Face.Index] |= sectorClass == BrepRadialFaceClass.Inside

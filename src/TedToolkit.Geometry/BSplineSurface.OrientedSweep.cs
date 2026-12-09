@@ -5,7 +5,7 @@ namespace TedToolkit.Geometry;
 
 /// <summary>Controls the moving frame and spline degree used by a swept surface.</summary>
 /// <param name="Axis">The output parameter that advances along the trajectory.</param>
-/// <param name="Degree">The sweep degree. Null follows the class wrapper's choice from the trajectory and scale.</param>
+/// <param name="Degree">The sweep degree from 1 to 32767. Null chooses it from the trajectory and scale.</param>
 /// <param name="InitialNormal">The local Z direction at the first section. Null derives it from the initial tangent.</param>
 /// <param name="NormalField">A spline of local Z directions on the trajectory domain. Null transports the initial normal.</param>
 public sealed record SurfaceSweepOptions(SurfaceParameterAxis Axis = SurfaceParameterAxis.U, int? Degree = null,
@@ -19,8 +19,8 @@ public sealed record SurfaceSweepOptions(SurfaceParameterAxis Axis = SurfacePara
 public sealed partial class BSplineSurface
 {
     /// <summary>Fits a surface by carrying a scaled section in a moving frame along a spline trajectory.</summary>
-    /// <param name="profile">The section in local XYZ coordinates with the trajectory tangent along local X.</param>
-    /// <param name="trajectory">A regular spline trajectory with matching tangent directions at internal knots.</param>
+    /// <param name="profile">The section in local XYZ coordinates with the trajectory tangent along local X. Its degree can be at most 32767.</param>
+    /// <param name="trajectory">A regular spline trajectory with matching tangent directions at internal knots and degree at most 32767.</param>
     /// <param name="tolerance">A finite positive model-space sampling and knot-removal tolerance.</param>
     /// <param name="scaleCurve">The optional per-axis scale, defined over the trajectory's parameter interval.</param>
     /// <param name="options">The output direction, degree, normal selection, and optional exact trajectory isocurve.</param>
@@ -46,13 +46,18 @@ public sealed partial class BSplineSurface
 
     internal static BSplineSurface CreatePlacedPathFrameSweep(BSplineCurve profile, BSplineCurve trajectory,
         Vector3d initialNormal, Vector3d? up, double tolerance, Span<Transform3d> placements,
+        out ProceduralPathSweepSurface3d? definition) =>
+        CreatePlacedPathFrameSweep(profile, trajectory, initialNormal, up, tolerance, placements, null, out definition);
+
+    internal static BSplineSurface CreatePlacedPathFrameSweep(BSplineCurve profile, BSplineCurve trajectory,
+        Vector3d initialNormal, Vector3d? up, double tolerance, Span<Transform3d> placements, BSplineCurve? scale,
         out ProceduralPathSweepSurface3d? definition)
     {
         definition = null;
         var field = up is { } direction ? new BSplineCurve(1, [direction.AsPoint(), direction.AsPoint()],
             [trajectory.DomainStart, trajectory.DomainStart, trajectory.DomainEnd, trajectory.DomainEnd]) : null;
         var options = field is null ? new SurfaceSweepOptions(InitialNormal: initialNormal) : new(NormalField: field);
-        if (field is null && ProceduralPathSweepSurface3d.TryCreate(profile, trajectory, initialNormal, out var sweep) &&
+        if (field is null && scale is null && ProceduralPathSweepSurface3d.TryCreate(profile, trajectory, initialNormal, out var sweep) &&
             sweep.FormDeviationBound <= tolerance)
         {
             if (!placements.IsEmpty)
@@ -64,7 +69,7 @@ public sealed partial class BSplineSurface
             definition = sweep;
             return sweep.NurbsForm;
         }
-        return CreateSweepCore(profile, trajectory, tolerance, null, options, preservePathParameters: true,
+        return CreateSweepCore(profile, trajectory, tolerance, scale, options, preservePathParameters: true,
             placements, placedTransport: true, upright: field is not null);
     }
 
@@ -77,8 +82,13 @@ public sealed partial class BSplineSurface
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         options ??= new();
-        if (options.Axis is not (SurfaceParameterAxis.U or SurfaceParameterAxis.V) || options.Degree is < 1)
+        // N_CreateSweepScale uses signed 16-bit degrees when sizing its section and path arrays.
+        if (options.Axis is not (SurfaceParameterAxis.U or SurfaceParameterAxis.V) || options.Degree is < 1 or > short.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(options));
+        if (profile.Degree > short.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(profile), "The sweep section degree cannot exceed 32767.");
+        if (trajectory.Degree > short.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(trajectory), "The sweep trajectory degree cannot exceed 32767.");
         if (options.InitialNormal is { } normal && (!normal.IsFinite || normal == default || options.NormalField is not null))
             throw new ArgumentException("Supply a finite nonzero initial normal or a normal field.", nameof(options));
         ValidateSweepField(trajectory, scaleCurve, nameof(scaleCurve));

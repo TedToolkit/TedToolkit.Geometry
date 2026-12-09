@@ -43,7 +43,7 @@ public sealed partial class Brep
         {
             var fit = MeasureKnifeRailLimit(edge, site, distance, Math.Max(tolerance, site.EdgeZone));
             overflow = fit is { } bound
-                ? new(Math.Max(0, bound.Distance - 1000 * site.EdgeZone), null, bound.Face, bound.Edge)
+                ? new(Math.Max(0, bound.Distance - site.FitMargin), null, bound.Face, bound.Edge)
                 : default;
             return true;
         }

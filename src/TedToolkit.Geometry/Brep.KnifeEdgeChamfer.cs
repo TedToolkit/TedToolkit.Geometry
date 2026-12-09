@@ -168,7 +168,7 @@ public sealed partial class Brep
                 direction = direction.Scale(-1);
             if (!Frame3d.TryReadOrthonormalAxes(tip, direction, inward, out var frame))
                 return false;
-            site = new(frame, travel, length, cylinder.Radius, guide.Tolerance * .5,
+            site = new(frame, travel, length, cylinder.Radius, guide.Tolerance,
                 planeIsFirst ? first.Face : second.Face, planeIsFirst ? second.Face : first.Face);
             return true;
         }
@@ -191,9 +191,13 @@ public sealed partial class Brep
         return face.Surface.RecognizeAnalyticSupport(tolerance) as CylinderSurface3d;
     }
 
-    private readonly record struct KnifeChamferSite(Frame3d Frame, Vector3d Travel, double Length, double Radius, double EdgeZone,
+    private readonly record struct KnifeChamferSite(Frame3d Frame, Vector3d Travel, double Length, double Radius, double EdgeTolerance,
         BrepFaceId Plane, BrepFaceId Cylinder)
     {
+        internal double EdgeZone => EdgeTolerance * .5;
+
+        internal double FitMargin => GetChamferOpenFitMargin(EdgeTolerance);
+
         internal KnifeChord? ReadChord(double distance)
         {
             var ratio = Math.Sqrt(distance) / Math.Sqrt(Radius);

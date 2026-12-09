@@ -42,7 +42,8 @@ internal sealed class SetbackFillDefinition3d
 
     internal Brep CreatePatchSheet() => SetbackPatchTopology.CreateSheet(_fill.Value, this, Tolerance);
 
-    internal bool TryClosePreparedShell(Brep retained, [NotNullWhen(true)] out Brep? solid)
+    internal bool TryClosePreparedShell(Brep retained, [NotNullWhen(true)] out Brep? solid,
+        IReadOnlyList<BrepVertexId>? survivingSourceVertices = null, double sourceTolerance = 0)
     {
         solid = null;
         var boundary = 0;
@@ -54,7 +55,10 @@ internal sealed class SetbackFillDefinition3d
         if (boundary != 3 * Faces.Length)
             return false;
         var sheet = CreatePatchSheet();
-        var sewn = BrepStitcher.ClosePreparedOpening(retained, sheet, Tolerance);
+        BrepVertexId[] vertexMap = [];
+        var sewn = survivingSourceVertices is null
+            ? BrepStitcher.ClosePreparedOpening(retained, sheet, Tolerance)
+            : BrepStitcher.ClosePreparedOpeningWithVertexMap(retained, sheet, Tolerance, out vertexMap);
         if (!sewn.ProducesSolid || sewn.StitchedEdgeCount != boundary ||
             sewn.Body.Faces.Length != retained.Faces.Length + sheet.Faces.Length || sewn.Body.GetMaterialCensus() != (1, 0))
             return false;
@@ -70,7 +74,9 @@ internal sealed class SetbackFillDefinition3d
         }
         if (joined != boundary)
             return false;
-        solid = sewn.Body;
+        solid = survivingSourceVertices is not null && vertexMap.Length == retained.Vertices.Length + sheet.Vertices.Length
+            ? sewn.Body.WithCoveredCurvedSetbackJunctions(retained, survivingSourceVertices, vertexMap, Math.Min(sourceTolerance, Tolerance))
+            : sewn.Body;
         return true;
     }
 

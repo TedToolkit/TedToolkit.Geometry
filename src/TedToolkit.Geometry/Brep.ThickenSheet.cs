@@ -6,15 +6,18 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    /// <summary>Thickens a single-face sheet into a solid using paired caps and ruled boundary walls.</summary>
-    /// <param name="thickness">The signed distance along the sheet's natural normal, with magnitude at most 1e6.</param>
+    /// <summary>Thickens a supported sheet into a solid.</summary>
+    /// <param name="thickness">The signed distance, with magnitude at most 1e6. A single face uses its natural
+    /// normal. An orthogonal pair uses the normals of its first oriented sheet sides.</param>
     /// <param name="symmetric">Whether the two caps lie half the distance on either side of the sheet.</param>
     /// <param name="tolerance">The positive model-space tolerance, or the sheet's tolerance when positive.</param>
     /// <param name="cancellationToken">Cancels certification and topology construction.</param>
     /// <returns>A closed manifold solid in a new snapshot.</returns>
-    /// <remarks>The cap offsets must retain the sheet's boundary correspondence. A boundary edge requires a finite
-    /// spline representation in its intrinsic parameter. Coplanar walls can merge across their shared connector.</remarks>
-    /// <exception cref="ArgumentException">The input is a solid or does not contain exactly one sheet face.</exception>
+    /// <remarks>Single-face sheets use paired caps and ruled boundary walls. The cap offsets must retain the sheet's
+    /// boundary correspondence, and each boundary edge requires a finite spline representation in its intrinsic parameter.
+    /// Coplanar walls can merge across their shared connector. A sheet made of two perpendicular rectangles sharing one
+    /// complete side supports one-sided thickening into its corner when the two inset walls fit within both rectangles.</remarks>
+    /// <exception cref="ArgumentException">The input is a solid or has unsupported sheet topology for the requested thickening.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The thickness or tolerance is invalid.</exception>
     /// <exception cref="BrepOffsetRadiusCollapseException">The one-sided offset of an open spherical sheet reaches
     /// the collapse limit for its relative radius.</exception>
@@ -37,7 +40,13 @@ public sealed partial class Brep
         bool trackLineage, out CompactionLineage? lineage)
     {
         if (_faces.Length != 1 || IsManifoldSolid)
+        {
+            lineage = null;
+            if (!trackLineage && !symmetric && _faces.Length == 2 && !IsManifoldSolid &&
+                TryThickenInwardOrthogonalSheet(thickness, tolerance, cancellationToken) is { } corner)
+                return corner;
             throw new ArgumentException("Thickening requires one non-solid sheet face.");
+        }
         var reach = tolerance ?? (Tolerance > 0 ? Tolerance : DefaultTolerance);
         if (!(reach > 0 && double.IsFinite(reach)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));

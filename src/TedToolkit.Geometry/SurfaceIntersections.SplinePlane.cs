@@ -67,6 +67,7 @@ public static partial class SurfaceIntersections
         if (!(planeDomain.Width > 0 && double.IsFinite(planeDomain.Width) &&
               planeDomain.Height > 0 && double.IsFinite(planeDomain.Height)))
             throw new ArgumentOutOfRangeException(nameof(planeDomain));
-        return surface.TracePlaneSection(surfaceDomain, plane, planeDomain, tolerance);
+        return TrySectionTranslatedLoft(surface, surfaceDomain, plane, planeDomain, tolerance)
+            ?? surface.TracePlaneSection(surfaceDomain, plane, planeDomain, tolerance);
     }
 }

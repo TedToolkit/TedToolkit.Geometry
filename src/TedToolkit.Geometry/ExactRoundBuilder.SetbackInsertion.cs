@@ -184,7 +184,8 @@ public static partial class ExactRoundBuilder
                 _oldEdges[i] = new(_edges.Count);
                 _edges.Add(host.Edges[i]);
             }
-            var parts = SetbackPatchTopology.Append(fill.Patches, definition, _vertices, _edges, _loops, _faces, tolerance);
+            var parts = SetbackPatchTopology.Append(fill.Patches, definition, _vertices, _edges, _loops, _faces, tolerance,
+                junctionZoneBudget: definition.Order == 1 ? Math.Min(tolerance, host.Tolerance) : 0);
             for (var i = 0; i < parts.Length; i++)
             {
                 var previous = (i + parts.Length - 1) % parts.Length;

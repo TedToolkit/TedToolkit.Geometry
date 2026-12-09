@@ -23,8 +23,9 @@ public static partial class CurveGapQueries
     /// surfaces. With no rectangle, analytic surfaces use their natural unbounded extent and splines use their
     /// active rectangle. Radial rectangles measure U in radians. A cone rectangle narrower than a half turn
     /// admits a segment or a clamped two-point linear B-spline when one positive-radius ruling strictly inside U
-    /// certifies the curve and its endpoint heights can be enclosed within V. Other bounded radial cases
-    /// require a full turn in U.</remarks>
+    /// certifies the curve and its endpoint heights can be enclosed within V. Partial cone and cylinder
+    /// charts can also certify a single clamped Bézier span with positive weights and a control sector
+    /// narrower than a half turn. Its angular and axial clamp distances are included in the bound.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance or a supplied rectangle is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static bool TryCertifyOnSurfaces(this ICurve3d curve, ISurface3d first, ISurface3d second, double tolerance,
@@ -55,9 +56,10 @@ public static partial class CurveGapQueries
         if (domain is { } rectangle && rectangle.U.Length < Math.Tau)
         {
             if (surface is ConeSurface3d boundedCone)
-                return --remaining >= 0 && TryCertifyConeRuling(curve, boundedCone, rectangle, range, tolerance);
-            if (surface is CylinderSurface3d)
-                return false;
+                return --remaining >= 0 && (TryCertifyConeRuling(curve, boundedCone, rectangle, range, tolerance) ||
+                    TryCertifyRadialBezier(curve, boundedCone.Frame, boundedCone.RadiusAtOrigin, boundedCone.Slope, rectangle, tolerance));
+            if (surface is CylinderSurface3d boundedCylinder)
+                return --remaining >= 0 && TryCertifyRadialBezier(curve, boundedCylinder.Frame, boundedCylinder.Radius, 0, rectangle, tolerance);
         }
         var proof = surface switch
         {

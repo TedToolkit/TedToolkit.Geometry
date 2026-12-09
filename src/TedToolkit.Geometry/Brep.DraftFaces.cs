@@ -13,6 +13,7 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels support preparation or boundary construction.</param>
     /// <returns>The new outward solid.</returns>
     /// <remarks>Supports convex planar cells, circular walls between coaxial planar caps, and coaxial bores ending on spherical faces.
+    /// A circular outer wall can also lean past an off-axis blind bore when the new cone crosses the bore at both end planes.
     /// A positive angle leans the selected faces inward along the pull. The result uses the original cap planes in the coaxial case.</remarks>
     /// <exception cref="ArgumentNullException">The draft is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The angle, neutral origin, tolerance or face index is outside its supported range.</exception>
@@ -58,7 +59,9 @@ public sealed partial class Brep
 
         var moved = ReadAxialBody(this, null, reach, cancellationToken, allowCapRoundoff: true) is { } axial
             ? DraftAxialWalls(axial, replacements, reach, cancellationToken)
-            : TryDraftSphericalBore(replacements, reach, cancellationToken) ?? DraftPlanarCell(replacements, reach, cancellationToken);
+            : TryDraftSphericalBore(replacements, reach, cancellationToken) ??
+              TryDraftOffAxisBlindBore(replacements, reach, cancellationToken) ??
+              DraftPlanarCell(replacements, reach, cancellationToken);
         if (moved.GetMaterialCensus() != (1, 0) || !moved.HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
             throw new InvalidOperationException("The drafted supports do not enclose one outward solid.");
         return moved;

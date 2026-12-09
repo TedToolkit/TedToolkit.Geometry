@@ -146,7 +146,8 @@ internal sealed partial class FaceUvRegion
         return null;
     }
 
-    internal Point2d? FirstInteriorIsocurveSample(bool fixedU, double coordinate, double fraction, Bounds2d? domain = null)
+    internal Point2d? FirstInteriorIsocurveSample(bool fixedU, double coordinate, double fraction, Bounds2d? domain = null,
+        CancellationToken cancellationToken = default)
     {
         var chart = domain ?? Domain;
         var fixedRange = fixedU ? chart.U : chart.V;
@@ -158,9 +159,10 @@ internal sealed partial class FaceUvRegion
         var uvCurve = new BSplineCurve(1, [start, end], [range.Min, range.Min, range.Max, range.Max]);
         var trace = new CurveOnSurface(_surface, uvCurve, chart);
         var overlaps = new List<CurveSurfaceOverlap>();
-        Clip(new(trace, trace), [], overlaps);
+        Clip(new(trace, trace), [], overlaps, cancellationToken);
         foreach (var overlap in overlaps)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var parameters = overlap.CurveParameters;
             if (!IsInterior(trace.EvaluateUv(parameters.Midpoint)))
                 continue;
@@ -171,7 +173,8 @@ internal sealed partial class FaceUvRegion
         return null;
     }
 
-    internal void Clip(CurveSurfaceOverlap overlap, List<CurveSurfacePointIntersection> points, List<CurveSurfaceOverlap> overlaps)
+    internal void Clip(CurveSurfaceOverlap overlap, List<CurveSurfacePointIntersection> points, List<CurveSurfaceOverlap> overlaps,
+        CancellationToken cancellationToken = default)
     {
         if (_loops.Length == 0)
         {
@@ -182,11 +185,15 @@ internal sealed partial class FaceUvRegion
         var trace = overlap.Trace;
         var curve = trace.ParameterCurve;
         var range = overlap.CurveParameters;
-        var accepted = ClipParameterIntervals(curve, out var cuts, out var parameterResolution);
+        var accepted = ClipParameterIntervals(curve, out var cuts, out var parameterResolution, cancellationToken);
         foreach (var interval in accepted)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             overlaps.Add(interval == range ? overlap : new(overlap.SourceCurve, trace.Extract(interval)));
+        }
         foreach (var t in cuts)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var side = t == range.Max ? SplineKnotSide.Left : SplineKnotSide.Right;
             AddIsolated(t, side);
             if (range.Min < t && t < range.Max && curve.HasPointQueryBreak(t))
@@ -213,8 +220,11 @@ internal sealed partial class FaceUvRegion
     internal List<ParameterInterval> ClipParameterIntervals(BSplineCurve curve, CancellationToken cancellationToken) =>
         ClipParameterIntervals(curve, out _, out _, cancellationToken);
 
+    internal List<ParameterInterval> ClipInteriorParameterIntervals(BSplineCurve curve, CancellationToken cancellationToken) =>
+        ClipParameterIntervals(curve, out _, out _, cancellationToken, requireInterior: true);
+
     private List<ParameterInterval> ClipParameterIntervals(BSplineCurve curve, out double[] cuts, out double parameterResolution,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool requireInterior = false)
     {
         var range = new ParameterInterval(curve.DomainStart, curve.DomainEnd);
         if (_loops.Length == 0)
@@ -231,7 +241,8 @@ internal sealed partial class FaceUvRegion
             var from = cuts[i - 1];
             var to = cuts[i];
             var middle = curve.Evaluate(double.Lerp(from, to, .5));
-            if (Classify(new(middle.X, middle.Y)) == UvLocation.Outside)
+            var location = Classify(new(middle.X, middle.Y));
+            if (location == UvLocation.Outside || requireInterior && location != UvLocation.Inside)
                 continue;
             if (accepted.Count > 0 && accepted[^1].Max == from && !curve.HasPointQueryBreak(from))
                 accepted[^1] = new(accepted[^1].Min, to);

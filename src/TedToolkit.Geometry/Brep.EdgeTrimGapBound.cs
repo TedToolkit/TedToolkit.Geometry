@@ -59,9 +59,11 @@ public sealed partial class Brep
                 var deviation = blend?.FormDeviationBound ??
                     (face.Plane is { } plane ? BoundEdgeTrimPlaneForm(plane, form) : 0);
                 var room = ((RoundedInterval)within).TightSubtract(deviation).Low;
+                double lift;
                 if (!(room > 0 && double.IsFinite(room)) ||
+                    !(face.Plane is { } affine && TryBoundSharedWeightPlanarTrim(source, parameters, affine, domain, range, room, out lift)) &&
                     !CurveGapQueries.TryBoundLiftGapInDomain(source, parameters, form, domain, range, room,
-                        cancellationToken, out var lift))
+                        cancellationToken, out lift, allowPolynomialTaylor: true))
                     return false;
 
                 var total = ((RoundedInterval)lift).TightAdd(deviation).High;
@@ -79,7 +81,46 @@ public sealed partial class Brep
         return true;
     }
 
-    private static double BoundEdgeTrimPlaneForm(PlanarSurface3d plane, BSplineSurface form)
+    private static bool TryBoundSharedWeightPlanarTrim(ICurve3d source, ICurve3d parameters, PlanarSurface3d plane,
+        Bounds2d domain, ParameterInterval range, double within, out double bound)
+    {
+        bound = 0;
+        if (source is not BSplineCurve spline || parameters is not HomogeneousBSplineCurve2d guide || spline.Weights.IsEmpty ||
+            spline.Degree != guide.Degree || !spline.Knots.SequenceEqual(guide.Knots) ||
+            spline.ControlPoints.Length != guide.ControlPoints.Length ||
+            range.Min < spline.DomainStart || spline.DomainEnd < range.Max || !domain.IsValid)
+            return false;
+
+        var origin = new RoundedVector3d(plane.Origin);
+        var axisU = new RoundedVector3d(plane.AxisU);
+        var axisV = new RoundedVector3d(plane.AxisV);
+        for (var index = 0; index < spline.ControlPoints.Length; index++)
+        {
+            var control = guide.ControlPoints[index];
+            var weight = spline.Weights[index];
+            if (!(weight > 0 && control.Weight == weight) ||
+                !IsInWeightedDomain(control.Numerator.X, weight, domain.U) ||
+                !IsInWeightedDomain(control.Numerator.Y, weight, domain.V))
+                return false;
+
+            // Identical positive weights and knots give a common convex rational basis. Affine
+            // lifting commutes with that basis, so the largest control residual bounds the full trim.
+            var u = ((RoundedInterval)control.Numerator.X).TightDivide(weight);
+            var v = ((RoundedInterval)control.Numerator.Y).TightDivide(weight);
+            var lift = origin + axisU * u + axisV * v;
+            var residual = (new RoundedVector3d(spline.ControlPoints[index]) - lift).ScaledLength().High;
+            if (!(residual <= within))
+                return false;
+            bound = Math.Max(bound, residual);
+        }
+        return true;
+
+        static bool IsInWeightedDomain(double numerator, double weight, ParameterInterval domain) =>
+            numerator >= ((RoundedInterval)domain.Min).TightMultiply(weight).High &&
+            numerator <= ((RoundedInterval)domain.Max).TightMultiply(weight).Low;
+    }
+
+    internal static double BoundEdgeTrimPlaneForm(PlanarSurface3d plane, BSplineSurface form)
     {
         var domain = form.ActiveSurfaceBounds;
         var origin = new RoundedVector3d(plane.Origin);
@@ -101,7 +142,8 @@ public sealed partial class Brep
 public static partial class CurveGapQueries
 {
     internal static bool TryBoundLiftGapInDomain(ICurve3d source, ICurve3d parameters, BSplineSurface target,
-        Bounds2d domain, ParameterInterval range, double within, CancellationToken cancellationToken, out double upperBound)
+        Bounds2d domain, ParameterInterval range, double within, CancellationToken cancellationToken, out double upperBound,
+        bool allowPolynomialTaylor = false)
     {
         upperBound = 0;
         if (ReadGapSpline(source) is not { } spatial || ReadGapSpline(parameters) is not { } guide ||
@@ -110,7 +152,21 @@ public static partial class CurveGapQueries
 
         // Keep the authored net for evaluation and let the existing proof restrict the UV lift.
         var window = target.ValidateActiveDomain(domain, nameof(domain));
-        return new LiftGapSearch(spatial, target, window, guide, null, Math.Min(1e-9, within / 16), within, cancellationToken)
-            .TryBound(range, out upperBound);
+        if (new LiftGapSearch(spatial, target, window, guide, null, Math.Min(1e-9, within / 16), within, cancellationToken)
+            .TryBound(range, out upperBound))
+            return true;
+        if (!allowPolynomialTaylor || spatial is not BSplineCurve || parameters is not BSplineCurve2d { Degree: 3 } trim ||
+            target is not ({ DegreeU: 1, DegreeV: 2 } or { DegreeU: 2, DegreeV: 1 }))
+            return false;
+
+        // The polynomial control hull is inside the modeled chart, so the Taylor lift's clamping is inactive.
+        foreach (var point in trim.ControlPoints)
+            if (!window.Contains(point))
+                return false;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var proved = new OffsetSurface3d(target, 0).TryCertifyLift(trim, spatial, range, within, out upperBound);
+        cancellationToken.ThrowIfCancellationRequested();
+        return proved;
     }
 }

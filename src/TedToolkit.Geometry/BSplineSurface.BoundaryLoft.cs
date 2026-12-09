@@ -57,7 +57,7 @@ public sealed partial class BSplineSurface
                 return;
             for (var i = 1; i < endPoints.Length; i++)
                 if (endPoints[i].OffsetFrom(endPoints[i - 1]).Length <= crossingTolerance)
-                    throw Refuse(GordonNetworkFailure.MeetingSectionEnds, i - 1);
+                    throw BoundaryLoftRefusal(GordonNetworkFailure.MeetingSectionEnds, alongU, i - 1, meetingCurveIndex: i);
         }
     }
 
@@ -117,6 +117,8 @@ public sealed partial class BSplineSurface
         return a.OffsetFrom(p).Length + b.OffsetFrom(q).Length > a.OffsetFrom(q).Length + b.OffsetFrom(p).Length;
     }
 
-    private static GordonNetworkException BoundaryLoftRefusal(GordonNetworkFailure reason, bool alongU, int index) =>
-        alongU ? new(reason, uCurveIndex: index) : new(reason, vCurveIndex: index);
+    private static GordonNetworkException BoundaryLoftRefusal(GordonNetworkFailure reason, bool alongU, int index,
+        int? meetingCurveIndex = null) => alongU
+        ? new(reason, uCurveIndex: index) { MeetingCurveIndex = meetingCurveIndex }
+        : new(reason, vCurveIndex: index) { MeetingCurveIndex = meetingCurveIndex };
 }

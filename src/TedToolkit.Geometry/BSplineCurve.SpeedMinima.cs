@@ -105,6 +105,8 @@ public sealed partial class BSplineCurve
         if (IsPointSizedForSplineValidation(bounds))
             return null;
         var limit = ReadSplineRegularityThreshold(domain);
+        if (ReadBezierRegularityBounds(cancellationToken) is { } bezier && BezierBoundClears(bezier.Speed, limit))
+            return null;
         var slack = KnotValidationZero * (1 + domain.Length);
         foreach (var minimum in FindSpeedMinima(domain, cancellationToken))
         {

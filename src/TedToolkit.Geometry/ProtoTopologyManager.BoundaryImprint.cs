@@ -84,7 +84,8 @@ internal sealed partial class ProtoTopologyManager
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var applied = body.ApplyBoundarySplits(vertices.ToArray(), cuts, cancellationToken, preserveMatchedTrimParameters);
+        var applied = body.ApplyBoundarySplits(vertices.ToArray(), cuts, cancellationToken, preserveMatchedTrimParameters,
+            cleanPoleTrimEnds: includeFaceInteriors && KeepDistinctBooleanRims);
         var edited = applied.Body;
         var faceVertices = new List<(BrepFaceId Face, BrepVertex Vertex)>();
         var placed = new Dictionary<(ProtoVertexId Vertex, BrepFaceId Face, Point3d Position), BrepVertexId>();

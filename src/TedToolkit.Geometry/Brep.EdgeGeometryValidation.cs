@@ -12,7 +12,7 @@ public enum BrepEdgeGeometryIssues
     None = 0,
     /// <summary>The edge parameters extend more than 10⁻¹² beyond the curve domain.</summary>
     OutsideNaturalDomain = 1,
-    /// <summary>The sampled edge length is less than the edge tolerance minus 10⁻¹² model units.</summary>
+    /// <summary>The checked edge length is less than the edge tolerance minus 10⁻¹² model units.</summary>
     ShorterThanTolerance = 2,
     /// <summary>The edge supplies neither endpoint vertex.</summary>
     MissingVertices = 4,
@@ -32,7 +32,7 @@ public enum BrepEdgeGeometryIssues
     LowSplineSpeed = 512,
     /// <summary>The spatial spline has a curvature radius below the regularity threshold.</summary>
     SmallCurvatureRadius = 1024,
-    /// <summary>A spatial spline span has coincident controls within the model-distance tolerance.</summary>
+    /// <summary>A spline span has coincident controls within the model-distance tolerance, or a standalone polyline wire repeats adjacent points.</summary>
     CoincidentSplineControls = 2048,
     /// <summary>The edge's curve-on-surface UV image leaves its support's natural domain by more than 10⁻¹⁰.</summary>
     CurveOnSurfaceUvOutsideNaturalDomain = 4096,
@@ -40,7 +40,7 @@ public enum BrepEdgeGeometryIssues
 
 /// <summary>Represents an edge check and the measurements available for that edge.</summary>
 /// <param name="Issues">The combined findings.</param>
-/// <param name="ApproximateLength">The five-chord length in model units, when measured.</param>
+/// <param name="ApproximateLength">The checked length in model units, when measured. Uses five chords or spans between authored bends on a standalone polyline wire.</param>
 /// <param name="StartGap">The distance to the start vertex, when measured.</param>
 /// <param name="EndGap">The distance to the end vertex, when measured.</param>
 /// <param name="MaximumFaceGap">The largest sampled support gap and its occurrence, when requested and measured.</param>
@@ -68,7 +68,8 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels the curve samples and support scans.</param>
     /// <returns>The findings and available witnesses. Each endpoint uses the corresponding stored vertex tolerance.</returns>
     /// <remarks>The support-gap check visits each distinct incident face once and uses the body tolerance when a
-    /// face has no authored tolerance. Wire edges have no incident face gap. A curve on a surface is also checked
+    /// face has no authored tolerance. Wire edges have no incident face gap. An open, single-edge exterior polyline wire
+    /// preserves its authored bends and checks its line pieces. A curve on a surface is also checked
     /// over the entire UV curve against its support's natural domain. An inconclusive enclosure reports an unmeasured curve.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID is outside the snapshot.</exception>
     /// <exception cref="OperationCanceledException">The check was canceled.</exception>
@@ -82,15 +83,22 @@ public sealed partial class Brep
         var interval = entity.Interval;
         if (curve is null || interval.IsInitial || !double.IsFinite(interval.Length) || !(curve.DomainStart <= curve.DomainEnd))
             return new(issues | BrepEdgeGeometryIssues.UnmeasuredCurve);
-        if (interval.Min < curve.DomainStart - EdgeValidationZero || interval.Max > curve.DomainEnd + EdgeValidationZero)
+        var wirePolyline = curve is Polyline3d polyline && IsStandalonePolylineWire(edge, entity) ? polyline : null;
+        var parameterSlack = wirePolyline is null ? EdgeValidationZero : 0;
+        if (interval.Min < curve.DomainStart - parameterSlack || interval.Max > curve.DomainEnd + parameterSlack)
             return new(issues | BrepEdgeGeometryIssues.OutsideNaturalDomain);
+        if (wirePolyline is not null && !(interval.Min < interval.Max))
+            return new(issues | BrepEdgeGeometryIssues.UnmeasuredCurve);
 
         var domain = new ParameterInterval(Math.Clamp(interval.Min, curve.DomainStart, curve.DomainEnd),
             Math.Clamp(interval.Max, curve.DomainStart, curve.DomainEnd));
         double? length = null;
+        ParameterInterval? coincidentSpan = null;
         try
         {
-            length = MeasureEdgeValidationLength(domain, curve.Evaluate, cancellationToken);
+            length = wirePolyline is null
+                ? MeasureEdgeValidationLength(domain, curve.Evaluate, cancellationToken)
+                : MeasureStandalonePolylineLength(wirePolyline, domain, out coincidentSpan, cancellationToken);
             if (length < entity.Tolerance - EdgeValidationZero)
                 issues |= BrepEdgeGeometryIssues.ShorterThanTolerance;
         }
@@ -98,6 +106,8 @@ public sealed partial class Brep
         {
             issues |= BrepEdgeGeometryIssues.UnmeasuredCurve;
         }
+        if (coincidentSpan.HasValue)
+            issues |= BrepEdgeGeometryIssues.CoincidentSplineControls;
         var start = MeasureEndpoint(entity.StartVertex, domain.Min, SplineKnotSide.Right, BrepEdgeGeometryIssues.StartVertexGap);
         var end = MeasureEndpoint(entity.EndVertex, domain.Max, SplineKnotSide.Left, BrepEdgeGeometryIssues.EndVertexGap);
         (BrepEdgeUseReference Occurrence, SurfaceGapSample<double> Gap)? maximum = null;
@@ -130,17 +140,17 @@ public sealed partial class Brep
         BSplineKnotIssue? knotIssue = null;
         BSplineLowSpeedIssue? lowSpeed = null;
         BSplineSmallRadiusIssue? smallRadius = null;
-        ParameterInterval? coincidentSpan = null;
         try
         {
             if (curve is CurveOnSurface trace)
                 issues |= CheckTraceNaturalUvDomain(trace, cancellationToken);
-            var spline = ReadKnotValidationSpline(curve);
+            // The vertices of a marked exterior polyline wire are authored bends.
+            var spline = wirePolyline is null ? ReadKnotValidationSpline(curve) : null;
             knotIssue = spline?.FindFirstKnotContinuityIssue(cancellationToken);
             if (knotIssue is { } knot)
                 issues |= knot.Kind == BSplineKnotIssueKind.Unmeasured ? BrepEdgeGeometryIssues.UnmeasuredCurve :
                     BrepEdgeGeometryIssues.IrregularSplineKnot;
-            lowSpeed = spline?.FindFirstLowSpeed(cancellationToken);
+            lowSpeed = FindValidationLowSpeed(spline, cancellationToken);
             if (lowSpeed.HasValue)
                 issues |= BrepEdgeGeometryIssues.LowSplineSpeed;
             if (spline is not null)
@@ -190,6 +200,45 @@ public sealed partial class Brep
                 return null;
             }
         }
+    }
+
+    private bool IsStandalonePolylineWire(BrepEdgeId edge, BrepEdge entity) =>
+        _edges.Length == 1 && _faces.Length == 0 && _loops.Length == 0 && _vertices.Length == 2 &&
+        _vertices[0].Point != _vertices[1].Point &&
+        entity.StartVertex is { } first && entity.EndVertex is { } last &&
+        first != last && (uint)first.Index < 2 && (uint)last.Index < 2 &&
+        _shells is [{ Region.Index: 0, Vertex: null } shell] && shell.Faces.IsEmpty &&
+        shell.WireEdges.Length == 1 && shell.WireEdges[0] == edge &&
+        _regions is [{ IsExterior: true } exterior] && exterior.Shells.Length == 1 &&
+        exterior.Shells[0].Index == 0 && GetRadialEdgeUses(edge).IsEmpty;
+
+    private static double MeasureStandalonePolylineLength(Polyline3d polyline, ParameterInterval active,
+        out ParameterInterval? collapsed, CancellationToken cancellationToken)
+    {
+        var length = new CompensatedSum();
+        collapsed = null;
+        var points = polyline.Points;
+        for (var i = 0; i < points.Length - 1; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (points[i] == points[i + 1])
+            {
+                // Native validates the whole marked carrier even if a collapsed piece is outside the edge trim.
+                collapsed ??= new ParameterInterval(i, i + 1);
+                continue;
+            }
+            var start = Math.Max(i, active.Min);
+            var end = Math.Min(i + 1, active.Max);
+            if (start >= end)
+                continue;
+            var pieceLength = (end - start) * points[i + 1].OffsetFrom(points[i]).Length;
+            if (!(pieceLength > 0 && double.IsFinite(pieceLength)))
+                throw new ArithmeticException("The active polyline piece length exceeds the finite range.");
+            length.Add(pieceLength);
+        }
+        if (!double.IsFinite(length.Value))
+            throw new ArithmeticException("The polyline wire length exceeds the finite range.");
+        return length.Value;
     }
 
     private static BrepEdgeGeometryIssues CheckTraceNaturalUvDomain(CurveOnSurface trace, CancellationToken cancellationToken)
