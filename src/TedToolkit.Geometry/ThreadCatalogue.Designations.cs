@@ -13,7 +13,11 @@ namespace TedToolkit.Geometry;
 /// <param name="IsLeftHanded">Whether the callout specifies a left-hand thread.</param>
 /// <param name="Starts">The number of starts specified by the lead and pitch, or one for a callout without a lead.</param>
 /// <param name="ClassName">The canonical class name when the callout includes one.</param>
-public readonly record struct ThreadDesignationReading(ThreadCatalogueEntry Thread, bool IsListed, bool IsLeftHanded, int Starts = 1, string? ClassName = null);
+public readonly record struct ThreadDesignationReading(ThreadCatalogueEntry Thread, bool IsListed, bool IsLeftHanded, int Starts = 1, string? ClassName = null)
+{
+    // The fallback and family readers can produce the same text with different class availability.
+    internal bool IsSpecialButtress { get; init; }
+}
 
 public static partial class ThreadCatalogue
 {

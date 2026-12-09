@@ -77,6 +77,45 @@ internal sealed class ThreadCatalogueClassesTests
         await Assert.That(refusal.RequestedClass).IsEqualTo(requested);
     }
 
+    /// <summary>Exercises the native 0.5302-inch boundary through both buttress catalogue readers.</summary>
+    [Test]
+    public async Task Should_offer_only_the_valid_class_sides_for_a_special_buttress_reading()
+    {
+        const string special = "0.5302-2-1/2 BUTT";
+        const string family = "0.5302-2 1/2 BUTT";
+        var external = new ThreadCatalogueClass("2", ThreadSide.External);
+        var internalThread = new ThreadCatalogueClass("2", ThreadSide.Internal);
+
+        await Assert.That(ThreadCatalogue.TryGetClasses(special, out var specialClasses)).IsTrue();
+        await Assert.That(specialClasses.Select(c => c.Name).SequenceEqual(["1", "2", "3"])).IsTrue();
+        await Assert.That(specialClasses.All(c => c.Side == ThreadSide.Internal)).IsTrue();
+        await Assert.That(ThreadCatalogue.TryGetClassLimits(special, external, out _)).IsFalse();
+        await Assert.That(ThreadCatalogue.TryGetClassLimits(special, internalThread, out _)).IsTrue();
+        await Assert.That(ThreadCatalogue.TryGetClasses(family, out var familyClasses)).IsTrue();
+        await Assert.That(familyClasses.Length).IsEqualTo(6);
+
+        await Assert.That(ThreadCatalogueOperations.TryFind(special, out var record, out _)).IsTrue();
+        await Assert.That(record!.Designation).IsEqualTo(family);
+        await Assert.That(record!.Classes.Length).IsEqualTo(3);
+        var requested = new ThreadClassRecord("2", ThreadSideRecord.External);
+        await Assert.That(ThreadCatalogueOperations.TryGetTapDrillRange(special, out _, out var refusal, requested)).IsFalse();
+        await Assert.That(refusal.Kind).IsEqualTo(ThreadCatalogueRefusalKindRecord.ClassNotOffered);
+        await Assert.That(refusal.RequestedClass).IsEqualTo(requested);
+    }
+
+    /// <summary>Exercises the special reader when its formatted text matches a native listed size.</summary>
+    [Test]
+    [Arguments("11-1-1/4 BUTT", false)]
+    [Arguments("11-1.25 BUTT", true)]
+    public async Task Should_keep_the_buttress_reading_variant_even_when_the_designations_match(string designation, bool listed)
+    {
+        await Assert.That(ThreadCatalogue.TryReadDesignation(designation, out var reading)).IsTrue();
+        await Assert.That(reading.Thread.Designation).IsEqualTo("11-1.25 BUTT");
+        await Assert.That(reading.IsListed).IsEqualTo(listed);
+        await Assert.That(ThreadCatalogue.TryGetClasses(designation, out var classes)).IsTrue();
+        await Assert.That(classes.Length).IsEqualTo(6);
+    }
+
     private static void CompareClasses(string designation, IEnumerable<ThreadCatalogueClass> expected, List<string> discrepancies)
     {
         var found = ThreadCatalogue.TryGetClasses(designation, out var actual);

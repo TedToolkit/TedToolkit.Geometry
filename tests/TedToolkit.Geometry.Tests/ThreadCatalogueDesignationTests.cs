@@ -115,6 +115,40 @@ internal sealed class ThreadCatalogueDesignationTests
         }
     }
 
+    /// <summary>Checks the preferred-pitch family path in SolidCore's buttress_spelled reader.</summary>
+    [Test]
+    [Arguments("7.01-2.5 BUTT-2A", "7.010-2.5 BUTT", false, false)]
+    [Arguments("7.01-2 1/2 PUSH-BUTT-2B-LH", "7.010-2.5 BUTT", false, true)]
+    [Arguments("7-2 1/2 BUTT-2A", "7-2.5 BUTT", true, false)]
+    public async Task Should_keep_the_buttress_family_designation_at_a_preferred_pitch(string callout, string designation, bool listed, bool leftHanded)
+    {
+        await Assert.That(ThreadCatalogue.TryDescribe(callout, out var description, out _)).IsTrue();
+
+        var thread = description!;
+        await Assert.That(thread.Reading.Thread.Designation).IsEqualTo(designation);
+        await Assert.That(thread.Reading.Thread.Item).IsEqualTo(ThreadCatalogueItem.ButtressInch);
+        await Assert.That(thread.Reading.IsListed).IsEqualTo(listed);
+        await Assert.That(thread.Reading.IsLeftHanded).IsEqualTo(leftHanded);
+        await Assert.That(thread.Reading.ClassName).IsEqualTo("2");
+        await Assert.That(thread.Reading.Thread.PitchMillimetres).IsEqualTo(25.4 / 2.5).Within(1e-12);
+        await Assert.That(thread.Classes.Length).IsEqualTo(6);
+    }
+
+    /// <summary>Checks the special-size writer and the family reader in SolidCore's catalogue.</summary>
+    [Test]
+    public async Task Should_write_the_off_list_buttress_size_and_read_its_family_spelling()
+    {
+        await Assert.That(ThreadCatalogue.TryFormatSize(ThreadCatalogueItem.ButtressInch, 7.01 * 25.4, 25.4 / 2.5, out var callout)).IsTrue();
+        await Assert.That(callout).IsEqualTo("7.010-2 1/2 BUTT");
+        await Assert.That(ThreadCatalogue.TryReadDesignation(callout, out var preferred)).IsTrue();
+        await Assert.That(preferred.Thread.Designation).IsEqualTo("7.010-2.5 BUTT");
+
+        await Assert.That(ThreadCatalogue.TryDescribe("7.01-2.51 BUTT", out var description, out _)).IsTrue();
+        var special = description!;
+        await Assert.That(special.Reading.Thread.Designation).IsEqualTo("7.010-2.51 BUTT");
+        await Assert.That(special.Classes.Length).IsEqualTo(0);
+    }
+
     private static async Task MatchReading(ThreadDesignationReading reading, JsonElement expected)
     {
         await Assert.That(reading.Thread.Designation).IsEqualTo(expected.GetProperty("designation").GetString());
