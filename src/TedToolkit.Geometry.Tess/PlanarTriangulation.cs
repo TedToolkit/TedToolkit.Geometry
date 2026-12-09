@@ -17,6 +17,63 @@ internal sealed class PlanarTriangulation(List<Point2d> points)
         return mesh is not null && mesh.Interior() is { } interior ? interior.Select(mesh.GetTriangle).ToArray() : null;
     }
 
+    internal static ChartTriangle[]? TriangulateOmittingCrossingSides(List<Point2d> points, int boundaryCount)
+    {
+        if (boundaryCount < 3 || boundaryCount > points.Count || points.Any(p => !p.IsFinite))
+            return null;
+        var mesh = new PlanarTriangulation(points);
+        if (!mesh.BuildHull())
+            return null;
+        mesh.Legalize(new Queue<Side>(mesh._sides.Keys));
+        var omitted = false;
+        for (var a = 0; a < boundaryCount; a++)
+        {
+            var b = (a + 1) % boundaryCount;
+            var boundary = Side.Of(a, b);
+            if (mesh._constraints.Keys.Any(side => mesh.Crosses(boundary, side)))
+            {
+                omitted = true;
+                continue;
+            }
+            if (!mesh.Constrain(a, b))
+                return null;
+        }
+        if (!omitted)
+            return null;
+        mesh.Legalize(new Queue<Side>(mesh._sides.Keys));
+        return mesh.FirstReachedInterior();
+    }
+
+    private ChartTriangle[] FirstReachedInterior()
+    {
+        // An omitted crossing side can leave an open constraint chain. Native lenient region
+        // classification keeps the parity first reached from the hull in that case.
+        var visited = new bool[_triangles.Count];
+        var pending = new Stack<(int Triangle, sbyte Parity)>();
+        foreach (var (side, use) in _sides)
+            if (use.Second < 0)
+                pending.Push((use.First, Across(side, -1)));
+        var inside = new List<ChartTriangle>();
+        while (pending.TryPop(out var step))
+        {
+            var (index, parity) = step;
+            if (visited[index])
+                continue;
+            visited[index] = true;
+            var triangle = _triangles[index];
+            if (parity > 0)
+                inside.Add(triangle);
+            for (var i = 0; i < 3; i++)
+            {
+                var side = triangle.GetSide(i);
+                var next = _sides[side].Other(index);
+                if (next >= 0 && !visited[next])
+                    pending.Push((next, Across(side, parity)));
+            }
+        }
+        return [.. inside];
+    }
+
     internal static ChartTriangle[]? TriangulateBand(IReadOnlyList<Point2d> chart, int[][] loops,
         List<(int A, int B)> stairs, Vector2d scale)
     {

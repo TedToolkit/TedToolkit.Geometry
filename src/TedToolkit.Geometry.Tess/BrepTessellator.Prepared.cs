@@ -29,6 +29,7 @@ public static partial class BrepTessellator
     /// <param name="record">The portable body with coherent topology references.</param>
     /// <param name="options">The edge sampling, face refinement, and corner normal settings.</param>
     /// <returns>The plan. Evaluation preserves the indexed refusals of unavailable geometry.</returns>
+    /// <remarks>After meshing, eligible interior stations on an affine planar boundary side may use their authored shared edge parameter in the returned corner UVs.</remarks>
     /// <seealso cref="TessellateAvailable"/>
     /// <exception cref="ArgumentNullException">The record or options are null.</exception>
     /// <exception cref="ArgumentException">The record cannot be reconstructed.</exception>
@@ -37,7 +38,8 @@ public static partial class BrepTessellator
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(options);
-        return CreateAvailablePlan(record, options, keepTriangleParameters: true, checkAuthoredTrimRanges: true)
+        return CreateAvailablePlan(record, options, keepTriangleParameters: true, checkAuthoredTrimRanges: true,
+                useMeshRecovery: options.RecoverCrossingFaces)
             .Capture(includeOpenGeometry: true);
     }
 
@@ -56,9 +58,11 @@ public static partial class BrepTessellator
 
     private sealed partial class Plan
     {
-        internal BrepTessellationPlan Capture(bool includeOpenGeometry)
+        internal BrepTessellationPlan Capture(bool includeOpenGeometry) =>
+            Capture(Build(includeOpenGeometry, evaluateNormals: false));
+
+        internal BrepTessellationPlan Capture(BrepMesh mesh)
         {
-            var mesh = Build(includeOpenGeometry, evaluateNormals: false);
             var held = new bool[mesh.Vertices.Length];
             foreach (var edge in mesh.EdgeVertices)
                 foreach (var index in edge.AsSpan())
@@ -68,12 +72,18 @@ public static partial class BrepTessellator
                     held[index.Value] = true;
 
             var vertices = mesh.Vertices.Select(point => new BrepTessellationPlan.PlanVertex(null, default, point)).ToArray();
+            var published = ImmutableArray.CreateBuilder<TriangleParameters>(mesh.Triangles.Length);
+            var canReadAuthoredClocks = CheckAuthoredTrimRanges && _coincident.Count == 0 && _snapPositions.Count == 0;
             for (var first = 0; first < mesh.Triangles.Length;)
             {
                 var faceIndex = mesh.Triangles[first].Face;
-                var face = body.GetFace(new(faceIndex));
+                var faceId = new BrepFaceId(faceIndex);
+                var face = body.GetFace(faceId);
                 var domain = face.Surface.ActiveSurfaceBounds;
                 var period = face.Plane is null ? PeriodicFaceChart.FromSurface(face.Surface) : default;
+                var authored = canReadAuthoredClocks && refusals?.CrossingFaces.ContainsKey(faceIndex) != true &&
+                    face.Plane is { } plane && SurfaceMeshSizing.TryNormal(plane.AxisU, plane.AxisV, out _)
+                    ? ReadPublishedBoundaryStations(faceId, face, domain) : null;
                 do
                 {
                     var triangle = mesh.Triangles[first];
@@ -81,6 +91,10 @@ public static partial class BrepTessellator
                     Assign(triangle.A, uv.A);
                     Assign(triangle.B, uv.B);
                     Assign(triangle.C, uv.C);
+                    published.Add(authored is null ? uv : new(
+                        authored.GetValueOrDefault((triangle.A, uv.A), uv.A),
+                        authored.GetValueOrDefault((triangle.B, uv.B), uv.B),
+                        authored.GetValueOrDefault((triangle.C, uv.C), uv.C)));
                     first++;
                 }
                 while (first < mesh.Triangles.Length && mesh.Triangles[first].Face == faceIndex);
@@ -97,7 +111,7 @@ public static partial class BrepTessellator
                         vertices[index] = new(faceIndex, modeled, default);
                 }
             }
-            return new(body, mesh with { Vertices = [] }, ImmutableArray.Create(vertices), [.. _triangleParameters!],
+            return new(body, mesh with { Vertices = [] }, ImmutableArray.Create(vertices), published.MoveToImmutable(),
                 ReadMeshOrientations(body), options is { IncludeCornerNormals: true } ? options.ChordTolerance : null, Transform3d.Identity);
         }
     }

@@ -70,6 +70,13 @@ public sealed class BrepTessellationOptions
     /// A finite face length target enables equilateral lattice seeding where the chart and point budget allow it.</remarks>
     public bool RefineSurfaceInterior { get; init; }
 
+    /// <summary>Gets whether available-mesh planning may retain an approximate fill after boundary crossing repair fails.</summary>
+    /// <remarks>The default is false. This option applies to an isolated, single-loop spline face supported by the available mesh routes.
+    /// Recovery may leave crossing boundaries uncovered and bypasses ordinary face refinement, shaping, and their quality diagnostics.
+    /// <see cref="RefineSurfaceInterior"/> enables optional interior seeds within the face's point budget. The result reports the original refusal on
+    /// <see cref="BrepMesh.LenientFaces"/>.</remarks>
+    public bool RecoverCrossingFaces { get; init; }
+
     /// <summary>Gets whether the mesh includes a separate surface normal for each triangle corner.</summary>
     public bool IncludeCornerNormals { get; init; }
 

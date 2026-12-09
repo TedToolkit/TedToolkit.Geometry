@@ -47,8 +47,8 @@ internal sealed class SharedVertexChartUvTests
         }
 
         var fixedContact = exact.TopologicalVertices[ContactVertex]!.Value;
-        await CheckContactParameters(strictPlan, fixedContact);
-        await CheckContactParameters(availablePlan, fixedContact);
+        await CheckContactParameters(strictPlan, fixedContact, ContactUv, expectedCount: 4);
+        await CheckContactParameters(availablePlan, fixedContact, ContactUv, expectedCount: 4);
     }
 
     [Test]
@@ -79,6 +79,47 @@ internal sealed class SharedVertexChartUvTests
                 .WithMessageMatching("*face 0*sampled boundary after facet reduction*");
     }
 
+    /// <summary>Reuses the first UV only when it also fits the receiving edge's lift limit.</summary>
+    [Test]
+    [Arguments(0d, false, false)]
+    [Arguments(.1d, false, true)]
+    [Arguments(0d, true, true)]
+    public async Task Should_prove_the_retained_lift_at_the_receiving_edge(double receivingTolerance, bool reverseHoles, bool joins)
+    {
+        const double origin = 1073741824d;
+        const double shiftedContactU = 1.75;
+        const double firstTolerance = .1;
+        var record = Sheet(0, origin, firstDisplacement: shiftedContactU - ContactUv.X, firstTolerance: firstTolerance,
+            receivingTolerance: receivingTolerance, reverseHoles: reverseHoles);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+
+        var firstLiftGap = double.Hypot(ContactUv.X - shiftedContactU,
+            (ContactUv.X * ContactUv.X - shiftedContactU * shiftedContactU) / 32);
+        var chordReach = 10 * Options.ChordTolerance;
+        await Assert.That(firstLiftGap).IsGreaterThan(chordReach);
+        await Assert.That(firstLiftGap).IsLessThan(chordReach + firstTolerance);
+
+        if (!joins)
+        {
+            Action mesh = () => BrepTessellator.TessellateAll(record, Options);
+            Action prepared = () => BrepTessellator.Prepare(record, Options, includeOpenGeometry: true);
+            foreach (var tessellate in new[] { mesh, prepared })
+                await Assert.That(tessellate).Throws<NotSupportedException>()
+                    .WithMessageMatching("*face 0*sampled boundary after facet reduction*");
+            return;
+        }
+
+        var plan = BrepTessellator.Prepare(record, Options, includeOpenGeometry: true);
+        var result = plan.Evaluate();
+        await Assert.That(result.UnmeshedFaces.IsEmpty).IsTrue();
+        await Assert.That(result.UnsampledEdges.IsEmpty).IsTrue();
+        await Assert.That(ProjectedArea(result)).IsEqualTo(14).Within(1e-12);
+        var contact = result.TopologicalVertices[ContactVertex]!.Value;
+        await Assert.That(result.Vertices[contact]).IsEqualTo(new Coordinate3(2, 2, .125));
+        var expectedUv = new Point2d(origin + (reverseHoles ? ContactUv.X : shiftedContactU), ContactUv.Y);
+        await CheckContactParameters(plan, contact, expectedUv, expectedCount: reverseHoles ? 4 : 2);
+    }
+
     [Test]
     public async Task A_structurally_collapsed_rational_side_cannot_certify_a_regular_chart_join()
     {
@@ -90,7 +131,7 @@ internal sealed class SharedVertexChartUvTests
             .IsFalse();
     }
 
-    private static async Task CheckContactParameters(BrepTessellationPlan plan, int contact)
+    private static async Task CheckContactParameters(BrepTessellationPlan plan, int contact, Point2d expected, int expectedCount)
     {
         var parameters = new List<Point2d>();
         for (var i = 0; i < plan.Triangles.Length; i++)
@@ -105,8 +146,8 @@ internal sealed class SharedVertexChartUvTests
                 parameters.Add(corners.C);
         }
 
-        await Assert.That(parameters.Count).IsEqualTo(4);
-        await Assert.That(parameters.All(uv => uv == ContactUv)).IsTrue();
+        await Assert.That(parameters.Count).IsEqualTo(expectedCount);
+        await Assert.That(parameters.All(uv => uv == expected)).IsTrue();
     }
 
     private static double ProjectedArea(BrepMesh mesh) =>
@@ -118,7 +159,8 @@ internal sealed class SharedVertexChartUvTests
             return .5 * Math.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X));
         });
 
-    private static BrepRecord Sheet(double displacement, double originU = 0)
+    private static BrepRecord Sheet(double displacement, double originU = 0, double firstDisplacement = 0,
+        double firstTolerance = 0, double receivingTolerance = 0, bool reverseHoles = false)
     {
         // The pinned loops_touching_at_a_shared_vertex_bound_the_face chart,
         // lifted to S(u,v) = (u,v,u²/32) to exercise the curved boundary path.
@@ -136,6 +178,8 @@ internal sealed class SharedVertexChartUvTests
         for (var loopIndex = 0; loopIndex < loops.Length; loopIndex++)
         {
             var cycle = loops[loopIndex];
+            var holeDisplacement = loopIndex switch { 1 => firstDisplacement, 2 => displacement, _ => 0 };
+            var holeTolerance = loopIndex switch { 1 => firstTolerance, 2 => receivingTolerance, _ => 0 };
             var trims = ImmutableArray.CreateBuilder<TrimRecord>(cycle.Length);
             for (var j = 0; j < cycle.Length; j++)
             {
@@ -145,18 +189,22 @@ internal sealed class SharedVertexChartUvTests
                 var b = chart[end];
                 var middle = new Coordinate3((a.X + b.X) / 2, (a.Y + b.Y) / 2, a.X * b.X / 32);
                 var edge = new SplineCurveRecord(2, [Lift(a), middle, Lift(b)], [0, 0, 0, 1, 1, 1], []);
-                var u0 = loopIndex == 2 && start == ContactVertex ? new Coordinate2(a.X + displacement, a.Y) : a;
-                var u1 = loopIndex == 2 && end == ContactVertex ? new Coordinate2(b.X + displacement, b.Y) : b;
+                var u0 = start == ContactVertex ? new Coordinate2(a.X + holeDisplacement, a.Y) : a;
+                var u1 = end == ContactVertex ? new Coordinate2(b.X + holeDisplacement, b.Y) : b;
                 var parameter = new SplineCurve2dRecord(1,
                     [new(u0.X + originU, u0.Y), new(u1.X + originU, u1.Y)], [0, 0, 1, 1]);
                 trims.Add(new(edges.Count, null, false, parameter));
-                edges.Add(new(edge, 0, 1, start, end, false, null));
+                edges.Add(new(edge, 0, 1, start, end, false, null)
+                {
+                    Tolerance = start == ContactVertex || end == ContactVertex ? holeTolerance : 0,
+                });
             }
             boundaries.Add(new(trims.MoveToImmutable()));
         }
 
+        ImmutableArray<int> faceLoops = reverseHoles ? [0, 2, 1] : [0, 1, 2];
         return new(BrepRecord.CurrentVersion, [.. chart.Select(q => new VertexRecord(Lift(q), null))],
-            edges.ToImmutable(), boundaries.MoveToImmutable(), [new(surface, [0, 1, 2], false, null)],
+            edges.ToImmutable(), boundaries.MoveToImmutable(), [new(surface, faceLoops, false, null)],
             [new([new(0, false)], [])], [new(true, false, [new(0, false)])]);
 
         static Coordinate3 Lift(Coordinate2 point) => new(point.X, point.Y, point.X * point.X / 32);

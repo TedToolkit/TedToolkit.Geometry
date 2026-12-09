@@ -178,15 +178,16 @@ internal sealed class WoundParameterCurveTests
         await Assert.That(prepared.EdgePieces[0].Length).IsGreaterThan(1);
         await Assert.That(prepared.EdgePieces[1].Length).IsGreaterThan(1);
         await Assert.That(prepared.Loops[0].Trims.Length).IsGreaterThan(4);
-        var standalone = record with
+        var standalone = (record with
         {
             Vertices = prepared.Vertices,
             Edges = prepared.Edges,
             Loops = prepared.Loops,
             Faces = [record.Faces[0]],
             Shells = [new([new(0, false)], [])],
-        };
-        standalone.ValidateTopology(requireMatchingTrimParameters: true);
+        }).CreateCanonicalPart().Record;
+        await Assert.That(standalone.Faces.Length).IsEqualTo(1);
+        await Assert.That(standalone.Edges.Length).IsLessThan(prepared.Edges.Length);
 
         var authored = BrepConverter.ToRecordWithRadialUses(BrepConverter.ToKernel(record, validateTopology: true));
         var split = BrepConverter.SplitLongWoundEdges(authored, tight);

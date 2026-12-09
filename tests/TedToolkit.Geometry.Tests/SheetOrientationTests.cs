@@ -94,7 +94,9 @@ internal sealed class SheetOrientationTests
         var source = BrepConverter.ToKernel(oneSide, validateTopology: true);
         var result = BrepOperations.ReverseSheetOrientation(oneSide);
         var turned = BrepConverter.ToKernel(result, validateTopology: true);
-        await Assert.That(turned.Shells[0].Faces.Length).IsEqualTo(1);
+        await Assert.That(result.Shells[0].Faces.Length).IsEqualTo(1);
+        await Assert.That(turned.Shells[0].Faces.Length).IsEqualTo(2);
+        await Assert.That(turned.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
         var before = ReadNormal(source, source.Shells[0].Faces[0], new(0));
         var after = ReadNormal(turned, turned.Shells[0].Faces[0], new(0));
         await Assert.That(before.Dot(after)).IsEqualTo(-1d).Within(1e-12);

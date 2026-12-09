@@ -96,22 +96,7 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
             chart.Add(uv);
             positions.Add(middle.Position);
             sag.Remove(split);
-            var incidence = sides[split];
-            sides.Remove(split);
-            foreach (var old in incidence)
-            {
-                var (a, b, c) = RotateTo(triangles[old], split);
-                var added = triangles.Count;
-                triangles[old] = new(a, inserted, c);
-                triangles.Add(new(inserted, b, c));
-                Retag(sides, Side.Of(b, c), old, added);
-                AddSide(sides, Side.Of(a, inserted), old);
-                AddSide(sides, Side.Of(inserted, b), added);
-                AddSide(sides, Side.Of(inserted, c), old);
-                AddSide(sides, Side.Of(inserted, c), added);
-                pending.Push(old);
-                pending.Push(added);
-            }
+            SplitSide(triangles, sides, split, inserted, pending);
         }
 
         if (flip)
@@ -154,6 +139,141 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
             var b = lengths[(axis + 2) % 3];
             return a > 0 && b > 0 && (a * a + b * b - l * l) / (2 * a * b) < Math.Cos(angle) && CanSplit(edge)
                 ? edge : null;
+        }
+    }
+
+    internal SeamPrefix? SplitSeamAliases(List<Point2d> chart, List<Point3d> positions, Triangle[] retained,
+        IReadOnlyList<int> shared, PeriodicFaceChart periodic, int budget, Func<Side, bool> isConstraint)
+    {
+        const double seamTolerance = 1e-7;
+        var bySharedIndex = new Dictionary<int, int>();
+        var copies = new Dictionary<int, int>();
+        var seamRoots = new HashSet<int>();
+        for (var i = 0; i < shared.Count; i++)
+        {
+            if (bySharedIndex.TryAdd(shared[i], i))
+                continue;
+            var first = bySharedIndex[shared[i]];
+            if (positions[first] != positions[i] || !SameSeam(chart[first], chart[i]))
+                continue;
+            copies.Add(i, first);
+            seamRoots.Add(first);
+        }
+        if (seamRoots.Count == 0)
+            return null;
+
+        // Reduction at collapsed fixed corners still belongs to the outer chart validation.
+        foreach (var (a, b, c) in retained)
+            if (SharesVertex(a, b) || SharesVertex(b, c) || SharesVertex(c, a))
+                return null;
+
+        var triangles = retained.ToList();
+        var sides = Incidence(triangles);
+        var groups = new SortedDictionary<(int A, int B), (bool Boundary, List<Side> Interior)>();
+        foreach (var (side, on) in sides)
+        {
+            var a = copies.GetValueOrDefault(side.A, side.A);
+            var b = copies.GetValueOrDefault(side.B, side.B);
+            if (a == b || !(seamRoots.Contains(a) || seamRoots.Contains(b)))
+                continue;
+            var key = (Math.Min(a, b), Math.Max(a, b));
+            if (!groups.TryGetValue(key, out var lifts))
+                lifts = (false, []);
+            if (on.Count == 2 && !isConstraint(side))
+                lifts.Interior.Add(side);
+            else
+                lifts.Boundary = true;
+            groups[key] = lifts;
+        }
+
+        var pending = groups.Values.Where(group => group.Interior.Count > (group.Boundary ? 0 : 1))
+            .SelectMany(group => group.Interior.OrderBy(Turns).ThenBy(side => side.A).ThenBy(side => side.B)
+                .Skip(group.Boundary ? 0 : 1)).ToArray();
+        if (pending.Length == 0)
+            return null;
+
+        var indices = new HashSet<Point2d>(chart);
+        var modelPoints = new HashSet<Point3d>(positions);
+        var orientation = new PlanarPredicates(chart);
+        var reason = FaceRefinementLimitReason.None;
+        var inserted = 0;
+        foreach (var side in pending)
+        {
+            if (inserted == budget || triangles.Count > Array.MaxLength - 2)
+            {
+                reason |= FaceRefinementLimitReason.PointBudget;
+                break;
+            }
+            var a = chart[side.A];
+            var b = chart[side.B];
+            var middle = new Point2d(double.Lerp(a.X, b.X, .5), double.Lerp(a.Y, b.Y, .5));
+            if (!middle.IsFinite || indices.Contains(middle) || evaluate(middle) is not { } sample ||
+                !sample.Position.IsFinite || modelPoints.Contains(sample.Position))
+            {
+                reason |= FaceRefinementLimitReason.ParameterResolution;
+                continue;
+            }
+
+            var index = chart.Count;
+            chart.Add(middle);
+            if (!sides[side].All(KeepsWinding))
+            {
+                chart.RemoveAt(index);
+                orientation.DiscardLastPoint();
+                reason |= FaceRefinementLimitReason.ParameterResolution;
+                continue;
+            }
+            positions.Add(sample.Position);
+            indices.Add(middle);
+            modelPoints.Add(sample.Position);
+            SplitSide(triangles, sides, side, index);
+            inserted++;
+
+            bool KeepsWinding(int use)
+            {
+                var (from, to, corner) = RotateTo(triangles[use], side);
+                return orientation.Orientation(from, index, corner) > 0 &&
+                    orientation.Orientation(index, to, corner) > 0 &&
+                    HasArea(positions[from], sample.Position, positions[corner]) &&
+                    HasArea(sample.Position, positions[to], positions[corner]);
+            }
+        }
+        return new(inserted == 0 ? retained : [.. triangles], reason);
+
+        bool SharesVertex(int a, int b) => a < shared.Count && b < shared.Count && shared[a] == shared[b];
+
+        bool SameSeam(Point2d a, Point2d b)
+        {
+            var wrapped = false;
+            return SameAxis(a.X, b.X, periodic.UPeriod, SurfaceParameterAxis.U) &&
+                SameAxis(a.Y, b.Y, periodic.VPeriod, SurfaceParameterAxis.V) && wrapped;
+
+            bool SameAxis(double first, double second, double period, SurfaceParameterAxis axis)
+            {
+                var difference = Math.Abs(first - second);
+                var gap = period > 0 ? difference / period : difference;
+                if (gap <= seamTolerance)
+                    return true;
+                if (period <= 0 || !double.IsFinite(gap) || Math.Abs(gap - Math.Round(gap)) > seamTolerance ||
+                    isCollapsed(a, axis) || isCollapsed(b, axis))
+                    return false;
+                wrapped = true;
+                return true;
+            }
+        }
+
+        double Turns(Side side)
+        {
+            var a = chart[side.A];
+            var b = chart[side.B];
+            return (periodic.UPeriod > 0 ? Math.Abs(a.X - b.X) / periodic.UPeriod : 0) +
+                (periodic.VPeriod > 0 ? Math.Abs(a.Y - b.Y) / periodic.VPeriod : 0);
+        }
+
+        static bool HasArea(Point3d a, Point3d b, Point3d c)
+        {
+            var area = b.OffsetFrom(a).Cross(c.OffsetFrom(a)).LengthSquared;
+            return area > 0 && double.IsFinite(area);
         }
     }
 
@@ -229,29 +349,40 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
         }
     }
 
-    private void Flip(List<Point2d> chart, List<Point3d> positions, List<Triangle> triangles,
-        Dictionary<Side, List<int>> sides, double tolerance)
+    internal Triangle[]? TryFlipRegular(List<Point2d> chart, List<Point3d> positions, Triangle[] retained,
+        double tolerance, Func<Side, bool> isConstraint)
     {
+        var triangles = retained.ToList();
+        return Flip(chart, positions, triangles, Incidence(triangles), tolerance, isConstraint) ? [.. triangles] : null;
+    }
+
+    private bool Flip(List<Point2d> chart, List<Point3d> positions, List<Triangle> triangles,
+        Dictionary<Side, List<int>> sides, double tolerance, Func<Side, bool>? regularChartConstraints = null)
+    {
+        var winding = regularChartConstraints is null ? null : new PlanarPredicates(chart);
         var pending = new Stack<Side>(sides.Where(pair => pair.Value.Count == 2).Select(pair => pair.Key)
             .OrderBy(side => side.A).ThenBy(side => side.B));
         var cached = new double?[triangles.Count];
         var budget = (long)triangles.Count * 8;
         while (pending.TryPop(out var e) && budget > 0)
         {
-            if (!sides.TryGetValue(e, out var on) || on.Count != 2)
+            if (!sides.TryGetValue(e, out var on) || on.Count != 2 || regularChartConstraints?.Invoke(e) == true)
                 continue;
             var (i, j) = (on[0], on[1]);
             var (first, second) = (triangles[i], triangles[j]);
             var (a, b, c) = RotateTo(first, e);
             var d = second.Opposite(e);
             var diagonal = Side.Of(c, d);
-            if (c == d || sides.ContainsKey(diagonal))
+            if (c == d || sides.ContainsKey(diagonal) || regularChartConstraints?.Invoke(diagonal) == true)
                 continue;
             var left = new Triangle(a, d, c);
             var right = new Triangle(d, b, c);
             var signedArea = Area(first);
             var sign = signedArea > 0 ? 1 : signedArea < 0 ? -1 : 0;
             if (sign == 0 || Area(second) * sign <= 0 || Area(left) * sign <= 0 || Area(right) * sign <= 0)
+                continue;
+            if (winding is not null && (positions[a] == positions[b] || ExactSign(first) != sign ||
+                ExactSign(second) != sign || ExactSign(left) != sign || ExactSign(right) != sign))
                 continue;
             var worse = Math.Max(cached[i] ??= Tilt(first), cached[j] ??= Tilt(second));
             if (worse < Degree || Math.Max(Tilt(left), Tilt(right)) >= worse - Degree ||
@@ -261,6 +392,15 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
             var allowed = Math.Max(tolerance, Math.Max(MidpointGap(a, b), Math.Max(CentroidGap(first), CentroidGap(second))));
             if (MidpointGap(c, d) > allowed || CentroidGap(left) > allowed || CentroidGap(right) > allowed)
                 continue;
+            if (winding is not null)
+            {
+                // Unstructured refinement reports Euclidean error. Preserve its local bound as
+                // well as the native normal-sag bound, and require regular samples for both pairs.
+                var before = PairGap(e, first, second);
+                var after = PairGap(diagonal, left, right);
+                if (!double.IsFinite(before) || !(after <= Math.Max(tolerance, before)))
+                    continue;
+            }
 
             budget--;
             cached[i] = cached[j] = null;
@@ -274,8 +414,10 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
                 if (sides.TryGetValue(edge, out var adjacent) && adjacent.Count == 2)
                     pending.Push(edge);
         }
+        return budget != (long)triangles.Count * 8;
 
         double Area(Triangle t) => chart[t.B].OffsetFrom(chart[t.A]).Cross(chart[t.C].OffsetFrom(chart[t.A]));
+        int ExactSign(Triangle t) => winding!.Orientation(t.A, t.B, t.C);
         double CentroidGap(Triangle t) => Gap(Centre(t), Average(positions[t.A], positions[t.B], positions[t.C])) ?? double.PositiveInfinity;
         double MidpointGap(int a, int b) => Gap(Mean(chart[a], chart[b]), positions[a].Midpoint(positions[b])) ?? double.PositiveInfinity;
         Point2d Centre(Triangle t) => Mean(chart[t.A], chart[t.B], chart[t.C]);
@@ -294,6 +436,12 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
 
         bool IsUpright(Triangle t, int sign) => evaluate(Centre(t)) is { } sample &&
             (sample.Normal is not { } n || Normal(t).Dot(n) * sign > 0);
+        double PairGap(Side side, Triangle left, Triangle right) => Math.Max(
+            RegularGap(Mean(chart[side.A], chart[side.B]), positions[side.A].Midpoint(positions[side.B])),
+            Math.Max(RegularGap(Centre(left), Average(positions[left.A], positions[left.B], positions[left.C])),
+                RegularGap(Centre(right), Average(positions[right.A], positions[right.B], positions[right.C]))));
+        double RegularGap(Point2d uv, Point3d chord) => evaluate(uv) is { Normal: not null } sample
+            ? sample.Position.OffsetFrom(chord).Length : double.NaN;
         double SmallestAngle(Triangle t)
         {
             var (a, b, c) = (positions[t.A], positions[t.B], positions[t.C]);
@@ -343,6 +491,27 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
     private static Triangle RotateTo(Triangle t, Side side) => t.GetSide(0) == side ? t :
         t.GetSide(1) == side ? new(t.B, t.C, t.A) : new(t.C, t.A, t.B);
 
+    private static void SplitSide(List<Triangle> triangles, Dictionary<Side, List<int>> sides, Side split,
+        int inserted, Stack<int>? pending = null)
+    {
+        var incidence = sides[split];
+        sides.Remove(split);
+        foreach (var old in incidence)
+        {
+            var (a, b, c) = RotateTo(triangles[old], split);
+            var added = triangles.Count;
+            triangles[old] = new(a, inserted, c);
+            triangles.Add(new(inserted, b, c));
+            Retag(sides, Side.Of(b, c), old, added);
+            AddSide(sides, Side.Of(a, inserted), old);
+            AddSide(sides, Side.Of(inserted, b), added);
+            AddSide(sides, Side.Of(inserted, c), old);
+            AddSide(sides, Side.Of(inserted, c), added);
+            pending?.Push(old);
+            pending?.Push(added);
+        }
+    }
+
     private static Dictionary<Side, List<int>> Incidence(List<Triangle> triangles)
     {
         var sides = new Dictionary<Side, List<int>>();
@@ -368,5 +537,6 @@ internal sealed class StructuredMeshSag(Func<Point2d, StructuredMeshSag.Sample?>
     }
 
     internal readonly record struct Sample(Point3d Position, Vector3d? Normal);
+    internal sealed record SeamPrefix(Triangle[] Triangles, FaceRefinementLimitReason Reason);
     internal sealed record Result(FaceChartGrid Grid, bool Capped, bool Blocked, bool BoundaryResidual);
 }

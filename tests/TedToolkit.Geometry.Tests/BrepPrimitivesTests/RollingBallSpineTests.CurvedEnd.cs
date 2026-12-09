@@ -1,3 +1,4 @@
+using System.Text.Json;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Convert.Step;
 using TedToolkit.Geometry.Ops;
@@ -119,6 +120,52 @@ internal sealed partial class RollingBallSpineTests
         await Assert.That(mesh.OpenEdges).IsEqualTo(0);
         await Assert.That(mesh.InvalidEdges).IsEqualTo(0);
         await Assert.That(mesh.Euler).IsEqualTo(2);
+    }
+
+    /// <summary>Publishes the paired WR697 end ribs through ordinary selected edges on their held charts.</summary>
+    [Test]
+    public async Task Should_round_a_selected_edge_between_two_transverse_cylindrical_ends()
+    {
+        var stock = CreateCurvedEndBar(twoCylinders: true);
+        var input = BrepConverter.ToRecordWithRadialUses(stock);
+        var before = JsonSerializer.Serialize(input);
+        var guide = FindEdge(stock, p => Math.Abs(p.Y + 5) < 1e-10 && Math.Abs(p.Z - 10) < 1e-10, closed: false);
+        await Assert.That(BrepOperations.TryRoundSelectedEdges(input, [new(guide, 2)], out var result, out var made)).IsTrue();
+        var record = result ?? throw new InvalidOperationException("The paired-cylinder round was refused.");
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var rounded = BrepConverter.ToKernel(record, validateTopology: true);
+        await Assert.That(rounded.CheckBrep(BrepValidationLevel.Full).IsValid && rounded.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That(rounded.GetMaterialCensus()).IsEqualTo((1, 0));
+        await Assert.That((rounded.Faces.Length, rounded.Edges.Length, rounded.Vertices.Length)).IsEqualTo((7, 15, 10));
+        await Assert.That(JsonSerializer.Serialize(input)).IsEqualTo(before);
+        for (var index = 0; index < input.Faces.Length; index++)
+            await Assert.That(JsonSerializer.Serialize(record.Faces[index])).IsEqualTo(JsonSerializer.Serialize(input.Faces[index]));
+
+        var roundId = made.Single();
+        var round = rounded.GetFace(roundId);
+        await Assert.That(round.SurfaceLabel is CylinderFaceLabel { Radius: 2 }).IsTrue();
+        var ribs = 0;
+        foreach (var use in rounded.GetLoop(round.Loops[0]).Edges.ToArray())
+        {
+            await Assert.That(rounded.TryBoundEdgeTrimGap(use.Edge, 1e-8, out _)).IsTrue();
+            var other = rounded.GetRadialEdgeUses(use.Edge).ToArray().Single(item => item.Face != roundId);
+            var adjacent = rounded.GetFace(other.Face);
+            if (AffineSurfaceChart.TryCreate(adjacent.Surface, out _))
+                continue;
+            ribs++;
+            var trim = rounded.GetLoop(adjacent.Loops[other.LoopIndex]).GetTrim(other.TrimIndex).ParameterCurve;
+            var span = rounded.GetEdge(use.Edge).Interval;
+            await Assert.That((trim.DomainStart, trim.DomainEnd, use.ParameterCurve.DomainStart, use.ParameterCurve.DomainEnd))
+                .IsEqualTo((span.Min, span.Max, span.Min, span.Max));
+            await Assert.That(rounded.CheckEdgeGeometry(use.Edge).Issues).IsEqualTo(BrepEdgeGeometryIssues.None);
+            await Assert.That(rounded.CheckEdgeTrim(other).Issues).IsEqualTo(BrepEdgeTrimIssues.None);
+        }
+        await Assert.That(ribs).IsEqualTo(2);
+
+        var native = await SolidCoreReference.ReadObservations("curved_end_round", "TEDTOOLKIT_CURVED_END_ROUND_REFERENCE");
+        var observed = native["two-cylinder-ends"];
+        await Assert.That(stock.GetVolume(1e-7) - rounded.GetVolume(1e-7)).IsEqualTo(observed[2]).Within(4e-5);
+        await Assert.That(rounded.GetSurfaceArea(1e-7) - stock.GetSurfaceArea(1e-7)).IsEqualTo(observed[1]).Within(4e-4);
     }
 
     [Test]

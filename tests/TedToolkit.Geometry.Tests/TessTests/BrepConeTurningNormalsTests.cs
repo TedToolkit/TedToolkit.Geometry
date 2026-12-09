@@ -11,12 +11,18 @@ internal sealed class BrepConeTurningNormalsTests
 
     /// <summary>Uses the individual generator approach of every cone apex facet without changing its welded mesh.</summary>
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task Should_evaluate_the_normal_of_each_triangle_at_a_closed_cone_apex(bool shaped)
+    [Arguments(false, true)]
+    [Arguments(true, true)]
+    [Arguments(false, false)]
+    public async Task Should_evaluate_the_normal_of_each_triangle_at_a_closed_cone_apex(bool shaped, bool keepAnalyticLabel)
     {
         var body = BrepPrimitives.CreateCone(Frame3d.Identity, Radius, 0, Height);
         var record = BrepConverter.ToRecord(body);
+        if (!keepAnalyticLabel)
+        {
+            var wall = record.Faces.Single(face => face.SurfaceLabel is ConeSurfaceRecord);
+            record = record with { Faces = record.Faces.SetItem(record.Faces.IndexOf(wall), wall with { SurfaceLabel = null }) };
+        }
         var settings = Options(shaped, includeNormals: true);
         var direct = BrepTessellator.TessellateAll(record, settings);
         var plan = BrepTessellator.Prepare(record, settings, includeOpenGeometry: true);

@@ -20,6 +20,11 @@ public readonly record struct BrepUnmeshedFace(int Face, int? Edge, string Reaso
 /// <param name="Reason">The reason the edge could not be sampled.</param>
 public readonly record struct BrepUnsampledEdge(int Edge, string Reason);
 
+/// <summary>Represents a source face retained with an approximate fill after its ordinary triangulation refused.</summary>
+/// <param name="Face">The zero-based face index.</param>
+/// <param name="Reason">The original refusal from the ordinary triangulation.</param>
+public readonly record struct BrepLenientFace(int Face, string Reason);
+
 public sealed partial record BrepMesh
 {
     /// <summary>Gets the omitted source faces in face index order.</summary>
@@ -28,6 +33,10 @@ public sealed partial record BrepMesh
     /// <summary>Gets the omitted wire edges in edge index order.</summary>
     /// <remarks>A shared edge failure is reported on each of its incident faces instead.</remarks>
     public ImmutableArray<BrepUnsampledEdge> UnsampledEdges { get; init; } = [];
+
+    /// <summary>Gets the source faces with an approximate crossing-boundary fill, in face index order.</summary>
+    /// <remarks>These faces have triangles, but can leave parts of their crossing boundaries uncovered.</remarks>
+    public ImmutableArray<BrepLenientFace> LenientFaces { get; init; } = [];
 }
 
 public static partial class BrepTessellator
@@ -37,7 +46,8 @@ public static partial class BrepTessellator
     /// <param name="options">The shared edge and face sampling criteria.</param>
     /// <returns>The available mesh and its indexed refusals. A failed edge has an empty sample array.</returns>
     /// <remarks>Faces with no evaluable chart, a failed shared edge, or a trim that disagrees with its edge's parameter range or spatial samples are omitted as a whole.
-    /// The remaining faces retain the original source face and edge indices.</remarks>
+    /// The remaining faces retain the original source face and edge indices.
+    /// <see cref="BrepTessellationOptions.RecoverCrossingFaces"/> may retain an approximate fill after boundary crossing repair fails.</remarks>
     /// <exception cref="ArgumentNullException">The record or options are null.</exception>
     /// <exception cref="ArgumentException">The body cannot be reconstructed.</exception>
     /// <exception cref="NotSupportedException">The body has faces and none can be meshed.</exception>
@@ -45,15 +55,16 @@ public static partial class BrepTessellator
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(options);
-        return CreateAvailablePlan(record, options, checkAuthoredTrimRanges: true).Build(includeOpenGeometry: true);
+        return CreateAvailablePlan(record, options, checkAuthoredTrimRanges: true, useMeshRecovery: options.RecoverCrossingFaces)
+            .Build(includeOpenGeometry: true);
     }
 
     private static Plan CreateAvailablePlan(BrepRecord record, BrepTessellationOptions options, bool keepTriangleParameters = false,
-        bool checkAuthoredTrimRanges = false)
+        bool checkAuthoredTrimRanges = false, bool useMeshRecovery = false)
     {
-        var refusals = new Refusals();
+        var refusals = new Refusals { RecoverCrossingFaces = useMeshRecovery };
 
-        // Keep the topology addresses while Record validates the full snapshot. Refused supports are never sampled.
+        // Keep the topology addresses while Record validates the full snapshot. Refused supports receive no mesh nodes.
         if (!record.Edges.IsDefault)
         {
             ImmutableArray<EdgeRecord>.Builder? edges = null;
@@ -63,6 +74,8 @@ public static partial class BrepTessellator
                     continue;
                 refusals.Edges.Add(i, string.Create(CultureInfo.InvariantCulture,
                     $"The edge interval [{edge.Start:R}, {edge.End:R}] must be finite and increasing."));
+                if (SurfaceMeshSizing.UsesBodyExtent(options))
+                    RetainRefusedExtentProbes(refusals, i, edge);
                 edges ??= record.Edges.ToBuilder();
                 edges[i] = edge with { Curve = new SegmentRecord(default, default), CurveLabel = null, Start = 0, End = 1 };
             }
@@ -93,10 +106,122 @@ public static partial class BrepTessellator
         };
     }
 
+    // Native size::extent samples the held spatial form before edge preparation refuses its interval.
+    private static void RetainRefusedExtentProbes(Refusals refusals, int index, EdgeRecord edge)
+    {
+        var width = edge.End - edge.Start;
+        if (!double.IsFinite(width))
+            return;
+
+        var start = default(Point3d);
+        var direction = default(Vector3d);
+        ICurve3d? carrier = null;
+        ImmutableArray<Coordinate3> polylinePoints = default;
+        if (edge is { Curve: SegmentRecord line, CurveLabel: null, NativeCarrier: null })
+        {
+            start = new(line.Start.X, line.Start.Y, line.Start.Z);
+            var end = new Point3d(line.End.X, line.End.Y, line.End.Z);
+            if (!start.IsFinite || !end.IsFinite)
+                return;
+            direction = end.OffsetFrom(start);
+        }
+        else if (edge.Curve is PolylineRecord polyline && !polyline.Points.IsDefaultOrEmpty && polyline.Points.Length >= 2)
+            polylinePoints = polyline.Points;
+        else if (edge.Curve is SplineCurveRecord { Controls.IsDefaultOrEmpty: false, Knots.IsDefaultOrEmpty: false } or
+            HomogeneousSplineCurveRecord { Controls.IsDefaultOrEmpty: false, Knots.IsDefaultOrEmpty: false } ||
+            edge.Curve is SurfaceIntersectionCurveRecord
+            {
+                Leader: PolylineRecord { Points.IsDefaultOrEmpty: false },
+                FirstSurface: PlaneSurfaceRecord or PlaneThroughPointsRecord or SphereSurfaceRecord,
+                SecondSurface: PlaneSurfaceRecord or PlaneThroughPointsRecord or SphereSurfaceRecord,
+            } trace && (trace.FirstSurface is PlanarSurfaceRecord || trace.SecondSurface is PlanarSurfaceRecord))
+        {
+            try
+            {
+                // Native Intersection::point uses convergence alone. Conversion keeps sphere axes within the common orthonormal frame contract.
+                var form = edge.Curve is SurfaceIntersectionCurveRecord intersection
+                    ? intersection with { Tolerance = 0 }
+                    : edge.Curve;
+                carrier = CurveConverter.ToKernel(form);
+            }
+            catch (ArgumentException)
+            {
+                // A malformed form supplies no sizing evidence for the surviving geometry.
+                return;
+            }
+        }
+        else if (edge is not { Curve: CircleRecord or EllipseRecord, CurveLabel: null })
+            return;
+
+        var points = new List<Point3d>(3);
+        for (var quarter = 1; quarter <= 3; quarter++)
+        {
+            var parameter = edge.Start + width * quarter / 4;
+            if (!double.IsFinite(parameter))
+                continue;
+            // A clamped leader keeps the first or last segment's derivative in the normal-plane solve.
+            if (carrier is SurfaceIntersectionCurve3d { Leader: Polyline3d leader })
+                parameter = parameter + 1 >= leader.Points.Length ? leader.DomainEnd : Math.Max(0, parameter);
+            else if (carrier is not null && (parameter < carrier.DomainStart || parameter > carrier.DomainEnd))
+                continue;
+            try
+            {
+                var point = edge.Curve switch
+                {
+                    CircleRecord circle => ReadConicExtentProbe(circle.Center, circle.XAxis, circle.YAxis,
+                        circle.Radius, circle.Radius, parameter),
+                    EllipseRecord ellipse => ReadConicExtentProbe(ellipse.Center, ellipse.XAxis, ellipse.YAxis,
+                        ellipse.XRadius, ellipse.YRadius, parameter),
+                    _ when carrier is not null => carrier.Evaluate(parameter),
+                    _ when !polylinePoints.IsDefault => ReadPolylineExtentProbe(polylinePoints.AsSpan(), parameter),
+                    _ => start.Along(direction, parameter),
+                };
+                if (point.IsFinite)
+                    points.Add(point);
+            }
+            catch (ArithmeticException)
+            {
+                // An unresolved projection can remove one probe while leaving its neighbors evaluable.
+            }
+        }
+        if (points.Count > 0)
+            refusals.EdgeExtentProbes.Add(index, points.ToArray());
+    }
+
+    // Native CurveEval::leader clamps the endpoints and evaluates each interior station independently.
+    private static Point3d ReadPolylineExtentProbe(ReadOnlySpan<Coordinate3> points, double parameter)
+    {
+        if (parameter <= 0)
+            return new(points[0].X, points[0].Y, points[0].Z);
+        if (parameter + 1 >= points.Length)
+            return new(points[^1].X, points[^1].Y, points[^1].Z);
+
+        var index = (int)parameter;
+        var a = points[index];
+        var b = points[index + 1];
+        var fraction = parameter - index;
+        return new(a.X + (b.X - a.X) * fraction, a.Y + (b.Y - a.Y) * fraction, a.Z + (b.Z - a.Z) * fraction);
+    }
+
+    // The native extent evaluator uses the raw axes and accepts every finite radian parameter.
+    private static Point3d ReadConicExtentProbe(Coordinate3 center, Coordinate3 xAxis, Coordinate3 yAxis,
+        double xRadius, double yRadius, double radians)
+    {
+        var (sin, cos) = Math.SinCos(radians);
+        var x = xRadius * cos;
+        var y = yRadius * sin;
+        return new(center.X + xAxis.X * x + yAxis.X * y, center.Y + xAxis.Y * x + yAxis.Y * y,
+            center.Z + xAxis.Z * x + yAxis.Z * y);
+    }
+
     private sealed class Refusals
     {
+        internal bool RecoverCrossingFaces { get; init; }
         internal Dictionary<int, string> Edges { get; } = [];
+        internal Dictionary<int, Point3d[]> EdgeExtentProbes { get; } = [];
         internal Dictionary<int, BrepUnmeshedFace> Faces { get; } = [];
+        internal Dictionary<int, LenientBoundaryStation[]?> CrossingBoundaries { get; } = [];
+        internal Dictionary<int, BrepLenientFace> CrossingFaces { get; } = [];
     }
 
     private sealed partial class Plan
@@ -208,17 +333,8 @@ public static partial class BrepTessellator
                             var distance = MeasureLift(body.EvaluateParameterTrim(trim, fraction), vertex);
                             if (checkAbsoluteParameter)
                             {
-                                // Boundary assembly keeps the normalized lift. Also verify the native same-parameter lift when the ranges differ within slack.
-                                var parameter = Math.Clamp(interval.Evaluate(fraction), pcurve.DomainStart, pcurve.DomainEnd);
-                                var side = parameter == pcurve.DomainEnd ? SplineKnotSide.Left : SplineKnotSide.Right;
-                                Point2d uv;
-                                if (pcurve is ICurve2d planar)
-                                    uv = planar.Evaluate(parameter, side);
-                                else
-                                {
-                                    var point = pcurve.Evaluate(parameter, side);
-                                    uv = new(point.X, point.Y);
-                                }
+                                // Either clock can supply a boundary node when the authored windows differ within slack.
+                                var uv = ReadAuthoredGuideUv(pcurve, interval.Evaluate(fraction));
                                 distance = Math.Max(distance, MeasureLift(uv, vertex));
                             }
                             if (!double.IsFinite(distance) || distance > tolerance)
@@ -237,6 +353,8 @@ public static partial class BrepTessellator
             double MeasureLift(Point2d uv, Point3d vertex)
             {
                 var wrapped = periodic.Wrap(uv, bounds);
+                if (face.Plane is null)
+                    wrapped = SurfaceChartPoles.ClampEndpointRoundoff(wrapped, bounds);
                 return evaluator.Evaluate(wrapped.X, wrapped.Y).OffsetFrom(vertex).Length;
             }
         }

@@ -370,8 +370,11 @@ public sealed class SurfaceTessellationPlan
                 return nodeNormals[i];
             if (surface is ConeSurface3d cone)
                 return ReadConePoleNormal(cone, node, face.Nodes[j], face.Nodes[k]).Scale(sign);
+            if (surface is PlacedRevolutionSurface3d revolution)
+                return ReadRevolutionPoleNormal(revolution, node, face.Nodes[j], face.Nodes[k])
+                    .Scale(face.ReverseNormals ? -1 : 1);
             if (spline is null)
-                throw new NotSupportedException("The directional pole rule requires a spline surface.");
+                throw new NotSupportedException("The directional pole rule requires a spline surface or a supported analytic pole.");
             var b = face.Nodes[j];
             var c = face.Nodes[k];
             if (b.PoleRule != TessellationPoleRule.None && c.PoleRule != TessellationPoleRule.None)
@@ -392,6 +395,103 @@ public sealed class SurfaceTessellationPlan
             .Cross(placement.Transform(new Vector3d(0, 1, 0))).Dot(placement.Transform(new Vector3d(0, 0, 1))) < 0;
     }
 
+    private static Vector3d ReadRevolutionPoleNormal(PlacedRevolutionSurface3d revolution, SurfaceTessellationNode pole,
+        SurfaceTessellationNode first, SurfaceTessellationNode second)
+    {
+        var swapped = revolution.ProfileParameterFirst;
+        var along = swapped ? TessellationPoleRule.LimitAlongV : TessellationPoleRule.LimitAlongU;
+        var station = ProfileParameter(pole);
+        var atStart = station == revolution.ProfileDomain.Min;
+        if (pole.PoleRule != along || !atStart && station != revolution.ProfileDomain.Max ||
+            pole.FixedPosition != revolution.Placement.Transform(revolution.AxisOrigin))
+            throw new ArithmeticException("A revolution pole rule requires a fixed axis endpoint and its angular direction.");
+
+        var (start, next, far) = revolution.Profile switch
+        {
+            LineSegment3d line => atStart ? (line.Start, line.End, (Point3d?)null) : (line.End, line.Start, (Point3d?)null),
+            BSplineCurve { Degree: 1, ControlPoints: [var a, var b], Weights.IsEmpty: true, IsClamped: true } =>
+                atStart ? (a, b, (Point3d?)null) : (b, a, (Point3d?)null),
+            BSplineCurve { Degree: 2, ControlPoints: [var a, var b, var c], Weights.IsEmpty: true, IsClamped: true } =>
+                atStart ? (a, b, (Point3d?)c) : (c, b, (Point3d?)a),
+            _ => throw new NotSupportedException("A directional revolution pole requires one clamped linear or quadratic polynomial profile span."),
+        };
+        var departure = new RoundedVector3d(next) - new RoundedVector3d(start);
+        var leavesAxisAtFirstOrder = departure.Cross(new(revolution.AxisDirection)).ScaledLength().Low > 0;
+        Vector3d profileDirection = default, radiusDirection = default;
+        if (start != revolution.AxisOrigin || !leavesAxisAtFirstOrder &&
+            (far is not { } last || !TryReadQuadraticAxisDeparture(revolution, start, next, last, out profileDirection, out radiusDirection)))
+            throw new ArithmeticException(far is null
+                ? "The straight profile does not leave the exact pole at the axis origin."
+                : "The quadratic profile has no proved departure from the exact pole at the axis origin.");
+
+        var firstOff = first.PoleRule == TessellationPoleRule.None;
+        var secondOff = second.PoleRule == TessellationPoleRule.None;
+        if (!firstOff && !secondOff || firstOff && !IsOnFlank(first) || secondOff && !IsOnFlank(second))
+            throw new ArithmeticException("A pole triangle has no proved corner on its flank.");
+        var angle = !firstOff ? Phase(Angle(second)) : !secondOff ? Phase(Angle(first)) :
+            MidpointPhase(Angle(first), Angle(second));
+        var placement = revolution.Placement;
+        var orientation = new RoundedVector3d(placement.XAxis).Dot(
+            new RoundedVector3d(placement.YAxis).Cross(new(placement.ZAxis)));
+        if (!orientation.IsFinite || !(orientation.High < 0 || orientation.Low > 0))
+            throw new ArithmeticException("The revolution placement has no proved orientation.");
+
+        var inward = atStart ? 1 : -1;
+        Vector3d angular, profile;
+        if (leavesAxisAtFirstOrder)
+        {
+            var jet = revolution.EvaluateJet(swapped ? station : angle, swapped ? angle : station,
+                atStart ? SplineKnotSide.Right : SplineKnotSide.Left);
+            // The first nonzero angular partial is the mixed partial times the signed inward offset.
+            angular = jet.DerivativeUV.Scale(inward);
+            profile = swapped ? jet.DerivativeU : jet.DerivativeV;
+        }
+        else
+        {
+            // The angular partial comes from the s² coefficient when the first two controls
+            // are on the axis. The profile partial comes from the first nonzero term of the
+            // profile itself, which is also quadratic when its first two controls coincide.
+            var (sin, cos) = Math.SinCos(angle);
+            var axis = revolution.UnitAxis;
+            var around = axis.Cross(radiusDirection);
+            angular = placement.Transform(around.Scale(cos).Subtract(radiusDirection.Scale(sin)));
+            var axial = axis.Scale(axis.Dot(profileDirection));
+            var radial = profileDirection.Subtract(axial);
+            var turned = axial.Add(radial.Scale(cos)).Add(axis.Cross(radial).Scale(sin));
+            profile = placement.Transform(turned.Scale(inward));
+        }
+        var u = swapped ? profile : angular;
+        var v = swapped ? angular : profile;
+        return SurfaceMeshSizing.TryNormal(u, v, out var normal) ? normal.Scale(orientation.High < 0 ? -1 : 1) :
+            throw new ArithmeticException("The revolution pole has no finite directional normal for this triangle.");
+
+        double ProfileParameter(SurfaceTessellationNode node) => swapped ? node.Parameters.X : node.Parameters.Y;
+        double Angle(SurfaceTessellationNode node) => swapped ? node.Parameters.Y : node.Parameters.X;
+        bool IsOnFlank(SurfaceTessellationNode node) =>
+            ProfileParameter(node) != station && revolution.ProfileDomain.Contains(ProfileParameter(node));
+    }
+
+    private static bool TryReadQuadraticAxisDeparture(PlacedRevolutionSurface3d revolution, Point3d start, Point3d next,
+        Point3d last, out Vector3d profileDirection, out Vector3d radiusDirection)
+    {
+        // Direct coordinate equality proves the missing first-order radial term.
+        var (axis, advance) = revolution.AxisDirection switch
+        {
+            { Y: 0, Z: 0 } when next.Y == start.Y && next.Z == start.Z => (new Vector3d(1, 0, 0), next.X.CompareTo(start.X)),
+            { X: 0, Z: 0 } when next.X == start.X && next.Z == start.Z => (new Vector3d(0, 1, 0), next.Y.CompareTo(start.Y)),
+            { X: 0, Y: 0 } when next.X == start.X && next.Y == start.Y => (new Vector3d(0, 0, 1), next.Z.CompareTo(start.Z)),
+            _ => (default(Vector3d), 0),
+        };
+        profileDirection = axis.Scale(advance);
+        radiusDirection = default;
+        if (axis == default)
+            return false;
+        var offset = last.OffsetFrom(start);
+        Vector3d radial = new(axis.X == 0 ? offset.X : 0, axis.Y == 0 ? offset.Y : 0, axis.Z == 0 ? offset.Z : 0);
+        return radial.TryNormalizeDirection(out radiusDirection) &&
+            (advance != 0 || offset.TryNormalizeDirection(out profileDirection));
+    }
+
     // The first nonzero cone normal at the apex uses the angular foot of this triangle into the flank.
     private static Vector3d ReadConePoleNormal(ConeSurface3d cone, SurfaceTessellationNode apex,
         SurfaceTessellationNode first, SurfaceTessellationNode second)
@@ -402,9 +502,9 @@ public sealed class SurfaceTessellationPlan
         if (first.PoleRule != TessellationPoleRule.None && second.PoleRule != TessellationPoleRule.None)
             throw new ArithmeticException("A pole triangle has no corner off the collapsed boundary.");
 
-        var target = first.PoleRule != TessellationPoleRule.None ? ReadConeParameters(second) :
-            second.PoleRule != TessellationPoleRule.None ? ReadConeParameters(first) :
-            Midpoint(first, second);
+        var target = first.PoleRule != TessellationPoleRule.None ? new Point2d(Phase(second.Parameters.X), second.Parameters.Y) :
+            second.PoleRule != TessellationPoleRule.None ? new Point2d(Phase(first.Parameters.X), first.Parameters.Y) :
+            new(MidpointPhase(first.Parameters.X, second.Parameters.X), double.Lerp(first.Parameters.Y, second.Parameters.Y, .5));
         if (target.Y == apex.Parameters.Y || !target.IsFinite)
             throw new ArithmeticException("A cone pole triangle has no axial direction into its flank.");
 
@@ -416,24 +516,23 @@ public sealed class SurfaceTessellationPlan
         var (_, _, derivativeV) = cone.EvaluateWithDerivatives(target.X, apex.Parameters.Y);
         return SurfaceMeshSizing.TryNormal(tangent, derivativeV, out var normal) ? normal :
             throw new ArithmeticException("The cone pole has no finite directional normal for this triangle.");
+    }
 
-        static Point2d ReadConeParameters(SurfaceTessellationNode node)
-        {
-            // Reduce to the evaluator's angular phase before taking the nearest periodic copy.
-            var (sin, cos) = Math.SinCos(node.Parameters.X);
-            return new(Math.Atan2(sin, cos), node.Parameters.Y);
-        }
+    private static double Phase(double angle)
+    {
+        // Reduce to the evaluator's angular phase before taking the nearest periodic copy.
+        var (sin, cos) = Math.SinCos(angle);
+        return Math.Atan2(sin, cos);
+    }
 
-        static Point2d Midpoint(SurfaceTessellationNode first, SurfaceTessellationNode second)
-        {
-            var a = ReadConeParameters(first);
-            var b = ReadConeParameters(second);
-            var start = first.Parameters.X;
-            var authoredTurn = PeriodicFaceChart.NearestCopy(second.Parameters.X, start, Math.Tau) - start;
-            // Retain the authored branch at an exact half-turn tie, where either phase copy is equally near.
-            var turn = Math.Abs(authoredTurn) == Math.PI ? authoredTurn : PeriodicFaceChart.NearestCopy(b.X, a.X, Math.Tau) - a.X;
-            return new(a.X + .5 * turn, double.Lerp(a.Y, b.Y, .5));
-        }
+    private static double MidpointPhase(double start, double end)
+    {
+        var a = Phase(start);
+        var b = Phase(end);
+        var authoredTurn = PeriodicFaceChart.NearestCopy(end, start, Math.Tau) - start;
+        // Retain the authored branch at an exact half-turn tie, where either phase copy is equally near.
+        var turn = Math.Abs(authoredTurn) == Math.PI ? authoredTurn : PeriodicFaceChart.NearestCopy(b, a, Math.Tau) - a;
+        return a + .5 * turn;
     }
 
     private static bool IsConeApex(ConeSurface3d cone, double height)

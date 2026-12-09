@@ -64,9 +64,11 @@ public static partial class BrepTessellator
             var surface = face.Surface;
             var periodic = PeriodicFaceChart.FromSurface(surface);
             var bounds = surface.ActiveSurfaceBounds;
-            var conePole = face.SurfaceLabel is ConeFaceLabel ? ReadTurningConePole(surface, periodic, bounds) : null;
-            List<(int Triangle, int Corner, Vector3d Normal)>? coneNormals = null;
-            var coneTurns = false;
+            // The spline chart can retain an exact periodic apex when its analytic label is absent.
+            var turningPole = face.SurfaceLabel is null or ConeFaceLabel
+                ? ReadTurningPeriodicPole(surface, periodic, bounds) : null;
+            List<(int Triangle, int Corner, Vector3d Normal)>? turningNormals = null;
+            var poleTurns = false;
             var poles = new List<(Point2d Parameters, double Tolerance)>();
             foreach (var loopId in face.Loops)
             {
@@ -96,8 +98,8 @@ public static partial class BrepTessellator
                 var t = mesh.Triangles[i];
                 results[i] = new(Corner(t.A, a, b, c, i, 0), Corner(t.B, b, c, a, i, 1), Corner(t.C, c, a, b, i, 2));
             }
-            if (coneTurns && coneNormals is not null)
-                foreach (var (triangle, corner, normal) in coneNormals)
+            if (poleTurns && turningNormals is not null)
+                foreach (var (triangle, corner, normal) in turningNormals)
                     results[triangle] = corner switch
                     {
                         0 => results[triangle] with { A = normal },
@@ -175,7 +177,7 @@ public static partial class BrepTessellator
             {
                 if (at.Unit is { } normal)
                 {
-                    if (conePole is { } pole && mesh.Vertices[index] == pole.Position && pole.Contains(at))
+                    if (turningPole is { } pole && mesh.Vertices[index] == pole.Position && pole.Contains(at))
                         ReadTurningNormal(pole, at, b, c, normal, triangle, corner);
                     return normal.Scale(sign);
                 }
@@ -191,7 +193,7 @@ public static partial class BrepTessellator
                         ? PoleNormalFallbackReason.NoApproachDirection : PoleNormalFallbackReason.IndeterminateLimit);
             }
 
-            void ReadTurningNormal(TurningConePole pole, NormalSite at, NormalSite b, NormalSite c, Vector3d current,
+            void ReadTurningNormal(TurningPeriodicPole pole, NormalSite at, NormalSite b, NormalSite c, Vector3d current,
                 int triangle, int corner)
             {
                 var firstAtPole = pole.Contains(b);
@@ -203,8 +205,8 @@ public static partial class BrepTessellator
                 if (!SplineDirectionalNormal.TryLimit(surface, uv, direction, collapsed, out var normal, out var order) || order != 1)
                     return;
                 // Like SolidCore's split_turning, switch the whole pole once a corner's direction really changes.
-                coneTurns |= normal.Subtract(current).Length > 1e-6;
-                (coneNormals ??= []).Add((triangle, corner, normal.Scale(sign)));
+                poleTurns |= normal.Subtract(current).Length > 1e-6;
+                (turningNormals ??= []).Add((triangle, corner, normal.Scale(sign)));
             }
 
             (Point2d Foot, Vector2d Direction) ReadApproach(NormalSite at, NormalSite b, NormalSite c,
@@ -244,7 +246,7 @@ public static partial class BrepTessellator
         }
     }
 
-    private static TurningConePole? ReadTurningConePole(BSplineSurface surface, PeriodicFaceChart periodic, Bounds2d bounds)
+    private static TurningPeriodicPole? ReadTurningPeriodicPole(BSplineSurface surface, PeriodicFaceChart periodic, Bounds2d bounds)
     {
         var alongU = periodic.UPeriod > 0;
         var alongV = periodic.VPeriod > 0;
@@ -291,7 +293,7 @@ public static partial class BrepTessellator
         internal bool NeedsPoleLimit => IsPole && Unit is null;
     }
 
-    private readonly record struct TurningConePole(bool AlongU, double Parameter, Coordinate3 Position)
+    private readonly record struct TurningPeriodicPole(bool AlongU, double Parameter, Coordinate3 Position)
     {
         internal bool Contains(NormalSite site) => AlongU
             ? site.FreeU && !site.FreeV && site.Parameters.Y == Parameter

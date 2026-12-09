@@ -8,12 +8,17 @@ internal static class SurfaceMeshSizing
     private const double CurvatureAspect = 2;
     private const double MinimumSideFraction = .25;
     private const int CurvatureSamples = 9;
+    private const double MinimumRawNormalLength = 1e-9;
+    private const double FlatControlNetFraction = 1e-9;
+
+    internal static bool UsesBodyExtent(BrepTessellationOptions options) =>
+        options.UseFaceSizing || options.MaximumEdgeLengthAt is not null && options.MaximumEdgeLength is null;
 
     internal static MeshSizes Measure(Brep body, BrepTessellationOptions options, IReadOnlySet<int>? unavailableEdges = null,
-        IReadOnlySet<int>? unavailableFaces = null)
+        IReadOnlySet<int>? unavailableFaces = null, IReadOnlyDictionary<int, Point3d[]>? edgeExtentProbes = null)
     {
         var local = options.MaximumEdgeLengthAt is not null;
-        var extent = options.UseFaceSizing || local && options.MaximumEdgeLength is null ? Extent(body, unavailableEdges) : 0;
+        var extent = UsesBodyExtent(options) ? Extent(body, unavailableEdges, edgeExtentProbes) : 0;
         var bodyLimit = extent > 0 && double.IsFinite(extent)
             ? Math.Max(BodySideFraction * extent, options.ChordTolerance)
             : double.PositiveInfinity;
@@ -51,7 +56,7 @@ internal static class SurfaceMeshSizing
             if (unavailableFaces?.Contains(i) == true)
                 return;
             var face = body.GetFace(new(i));
-            var planar = IsPlanar(face);
+            var planar = options.UseFaceSizing ? IsFlatForSizing(face) : IsPlanar(face);
             var (curvature, speed) = planar switch
             {
                 false => MeasureFace(face.Surface, options.UseFaceSizing),
@@ -68,6 +73,56 @@ internal static class SurfaceMeshSizing
     }
 
     internal static bool IsPlanar(BrepFace face) => face.Plane is not null || face.Surface.IsPlanar();
+
+    private static bool IsFlatForSizing(BrepFace face)
+    {
+        if (face.Plane is not null)
+            return true;
+
+        // The native classifier sees the full net and resolves tied maxima in U-fastest order.
+        // Managed control points are Cartesian with positive weights and store V fastest.
+        var form = face.NurbsForm;
+        var controls = form.ControlPoints;
+        var countU = form.ControlPointCountU;
+        var countV = form.ControlPointCountV;
+        var anchor = controls[0];
+        var radius = 0d;
+        var baseline = default(Vector3d);
+        for (var v = 0; v < countV; v++)
+            for (var u = 0; u < countU; u++)
+            {
+                var offset = controls[u * countV + v].OffsetFrom(anchor);
+                var distance = Math.Sqrt(offset.LengthSquared);
+                if (!double.IsFinite(distance))
+                    return false;
+                if (distance >= radius)
+                    (radius, baseline) = (distance, offset);
+            }
+        if (radius == 0)
+            return false;
+
+        var widest = 0d;
+        var normal = default(Vector3d);
+        for (var v = 0; v < countV; v++)
+            for (var u = 0; u < countU; u++)
+            {
+                var candidate = baseline.Cross(controls[u * countV + v].OffsetFrom(anchor));
+                var length = Math.Sqrt(candidate.LengthSquared);
+                if (!double.IsFinite(length))
+                    return false;
+                if (length >= widest)
+                    (widest, normal) = (length, candidate);
+            }
+        if (widest <= MinimumRawNormalLength)
+            return false;
+
+        normal = normal.Divide(widest);
+        var allowance = FlatControlNetFraction * radius;
+        foreach (var control in controls[1..])
+            if (!(Math.Abs(control.OffsetFrom(anchor).Dot(normal)) <= allowance))
+                return false;
+        return true;
+    }
 
     internal static double Local(double baseline, Func<Point3d, double>? field, Point3d position)
     {
@@ -107,7 +162,7 @@ internal static class SurfaceMeshSizing
         return new(fastU, fastV);
     }
 
-    private static double Extent(Brep body, IReadOnlySet<int>? unavailableEdges)
+    private static double Extent(Brep body, IReadOnlySet<int>? unavailableEdges, IReadOnlyDictionary<int, Point3d[]>? edgeExtentProbes)
     {
         var points = new List<Point3d>(body.Vertices.Length);
         foreach (var vertex in body.Vertices)
@@ -115,7 +170,11 @@ internal static class SurfaceMeshSizing
         for (var i = 0; i < body.Edges.Length; i++)
         {
             if (unavailableEdges?.Contains(i) == true)
+            {
+                if (edgeExtentProbes is not null && edgeExtentProbes.TryGetValue(i, out var probes))
+                    points.AddRange(probes);
                 continue;
+            }
             var edge = body.Edges[i];
             for (var quarter = 1; quarter <= 3; quarter++)
             {
@@ -203,7 +262,7 @@ internal static class SurfaceMeshSizing
             // SolidCore sizes a face only from probes with a resolvable raw partial cross product.
             var cross = du.Cross(dv);
             var length = Math.Sqrt(cross.LengthSquared);
-            if (!p.IsFinite || !(length > 1e-9 && double.IsFinite(length)))
+            if (!p.IsFinite || !(length > MinimumRawNormalLength && double.IsFinite(length)))
                 return false;
 
             point = p;

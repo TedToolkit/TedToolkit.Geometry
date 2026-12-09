@@ -123,6 +123,20 @@ internal sealed class SurfaceChartPoles(BSplineSurface surface, PeriodicFaceChar
         return false;
     }
 
+    internal static Point2d ClampEndpointRoundoff(Point2d point, Bounds2d domain) =>
+        new(Clamp(point.X, domain.U), Clamp(point.Y, domain.V));
+
+    private static double Clamp(double parameter, ParameterInterval range)
+    {
+        var endpoint = range.Clamp(parameter);
+        return Math.Abs(parameter - endpoint) <= BoundedEndpointRoundoff(range) ? endpoint : parameter;
+    }
+
+    internal static double BoundedEndpointRoundoff(ParameterInterval range, double scale = 1) =>
+        range.Length > 0 && double.IsFinite(range.Length)
+            ? Math.Min(scale * RoundingAllowance(range), Math.ScaleB(range.Length, -10))
+            : 0;
+
     private static double RoundingAllowance(ParameterInterval range) =>
         16 * (double.BitIncrement(1) - 1) * Math.Max(range.Length, Math.Max(Math.Abs(range.Min), Math.Abs(range.Max)));
 

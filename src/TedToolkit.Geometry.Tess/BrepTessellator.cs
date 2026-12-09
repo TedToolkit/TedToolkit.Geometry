@@ -148,14 +148,14 @@ public static partial class BrepTessellator
     }
 
     private sealed partial class Plan(Brep body, int curvedEdgeSegments = 0, BrepTessellationOptions? options = null, Refusals? refusals = null,
-        bool keepTriangleParameters = false)
+        bool keepTriangleParameters = false, QualityWires? qualityWires = null)
     {
         private const int MaxBoundarySplitRounds = 16;
         private const int MaxBoundarySnapRounds = 8;
         private readonly List<Coordinate3> _vertices = [];
         private readonly List<MeshTriangle> _triangles = [];
         private readonly List<TriangleParameters>? _triangleParameters = keepTriangleParameters || options is { IncludeCornerNormals: true } ||
-            options is not null && body.IsManifoldSolid ? [] : null;
+            options is not null && (body.IsManifoldSolid || qualityWires is { HasClosedFaceBoundary: true }) ? [] : null;
         private readonly int[] _topologicalVertices = Enumerable.Repeat(-1, body.Vertices.Length).ToArray();
         private readonly SampledEdge[] _edges = new SampledEdge[body.Edges.Length];
         private readonly Dictionary<int, int> _coincident = [];
@@ -168,9 +168,10 @@ public static partial class BrepTessellator
         private readonly List<BoundarySnap> _requestedSnaps = [];
         private readonly HashSet<Coordinate3> _snapPositions = [];
         private readonly Dictionary<Coordinate3, int> _snapVertices = [];
-        private readonly Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> _splitSamples = [];
+        private Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> _splitSamples = [];
         private readonly SurfaceMeshSizing.MeshSizes? _sizes = options is { UseFaceSizing: true } or { UsesFaceRefinement: true }
-            ? SurfaceMeshSizing.Measure(body, options, refusals?.Edges.Keys.ToHashSet(), refusals?.Faces.Keys.ToHashSet()) : null;
+            ? SurfaceMeshSizing.Measure(body, options, refusals?.Edges.Keys.ToHashSet(), refusals?.Faces.Keys.ToHashSet(),
+                refusals?.EdgeExtentProbes) : null;
         private AdaptiveEdgeRead[]? _strictEdgeReads;
         private bool _requestBoundarySplits;
         private bool _requestBoundarySnaps;
@@ -194,10 +195,113 @@ public static partial class BrepTessellator
             var repairRounds = 0;
             var snapRounds = 0;
             var requiredRounds = 0;
+            var foldedBoundaryRounds = 0;
+            var triedResidualBoundary = false;
+            var separatedDiagonals = false;
+            Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>>? priorBoundaryStations = null;
+            int[] priorSeamCuts = [];
+            ResidualBoundaryTrial? pendingResidualBoundary = null;
+            var maySplitSharedBoundary = options is
+                { RefineSurfaceInterior: true, UseStructuredFaceGrids: false, FacetAngleRadians: null,
+                    MinimumTriangleAngleRadians: null, MaximumEdgeLengthAt: null } &&
+                body.IsManifoldSolid && !_readAuthoredGuideTrimParameters &&
+                body.Shells.ToArray().All(shell => shell.Vertex is null && shell.WireEdges.IsEmpty);
             while (true)
             {
                 _requestBoundarySplits = options?.MinimumTriangleAngleRadians is not null && shapingRounds < MaxBoundarySplitRounds;
                 _requestBoundarySnaps = repairRounds >= MaxBoundarySplitRounds;
+                if (priorBoundaryStations is not null)
+                {
+                    if (!TryCompleteSharedBoundaryRound())
+                    {
+                        // The trial began with no refusals. Replay the previously completed stations once.
+                        _splitSamples = priorBoundaryStations;
+                        priorBoundaryStations = null;
+                        pendingResidualBoundary = null;
+                        foreach (var face in _seamCuts.Keys.Except(priorSeamCuts).ToArray())
+                            _seamCuts.Remove(face);
+                        refusals?.Faces.Clear();
+                        refusals?.Edges.Clear();
+                        maySplitSharedBoundary = false;
+                        ClearRound();
+                        continue;
+                    }
+
+                    priorBoundaryStations = null;
+                    pendingResidualBoundary = null;
+                    separatedDiagonals = true;
+                }
+                else if (FillRound())
+                {
+                    ClearRound();
+                    continue;
+                }
+                if (_requiredBoundary is { } required)
+                {
+                    if (requiredRounds++ >= MaxBoundarySplitRounds || !AddSplitSamples(_requiredBoundarySplits, exact: true))
+                    {
+                        RefuseFace(required.Face, required.Reason);
+                        requiredRounds = 0;
+                    }
+                }
+                else if (_crossingFace is { } crossingFace)
+                {
+                    if (!_requestBoundarySnaps)
+                        repairRounds = AddSplitSamples(_boundaryCrossings.Values, exact: true) ? repairRounds + 1 : MaxBoundarySplitRounds;
+                    else if (snapRounds++ >= MaxBoundarySnapRounds || !AddSnappedSamples())
+                    {
+                        const string reason = "sampled boundary chords still intersect after edge refinement and contact repair";
+                        if (refusals is null || !refusals.CrossingBoundaries.TryGetValue(crossingFace, out var boundary) || boundary is null)
+                            RefuseFace(crossingFace, reason);
+                        else
+                            refusals.CrossingFaces.Add(crossingFace, new(crossingFace, reason));
+                        repairRounds = 0;
+                        snapRounds = 0;
+                    }
+                }
+                else if (_requestBoundarySplits && AddSplitSamples(_requestedSplits, exact: false))
+                {
+                    shapingRounds++;
+                    repairRounds = 0;
+                    snapRounds = 0;
+                    requiredRounds = 0;
+                }
+                else
+                {
+                    if (!separatedDiagonals && FinishFixedFacetCoverage() is { } refused)
+                        RefuseFace(refused.Face, refused.Reason);
+                    else
+                    {
+                        var tryFolded = foldedBoundaryRounds < MaxBoundarySplitRounds;
+                        if (!maySplitSharedBoundary || !tryFolded && triedResidualBoundary ||
+                            HasSamplingRefusals() || _snapPositions.Count != 0 || _coincident.Count != 0 ||
+                            !_faceLimits.Any(limit => HasFixedChordResidual(limit)))
+                            break;
+                        if (!separatedDiagonals)
+                            SeparateSharedDiagonals(_triangleParameters!);
+                        separatedDiagonals = true;
+                        if (StageSharedBoundarySplits(tryFolded, !triedResidualBoundary) is not { } staged)
+                            break;
+                        priorBoundaryStations = _splitSamples;
+                        priorSeamCuts = _seamCuts.Keys.ToArray();
+                        _splitSamples = staged.Stations;
+                        pendingResidualBoundary = staged.Residual;
+                        if (pendingResidualBoundary is null)
+                            foldedBoundaryRounds++;
+                        else
+                            triedResidualBoundary = true;
+                        separatedDiagonals = false;
+                    }
+                }
+
+                ClearRound();
+            }
+
+            if (!allowEmptyFaces && refusals is not null && refusals.Faces.Count == orientations.Length && orientations.Length > 0)
+                throw Unsupported(0, refusals.Faces[0].Reason);
+
+            bool FillRound()
+            {
                 FaceBoundaryRead[]? boundaryReads = null;
                 if (refusals is not null)
                 {
@@ -207,7 +311,6 @@ public static partial class BrepTessellator
                 }
                 else if (_strictEdgeReads is null && parallelStrict is not null && strictFaceEdges is { Count: > 1 })
                     _strictEdgeReads = ReadAdaptiveEdges(strictFaceEdges, parallelStrict, deferFailures: true);
-                var restart = false;
                 for (var index = 0; index < orientations.Length; index++)
                 {
                     if (!includeOpenGeometry && orientations[index] == 0)
@@ -233,55 +336,32 @@ public static partial class BrepTessellator
                     }
                     catch (Exception error) when (refusals is not null && IsGeometryRefusal(error))
                     {
-                        refusals.Faces.Add(index, new(index, null, error.Message));
-                        restart = true;
-                        break;
+                        var reason = refusals.CrossingFaces.TryGetValue(index, out var crossing) ? crossing.Reason : error.Message;
+                        refusals.Faces.Add(index, new(index, null, reason));
+                        return true;
                     }
                 }
-
-                if (restart)
-                {
-                    ClearRound();
-                    continue;
-                }
-                if (_requiredBoundary is { } required)
-                {
-                    if (requiredRounds++ >= MaxBoundarySplitRounds || !AddSplitSamples(_requiredBoundarySplits, exact: true))
-                    {
-                        RefuseFace(required.Face, required.Reason);
-                        requiredRounds = 0;
-                    }
-                }
-                else if (_crossingFace is { } crossingFace)
-                {
-                    if (!_requestBoundarySnaps)
-                        repairRounds = AddSplitSamples(_boundaryCrossings.Values, exact: true) ? repairRounds + 1 : MaxBoundarySplitRounds;
-                    else if (snapRounds++ >= MaxBoundarySnapRounds || !AddSnappedSamples())
-                    {
-                        RefuseFace(crossingFace, "sampled boundary chords still intersect after edge refinement and contact repair");
-                        repairRounds = 0;
-                        snapRounds = 0;
-                    }
-                }
-                else if (_requestBoundarySplits && AddSplitSamples(_requestedSplits, exact: false))
-                {
-                    shapingRounds++;
-                    repairRounds = 0;
-                    snapRounds = 0;
-                    requiredRounds = 0;
-                }
-                else
-                {
-                    if (FinishFixedFacetCoverage() is not { } refused)
-                        break;
-                    RefuseFace(refused.Face, refused.Reason);
-                }
-
-                ClearRound();
+                return false;
             }
 
-            if (!allowEmptyFaces && refusals is not null && refusals.Faces.Count == orientations.Length && orientations.Length > 0)
-                throw Unsupported(0, refusals.Faces[0].Reason);
+            bool HasSamplingRefusals() => refusals is { Faces.Count: > 0 } or { Edges.Count: > 0 } or { CrossingFaces.Count: > 0 };
+
+            bool TryCompleteSharedBoundaryRound()
+            {
+                try
+                {
+                    if (FillRound() || HasSamplingRefusals() || _requiredBoundary is not null || _crossingFace is not null ||
+                        _coincident.Count != 0 || FinishFixedFacetCoverage() is not null)
+                        return false;
+                    SeparateSharedDiagonals(_triangleParameters!);
+                    return HasCompleteTriangleIncidence() &&
+                        (pendingResidualBoundary is null || AcceptResidualBoundaryTrial(pendingResidualBoundary, orientations));
+                }
+                catch (Exception error) when (IsGeometryRefusal(error))
+                {
+                    return false;
+                }
+            }
 
             void RefuseFace(int face, string reason)
             {
@@ -313,6 +393,7 @@ public static partial class BrepTessellator
                 _requiredBoundarySplits.Clear();
             }
 
+            var wireFailures = qualityWires is null ? null : new Dictionary<int, string>();
             if (includeOpenGeometry)
             {
                 if (parallelStrict is not null)
@@ -320,7 +401,10 @@ public static partial class BrepTessellator
                 foreach (var shell in body.Shells)
                 {
                     foreach (var wire in shell.WireEdges)
-                        _ = SampleEdge(wire);
+                        if (qualityWires is not null)
+                            SampleQualityWire(wire, qualityWires, wireFailures!);
+                        else
+                            _ = SampleEdge(wire);
                     if (shell.Vertex is { } vertex)
                         _ = TopologicalVertex(vertex);
                 }
@@ -330,7 +414,8 @@ public static partial class BrepTessellator
                             _ = TopologicalVertex(vertex);
             }
 
-            if (_triangleParameters is not null && body.IsManifoldSolid)
+            if (!separatedDiagonals && _triangleParameters is not null &&
+                (body.IsManifoldSolid || qualityWires is { HasClosedFaceBoundary: true }))
                 SeparateSharedDiagonals(_triangleParameters);
             BrepMesh mesh = _coincident.Count == 0 ? new([.. _vertices], [.. _triangles],
                 [.. _edges.Select(edge => edge.Vertices.IsDefault ? [] : edge.Vertices)])
@@ -344,7 +429,11 @@ public static partial class BrepTessellator
                     UnmeshedFaces = [.. refusals.Faces.Values.OrderBy(item => item.Face)],
                     UnsampledEdges = [.. refusals.Edges.OrderBy(item => item.Key)
                         .Where(item => mesh.EdgeFaces[item.Key].IsEmpty).Select(item => new BrepUnsampledEdge(item.Key, item.Value))],
+                    LenientFaces = [.. refusals.CrossingFaces.Values.Where(item => !refusals.Faces.ContainsKey(item.Face)).OrderBy(item => item.Face)],
                 };
+            else if (wireFailures is { Count: > 0 })
+                mesh = mesh with { UnsampledEdges = [.. wireFailures.OrderBy(item => item.Key)
+                    .Select(item => new BrepUnsampledEdge(item.Key, item.Value))] };
             if (evaluateNormals && options is { IncludeCornerNormals: true })
                 mesh = EvaluateCornerNormals(body, mesh, orientations, _triangleParameters!, options.ChordTolerance);
             return _samplingLimits.Count == 0 && _faceLimits.Count == 0 && _shapingLimits.Count == 0 ? mesh : mesh with
@@ -486,6 +575,12 @@ public static partial class BrepTessellator
         private void FillConstrained(BrepFaceId face, BrepLoopId[] loops, bool reverse, bool planar, bool refine)
         {
             var surfaceFace = body.GetFace(face);
+            if (refusals is { } available && available.CrossingFaces.TryGetValue(face.Index, out var crossing))
+            {
+                if (!TryFillLenientFace(face, surfaceFace, reverse, available.CrossingBoundaries[face.Index]!))
+                    throw Unsupported(face.Index, crossing.Reason);
+                return;
+            }
             var periodic = planar ? default : PeriodicFaceChart.FromSurface(surfaceFace.Surface);
             var poleChart = options is not null && !planar
                 ? new SurfaceChartPoles(surfaceFace.Surface, periodic, SurfaceChartPoles.BoundaryTolerance(body, surfaceFace),
@@ -520,6 +615,12 @@ public static partial class BrepTessellator
                 {
                     var trim = body.GetLoopTrim(new(face, false), loops[i], j);
                     var samples = ReadBoundary(face, trim, allowCollapsed: true);
+                    if (poleChart is not null && TryReadAuthoredSeamEnd(face, trim, periodic, out var alongU, out var seamEnd))
+                        for (var k = 0; k < samples.Length; k++)
+                        {
+                            var uv = samples[k].Uv;
+                            samples[k] = samples[k] with { Uv = alongU ? new(seamEnd, uv.Y) : new(uv.X, seamEnd) };
+                        }
                     if (poleChart is not null)
                         for (var k = 0; k < samples.Length; k++)
                         {
@@ -648,7 +749,7 @@ public static partial class BrepTessellator
                 var held = vertices.Select(index => _vertices[index]).Select(p => new Point3d(p.X, p.Y, p.Z)).ToArray();
                 var result = new SurfaceChartRefinement(surfaceFace, _sizes!.Faces[face.Index], options!, face.Index, periodic)
                     .Run(points, held, rings, splitEdges is null ? null : RequestSplit, poleCandidates,
-                        keepVertexParameters: _triangleParameters is not null, poleChart);
+                        keepVertexParameters: _triangleParameters is not null, poleChart, sharedBoundaryVertices: vertices);
                 triangles = result.Triangles;
                 if (result.VertexParameters is not null)
                     vertexParameters = result.VertexParameters;
@@ -666,6 +767,13 @@ public static partial class BrepTessellator
             {
                 triangles = structured;
                 reducedFacets = reducedStructured;
+            }
+            else if (!planar && options is { UseFaceSizing: true, UseStructuredFaceGrids: false } &&
+                !_seamCuts.ContainsKey(face.Index) && spans is not null &&
+                TryFillSizedConeBoundary(surfaceFace, periodic, points, vertices, rings, spans) is { } coneFan)
+            {
+                triangles = coneFan;
+                reducedFacets = true;
             }
             else
                 triangles = PlanarTriangulation.Triangulate(points, rings)
@@ -792,7 +900,9 @@ public static partial class BrepTessellator
             {
                 try
                 {
-                    return IsLiftNearHeld(first, firstLimit, held) && IsLiftNearHeld(incoming, incomingLimit, held) &&
+                    // The retained chart position must also fit the receiving edge's held sample.
+                    return IsLiftNearHeld(first, Math.Min(firstLimit, incomingLimit), held) &&
+                        IsLiftNearHeld(incoming, incomingLimit, held) &&
                         SurfaceCertification.TryEncloseNormal(surfaceFace.Surface, u, v, reversed: false, out _, includeBothLimits: true);
                 }
                 catch (Exception error) when (IsGeometryRefusal(error))
@@ -858,7 +968,7 @@ public static partial class BrepTessellator
 
             bool RepairBoundary(ChartSpan?[][] uses, bool unwrapEnds)
             {
-                var needed = RequestBoundaryRepairs(boundary, uses, poleChart, poleCandidates, periodic, unwrapEnds);
+                var needed = RequestBoundaryRepairs(face, boundary, uses, poleChart, poleCandidates, periodic, unwrapEnds);
                 CheckPoleRefusal();
                 if (needed)
                     _crossingFace ??= face.Index;
@@ -1105,7 +1215,7 @@ public static partial class BrepTessellator
             }
         }
 
-        private bool RequestBoundaryRepairs(Node[][] boundary, ChartSpan?[][] spans, SurfaceChartPoles? poleChart,
+        private bool RequestBoundaryRepairs(BrepFaceId face, Node[][] boundary, ChartSpan?[][] spans, SurfaceChartPoles? poleChart,
             List<(Point2d Parameters, double Tolerance)>? candidates, PeriodicFaceChart periodic, bool unwrapEnds)
         {
             var chords = new List<BoundaryChordIntersections.Chord>();
@@ -1126,6 +1236,8 @@ public static partial class BrepTessellator
             Func<Point2d, SurfaceParameterAxis, bool>? collapsed = null;
             var crossings = BoundaryChordIntersections.Find(chords, _vertices, periodic.UPeriod, periodic.VPeriod,
                 poleChart is null ? null : AtPole, unwrapEnds).ToArray();
+            if (crossings.Length > 0 && periodic == default && !unwrapEnds)
+                CaptureLenientBoundary(face, boundary, spans, uses, crossings);
             if (_requestBoundarySnaps)
             {
                 foreach (var at in crossings.Select(e => e.At).Distinct())
@@ -1417,7 +1529,8 @@ public static partial class BrepTessellator
             Point3d? start = edge.StartVertex is { } front ? body.GetVertex(front).Point : null;
             Point3d? end = edge.EndVertex is { } back ? body.GetVertex(back).Point : null;
             var maximum = _sizes?.Edges[id.Index] ?? settings.MaximumEdgeLength ?? double.PositiveInfinity;
-            var isLine = CanSampleAdaptiveChord(edge, start, end);
+            // Native type evidence chooses the sampling path. Older unmarked edges keep their affine chord behavior.
+            var isLine = edge.IsNativeBareLine ?? CanUseSampledChordForSplit(edge, start, end);
             var nodes = AdaptiveEdgeSampling.Sample(edge, settings, start, end, maximum, id.Index, isLine, out limit);
             if (_splitSamples.TryGetValue(id.Index, out var extra))
             {
@@ -1431,9 +1544,8 @@ public static partial class BrepTessellator
                 : nodes;
         }
 
-        // The native line special case interpolates held endpoints. An affine spline with a vertex
-        // tolerance gap still contributes its own interior positions, keeping only the endpoints held.
-        private static bool CanSampleAdaptiveChord(BrepEdge edge, Point3d? start, Point3d? end) =>
+        // An unmarked affine spline uses the held chord when its evaluated endpoints agree with its vertices.
+        private static bool CanUseSampledChordForSplit(BrepEdge edge, Point3d? start, Point3d? end) =>
             edge.Curve is LineSegment3d or Line3d ||
             IsAffineSegment(edge.Curve) &&
             (start is null || edge.Curve.Evaluate(edge.Interval.Min, SplineKnotSide.Right) == start.Value) &&
@@ -1458,20 +1570,23 @@ public static partial class BrepTessellator
             };
         }
 
-        private bool AddSplitSamples(IEnumerable<EdgeSplit> requests, bool exact)
+        private bool AddSplitSamples(IEnumerable<EdgeSplit> requests, bool exact,
+            Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>>? stations = null)
         {
+            stations ??= _splitSamples;
             var rebuild = false;
             foreach (var group in requests.OrderBy(split => split.Span.Edge).ThenBy(split => split.Span.Start)
                          .ThenBy(split => split.Fraction).GroupBy(split => split.Span.Edge))
             {
                 var edge = body.GetEdge(new(group.Key));
                 var (vertices, fractions) = _edges[group.Key];
-                var sampleChord = exact && CanSampleAdaptiveChord(edge, Position(vertices[0]), Position(vertices[^1]));
-                _splitSamples.TryGetValue(group.Key, out var extra);
+                var sampleChord = edge.IsNativeBareLine ??
+                    (exact && CanUseSampledChordForSplit(edge, Position(vertices[0]), Position(vertices[^1])));
+                stations.TryGetValue(group.Key, out var extra);
                 var (fits, added) = TryCommitBoundarySplitBatch(vertices.Length, ReadCandidates(), ref extra);
                 if (added)
                 {
-                    _splitSamples[group.Key] = extra!;
+                    stations[group.Key] = extra!;
                     rebuild = true;
                 }
                 if (!fits && exact)

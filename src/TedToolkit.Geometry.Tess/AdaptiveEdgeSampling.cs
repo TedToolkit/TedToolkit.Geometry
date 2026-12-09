@@ -10,7 +10,8 @@ internal static class AdaptiveEdgeSampling
 
     internal static EdgeSample[] Sample(BrepEdge edge, BrepTessellationOptions options, Point3d? front, Point3d? back,
         double maximumEdgeLength, int index, bool linear, out BrepEdgeSamplingLimit? limit, EdgeSample[]? anchors = null) =>
-        Sample(edge.Curve, edge.Interval, options, front, back, maximumEdgeLength, index, linear, out limit, anchors);
+        Sample(edge.Curve, edge.Interval, options, front, back, maximumEdgeLength, index, linear, out limit, anchors,
+            topologicallyClosed: edge.StartVertex is { } start && edge.EndVertex is { } end ? start == end : null);
 
     internal static EdgeSample[] SampleCurve(ICurve3d curve, ParameterInterval interval, BrepTessellationOptions options,
         out BrepEdgeSamplingLimit? limit) =>
@@ -49,7 +50,7 @@ internal static class AdaptiveEdgeSampling
 
     private static EdgeSample[] Sample(ICurve3d curve, ParameterInterval interval, BrepTessellationOptions options,
         Point3d? front, Point3d? back, double maximumEdgeLength, int index, bool linear,
-        out BrepEdgeSamplingLimit? limit, EdgeSample[]? anchors = null, double? closedGap = null)
+        out BrepEdgeSamplingLimit? limit, EdgeSample[]? anchors = null, double? closedGap = null, bool? topologicallyClosed = null)
     {
         if (!(double.IsFinite(interval.Length) && interval.Length > 0))
             throw new ArgumentException($"Edge {index} requires a finite increasing interval.", nameof(interval));
@@ -78,8 +79,9 @@ internal static class AdaptiveEdgeSampling
         {
             first = At(0);
             end = At(1);
+            // SolidCore starts a B-rep edge in four spans when both endpoint IDs refer to the same vertex.
             var closed = closedGap is double gap ? first.Point.OffsetFrom(end.Point).Length <= gap
-                : (front ?? first.Point) == (back ?? end.Point);
+                : topologicallyClosed ?? ((front ?? first.Point) == (back ?? end.Point));
             var initial = closed ? 4 : 1;
             var finish = end;
             for (var i = initial - 1; i >= 0; i--)
