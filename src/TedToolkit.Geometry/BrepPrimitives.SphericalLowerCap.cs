@@ -12,4 +12,3 @@ public static partial class BrepPrimitives
         return boundary.Build();
     }
 }
-

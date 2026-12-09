@@ -94,4 +94,3 @@ public sealed partial class Brep
         RoundedInterval Project(Point3d point) => (new RoundedVector3d(point) - anchor).Dot(outward);
     }
 }
-
