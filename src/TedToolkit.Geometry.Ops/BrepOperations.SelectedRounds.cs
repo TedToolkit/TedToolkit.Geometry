@@ -18,8 +18,9 @@ public static partial class BrepOperations
     /// <param name="roundFaces">The new round and corner face IDs in result record order, or an empty array on refusal.</param>
     /// <param name="cancellationToken">Checks for cancellation before construction, during run-out construction, and before returning a result.</param>
     /// <returns>True when the entire selection was rounded. An empty, repeated, or unsupported selection returns false.</returns>
-    /// <remarks>Ordinary construction covers one bare line edge, two to four parallel bare line edges, or all twelve edges
-    /// at one common radius on a sharp rectangular solid. A pair of vertical edges can replace a certified rectangular end
+    /// <remarks>Ordinary construction on a sharp rectangular solid covers one bare line edge, two to four parallel bare line edges,
+    /// three bare line edges at one corner with a common radius, or all twelve edges with a common radius.
+    /// A pair of vertical edges can replace a certified rectangular end
     /// with a semicylinder when the radius equals half its width. A complete cap rim on a rectangular solid with four equal vertical
     /// rounds can take one larger convex round where it fits. The complete floor chain of a front-open or closed rectangular
     /// pocket with equal vertical corner rounds can take one larger concave round where it fits. The pocket branches rebuild
@@ -28,6 +29,7 @@ public static partial class BrepOperations
     /// whose two contacts fit on its existing supports. A single axial guide can also carry a round whose cylindrical
     /// contact crosses one whole axial seam between sectors of the same circular support. A closed circular rim can
     /// round over a retained cylindrical or conical wall, or consume the full wall of a coaxial capped cylinder.
+    /// The concave axial edge of a two-cylinder prism with square end caps can take a round where both rails fit.
     /// One circular boss rim or through-hole rim can round on a solid whose other faces are affine planes.
     /// A radius equal to the cylindrical radius can replace a supported end cap with a hemisphere. A circular end of a bent tube
     /// with one periodic spline wall and two planar caps can take a round where both rail lifts fit. Both rims on one
@@ -37,7 +39,9 @@ public static partial class BrepOperations
     /// bend and both caps clear the cut. A convex axial edge between a plane and a circular cylinder can take a
     /// round with planar ends when both contacts fit. A single straight round can also consume one wall of a
     /// certified rectangular solid when its other rail remains inside the retained support. Two adjoining concave
-    /// circular boss-root edges can take equal-radius rounds with one shared section and transverse planar ends. A flat-capped sphere can round its
+    /// circular boss-root edges can take equal-radius rounds with one shared section and transverse planar ends.
+    /// The four root edges of a rectangular boss can take equal concave rounds that meet at swept horn-torus corners.
+    /// A flat-capped sphere can round its
     /// complete two-arc rim at one radius while retaining the sphere meridian. The operation also tries independent
     /// convex run-outs on the original body.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
@@ -77,14 +81,16 @@ public static partial class BrepOperations
     /// <param name="rounded">The closed result with explicit radial uses on success, or <see langword="null"/> on refusal.</param>
     /// <param name="roundFaces">The new round and corner face IDs in result record order, or an empty array on refusal.</param>
     /// <param name="refusal">The first proved resolution refusal in selection order or a proved smooth-seam or lamina refusal
-    /// for a single edge, proved overlap of equal-radius bands, or a proved pocket wall limit.
+    /// for a single edge, proved overlap of equal-radius bands, a box corner taking the whole of an edge, or a proved pocket wall limit.
     /// This is <see langword="null"/> on success or when no supported reason is proved.</param>
     /// <param name="cancellationToken">Checks for cancellation before processing, during supported proof work, and before publishing a result or refusal.</param>
     /// <returns>True when the entire selection was rounded.</returns>
     /// <remarks>The smooth-seam diagnostic covers a single straight axial edge of a closed six-face solid, where a plane
     /// and a circular cylinder continue each other. It requires both held affine trims on the full edge clock.
     /// The lamina diagnostic requires exactly one face occurrence of the edge. Equal-radius rounds on opposing edges
-    /// of a proved rectangular face may report the radius at first band contact. A complete concave floor selection
+    /// of a proved rectangular face may report the radius at first band contact. Three equal-radius rounds meeting at one
+    /// axis-aligned box corner may report the first exhausted edge in selection order and its retry radius, using the
+    /// stored edge tolerance to bound the fit. A complete concave floor selection
     /// of a proved closed rectangular pocket with rounded corners may report its wall height.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID or radius is outside its documented range.</exception>
@@ -117,6 +123,12 @@ public static partial class BrepOperations
             detail = new BrepSelectedRoundRefusal.BandsOverlap(rounds[0].Edge, rounds[1].Edge, contact.Face,
                 new(contact.EdgeMidpoint.X, contact.EdgeMidpoint.Y, contact.EdgeMidpoint.Z),
                 new(contact.FacePoint.X, contact.FacePoint.Y, contact.FacePoint.Z), contact.ContactRadius);
+        }
+        if (detail is null && source is not null &&
+            ExactRoundBuilder.TryReadSelectedBoxCornerFit(source, rounds, cancellationToken, out var fit))
+        {
+            detail = new BrepSelectedRoundRefusal.CornersTakeWholeEdge(fit.Edge,
+                new(fit.EdgeMidpoint.X, fit.EdgeMidpoint.Y, fit.EdgeMidpoint.Z), fit.FitRadius);
         }
         if (detail is null && rounds.Length == 8 && (body.Faces.Length, body.Edges.Length, body.Vertices.Length) == (15, 36, 24))
         {
@@ -190,8 +202,10 @@ public static partial class BrepOperations
 
         ordinary ??=
             TryRoundTightBoxSelection(body, rounds, cancellationToken) ?? TryRoundTightPocketSelection(body, rounds, cancellationToken) ??
+            TryRoundSweptBossRootSelection(body, rounds, cancellationToken) ??
             TryRoundAxialKnifeSelection(body, rounds, cancellationToken) ??
             TryRoundSingleCurvedPrismSelection(body, rounds, cancellationToken) ??
+            TryRoundTwoCylinderAxialSelection(body, rounds, cancellationToken) ??
             TryRoundConsumedCylinderWallSelection(body, rounds, cancellationToken) ??
             TryRoundRetainedRevolvedWallSelection(body, rounds, cancellationToken) ??
             TryRoundBentTubeRimSelection(body, rounds, cancellationToken) ??
@@ -540,6 +554,14 @@ public static partial class BrepOperations
             return (hemispherical, [hemisphereId]);
         }
 
+        if (source.TryRoundConsumedThroughBore(edge, radius, CircularRimProofReach, cancellationToken,
+                out var consumedFace) is { } consumedBore)
+        {
+            var consumedRecord = BrepConverter.ToRecordWithRadialUses(consumedBore);
+            consumedRecord.ValidateTopology(requireMatchingTrimParameters: true);
+            return (consumedRecord, [consumedFace]);
+        }
+
         if (!ExactRoundBuilder.TryInsertCircularRound(source, edge, radius, out var inserted, out var face) ||
             !ReferenceEquals(cap.NurbsForm, inserted.GetFace(capId).NurbsForm) ||
             !TryRetainCircularRimMetadata(source, inserted, edge, anchor, wallId, capId, out var result) ||
@@ -554,17 +576,7 @@ public static partial class BrepOperations
                 continue;
 
             var id = new BrepEdgeId(index);
-            var changed = result.GetEdge(id);
-            var reach = Math.Min(CircularRimProofReach, result.Tolerance);
-            if (changed.Tolerance > 0)
-                reach = Math.Min(reach, changed.Tolerance);
-            foreach (var use in result.GetRadialEdgeUses(id))
-            {
-                var zone = result.GetFace(use.Face).Tolerance;
-                if (zone > 0)
-                    reach = Math.Min(reach, zone);
-            }
-            if (!result.TryBoundEdgeTrimGap(id, reach, out _, cancellationToken))
+            if (!result.TryBoundEdgeTrimGap(id, result.GetCircularRimTrimProofReach(id, CircularRimProofReach), out _, cancellationToken))
                 return null;
         }
 
@@ -805,8 +817,19 @@ public static partial class BrepOperations
         if (!TryBuildParallelBoxRounds(body, source, rounds, faceForSelection, out var result, tolerance,
                 out refusal, cancellationToken))
         {
-            if (refusal.HasValue ||
-                !ExactRoundBuilder.TryRoundFullBoxEnds(source, rounds, tolerance, cancellationToken, out var full))
+            if (refusal.HasValue)
+                return null;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (TryBuildBoxCornerRound(body, source, rounds, tolerance, out var corner, out var cornerFaces))
+            {
+                body.ValidateTopology(requireMatchingTrimParameters: true);
+                var cornerRecord = BrepConverter.ToRecordWithRadialUses(corner);
+                cornerRecord.ValidateTopology(requireMatchingTrimParameters: true);
+                return (cornerRecord, cornerFaces.Sort(static (left, right) => left.Index.CompareTo(right.Index)));
+            }
+
+            if (!ExactRoundBuilder.TryRoundFullBoxEnds(source, rounds, tolerance, cancellationToken, out var full))
                 return null;
             var fullRecord = BrepConverter.ToRecordWithRadialUses(full);
             fullRecord.ValidateTopology(requireMatchingTrimParameters: true);

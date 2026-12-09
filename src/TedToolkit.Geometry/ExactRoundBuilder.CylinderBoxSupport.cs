@@ -145,6 +145,8 @@ public static partial class ExactRoundBuilder
                 var arc = edge.Curve switch
                 {
                     BSplineCurve spline => spline.Extract(edge.Interval),
+                    HomogeneousBSplineCurve homogeneous when homogeneous.TryToBSplineCurve(out var spline) =>
+                        spline.Extract(edge.Interval),
                     CircularArc3d circular when circular.StartAngleRadians == edge.Interval.Min &&
                         circular.EndAngleRadians == edge.Interval.Max => circular.ToBSplineCurve(),
                     _ => null

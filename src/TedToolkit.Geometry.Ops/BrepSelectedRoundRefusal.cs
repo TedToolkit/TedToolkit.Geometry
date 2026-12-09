@@ -39,6 +39,12 @@ public abstract record BrepSelectedRoundRefusal
     /// <param name="WallHeight">The distance between the floor and rim support planes in model units.</param>
     public sealed record RailLeavesFace(BrepFaceId Floor, BrepFaceId Wall, BrepFaceId Opening,
         double WallHeight) : BrepSelectedRoundRefusal;
+
+    /// <summary>Represents an equal-radius box corner round that consumes a selected edge's entire remaining length.</summary>
+    /// <param name="Edge">The first exhausted edge in the supplied selection order.</param>
+    /// <param name="EdgeMidpoint">The midpoint of that edge, in model units.</param>
+    /// <param name="FitRadius">A positive retry radius after subtracting the margin from the edge's stored tolerance, in model units.</param>
+    public sealed record CornersTakeWholeEdge(BrepEdgeId Edge, Coordinate3 EdgeMidpoint, double FitRadius) : BrepSelectedRoundRefusal;
 }
 
 /// <summary>Represents the proved causes of an unblendable selected round edge.</summary>

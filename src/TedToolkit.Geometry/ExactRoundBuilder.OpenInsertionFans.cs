@@ -41,7 +41,10 @@ public static partial class ExactRoundBuilder
     /// <returns>True when all the selected edges can be replaced and any remaining fan vertices can be joined.</returns>
     /// <remarks>Selected edges can touch at a vertex when they belong to separate face fans. After separating the fans,
     /// the edges must have distinct ends and each chamfer must fit with the other cuts. On a convex planar solid,
-    /// supported chamfers can meet across a short unselected edge. The source snapshot stays intact on refusal.</remarks>
+    /// supported chamfers can meet across a short unselected edge or at a complete orthogonal three-edge corner.
+    /// The three-edge corner route takes straight edges with unit intervals and rebuilds their topology.
+    /// A complete rectangular blind pocket perimeter can be chamfered to, short of, or past the floor.
+    /// The source snapshot stays intact on refusal.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID, setback, or tolerance is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -50,6 +53,11 @@ public static partial class ExactRoundBuilder
         CancellationToken cancellationToken = default) =>
         TryInsertOpenBlends(body, edges, nameof(edges), setback, nameof(setback), chamfer: true,
             out chamfered, out chamferFaces, tolerance, cancellationToken) ||
+        body.TryChamferFullDepthRectangularPocket(edges, setback, tolerance, cancellationToken,
+            out chamfered, out chamferFaces) ||
+        body.TryChamferRectangularPocketStrip(edges, setback, tolerance, cancellationToken,
+            out chamfered, out chamferFaces) ||
+        body.TryInsertTrihedralChamferMitre(edges, setback, out chamfered, out chamferFaces, tolerance, cancellationToken) ||
         body.TryInsertCrossingEndChamfers(edges, setback, out chamfered, out chamferFaces, tolerance, cancellationToken);
 
     private static bool TryInsertOpenBlend(Brep body, BrepEdgeId edge, double size, string sizeParameter, bool chamfer,

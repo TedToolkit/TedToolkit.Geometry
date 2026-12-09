@@ -68,7 +68,7 @@ internal sealed class ConsumedMitredBottomOpeningShellTests
         }
     }
 
-    /// <summary>Verifies that the exact radius match shares all four held opening rails without a collar.</summary>
+    /// <summary>Verifies that the exact radius match shares the four held opening rails and their sources without a collar.</summary>
     [Test]
     public async Task Should_reuse_the_complete_rim_when_the_inward_wall_equals_the_round_radius()
     {
@@ -82,6 +82,10 @@ internal sealed class ConsumedMitredBottomOpeningShellTests
         var portable = BrepOperations.Shell(source, -2, [opening]);
         portable.ValidateTopology(requireMatchingTrimParameters: true);
         var body = BrepConverter.ToKernel(portable, validateTopology: true);
+        var tracked = BrepOperations.ShellWithHistory(source, -2, [opening]);
+        await Assert.That(JsonSerializer.Serialize(tracked.Body)).IsEqualTo(JsonSerializer.Serialize(portable));
+        var history = tracked.History;
+        history.ValidateCounts(new(body.Faces.Length, body.Edges.Length), [new(source.Faces.Length, source.Edges.Length)]);
         await Assert.That(body.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
         await Assert.That(body.GetMaterialCensus()).IsEqualTo((1, 0));
         await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((14, 28, 16));
@@ -97,7 +101,23 @@ internal sealed class ConsumedMitredBottomOpeningShellTests
         var originalFaces = pristine.Faces.Select(face => Array.IndexOf(forms, Form(face))).ToArray();
         await Assert.That(originalFaces[opening.Index]).IsEqualTo(-1);
         await Assert.That(originalFaces.Where(i => i >= 0).Distinct().Count()).IsEqualTo(9);
+        await Assert.That(history.Faces.Count(face => face.Change == BrepHistoryChange.Kept)).IsEqualTo(9);
+        await Assert.That(history.Faces.Count(face => face.Change == BrepHistoryChange.Generated)).IsEqualTo(5);
+        for (var i = 0; i < originalFaces.Length; i++)
+            if (originalFaces[i] >= 0)
+                await Assert.That(history.Faces[originalFaces[i]].Origins.SequenceEqual([BrepHistoryFaceOrigin.Face(0, i)])).IsTrue();
+
+        (int Axis, double Level, int Source)[] supports = [(0, 2, 8), (0, 38, 6), (1, 2, 7), (1, 28, 5), (2, 8, 9)];
+        foreach (var (axis, level, original) in supports)
+        {
+            var origin = BrepHistoryFaceOrigin.Offset(0, original);
+            var face = Enumerable.Range(0, body.Faces.Length).Single(i => history.Faces[i].Origins.SequenceEqual([origin]));
+            await Assert.That(body.GetFace(new(face)).Surface.ControlPoints.ToArray()
+                .All(point => Near(Coordinate(point, axis), level))).IsTrue();
+        }
+
         var oldRim = stock.GetFaceEdgeIds(opening).ToHashSet();
+        var retainedEdges = new HashSet<int>();
         for (var i = 0; i < pristine.Edges.Length; i++)
         {
             var edge = pristine.Edges[i];
@@ -105,6 +125,8 @@ internal sealed class ConsumedMitredBottomOpeningShellTests
             var target = Enumerable.Range(0, revised.Edges.Length).Where(j => revised.Edges[j].Start == edge.Start &&
                 revised.Edges[j].End == edge.End && JsonSerializer.Serialize(revised.Edges[j].Curve) == form).ToArray();
             await Assert.That(target.Length).IsEqualTo(1);
+            retainedEdges.Add(target[0]);
+            await Assert.That(history.Edges[target[0]].Origins.SequenceEqual([new BrepHistoryEdgeOrigin.Edge(0, i)])).IsTrue();
             var oldOwners = edge.Uses.GetValueOrDefault().Where(use => use.Face != opening.Index)
                 .Select(use => originalFaces[use.Face]).ToArray();
             var uses = body.GetRadialEdgeUses(new(target[0])).ToArray();
@@ -123,8 +145,14 @@ internal sealed class ConsumedMitredBottomOpeningShellTests
         await Assert.That(InRegion(body, new(1.9, 15, .1), exterior: false)).IsTrue();
         await Assert.That(InRegion(body, new(2.1, 15, .1), exterior: true)).IsTrue();
         await Assert.That(InRegion(body, new(20, 15, 8.2), exterior: false)).IsTrue();
-        await Assert.That(() => BrepOperations.ShellWithHistory(source, -2, [opening])).Throws<NotSupportedException>();
+        await Assert.That(history.Edges.Count(edge => edge.Origins.Length == 1)).IsEqualTo(28);
+        var generatedSources = Enumerable.Range(0, body.Edges.Length).Where(i => !retainedEdges.Contains(i))
+            .Select(i => history.Edges[i].Origins.Single()).ToHashSet();
+        await Assert.That(generatedSources.SetEquals(Enumerable.Range(12, 8).Select(i => new BrepHistoryEdgeOrigin.Edge(0, i))))
+            .IsTrue();
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
+
+        static double Coordinate(Point3d point, int axis) => axis switch { 0 => point.X, 1 => point.Y, _ => point.Z };
     }
 
     /// <summary>Verifies old collar and rim origins, actual inset support copies, and the source-free opening cut.</summary>

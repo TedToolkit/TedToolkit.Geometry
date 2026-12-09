@@ -162,6 +162,62 @@ internal sealed class RadiusMatchedCylinderRimRoundTests
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
     }
 
+    /// <summary>Replays #5236 at the smaller radius reported to retain a planar cap.</summary>
+    [Test]
+    public async Task Should_keep_the_tiny_end_cap_for_a_round_just_smaller_than_the_cylinder()
+    {
+        const double radius = 9.99;
+        const double stockRadius = 10;
+        const double height = 30;
+        const double capRadius = stockRadius - radius;
+        const double station = height - radius;
+        var source = await ReadSource();
+        var snapshot = JsonSerializer.Serialize(source);
+        var stock = BrepConverter.ToKernel(source, validateTopology: true);
+        var before = BrepConverter.ToRecordWithRadialUses(stock);
+
+        await Assert.That(BrepOperations.TryRoundSelectedEdges(source, [new(UpperRim, radius)], out var result, out var made)).IsTrue();
+        var record = result!;
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(record, validateTopology: true);
+        await Assert.That(body.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(body.GetMaterialCensus()).IsEqualTo((1, 0));
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((4, 5, 3));
+
+        var label = body.GetFace(made.Single()).SurfaceLabel as TorusFaceLabel;
+        await Assert.That(label).IsNotNull();
+        await Assert.That(label!.MajorRadius).IsEqualTo(capRadius).Within(1e-8);
+        await Assert.That(label!.MinorRadius).IsEqualTo(radius).Within(1e-8);
+        await Assert.That(Near(label!.Frame.Origin, new(0, 0, station))).IsTrue();
+
+        var cap = body.GetFace(new(1));
+        await Assert.That(cap.Plane).IsNotNull();
+        var capRail = body.GetEdge(body.GetFaceEdgeIds(new(1)).Single());
+        foreach (var fraction in new[] { .125, .375, .625, .875 })
+        {
+            var point = capRail.Curve.Evaluate(capRail.Interval.Evaluate(fraction));
+            await Assert.That(point.Z).IsEqualTo(height).Within(1e-8);
+            await Assert.That(double.Hypot(point.X, point.Y)).IsEqualTo(capRadius).Within(1e-8);
+        }
+
+        // Integrate the section with radial extent a + sqrt(r² - z²), z from 0 to r.
+        var volume = Math.PI * (stockRadius * stockRadius * station + capRadius * capRadius * radius +
+            Math.PI * capRadius * radius * radius / 2 + 2 * radius * radius * radius / 3);
+        var area = Math.PI * (stockRadius * stockRadius + capRadius * capRadius + 2 * stockRadius * station +
+            2 * radius * (Math.PI * capRadius / 2 + radius));
+        await Assert.That(body.GetVolume(1e-8)).IsEqualTo(volume).Within(1e-4);
+        await Assert.That(body.GetSurfaceArea(1e-7)).IsEqualTo(area).Within(1e-4);
+        await Assert.That(InRegion(body, new(9, 2, 21), exterior: false)).IsTrue();
+        await Assert.That(InRegion(body, new(9, 2, 26), exterior: true)).IsTrue();
+        await Assert.That(JsonSerializer.Serialize(record.Faces[2])).IsEqualTo(JsonSerializer.Serialize(before.Faces[2]));
+        await Assert.That(JsonSerializer.Serialize(record.Edges[1])).IsEqualTo(JsonSerializer.Serialize(before.Edges[1]));
+        await Assert.That(record.Edges[0].NativeCarrier!.BareLineBasis).IsEqualTo(before.Edges[0].NativeCarrier!.BareLineBasis);
+        await Assert.That(record.Edges[0].End).IsEqualTo(station).Within(1e-8);
+        for (var i = 0; i < body.Edges.Length; i++)
+            await Assert.That(body.TryBoundEdgeTrimGap(new(i), 1e-7, out _)).IsTrue();
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
+    }
+
     /// <summary>Verifies atomic refusal when the requested radius exceeds the cylindrical radius.</summary>
     [Test]
     public async Task Should_refuse_a_round_larger_than_the_cylinder_radius()

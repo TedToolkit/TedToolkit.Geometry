@@ -23,6 +23,14 @@ public readonly record struct BrepChamferRequest(BrepEdgeId Edge, BrepFaceId Fir
 public readonly record struct BrepChamferPreparation(BrepEdgeId Edge, BrepFaceId FirstSupport, BrepFaceId SecondSupport, double FirstNormalOffset,
     double SecondNormalOffset, ExactChamfer? Definition);
 
+/// <summary>Represents the angle refusal at a selected chamfer edge with a known reference wedge.</summary>
+/// <param name="Edge">The selected edge in the input snapshot.</param>
+/// <param name="FirstSupport">The selected incident face from which the angle is measured.</param>
+/// <param name="RequestedAngleRadians">The requested chord angle in radians.</param>
+/// <param name="ExclusiveUpperBoundRadians">The wedge's open upper bound on the chord angle in radians.</param>
+public readonly record struct BrepChamferAngleTooLargeRefusal(BrepEdgeId Edge, BrepFaceId FirstSupport,
+    double RequestedAngleRadians, double ExclusiveUpperBoundRadians);
+
 public sealed partial class Brep
 {
     /// <summary>Resolves one edge's chamfer dimensions to two normal offsets.</summary>
@@ -35,11 +43,29 @@ public sealed partial class Brep
     /// to retrieve the offsets of the continuation edges as well.</remarks>
     /// <exception cref="ArgumentNullException">The size is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An ID is outside the snapshot.</exception>
-    public bool TryPrepareChamfer(BrepEdgeId edge, BrepFaceId firstSupport, ChamferSize size, out BrepChamferPreparation preparation)
+    public bool TryPrepareChamfer(BrepEdgeId edge, BrepFaceId firstSupport, ChamferSize size, out BrepChamferPreparation preparation) =>
+        TryPrepareChamferCore(edge, firstSupport, size, classifyAngleRefusal: false, out preparation, out _);
+
+    /// <summary>Resolves a chamfer size and reports when its angle reaches the reference wedge's upper bound.</summary>
+    /// <param name="edge">The selected edge between two distinct incident faces.</param>
+    /// <param name="firstSupport">The face along which the first distance or angle is measured.</param>
+    /// <param name="size">The requested pair of setbacks, distance and angle, or chord length.</param>
+    /// <param name="preparation">The measured definition and offsets in named support order on success, otherwise the default value.</param>
+    /// <param name="refusal">The angle refusal, or <see langword="null"/> on success or for any other failure.</param>
+    /// <returns>True when the request admits positive offsets at a usable reference wedge.</returns>
+    /// <remarks>The angle diagnostic covers a distance-and-angle request on a single edge between two planar supports without seam continuation.</remarks>
+    /// <exception cref="ArgumentNullException">The size is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An ID is outside the snapshot.</exception>
+    public bool TryPrepareChamfer(BrepEdgeId edge, BrepFaceId firstSupport, ChamferSize size,
+        out BrepChamferPreparation preparation, out BrepChamferAngleTooLargeRefusal? refusal) =>
+        TryPrepareChamferCore(edge, firstSupport, size, classifyAngleRefusal: true, out preparation, out refusal);
+
+    private bool TryPrepareChamferCore(BrepEdgeId edge, BrepFaceId firstSupport, ChamferSize size, bool classifyAngleRefusal,
+        out BrepChamferPreparation preparation, out BrepChamferAngleTooLargeRefusal? refusal)
     {
         ArgumentNullException.ThrowIfNull(size);
         preparation = default;
-        if (!TryPrepareChamfers([new(edge, firstSupport, size)], out var all))
+        if (!TryPrepareChamfersCore([new(edge, firstSupport, size)], classifyAngleRefusal, out var all, out refusal, default))
             return false;
         preparation = all[0];
         return true;
@@ -56,12 +82,18 @@ public sealed partial class Brep
     /// <exception cref="ArgumentOutOfRangeException">An edge or face ID is outside the snapshot.</exception>
     /// <exception cref="OperationCanceledException">The token requested cancellation.</exception>
     public bool TryPrepareChamfers(ReadOnlySpan<BrepChamferRequest> requests, out ImmutableArray<BrepChamferPreparation> preparations,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryPrepareChamfersCore(requests, classifyAngleRefusal: false, out preparations, out _, cancellationToken);
+
+    private bool TryPrepareChamfersCore(ReadOnlySpan<BrepChamferRequest> requests, bool classifyAngleRefusal,
+        out ImmutableArray<BrepChamferPreparation> preparations, out BrepChamferAngleTooLargeRefusal? refusal,
+        CancellationToken cancellationToken)
     {
         const double knifeAngle = Math.PI / 360;
         const double tangency = Math.PI / 18;
         cancellationToken.ThrowIfCancellationRequested();
         preparations = [];
+        refusal = null;
         if (requests.IsEmpty)
             return false;
         var entries = new List<ChamferWedge>(requests.Length);
@@ -136,6 +168,12 @@ public sealed partial class Brep
                     }
                 }
                 var measured = entry.Size.MeasureAt(wedge);
+                if (classifyAngleRefusal && entries.Count == 1 && entry.BetweenPlanes && measured is AngledChamfer angle &&
+                    wedge is > 0 and < Math.PI && angle.AngleRadians + wedge >= Math.PI)
+                {
+                    refusal = new(entry.Edge, entry.First, angle.AngleRadians, Math.PI - wedge);
+                    return false;
+                }
                 var offsets = measured.GetNormalOffsets();
                 resolved.Add(new(entry.Edge, entry.First, entry.Second, offsets.First, offsets.Second, measured));
             }

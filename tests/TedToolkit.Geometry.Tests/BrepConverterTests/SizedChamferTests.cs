@@ -84,6 +84,42 @@ internal sealed class SizedChamferTests
         }
     }
 
+    /// <summary>Reports the open angle limit on the original support of the saved oversized chamfer request.</summary>
+    [Test]
+    public async Task Should_report_the_open_chamfer_angle_limit_on_the_saved_support()
+    {
+        var (solid, native) = await SolidCoreReference.ReadRecord(Fixture, Reference, "box-source");
+        var body = BrepConverter.ToKernel(BrepConverter.FromSolidCoreRecord(solid), validateTopology: true);
+        var before = JsonSerializer.Serialize(BrepConverter.ToRecord(body));
+        var edge = new BrepEdgeId((int)native["box-ridge"][0]);
+        var captured = native["box-angle-too-large"];
+        var face = new BrepFaceId((int)captured[0]);
+        var openBound = Math.PI - native["box-supports"][8];
+
+        await Assert.That(captured[1]).IsEqualTo(0);
+        foreach (var angle in new[] { 2.2, openBound })
+        {
+            var size = ChamferSize.FromDistanceAndAngle(1.2, angle);
+            var success = body.TryPrepareChamfer(edge, face, size, out var preparation, out var refusal);
+            await Assert.That(success).IsFalse();
+            await Assert.That(preparation.Definition).IsNull();
+            await Assert.That(refusal.HasValue).IsTrue();
+            var reason = refusal.GetValueOrDefault();
+            await Assert.That(reason.Edge).IsEqualTo(edge);
+            await Assert.That(reason.FirstSupport).IsEqualTo(face);
+            await Assert.That(reason.RequestedAngleRadians).IsEqualTo(angle);
+            await Assert.That(reason.ExclusiveUpperBoundRadians).IsEqualTo(openBound).Within(1e-12);
+        }
+
+        var admitted = body.TryPrepareChamfer(edge, face, ChamferSize.FromDistanceAndAngle(1.2, 1), out _, out var unneeded);
+        await Assert.That(admitted).IsTrue();
+        await Assert.That(unneeded).IsNull();
+        var wrongFace = body.TryPrepareChamfer(edge, new(0), ChamferSize.FromDistanceAndAngle(1.2, 2.2), out _, out var unsupported);
+        await Assert.That(wrongFace).IsFalse();
+        await Assert.That(unsupported).IsNull();
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecord(body))).IsEqualTo(before);
+    }
+
     [Test]
     [Arguments("box", "box-setbacks")]
     [Arguments("box", "box-chord")]

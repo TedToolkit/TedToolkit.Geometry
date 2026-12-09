@@ -67,7 +67,7 @@ public static partial class ExactRoundBuilder
 
     private static bool TryInsertOpenBlendCore(Brep body, BrepEdgeId edge, double size, bool chamfer,
         [NotNullWhen(true)] out Brep? rounded, double tolerance, bool certifyPlanarSelection,
-        out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken)
+        out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken, NamedStraightChamfer? namedChamfer = null)
     {
         rounded = null;
         refusal = null;
@@ -79,11 +79,11 @@ public static partial class ExactRoundBuilder
             var origin = body.GetVertex(start).Point;
             var last = body.GetVertex(end).Point;
             if (!FollowsBoxSegment(source, origin, last, tolerance))
-                return !certifyPlanarSelection && TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
+                return namedChamfer is null && !certifyPlanarSelection && TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
             if (!last.OffsetFrom(origin).TryNormalizeDirection(out var axis))
                 return false;
             if (!TryReadTaperFaces(body, tolerance, out var faces))
-                return !certifyPlanarSelection && TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
+                return namedChamfer is null && !certifyPlanarSelection && TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
             if (certifyPlanarSelection && faces.Any(face => body.GetFace(face.Id) is not
                 { SurfaceLabel: null, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null }))
                 return false;
@@ -101,6 +101,12 @@ public static partial class ExactRoundBuilder
 
             var side = ReadOpenRoundSide(first, second, capStart.FirstEnd, capStart.SecondEnd, origin);
             if (side == 0 || ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) != side)
+                return false;
+
+            if (namedChamfer is { } named &&
+                (side != 1 || named.FirstSupport != first.Id && named.FirstSupport != second.Id ||
+                 Math.Abs(first.Inward.Dot(second.Inward)) > AngularRoundoff ||
+                 startOrientation < 1 - AngularRoundoff || endOrientation < 1 - AngularRoundoff))
                 return false;
 
             var clipAuthoredClocks = false;
@@ -125,7 +131,7 @@ public static partial class ExactRoundBuilder
                     return false;
             }
 
-            if (!TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
+            if (!TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label, namedChamfer))
                 return false;
             // A cap facing the other way exchanges which side of its original corner is retained.
             var startCorner = side * startOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
@@ -151,7 +157,7 @@ public static partial class ExactRoundBuilder
                 (label is CylinderFaceLabel cylindrical && !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylindrical.Frame, cylindrical.Radius))) ||
                 !ClearsPlanarFaces(faces, first, second, capStart, capEnd, surface, tolerance, body) ||
                 !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate,
-                    preserveShortenedForms: certifyPlanarSelection, clipAuthoredClocks: clipAuthoredClocks) ||
+                    preserveShortenedForms: certifyPlanarSelection || namedChamfer.HasValue, clipAuthoredClocks: clipAuthoredClocks) ||
                 clipAuthoredClocks && !CertifyInnerLPrismRound(body, candidate, edge, capStart, capEnd, tolerance, cancellationToken))
                 return false;
             rounded = candidate;
@@ -200,7 +206,7 @@ public static partial class ExactRoundBuilder
 
     private static bool TryBuildStraightBlendSection(PlanarTaperFace first, PlanarTaperFace second, Point3d origin,
         Point3d last, Vector3d axis, int side, double size, bool chamfer, double tolerance,
-        [NotNullWhen(true)] out BSplineCurve? section, out CylinderFaceLabel? label)
+        [NotNullWhen(true)] out BSplineCurve? section, out CylinderFaceLabel? label, NamedStraightChamfer? namedChamfer = null)
     {
         section = null;
         label = null;
@@ -221,8 +227,14 @@ public static partial class ExactRoundBuilder
         var towardSecond = b.Dot(first.Inward);
         if (Math.Abs(towardFirst) <= AngularRoundoff || Math.Abs(towardSecond) <= AngularRoundoff)
             return false;
-        var p = origin.Along(a, Math.CopySign(size, side * towardFirst));
-        var q = origin.Along(b, Math.CopySign(size, side * towardSecond));
+        var firstDistance = size;
+        var secondDistance = size;
+        if (namedChamfer is { } named)
+            (firstDistance, secondDistance) = named.FirstSupport == first.Id
+                ? (named.FirstSetback, named.SecondSetback)
+                : (named.SecondSetback, named.FirstSetback);
+        var p = origin.Along(a, Math.CopySign(firstDistance, side * towardFirst));
+        var q = origin.Along(b, Math.CopySign(secondDistance, side * towardSecond));
         if (q.OffsetFrom(p).Length <= tolerance)
             return false;
         section = new LineSegment3d(p, q).ToBSplineCurve();

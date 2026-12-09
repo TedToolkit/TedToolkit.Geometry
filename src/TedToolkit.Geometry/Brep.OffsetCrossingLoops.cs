@@ -230,7 +230,24 @@ public sealed partial class Brep
             var fraction = PlanarSegment.Dot(PlanarSegment.Offset(center, edge.Start), tangent) / (segment.Length * segment.Length);
             var gap = segment.At(Math.Clamp(fraction, 0, 1)).DistanceTo(center) - radius;
             if (Math.Abs(gap) <= tolerance)
-                throw new BrepOffsetWallsTouchException();
+                throw new BrepOffsetWallsTouchException(IsExactInteriorTangent(segment, center, radius) ? BrepOffsetWallContact.Touch : null);
+        }
+
+        static bool IsExactInteriorTangent(PlanarSegment segment, Point2d center, double radius)
+        {
+            var start = segment.Start;
+            var end = segment.End;
+            if (start.X == end.X)
+                return ProvesContact(start.Y, end.Y, center.Y, center.X, start.X, radius);
+            return start.Y == end.Y && ProvesContact(start.X, end.X, center.X, center.Y, start.Y, radius);
+        }
+
+        static bool ProvesContact(double start, double end, double station, double center, double level, double radius)
+        {
+            if (!(Math.Min(start, end) < station && station < Math.Max(start, end)))
+                return false;
+            var (separation, residual) = FloatingPointExpansion.AddWithResidual(center, -level);
+            return residual == 0 && Math.Abs(separation) == radius;
         }
     }
 }

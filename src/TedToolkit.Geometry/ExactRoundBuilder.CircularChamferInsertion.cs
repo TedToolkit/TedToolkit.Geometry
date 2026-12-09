@@ -42,6 +42,11 @@ public static partial class ExactRoundBuilder
             if (!body.TryPrepareChamfer(edge, firstSupport, size, out var prepared) || prepared.Definition is not { } definition ||
                 body.TryFindCircularChamferOffsetFold(prepared, out _))
                 return false;
+            if (body.TryChamferConsumedThroughBore(prepared, tolerance, out chamferFace) is { } consumed)
+            {
+                chamfered = consumed;
+                return true;
+            }
             var uses = body.GetRadialEdgeUses(edge);
             var forward = uses[0].Face == firstSupport;
             var (a, b) = (prepared.FirstNormalOffset, prepared.SecondNormalOffset);
