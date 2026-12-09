@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the curve database dispatch in curve/curve/p2.rs and the corresponding curve readers.
 
+using System.Collections.Immutable;
 using static TedToolkit.Geometry.Convert.LegacyGeometryFormat;
 
 namespace TedToolkit.Geometry.Convert;
@@ -9,6 +10,8 @@ namespace TedToolkit.Geometry.Convert;
 /// <summary>Reads curve records embedded in legacy SolidCore geometry databases.</summary>
 public static partial class LegacyCurveReader
 {
+    private const long CurveInVolumeType = 14053;
+
     /// <summary>Reads a spatial curve starting at its two-field object header.</summary>
     /// <param name="data">The bytes starting at the curve type and dimension header.</param>
     /// <param name="version">The database version from the enclosing format.</param>
@@ -16,6 +19,7 @@ public static partial class LegacyCurveReader
     /// <returns>The kernel curve and the byte count consumed, relative to the beginning of <paramref name="data"/>.</returns>
     /// <remarks>
     /// Supports lines, conics, splines, cubic Hermite curves, offsets, projections, composites and associations with supported surfaces.
+    /// Supports three-dimensional curves embedded in a supported volume map, including their stored break metadata.
     /// The count can be used to continue reading the enclosing stream.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The encoding is invalid.</exception>
@@ -112,26 +116,37 @@ public static partial class LegacyCurveReader
         return new(segments, closed);
     }
 
-    internal static ICurve3d ReadGenerator(ref LegacyDatabaseReader reader, ulong version, int depth)
+    internal static ICurve3d ReadGenerator(ref LegacyDatabaseReader reader, ulong version, int depth) =>
+        ReadGenerator(ref reader, version, depth, out _);
+
+    internal static ICurve3d ReadGenerator(ref LegacyDatabaseReader reader, ulong version, int depth,
+        out (long KnotType, long Form)? splineMetadata, bool onlySpatialSplineMetadata = false)
     {
-        var curve = ReadTypedCurve(ref reader, version, depth, preserveGeneratorLine: true, out _);
+        var curve = ReadTypedCurve(ref reader, version, depth, preserveGeneratorLine: true, out _, out splineMetadata,
+            onlySpatialSplineMetadata);
         return curve is BSplineCurve or HomogeneousBSplineCurve or LegacyGeneratorLine or LegacyConicCurve
             ? curve : throw reader.Invalid("The archived surface requires a spline, line, or conic generator.");
     }
 
     private static ICurve3d ReadTypedCurve(ref LegacyDatabaseReader reader, ulong version, int depth,
-        bool preserveGeneratorLine, out int dimension)
+        bool preserveGeneratorLine, out int dimension) =>
+        ReadTypedCurve(ref reader, version, depth, preserveGeneratorLine, out dimension, out _);
+
+    private static ICurve3d ReadTypedCurve(ref LegacyDatabaseReader reader, ulong version, int depth,
+        bool preserveGeneratorLine, out int dimension, out (long KnotType, long Form)? splineMetadata,
+        bool onlySpatialSplineMetadata = false)
     {
         if (depth >= MaximumNesting)
             throw reader.Invalid("The curve nesting limit was exceeded.");
         var (type, storedDimension) = reader.ReadCurveHeader();
         dimension = storedDimension;
+        splineMetadata = null;
         return type switch
         {
             LineType => ReadLine(ref reader, dimension, version, preserveGeneratorLine),
             RationalConicType => ReadRationalConic(ref reader),
             CircleType or EllipseType or ParabolaType or HyperbolaType => ReadConic(ref reader, type, dimension, version),
-            SplineType => ReadSpline(ref reader, dimension, version),
+            SplineType => ReadSpline(ref reader, dimension, version, out _, out splineMetadata, onlySpatialSplineMetadata),
             HermiteType => ReadHermite(ref reader),
             OffsetType => ReadOffset(ref reader, version, depth),
             ProjectedType => ReadProjected(ref reader, version, depth),
@@ -139,8 +154,57 @@ public static partial class LegacyCurveReader
             CurveOnSurfaceType => ReadCurveOnSurface(ref reader, version, depth),
             TangentFieldType => ReadTangentField(ref reader, version, depth),
             IsoCurveType => ReadIsoCurve(ref reader, version, depth),
+            CurveInVolumeType => ReadCurveInVolume(ref reader, dimension, version, depth),
             _ => throw new NotSupportedException($"Legacy database curve type {type} is unsupported."),
         };
+    }
+
+    private static CurveInVolume3d ReadCurveInVolume(ref LegacyDatabaseReader reader, int dimension, ulong version, int depth)
+    {
+        if (dimension != 3)
+            throw new NotSupportedException("A legacy curve in a volume requires a three-dimensional record.");
+
+        // The flag requests recomputation when true. Only the false case stores break rows.
+        var needsBreaks = reader.ReadFlag();
+        reader.SkipLine();
+        reader.SkipLine(); // Base curve section label.
+        var basis = ReadCurve(ref reader, version, depth + 1);
+        var inParameters = reader.IsAscii ? reader.ReadFlag() : LegacyVolumeMapReader.ReadMixedInputFlag(ref reader);
+        if (reader.IsAscii)
+            reader.SkipLine();
+        var input = inParameters ? VolumeInputSpace.Parameters : VolumeInputSpace.Model;
+        reader.SkipLine(); // Compound volume section label.
+        var volume = LegacyVolumeMapReader.Read(ref reader, input, depth + 1,
+            allowDeformation: true, allowNext: true, allowDeformationChain: true);
+        var storedBreaks = needsBreaks ? default : ReadStoredVolumeCurveBreaks(ref reader);
+        return new(basis, volume, input, storedBreaks);
+    }
+
+    private static ImmutableArray<CurveInVolumeBreak> ReadStoredVolumeCurveBreaks(ref LegacyDatabaseReader reader)
+    {
+        var count = reader.ReadUInt64();
+        reader.SkipLine();
+        if (count > (ulong)Array.MaxLength)
+            throw reader.Invalid("The curve in a volume has too many stored breaks.");
+        if (count == 0)
+            return [];
+
+        reader.EnsureAvailable(count, reader.IsAscii ? 2 : 2 * sizeof(long));
+        var parameters = new double[(int)count];
+        for (var i = 0; i < parameters.Length; i++)
+            parameters[i] = reader.ReadDouble();
+        reader.SkipLine();
+
+        var breaks = ImmutableArray.CreateBuilder<CurveInVolumeBreak>(parameters.Length);
+        foreach (var parameter in parameters)
+        {
+            var code = reader.ReadUInt64();
+            if (code > (ulong)CurveInVolumeContinuity.CInfinity)
+                throw reader.Invalid("A curve in a volume has an unknown stored continuity code.");
+            breaks.Add(new(parameter, (CurveInVolumeContinuity)code));
+        }
+        reader.SkipLine();
+        return breaks.MoveToImmutable();
     }
 
     private static RationalConic2d ReadRationalConic(ref LegacyDatabaseReader reader)
@@ -164,7 +228,11 @@ public static partial class LegacyCurveReader
     private static ICurve3d ReadSpline(ref LegacyDatabaseReader reader, int dimension, ulong version) =>
         ReadSpline(ref reader, dimension, version, out _);
 
-    private static ICurve3d ReadSpline(ref LegacyDatabaseReader reader, int dimension, ulong version, out short storedDimension)
+    private static ICurve3d ReadSpline(ref LegacyDatabaseReader reader, int dimension, ulong version, out short storedDimension) =>
+        ReadSpline(ref reader, dimension, version, out storedDimension, out _);
+
+    private static ICurve3d ReadSpline(ref LegacyDatabaseReader reader, int dimension, ulong version, out short storedDimension,
+        out (long KnotType, long Form)? splineMetadata, bool onlySpatialSplineMetadata = false)
     {
         var lastControl = reader.ReadInt64();
         reader.SkipLine();
@@ -174,6 +242,7 @@ public static partial class LegacyCurveReader
         reader.SkipLine();
         storedDimension = reader.ReadInt16();
         reader.SkipLine();
+        splineMetadata = null;
         if (version > 32)
         {
             var knotType = reader.ReadUInt64();
@@ -182,6 +251,8 @@ public static partial class LegacyCurveReader
             reader.SkipLine();
             if (knotType > 4 || form > 6)
                 throw reader.Invalid("The B-spline's knot type or form is outside its enumeration.");
+            if (!onlySpatialSplineMetadata || (dimension == 3 && storedDimension == 3))
+                splineMetadata = ((long)knotType, (long)form);
         }
         if (degree is < 1 or > MaximumSplineDegree || lastControl < degree ||
             lastControl >= Array.MaxLength - degree - 2 || rationalFlag is not (0 or 1) ||

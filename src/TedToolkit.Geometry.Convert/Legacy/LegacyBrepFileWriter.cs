@@ -16,8 +16,15 @@ public static class LegacyBrepFileWriter
     /// <param name="body">A body with valid topology and encodable geometry.</param>
     /// <param name="encoding">The ASCII encoding or binary byte order.</param>
     /// <returns>The complete standalone file.</returns>
-    /// <remarks>Surfaces use the face's original spline chart. Procedural and analytic face labels are represented
-    /// by their spline geometry. The format uses its default body color and omits application attributes.</remarks>
+    /// <remarks>Surfaces use the face's original spline chart. Certified ball patches carry their sphere definition.
+    /// Cone, cylinder, and sphere faces retained directly from a version-42 standalone import carry their decoded definitions.
+    /// Original version-42 extrusion faces retain their decoded definitions.
+    /// General revolution faces retain their decoded definitions when the stored generator is a spatial spline.
+    /// Original version-42 ring torus faces retain their decoded definitions when the stored spline certifies the support.
+    /// Spatial circle and ellipse carriers on the original version-42 imported body retain their decoded parameters.
+    /// The writer uses spline geometry for other procedural and analytic face labels.
+    /// A positive authored face tolerance is stored directly. A default face stores the full-width body zone.
+    /// The format uses its default body color and omits application attributes.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The encoding is invalid.</exception>
     /// <exception cref="ArgumentException">The body has invalid topology.</exception>
@@ -42,8 +49,12 @@ public static class LegacyBrepFileWriter
         var edgeIndex = 0;
         foreach (var edge in body.Edges)
         {
+            var id = new BrepEdgeId(edgeIndex);
             WriteGeometryIndex(writer, edgeIndex++, " - 3D-Curve:\n"u8);
-            LegacyCurveWriter.WriteCurve(writer, edge.Curve, Version, 0);
+            if (LegacyBrepFileReader.TryGetStoredSpatialConic(body, id, out var conic))
+                LegacyCurveWriter.WriteCurve(writer, conic, Version, 0, nativeBooleanOrder: true);
+            else
+                LegacyCurveWriter.WriteCurve(writer, edge.Curve, Version, 0);
         }
         WriteSection(writer, "// Surface Data\n"u8, body.Faces.Length);
         var faceIndex = 0;
@@ -52,6 +63,12 @@ public static class LegacyBrepFileWriter
             WriteGeometryIndex(writer, faceIndex++, " - Surface:\n"u8);
             if (face.Plane is { } plane)
                 writer.AppendRecord(LegacySurfaceWriter.Write(plane, FaceDomain(face), Version, encoding));
+            else if (face.SurfaceLabel is BallPatchLabel { Radius: > 0 } ball &&
+                LegacySurfaceEvaluation.HasClampedDomain(face.NurbsForm) &&
+                BallPatchSurface3d.TryCreate(face.NurbsForm, ball, out var patch))
+                LegacySurfaceWriter.WriteSurface(writer, patch, Version, 0);
+            else if (LegacyBrepFileReader.TryGetStoredFaceSurface(face, out var storedSurface))
+                LegacySurfaceWriter.WriteSurface(writer, storedSurface, Version, 0, nativeBrepSurface: true);
             else
                 LegacySurfaceWriter.WriteSurface(writer, face.NurbsForm, Version, 0);
         }
@@ -296,7 +313,7 @@ public static class LegacyBrepFileWriter
                 Prefix(i);
                 if (!writer.IsAscii)
                     WriteDomain(domain);
-                Real(2 * body.Tolerance);
+                Real(face.Tolerance > 0 ? face.Tolerance : 2 * body.Tolerance);
                 Integer(i);
                 Integer(data.FirstLoop[i]);
                 Integer(face.Loops.Length);

@@ -50,7 +50,7 @@ public sealed partial class SurfaceInVolume3d : ISurface3d
         _clampStoredPlaneDomain = clampStoredPlaneDomain;
     }
 
-    internal static SurfaceInVolume3d CreateStoredPlane(PlanarSurface3d plane, Bounds2d domain, AffineVolume volume,
+    internal static SurfaceInVolume3d CreateStoredPlane(PlanarSurface3d plane, Bounds2d domain, VolumeMap3d volume,
         VolumeInputSpace inputSpace) => new(plane, domain, volume, inputSpace, clampStoredPlaneDomain: true);
 
     /// <summary>Gets the surface supplying the original UV chart.</summary>

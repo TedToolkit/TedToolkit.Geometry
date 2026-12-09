@@ -27,7 +27,8 @@ public sealed class LegacyRevolutionSurface : ISurface3d
     internal LegacyRevolutionSurface(LegacyRevolutionKind kind, Frame3d frame, Bounds2d stepDomain,
         double radius, double radialParameter, bool insideOut, bool makesGeneratorSpline, bool planarGenerator,
         bool swapsSplineAxes, ICurve3d generator, LegacyPolarConversion sweepConversion, LegacyConicCurve? sweepCurve,
-        ISurface3d spline, Bounds2d splineDomain, long splineForm, long splineKnotType)
+        ISurface3d spline, Bounds2d splineDomain, long splineForm, long splineKnotType,
+        (long KnotType, long Form)? generatorSplineMetadata = null)
     {
         Kind = kind;
         Frame = frame;
@@ -39,6 +40,7 @@ public sealed class LegacyRevolutionSurface : ISurface3d
         HasPlanarGenerator = planarGenerator;
         SwapsSplineAxes = swapsSplineAxes;
         Generator = generator;
+        GeneratorSplineMetadata = generatorSplineMetadata;
         SweepConversion = sweepConversion;
         SweepCurve = sweepCurve;
         StoredSpline = spline;
@@ -96,6 +98,7 @@ public sealed class LegacyRevolutionSurface : ISurface3d
     internal double RadialParameter { get; }
     internal long SplineForm { get; }
     internal long SplineKnotType { get; }
+    internal (long KnotType, long Form)? GeneratorSplineMetadata { get; }
     private bool HasLinearRadius => Kind is LegacyRevolutionKind.Cone or LegacyRevolutionKind.Cylinder;
 
     /// <inheritdoc/>

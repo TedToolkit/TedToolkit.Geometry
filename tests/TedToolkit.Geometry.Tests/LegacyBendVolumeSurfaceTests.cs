@@ -44,9 +44,10 @@ internal sealed class LegacyBendVolumeSurfaceTests
 
         var text = Encoding.ASCII.GetString(bytes);
         var next = text.IndexOf("0 : 1 = with NextMap", StringComparison.Ordinal);
-        var chained = Encoding.ASCII.GetBytes(text[..next] + "1" + text[(next + 1)..]);
+        var end = text.IndexOf('\n', next) + 1;
+        var chained = Encoding.ASCII.GetBytes(text[..next] + "1" + text[(next + 1)..end]);
         await Assert.That(() => LegacySurfaceReader.Read(chained, version, LegacyDatabaseEncoding.Ascii))
-            .Throws<NotSupportedException>();
+            .Throws<InvalidDataException>();
     }
 
     /// <summary>Applies the archived oriented affine NextMap to the bend's model-space output.</summary>
@@ -79,14 +80,6 @@ internal sealed class LegacyBendVolumeSurfaceTests
         await Assert.That(() => LegacySurfaceReader.Read(truncated, version, LegacyDatabaseEncoding.Ascii))
             .Throws<InvalidDataException>();
 
-        var childNext = text.IndexOf("0 : 1 = with NextMap", nextType, StringComparison.Ordinal);
-        var childOrientation = text.IndexOf("1 : 1 = with OrientMap", childNext, StringComparison.Ordinal);
-        var simpleAffine = text[nextType..childNext] + "0 : 1 = with NextMap, 0 = without \n0 : 1 = with OrientMap, 0 = without \n";
-        var third = Encoding.ASCII.GetBytes(text[..childNext] + "1" + text[(childNext + 1)..childOrientation] +
-            simpleAffine + text[childOrientation..]);
-        await Assert.That(() => LegacySurfaceReader.Read(third, version, LegacyDatabaseEncoding.Ascii))
-            .Throws<NotSupportedException>();
-
         byte[] nested = [.. "Object Type 15410\n SmSTEPSurface->baseSurface\n"u8, .. bytes];
         await Assert.That(() => LegacySurfaceReader.Read(nested, version, LegacyDatabaseEncoding.Ascii))
             .Throws<NotSupportedException>();
@@ -117,18 +110,16 @@ internal sealed class LegacyBendVolumeSurfaceTests
             .IsLessThanOrEqualTo(2e-11);
     }
 
-    /// <summary>Refuses a different terminal deformation and a truncated terminal Twist record.</summary>
+    /// <summary>Refuses an unknown terminal volume type and a truncated terminal Twist record.</summary>
     [Test]
-    public async Task Should_refuse_an_alternate_or_truncated_bend_chain()
+    public async Task Should_refuse_an_unknown_or_truncated_bend_chain()
     {
         var (version, bytes) = await ReadArchive("seed2857/10",
             "76EFF54540162C55C95216357F16AC386B6E1EA0F8ABD7266D827833D0ED01BB");
         const string twistHeader = "Object Type 22011\n";
         var text = Encoding.ASCII.GetString(bytes);
         var terminal = text.IndexOf(twistHeader, StringComparison.Ordinal);
-        var alternate = Encoding.ASCII.GetBytes(text.Replace(twistHeader, "Object Type 22006\n", StringComparison.Ordinal)
-            .Replace("TwistVolume Twist NeutralDistance", "BendVolume Bend NeutralDistance", StringComparison.Ordinal)
-            .Replace("TwistVolume SingularityTol", "BendVolume SingularityTol", StringComparison.Ordinal));
+        var alternate = Encoding.ASCII.GetBytes(text.Replace(twistHeader, "Object Type 22999\n", StringComparison.Ordinal));
         var truncated = bytes[..(terminal + twistHeader.Length)];
         await Assert.That(() => LegacySurfaceReader.Read(alternate, version, LegacyDatabaseEncoding.Ascii))
             .Throws<NotSupportedException>();

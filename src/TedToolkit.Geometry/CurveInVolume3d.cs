@@ -2,9 +2,48 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the analytic lifting in SolidCore's curve/crv_in_volume.rs.
 
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
+
+/// <summary>The authored continuity classification at a stored break of a curve in a volume.</summary>
+public enum CurveInVolumeContinuity
+{
+    /// <summary>The continuity is unknown.</summary>
+    Undefined = 0,
+    /// <summary>The positions are discontinuous.</summary>
+    Discontinuous = 1,
+    /// <summary>The positions are continuous.</summary>
+    C0 = 2,
+    /// <summary>The tangent directions are continuous.</summary>
+    G1 = 3,
+    /// <summary>The source records the ruled G1 classification.</summary>
+    G1Ruled = 4,
+    /// <summary>G1 with continuous curvature.</summary>
+    G1G2 = 5,
+    /// <summary>Geometric continuity through third order.</summary>
+    G1G2G3 = 6,
+    /// <summary>The first derivatives are continuous.</summary>
+    C1 = 7,
+    /// <summary>C1 with continuous curvature.</summary>
+    C1G2 = 8,
+    /// <summary>C1 with geometric continuity through third order.</summary>
+    C1G2G3 = 9,
+    /// <summary>The first and second derivatives are continuous.</summary>
+    C1C2 = 10,
+    /// <summary>C2 with geometric continuity through third order.</summary>
+    C1C2G3 = 11,
+    /// <summary>Parametric continuity through third order.</summary>
+    C1C2C3 = 12,
+    /// <summary>The source records unlimited continuity.</summary>
+    CInfinity = 13,
+}
+
+/// <summary>An authored parameter and continuity classification from a curve-in-volume break table.</summary>
+/// <param name="Parameter">The break in the source curve's parameterization.</param>
+/// <param name="Continuity">The stored continuity classification at the break.</param>
+public readonly record struct CurveInVolumeBreak(double Parameter, CurveInVolumeContinuity Continuity);
 
 /// <summary>A spatial curve evaluated through a volume map while retaining its source parameter.</summary>
 public sealed class CurveInVolume3d : ICurve3d
@@ -17,6 +56,12 @@ public sealed class CurveInVolume3d : ICurve3d
     /// <exception cref="ArgumentOutOfRangeException">The input space is invalid.</exception>
     /// <exception cref="ArgumentException">A retained curve or volume map would exceed the supported geometry nesting depth.</exception>
     public CurveInVolume3d(ICurve3d source, VolumeMap3d volume, VolumeInputSpace inputSpace = VolumeInputSpace.Parameters)
+        : this(source, volume, inputSpace, storedBreaks: default)
+    {
+    }
+
+    internal CurveInVolume3d(ICurve3d source, VolumeMap3d volume, VolumeInputSpace inputSpace,
+        ImmutableArray<CurveInVolumeBreak> storedBreaks)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(volume);
@@ -26,6 +71,7 @@ public sealed class CurveInVolume3d : ICurve3d
         Source = source;
         Volume = volume;
         InputSpace = inputSpace;
+        StoredBreaks = storedBreaks;
     }
 
     /// <summary>Gets the curve whose parameter is retained.</summary>
@@ -36,6 +82,10 @@ public sealed class CurveInVolume3d : ICurve3d
 
     /// <summary>Gets the coordinate space of the source positions.</summary>
     public VolumeInputSpace InputSpace { get; }
+
+    /// <summary>Gets the retained break table in its original record order.</summary>
+    /// <value>A default array when the source supplies no table, or an empty array when the source stores zero breaks.</value>
+    public ImmutableArray<CurveInVolumeBreak> StoredBreaks { get; }
 
     internal int GeometryDepth { get; }
 

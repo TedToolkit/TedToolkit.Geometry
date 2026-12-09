@@ -35,24 +35,7 @@ internal sealed class StepSweptFaceWriterTests
         await Assert.That(face.Parameters[3].AsBoolean()).IsEqualTo(!(swapped ^ reflected));
 
         var reader = new StepGeometryReader(exchange);
-        var samples = new List<Point2d>();
-        var count = 0;
-        foreach (var entity in exchange.Entities.Values.Where(entity => entity.Name == "EDGE_CURVE"))
-        {
-            var edge = reader.ReadEdge(entity.Id);
-            var spatial = (StepSurfaceCurve)reader.ReadCurve(Referenced(entity.Parameters[3]));
-            var trim = spatial.Associations.OfType<StepParameterCurve>().Single();
-            await Assert.That(trim.SurfaceId).IsEqualTo(supportId);
-            await Assert.That(trim.DomainStart).IsEqualTo(0);
-            await Assert.That(trim.DomainEnd).IsEqualTo(64);
-            count++;
-            for (var i = 0; i <= 64; i++)
-            {
-                samples.Add(trim.Evaluate(i));
-                var t = edge.Interval.Evaluate(i / 64d);
-                await Assert.That(trim.EvaluateOnSurface(i).OffsetFrom(edge.Curve.Evaluate(t)).Length).IsEqualTo(0).Within(1e-9);
-            }
-        }
+        var (count, samples) = await VerifyLiftedTrims(exchange, reader, supportId, sampled: true);
         await Assert.That((double)count).IsEqualTo(row[1]);
         await Assert.That((double)samples.Count).IsEqualTo(row[2]);
         await Assert.That(samples.Max(p => p.X) - samples.Min(p => p.X)).IsEqualTo(row[3]).Within(1e-10);
@@ -61,6 +44,90 @@ internal sealed class StepSweptFaceWriterTests
         var restored = reader.ReadSurfaceModel(items.SurfaceModel!.Value).Single();
         restored.ValidateTopology();
         await Assert.That(BrepOperations.Measure(restored, 1e-9).SurfaceArea).IsEqualTo(100 * Math.PI).Within(1e-6);
+    }
+
+    /// <summary>Verifies analytic STEP publication after exact degree elevation or knot insertion and spline fallback after a net edit.</summary>
+    [Test]
+    [Arguments(false, true, false)]
+    [Arguments(false, true, true)]
+    [Arguments(true, false, false)]
+    [Arguments(true, true, false)]
+    [Arguments(true, true, true)]
+    public async Task Should_preserve_the_placed_revolution_when_the_spline_update_preserves_its_geometry(bool elevateDegree,
+        bool insertKnots, bool changeInteriorControl)
+    {
+        var profile = new LineSegment3d(new(10, 0, 0), new(12, 0, 20));
+        var placement = new Transform3d(default, new(1, 0, 0), new(0, -1, 0), new(0, 0, 1));
+        var label = new RevolutionFaceLabel(new(profile, default, new(0, 0, 1), placement));
+        var form = SurfaceSplineForm.Create(label, SourceDomain);
+        var record = BrepConverter.ToRecord(BrepPrimitives.CreateSurfaceSheet(form));
+        var original = record.Faces.Single();
+        var spline = (BSplineSurface)SurfaceConverter.ToKernel(original.Surface!);
+        var bounds = spline.ActiveSurfaceBounds;
+        var refined = elevateDegree ? spline.ElevateDegreeU(spline.DegreeU + 1).ElevateDegreeV(spline.DegreeV + 1) : spline;
+        if (insertKnots)
+            refined = refined.InsertKnotU(bounds.U.Evaluate(.375)).InsertKnotV(bounds.V.Evaluate(.5));
+        var surface = (SplineSurfaceRecord)SurfaceConverter.ToRecord(refined);
+        if (changeInteriorControl)
+        {
+            // Both axes are clamped. This interior edit preserves the boundary and its authored trims.
+            var index = refined.ControlPointCountV + 1;
+            var control = surface.Controls[index];
+            surface = surface with { Controls = surface.Controls.SetItem(index, control with { Z = control.Z + .5 }) };
+        }
+
+        var (items, exchange) = Write(record with { Faces = [original with { Surface = surface }] });
+        var face = exchange.Entities[items.Faces.Single()];
+        var supportId = Referenced(face.Parameters[2]);
+        var reader = new StepGeometryReader(exchange);
+        var written = reader.ReadSurface(supportId);
+        var interior = new Point2d(bounds.U.Evaluate(.4), bounds.V.Evaluate(.55));
+        var originalPoint = spline.Evaluate(interior.X, interior.Y);
+        if (changeInteriorControl)
+        {
+            await Assert.That(written).IsTypeOf<BSplineSurface>();
+            var editedPoint = ((BSplineSurface)SurfaceConverter.ToKernel(surface)).Evaluate(interior.X, interior.Y);
+            await Assert.That(editedPoint.OffsetFrom(originalPoint).Length).IsGreaterThan(.01);
+            await Assert.That(written.Evaluate(interior.X, interior.Y).OffsetFrom(editedPoint).Length).IsEqualTo(0).Within(1e-9);
+        }
+        else
+        {
+            await Assert.That(exchange.Entities[supportId].Name).IsEqualTo("SURFACE_OF_REVOLUTION");
+            await Assert.That(face.Parameters[3].AsBoolean()).IsFalse();
+            var analytic = form.ToAnalyticParameters(interior);
+            await Assert.That(written.Evaluate(-analytic.X, analytic.Y).OffsetFrom(originalPoint).Length).IsEqualTo(0).Within(1e-9);
+        }
+        var (count, _) = await VerifyLiftedTrims(exchange, reader, supportId, sampled: !changeInteriorControl);
+        await Assert.That(count).IsEqualTo(4);
+    }
+
+    private static async Task<(int Count, List<Point2d> Samples)> VerifyLiftedTrims(StepExchange exchange,
+        StepGeometryReader reader, ulong supportId, bool sampled)
+    {
+        var samples = new List<Point2d>();
+        var count = 0;
+        foreach (var entity in exchange.Entities.Values.Where(entity => entity.Name == "EDGE_CURVE"))
+        {
+            var edge = reader.ReadEdge(entity.Id);
+            var spatial = (StepSurfaceCurve)reader.ReadCurve(Referenced(entity.Parameters[3]));
+            var trim = spatial.Associations.OfType<StepParameterCurve>().Single();
+            await Assert.That(trim.SurfaceId).IsEqualTo(supportId);
+            if (sampled)
+            {
+                await Assert.That(trim.DomainStart).IsEqualTo(0);
+                await Assert.That(trim.DomainEnd).IsEqualTo(64);
+            }
+            count++;
+            for (var i = 0; i <= 64; i++)
+            {
+                var normalized = i / 64d;
+                var trimParameter = double.Lerp(trim.DomainStart, trim.DomainEnd, normalized);
+                samples.Add(trim.Evaluate(trimParameter));
+                var t = edge.Interval.Evaluate(normalized);
+                await Assert.That(trim.EvaluateOnSurface(trimParameter).OffsetFrom(edge.Curve.Evaluate(t)).Length).IsEqualTo(0).Within(1e-9);
+            }
+        }
+        return (count, samples);
     }
 
     [Test]

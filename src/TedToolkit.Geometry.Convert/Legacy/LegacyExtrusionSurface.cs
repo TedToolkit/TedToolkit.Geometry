@@ -26,7 +26,8 @@ public sealed class LegacyExtrusionSurface : ISurface3d
 {
     internal LegacyExtrusionSurface(Point3d origin, Vector3d translation, Bounds2d analyticDomain, ICurve3d generator,
         bool swapUv, ExtrusionGeneratorOrientation orientation, Point3d generatorPoint, Vector3d generatorDirection,
-        ISurface3d storedSpline, Bounds2d domain, long splineForm, long splineKnotType)
+        ISurface3d storedSpline, Bounds2d domain, long splineForm, long splineKnotType,
+        (long KnotType, long Form)? generatorSplineMetadata = null)
     {
         Origin = origin;
         TranslationPerUnit = translation;
@@ -40,6 +41,7 @@ public sealed class LegacyExtrusionSurface : ISurface3d
         Domain = domain;
         SplineForm = splineForm;
         SplineKnotType = splineKnotType;
+        GeneratorSplineMetadata = generatorSplineMetadata;
     }
 
     /// <summary>Gets the authored origin of the extrusion.</summary>
@@ -74,6 +76,7 @@ public sealed class LegacyExtrusionSurface : ISurface3d
 
     internal long SplineForm { get; }
     internal long SplineKnotType { get; }
+    internal (long KnotType, long Form)? GeneratorSplineMetadata { get; }
     private ParameterInterval SplineTranslation => SwapsSplineAxes ? Domain.U : Domain.V;
 
     /// <inheritdoc/>

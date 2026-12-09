@@ -3,6 +3,7 @@
 // Adapts swept supports and STEP chart sampling in step-export/src/brep_to_model.rs.
 
 using TedToolkit.Geometry.Record;
+using TedToolkit.Geometry.Record.Step;
 
 namespace TedToolkit.Geometry.Convert.Step;
 
@@ -98,9 +99,26 @@ public sealed partial class StepGeometryWriter
 
         private static bool MatchesSweepForm(BSplineSurface actual, BSplineSurface expected, double tolerance)
         {
-            if (actual.DegreeU != expected.DegreeU || actual.DegreeV != expected.DegreeV ||
-                !actual.KnotsU.SequenceEqual(expected.KnotsU) || !actual.KnotsV.SequenceEqual(expected.KnotsV))
+            if (actual.DegreeU < expected.DegreeU || actual.DegreeV < expected.DegreeV ||
+                actual.ActiveSurfaceBounds != expected.ActiveSurfaceBounds)
                 return false;
+            if (actual.DegreeU != expected.DegreeU || actual.DegreeV != expected.DegreeV)
+            {
+                if (actual.DegreeU > StepGeometryRecordReader.MaxSplineDegree || actual.DegreeV > StepGeometryRecordReader.MaxSplineDegree ||
+                    !CanFitElevatedKnots(actual.KnotsU, actual.DegreeU, expected.KnotsU, expected.DegreeU) ||
+                    !CanFitElevatedKnots(actual.KnotsV, actual.DegreeV, expected.KnotsV, expected.DegreeV))
+                    return false;
+                expected = expected.ElevateDegreeU(actual.DegreeU).ElevateDegreeV(actual.DegreeV);
+            }
+            if (!actual.KnotsU.SequenceEqual(expected.KnotsU) || !actual.KnotsV.SequenceEqual(expected.KnotsV))
+            {
+                if (!TryPlanKnotInsertions(actual.KnotsU, expected.KnotsU, out var insertionsU) ||
+                    !TryPlanKnotInsertions(actual.KnotsV, expected.KnotsV, out var insertionsV))
+                    return false;
+                expected = expected.InsertKnotsU(insertionsU).InsertKnotsV(insertionsV);
+                if (!actual.KnotsU.SequenceEqual(expected.KnotsU) || !actual.KnotsV.SequenceEqual(expected.KnotsV))
+                    return false;
+            }
             var actualPoints = actual.ControlPoints;
             var expectedPoints = expected.ControlPoints;
             var actualWeights = actual.Weights;
@@ -114,6 +132,54 @@ public sealed partial class StepGeometryWriter
                     return false;
             }
             return true;
+        }
+
+        private static bool CanFitElevatedKnots(ReadOnlySpan<double> actual, int targetDegree, ReadOnlySpan<double> expected, int degree)
+        {
+            var increment = targetDegree - degree;
+            // Positive elevation clamps its endpoints. An unchanged axis retains its entire knot vector.
+            var knots = increment == 0 ? expected : expected[degree..^degree];
+            var actualIndex = 0;
+            for (var i = 0; i < knots.Length;)
+            {
+                var knot = knots[i];
+                var next = i + 1;
+                while (next < knots.Length && knots[next] == knot)
+                    next++;
+                var count = increment != 0 && (i == 0 || next == knots.Length)
+                    ? targetDegree + 1L : (long)next - i + increment;
+
+                while (actualIndex < actual.Length && actual[actualIndex] < knot)
+                    actualIndex++;
+                if (actual.Length - actualIndex < count || actual[actualIndex + (int)count - 1] != knot)
+                    return false;
+                actualIndex += (int)count;
+                i = next;
+            }
+            return true;
+        }
+
+        private static bool TryPlanKnotInsertions(ReadOnlySpan<double> actual, ReadOnlySpan<double> expected, out double[] insertions)
+        {
+            insertions = [];
+            if (actual.Length < expected.Length)
+                return false;
+
+            var count = actual.Length - expected.Length;
+            if (count > 0)
+                insertions = new double[count];
+            var expectedIndex = 0;
+            var inserted = 0;
+            foreach (var knot in actual)
+            {
+                if (expectedIndex < expected.Length && knot == expected[expectedIndex])
+                    expectedIndex++;
+                else if (inserted == count)
+                    return false;
+                else
+                    insertions[inserted++] = knot;
+            }
+            return expectedIndex == expected.Length;
         }
     }
 }

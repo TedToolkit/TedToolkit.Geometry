@@ -28,11 +28,13 @@ public static partial class LegacyCurveWriter
         if (!Enum.IsDefined(encoding))
             throw new ArgumentOutOfRangeException(nameof(encoding));
         var writer = new LegacyDatabaseWriter(encoding);
-        WriteCurve(writer, curve, version, depth: 0);
+        WriteCurve(writer, curve, version, depth: 0,
+            nativeBooleanOrder: curve is LegacyConicCurve or Circle3d or Ellipse3d or CircularArc3d or EllipticalArc3d);
         return writer.ToArray();
     }
 
-    internal static void WriteCurve(LegacyDatabaseWriter writer, ICurve3d curve, ulong version, int depth)
+    internal static void WriteCurve(LegacyDatabaseWriter writer, ICurve3d curve, ulong version, int depth,
+        bool nativeBooleanOrder = false, (long KnotType, long Form)? splineMetadata = null)
     {
         if (depth >= MaximumNesting)
             throw new ArgumentOutOfRangeException(nameof(curve), "The legacy curve nesting limit was exceeded.");
@@ -50,22 +52,23 @@ public static partial class LegacyCurveWriter
                 writer.Vector(line.Axis);
                 writer.Reals([line.StepDomain.Min, line.StepDomain.Max]);
                 writer.Reals([line.Scale]);
-                writer.FlagField(line.IsSplineReversed);
+                writer.FlagField(line.IsSplineReversed, nativeBooleanOrder);
                 WriteStoredSpline(writer, line.Spline, version, (short)line.Dimension, form: 0);
                 break;
             case LegacyConicCurve conic:
-                WriteConic(writer, conic, version);
+                WriteConic(writer, conic, version, nativeBooleanOrder);
                 break;
             case Circle3d or Ellipse3d or CircularArc3d or EllipticalArc3d or Parabola3d or Hyperbola3d:
-                WriteConic(writer, CreateConic(curve), version);
+                WriteConic(writer, CreateConic(curve), version, nativeBooleanOrder);
                 break;
             case BSplineCurve spline:
                 writer.WriteCurveHeader(SplineType, 3);
-                WriteSpline(writer, spline, version);
+                WriteSpline(writer, spline, version, form: splineMetadata?.Form ?? 6, knotType: splineMetadata?.KnotType ?? 1);
                 break;
             case HomogeneousBSplineCurve spline:
                 writer.WriteCurveHeader(SplineType, 3);
-                WriteHomogeneous(writer, spline, version, dimension: 3, rational: true);
+                WriteHomogeneous(writer, spline, version, dimension: 3, rational: true,
+                    form: splineMetadata?.Form ?? 6, knotType: splineMetadata?.KnotType ?? 1);
                 break;
             case BSplineCurve2d spline:
                 writer.WriteCurveHeader(SplineType, 2);
@@ -121,28 +124,28 @@ public static partial class LegacyCurveWriter
             WriteHomogeneous(writer, (HomogeneousBSplineCurve)curve, version, dimension, rational: true, form);
     }
 
-    private static void WriteSpline(LegacyDatabaseWriter writer, BSplineCurve curve, ulong version, long form = 6)
+    private static void WriteSpline(LegacyDatabaseWriter writer, BSplineCurve curve, ulong version, long form = 6, long knotType = 1)
     {
         if (!curve.Weights.IsEmpty)
         {
-            WriteHomogeneous(writer, curve.ToHomogeneousCurve(), version, dimension: 3, rational: true, form);
+            WriteHomogeneous(writer, curve.ToHomogeneousCurve(), version, dimension: 3, rational: true, form, knotType);
             return;
         }
-        WriteSplineHeader(writer, curve.Degree, curve.ControlPoints.Length, version, dimension: 3, rational: false, form);
+        WriteSplineHeader(writer, curve.Degree, curve.ControlPoints.Length, version, dimension: 3, rational: false, form, knotType);
         writer.CartesianControls(curve.ControlPoints);
         writer.Knots(curve.Knots);
     }
 
     private static void WriteHomogeneous(LegacyDatabaseWriter writer, HomogeneousBSplineCurve curve, ulong version,
-        short dimension, bool rational, long form = 6)
+        short dimension, bool rational, long form = 6, long knotType = 1)
     {
-        WriteSplineHeader(writer, curve.Degree, curve.ControlPoints.Length, version, dimension, rational, form);
+        WriteSplineHeader(writer, curve.Degree, curve.ControlPoints.Length, version, dimension, rational, form, knotType);
         writer.HomogeneousControls(curve.ControlPoints, dimension, rational);
         writer.Knots(curve.Knots);
     }
 
     private static void WriteSplineHeader(LegacyDatabaseWriter writer, int degree, int controls, ulong version,
-        short dimension, bool rational, long form)
+        short dimension, bool rational, long form, long knotType = 1)
     {
         if (degree is < 1 or > MaximumSplineDegree)
             throw new NotSupportedException("The curve degree is outside the legacy database limit.");
@@ -152,7 +155,7 @@ public static partial class LegacyCurveWriter
         writer.ShortField(dimension);
         if (version > 32)
         {
-            writer.LongField(1); // Unspecified knot type.
+            writer.LongField(knotType);
             writer.LongField(form);
         }
     }

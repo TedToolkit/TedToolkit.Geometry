@@ -25,6 +25,7 @@ internal static class LegacyGeometryFormat
     internal const long RevolutionSurfaceType = 15020;
     internal const long ExtrusionSurfaceType = 15030;
     internal const long ProceduralBlendType = 15041;
+    internal const long BallPatchType = 15042;
     internal const long CurveBoundedSurfaceType = 15045;
     internal const long OffsetSurfaceType = 15400;
     internal const long StepSurfaceType = 15410;

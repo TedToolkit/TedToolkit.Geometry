@@ -2,12 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts ProceduralBlend::read_from_db in surface/procedural_blend.rs.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 namespace TedToolkit.Geometry.Convert;
 
 public static partial class LegacySurfaceReader
 {
     private const double ArchivedStationTolerance = 1e-9;
     private const double EqualAreaThumbweight = 2;
+    private static readonly ConditionalWeakTable<ProceduralBlendSurface3d, StoredPlaneCylinderBlend> StoredPlaneCylinderBlends = new();
+
+    internal sealed record StoredPlaneCylinderBlend(LegacyPlanarSurface Plane, LegacyRevolutionSurface Cylinder);
+
+    internal static bool TryGetStoredPlaneCylinderBlend(ProceduralBlendSurface3d blend,
+        [NotNullWhen(true)] out StoredPlaneCylinderBlend? supports) => StoredPlaneCylinderBlends.TryGetValue(blend, out supports);
 
     private static (ISurface3d, Bounds2d) ReadProceduralBlend(ref LegacyDatabaseReader reader, ulong version, int depth)
     {
@@ -33,8 +42,8 @@ public static partial class LegacySurfaceReader
         var map = new ProceduralBlendParameterMap(new(offsetS, offsetT), new(scaleS, scaleT), swapped);
         var chamfer = order == 0 ? ReadProceduralChamfer(ref reader) : null;
 
-        var first = ReadBlendSupport(ref reader, version, depth + 1, sideA * (hasLaw ? 1 : offsetA));
-        var second = ReadBlendSupport(ref reader, version, depth + 1, sideB * (hasLaw ? 1 : offsetB));
+        var first = ReadBlendSupport(ref reader, version, depth + 1, sideA * (hasLaw ? 1 : offsetA), out var storedFirst);
+        var second = ReadBlendSupport(ref reader, version, depth + 1, sideB * (hasLaw ? 1 : offsetB), out var storedSecond);
         var leader = ReadBlendSpline(ref reader, version, depth + 1);
         var seedA = ReadBlendSeed(ref reader, version, depth + 1);
         var seedB = ReadBlendSeed(ref reader, version, depth + 1);
@@ -65,7 +74,12 @@ public static partial class LegacySurfaceReader
         var start = map.ToDefinition(domain.Min.X, domain.Min.Y).Y;
         var end = map.ToDefinition(domain.Max.X, domain.Max.Y).Y;
         var continues = Math.Min(start, end) < 0 || Math.Max(start, end) > 1;
-        return (new ProceduralBlendSurface3d(definition, net, bound, map, continues), domain);
+        var blend = new ProceduralBlendSurface3d(definition, net, bound, map, continues);
+        // Evaluation normalizes the two supports; export also needs their authored database charts.
+        if (order == 2 && storedFirst is LegacyPlanarSurface plane &&
+            storedSecond is LegacyRevolutionSurface { Kind: LegacyRevolutionKind.Cylinder } cylinder)
+            StoredPlaneCylinderBlends.Add(blend, new(plane, cylinder));
+        return (blend, domain);
     }
 
     private static ExactChamfer ReadProceduralChamfer(ref LegacyDatabaseReader reader)
@@ -84,10 +98,11 @@ public static partial class LegacySurfaceReader
         };
     }
 
-    private static RollingBallSupport ReadBlendSupport(ref LegacyDatabaseReader reader, ulong version, int depth, double offset)
+    private static RollingBallSupport ReadBlendSupport(ref LegacyDatabaseReader reader, ulong version, int depth, double offset,
+        out ISurface3d support)
     {
         reader.SkipLine(); // The support label in the ASCII record.
-        var (support, _) = ReadSurface(ref reader, version, depth);
+        (support, _) = ReadSurface(ref reader, version, depth);
         if (support is LegacyPlanarSurface plane)
             return new(new PlanarSurface3d(plane.Frame.Origin, plane.Frame.XAxis.Scale(plane.Scales.X),
                 plane.Frame.YAxis.Scale(plane.Scales.Y)), offset);

@@ -98,8 +98,16 @@ internal sealed class LegacyDatabaseWriter(LegacyDatabaseEncoding encoding)
         _buffer.Advance(sizeof(short));
     }
 
-    internal void FlagField(bool value)
+    internal void FlagField(bool value, bool nativeOrder = false)
     {
+        if (nativeOrder && !IsAscii)
+        {
+            // Native WriteBoolean uses host order even when numeric geometry fields are byte swapped.
+            var bytes = _buffer.GetSpan(sizeof(int));
+            BitConverter.TryWriteBytes(bytes, value ? 1 : 0);
+            _buffer.Advance(sizeof(int));
+            return;
+        }
         WriteFlag(value);
         Text("\n"u8);
     }

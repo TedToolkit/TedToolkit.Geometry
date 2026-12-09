@@ -37,7 +37,7 @@ public static partial class LegacyCurveWriter
         }
     }
 
-    private static void WriteConic(LegacyDatabaseWriter writer, LegacyConicCurve curve, ulong version)
+    private static void WriteConic(LegacyDatabaseWriter writer, LegacyConicCurve curve, ulong version, bool nativeBooleanOrder = false)
     {
         var (type, form) = curve.Kind switch
         {
@@ -56,21 +56,21 @@ public static partial class LegacyCurveWriter
             writer.Reals([curve.YLength]);
         if (curve.PolarConversion is { } polar)
         {
-            writer.FlagField(curve.IsSplineReversed);
+            writer.FlagField(curve.IsSplineReversed, nativeBooleanOrder);
             writer.Text(" SmEllipse->PolarConverter\n"u8);
-            WritePolarConversion(writer, polar, version, depth: 0, ownedCurve: null);
+            WritePolarConversion(writer, polar, version, depth: 0, ownedCurve: null, nativeBooleanOrder);
         }
         WriteStoredSpline(writer, curve.Spline, version, (short)curve.Dimension, form);
     }
 
     internal static void WritePolarConversion(LegacyDatabaseWriter writer, LegacyPolarConversion polar, ulong version,
-        int depth, LegacyConicCurve? ownedCurve)
+        int depth, LegacyConicCurve? ownedCurve, bool nativeBooleanOrder = false)
     {
-        writer.FlagField(polar.IsInitialized);
+        writer.FlagField(polar.IsInitialized, nativeBooleanOrder);
         writer.LongField(polar.Knots.Length);
         writer.LongField(polar.AnglesDegrees.Length);
         writer.LongField(polar.ExactSpans.Length);
-        writer.FlagField(ownedCurve is not null);
+        writer.FlagField(ownedCurve is not null, nativeBooleanOrder);
         WriteReals(writer, polar.Knots);
         WriteReals(writer, polar.AnglesDegrees);
         var flags = polar.ExactSpans;
@@ -86,7 +86,7 @@ public static partial class LegacyCurveWriter
         else
         {
             writer.Text(" SmPolarConversion->CurveBeingConverted\n"u8);
-            WriteCurve(writer, ownedCurve, version, depth + 1);
+            WriteCurve(writer, ownedCurve, version, depth + 1, nativeBooleanOrder);
         }
 
         static void WriteReals(LegacyDatabaseWriter writer, ReadOnlySpan<double> values)

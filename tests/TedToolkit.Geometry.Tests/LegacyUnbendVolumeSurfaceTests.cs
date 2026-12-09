@@ -52,15 +52,16 @@ internal sealed class LegacyUnbendVolumeSurfaceTests
         await CheckJet(embedded.EvaluateWithDerivatives(domain.Max.X, domain.Max.Y), lastPoint, lastU, lastV);
     }
 
-    /// <summary>Refuses an unbend with a successor map through the standalone reader.</summary>
+    /// <summary>Refuses an unbend chain embedded under a STEP wrapper.</summary>
     [Test]
-    public async Task Should_refuse_an_ascii_unbend_with_a_next_map()
+    public async Task Should_refuse_a_nested_ascii_unbend_with_a_next_map()
     {
         var (file, version) = await ReadArchive();
         var next = file.IndexOf("0 : 1 = with NextMap", StringComparison.Ordinal);
         var orient = file.IndexOf("1 : 1 = with OrientMap", StringComparison.Ordinal);
         var affine = file.IndexOf("Object Type 22008", orient, StringComparison.Ordinal);
-        var chained = file[..next] + "1" + file[(next + 1)..orient] + file[affine..] +
+        var chained = "Object Type 15410\n SmSTEPSurface->baseSurface\n" + file[..next] + "1" +
+            file[(next + 1)..orient] + file[affine..] +
             "0 : 1 = with OrientMap, 0 = without \n";
         await Assert.That(() => LegacySurfaceReader.Read(Encoding.ASCII.GetBytes(chained), version,
             LegacyDatabaseEncoding.Ascii)).Throws<NotSupportedException>();
