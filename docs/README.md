@@ -15,19 +15,10 @@ and measure its volume. Use the guides below as you need them.
 
 ## Build and test
 
-From the repository root, use the .NET 10 SDK to initialize SolidCraft for
-the test fixtures and build both Geometry and Sketch.
-
-```sh
-git submodule update --init -- externals/solidcraft
-dotnet build TedToolkit.Geometry.slnx -c Release
-dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build
-dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release --no-build
-```
-
-The [Ubuntu Release workflow](../.github/workflows/build.yml) runs both suites
-with saved observations. For a focused Sketch run, use its test project
-without `--no-build`.
+Follow the [repository build and test commands](../README.md#build-and-test-from-source)
+for both managed suites. The [Ubuntu Release workflow](../.github/workflows/build.yml)
+runs them with saved observations. Use the [batch receipt workflow](porting/README.md#release-batch-receipts)
+to carry exact failing cases between frozen Geometry candidates.
 
 ## Regenerate SolidCore reference observations
 

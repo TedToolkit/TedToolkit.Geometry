@@ -1,5 +1,10 @@
 @CLAUDE.md
 
+## Starting points
+
+- Use [the repository quick start](README.md#quick-start) for the consumer example and [the documentation guide](docs/README.md) for package boundaries and usage guides.
+- Resume a port from the [SolidCore ledger](docs/porting/solidcore.md) and checked-in [pin](solidcore-pin.json). Treat `.reference/port-drafts/` as local scratch until the coordinator reviews and promotes a draft into the managed projects.
+
 ## SolidCore porting coordination
 
 - Use parallel subagents for independent porting work whenever their writable files are disjoint and shared prerequisite contracts are stable. Assign each writer one bounded capability, its exact writable files, and the expected verification evidence. Run read-only investigation or review in parallel when useful. Sequence changes that touch the same files or shared contracts.
@@ -13,4 +18,8 @@
 - Start an independent task as soon as its write paths and inputs are clear. Use each available slot for an implementation or read-only review that can advance without touching another writer's paths. Give shared files and unsettled contracts one owner at a time. Reassign a freed slot to a ready task while other drafts, reviews, or verifications continue.
 - Ask writers to identify a reproducible gap through the ordinary public entry point and give a small predecessor probe when the gap is uncertain. The coordinator runs the probe against a known candidate. A separate reviewer compares the frozen draft with the pinned source and checks the proposed geometry, refusals, precision, and work bounds. Give the writer specific compiler, test, or review evidence and require only the affected draft hashes to be reviewed again before promotion.
 - While the coordinator builds or tests, writers prepare the next independent changes in scratch and reviewers stay read-only. Run a single unfiltered suite at a time and verify the frozen artifact manifest before and after. If a newer cumulative candidate already includes the exact verified changes from a waiting candidate, it can take the next full-suite slot. Preserve the grouped and frozen evidence for both candidates.
+- Use the runner's cancellation for ordinary geometry regressions. Fixed per-test wall-clock deadlines can fail under full-suite contention despite identical geometry. Carry failures through the batch receipt and certify the same cases on a later frozen candidate.
+- Use the [Release batch receipt commands](docs/porting/README.md#release-batch-receipts) to retain targeted and unfiltered results separately. Carry a nonempty pending filter forward and close a case only on the same stable case's pass on a later frozen candidate with complete evidence.
+- Before committing a port, review the managed implementation and regression files together. Keep local scratch, frozen builds, and generated receipts under `.reference/`. The SolidCraft Git link stays at its checked-in pin.
+- Use TUnit `IsNull()` for null assertions, including nullable structs. Flag null literals and casts inside `IsEqualTo()` during draft review because `TUnitAssertions0014` fails the Release build.
 - Measure throughput over equal elapsed windows using successful source-changing grouped Release runs and the capabilities they verified. Exclude no-change replays from that count. Report incremental compile, targeted test, and frozen full-suite times separately. Record differences in scope, batch size, and cache state before attributing a measured change to subagents.

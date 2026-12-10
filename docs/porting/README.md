@@ -57,6 +57,40 @@ in the ledger and the full Release suite passes against the
    from the repository when reporting progress.
    [Core progress script](../../build/report-solidcore-progress.ps1)
 
+#### Release batch receipts
+
+Replay frozen runs in candidate order to write a receipt and pending rechecks
+in the newest run directory. The receipt script requires PowerShell 7.2 or later
+and existing frozen evidence directories. The paths below are examples for
+local runs. Use the generated filter for the next targeted run.
+
+```powershell
+$previous = '.reference/port-verification/batch-a'
+$current = '.reference/port-verification/batch-b'
+./build/report-release-batch.ps1 -RunDirectory @($previous, $current)
+$recheck = (Get-Content "$current/pending-rechecks.filter.txt" -Raw).Trim()
+```
+
+Pass a nonempty `$recheck` to the next TUnit `--treenode-filter` or grouped
+runner `-Filter`. To continue, run `./build/report-release-batch.ps1 -RunDirectory
+$next -PreviousReceipt "$current/batch-receipt.json"`. The local frozen runners
+also accept `-PreviousReceipt` and refresh the receipt after the run. If you used
+`-OutputDirectory`, pass that directory as `-PreviousReceipt`. Keep the referenced
+evidence files available for replay. Changes to previously reviewed evidence
+stop receipt generation.
+
+Check `batch-receipt.json` for the separate targeted and full-suite results.
+In `pending-rechecks.json`, `LastObservation` links to the report if the latest
+batch contained the case, or records the lane states if the case was absent.
+A full-suite failure stays pending until the same case passes on a later frozen
+candidate with a completed TUnit JSON report and manifest verification. The
+case outcomes must match the report summary. Current local runners record the
+test mode and SHA-256 hashes for the manifest, report, timing log, and any
+filter. A hash-bound targeted report requires a nonempty filter file.
+Historical file-count markers are labeled `LegacyFileCount`. The generated
+filter can include other data rows for the same method.
+[Release receipt script](../../build/report-release-batch.ps1)
+
 #### Rust reference build lifecycle
 
 Keep the pinned SolidCraft submodule read-only. Reuse a verified Rust
@@ -330,19 +364,19 @@ Regenerate with
 ### Overall progress
 
 Run `pwsh -File build/report-solidcore-progress.ps1` for the overall evidence count.
-The denominator counts production Rust source files from the pinned geometry,
-record, conversion, operations, exchange, intersection, and meshing crates.
-The script reads the pinned Git tree so workspace edits leave the denominator
-stable. It excludes test sources, binaries, and purely supporting crates such
-as diagnostics and fixture tools.
+The denominator counts Rust source paths from the pinned geometry, record,
+conversion, operations, exchange, intersection, and meshing crates. The script
+reads the pinned Git tree and excludes paths named for tests, fixtures, examples,
+benchmarks, and binaries. Its path-based inventory can include files compiled
+only for tests, such as thread oracles.
 
 The numerator counts unique source files that a verified ledger row
 unambiguously identifies in the vendored path inventory and for which
 managed evidence cites a native comparison. The count includes historical
 observations. Consult each ledger row for its verified revision and scope.
 Use the ledger's remaining gaps to decide when all behavior within a file and
-across the library has been accepted. Use `--show-evidence` to inspect credited
-source paths and ledger line numbers.
+across the library has been accepted. Pass `-Missing` to list paths without
+credited evidence or `-PassThru` to inspect the inventory and evidence map.
 
 The [five-module architecture](../architecture/geometry-kernel.md) is exercised by
 the [hollow-cylinder regression](hollow-cylinder.md). One TUnit test covers record
