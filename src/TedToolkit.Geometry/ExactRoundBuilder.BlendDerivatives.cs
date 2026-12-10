@@ -22,6 +22,8 @@ public static partial class ExactRoundBuilder
         }
         if (definition.PlanarRound is { } planar)
             return planar.TryEvaluateJet(u, v, out jet);
+        if (definition is HighOrderRoundSurface3d { CoaxialRound: { } coaxial })
+            return coaxial.TryEvaluate(u, v, side, 2, out jet);
 
         var guide = definition.Leader.EvaluateJet(u, side);
         if (!guide.Position.IsFinite || !guide.FirstDerivative.TryNormalizeDirection(out var tangent) ||

@@ -123,7 +123,9 @@ public sealed partial class Brep
                 {
                     if (!TryGetMaximumEdgeFaceGap(use, out var gap, cancellationToken))
                     {
-                        issues |= BrepEdgeGeometryIssues.UnmeasuredFaceGap;
+                        var within = entity.Tolerance + GetFaceGapTolerance(GetFace(use.Face));
+                        if (!TryCertifyRuledRoundJoinGap(edge, within, cancellationToken))
+                            issues |= BrepEdgeGeometryIssues.UnmeasuredFaceGap;
                         continue;
                     }
                     if (maximum is null || gap.Target.Distance > maximum.Value.Gap.Target.Distance)

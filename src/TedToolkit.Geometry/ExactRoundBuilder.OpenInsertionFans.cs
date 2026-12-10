@@ -8,11 +8,11 @@ namespace TedToolkit.Geometry;
 
 public static partial class ExactRoundBuilder
 {
-    /// <summary>Rounds open edges of a solid with a common radius.</summary>
-    /// <param name="body">The source solid.</param>
+    /// <summary>Rounds open edges of a solid or one supported sheet corner with a common radius.</summary>
+    /// <param name="body">The source solid or two-face orthogonal strip.</param>
     /// <param name="edges">The distinct edges from the source snapshot, in the requested order.</param>
     /// <param name="radius">The finite positive rolling-ball radius in model units.</param>
-    /// <param name="rounded">The new solid on success.</param>
+    /// <param name="rounded">The rounded solid or open sheet on success.</param>
     /// <param name="roundFaces">The first inserted face for each selected edge, in selection order, on success.</param>
     /// <param name="tolerance">The finite positive model distance used to verify the cuts and adjoining trims.</param>
     /// <param name="cancellationToken">Cancels preparation and stops between rounds.</param>
@@ -22,6 +22,7 @@ public static partial class ExactRoundBuilder
     /// Coplanar support divisions at a chain joint can be removed as part of this edit.
     /// A guide with one common round face reports that same ID for each supplied piece. Tangent rollover planning checks the guides together.
     /// A circular guide split by a cylindrical seam can continue through that seam on a temporary chart.
+    /// On a sheet, the only supported selection is one shared ruling of two orthogonal axis-aligned planar walls.
     /// The source snapshot stays intact on refusal.</remarks>
     /// <inheritdoc cref="TryInsertOpenChamfers" path="/exception"/>
     public static bool TryInsertOpenRounds(Brep body, ReadOnlySpan<BrepEdgeId> edges, double radius,
@@ -87,8 +88,16 @@ public static partial class ExactRoundBuilder
         cancellationToken.ThrowIfCancellationRequested();
         result = null;
         addedFaces = [];
-        if (selected.IsEmpty || size <= tolerance || !body.IsManifoldSolid)
+        if (selected.IsEmpty || size <= tolerance)
             return false;
+        if (!body.IsManifoldSolid)
+        {
+            if (chamfer || selected is not [var guide] ||
+                !body.TryRoundOrthogonalOpenSheet(guide, size, tolerance, cancellationToken, out result, out var face))
+                return false;
+            addedFaces = [face];
+            return true;
+        }
 
         if (TryInsertPreparedOpenBlends(body, selected, size, chamfer, tolerance, cancellationToken, out result, out addedFaces))
             return true;

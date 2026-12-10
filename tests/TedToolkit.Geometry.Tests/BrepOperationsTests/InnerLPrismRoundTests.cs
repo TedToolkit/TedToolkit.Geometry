@@ -95,16 +95,34 @@ internal sealed class InnerLPrismRoundTests
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
     }
 
-    /// <summary>Verifies a radius beyond both exposed legs is refused atomically.</summary>
+    /// <summary>Reports the original support and first rail contact when the native R36 round exceeds both exposed legs.</summary>
     [Test]
     public async Task Should_refuse_an_inner_round_that_reaches_the_far_faces()
     {
         var source = await ReadStock();
         var snapshot = JsonSerializer.Serialize(source);
-        var accepted = BrepOperations.TryRoundSelectedEdges(source, [new(new(Guide), 36)], out var result, out var made);
+        var accepted = BrepOperations.TryRoundSelectedEdgesWithRefusal(source, [new(new(Guide), 36)],
+            out var result, out var made, out var refusal);
         await Assert.That(accepted).IsFalse();
         await Assert.That(result).IsNull();
         await Assert.That(made.IsEmpty).IsTrue();
+        var detail = (BrepSelectedRoundRefusal.ConcavePrismRailLeavesFace)refusal!;
+        await Assert.That(detail.Edge).IsEqualTo(new BrepEdgeId(Guide));
+        await Assert.That(detail.Support).IsEqualTo(new BrepFaceId(2));
+        await Assert.That(detail.EdgeMidpoint).IsEqualTo(new Coordinate3(5, 10, 5));
+        await Assert.That(detail.ContactRadius).IsEqualTo(35d);
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
+    }
+
+    /// <summary>Declines the rail-leaves-face diagnosis when the radius exceeds contact by one representable step.</summary>
+    [Test]
+    public async Task Should_keep_a_roundoff_scale_rail_contact_out_of_the_refusal()
+    {
+        var source = await ReadStock();
+        var snapshot = JsonSerializer.Serialize(source);
+        _ = BrepOperations.TryRoundSelectedEdgesWithRefusal(source, [new(new(Guide), Math.BitIncrement(35d))],
+            out _, out _, out var refusal);
+        await Assert.That(refusal is BrepSelectedRoundRefusal.ConcavePrismRailLeavesFace).IsFalse();
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
     }
 

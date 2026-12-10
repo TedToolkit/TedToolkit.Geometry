@@ -321,12 +321,20 @@ public sealed class BrepFace
     }
 
     internal BrepFace WithProceduralBlend(ProceduralBlendDefinition3d definition, double bound, ProceduralBlendParameterMap? map,
-        bool sectionContinuation = false)
+        bool sectionContinuation = false) =>
+        SetProceduralBlend(ProceduralBlendSurface3d.CreateCertified(definition, Surface, bound, map, sectionContinuation));
+
+    internal BrepFace WithPreparedProceduralBlend(ProceduralBlendSurface3d blend)
     {
-        var blend = ProceduralBlendSurface3d.CreateCertified(definition, Surface, bound, map, sectionContinuation);
-        return new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane, blend,
-            tolerance: Tolerance);
+        if (!ReferenceEquals(blend.NurbsForm, Surface))
+            throw new ArgumentException("The prepared blend applies to a different spline form.", nameof(blend));
+        return blend.HasVerifiedSplineForm ? SetProceduralBlend(blend) :
+            WithProceduralBlend(blend.Definition, blend.FormDeviationBound, blend.ParameterMap, blend.HasSectionContinuation);
     }
+
+    private BrepFace SetProceduralBlend(ProceduralBlendSurface3d blend) =>
+        new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane, blend,
+            tolerance: Tolerance);
 
     internal BrepFace SwapParameterAxes(bool preservePrimarySide = true)
     {
@@ -334,10 +342,18 @@ public sealed class BrepFace
         var plane = Plane?.SwapParameterAxes();
         var form = NurbsForm.SwapUV();
         var support = ReferenceEquals(Surface, NurbsForm) ? form : Surface.SwapUV();
-        var label = SurfaceLabel is ExactRoundFaceLabel round
-            ? round with { LeaderMap = round.LeaderMap with { Axis = round.LeaderMap.Axis == SurfaceParameterAxis.U ?
-                SurfaceParameterAxis.V : SurfaceParameterAxis.U } }
-            : SurfaceLabel;
+        var label = SurfaceLabel switch
+        {
+            ExactRoundFaceLabel round => SwapLeaderAxis(round),
+            CylinderFaceLabel { RoundDefinition: { } round } cylinder => cylinder with { RoundDefinition = SwapLeaderAxis(round) },
+            _ => SurfaceLabel,
+        };
+
+        static ExactRoundFaceLabel SwapLeaderAxis(ExactRoundFaceLabel round) => round with
+        {
+            LeaderMap = round.LeaderMap with { Axis = round.LeaderMap.Axis == SurfaceParameterAxis.U ?
+                SurfaceParameterAxis.V : SurfaceParameterAxis.U },
+        };
         if (OffsetDefinition is { } offset)
             label = new OffsetFaceDefinition(offset.Basis, offset.Distance, offset.FormDeviationBound,
                 offset.ParameterMap with { SwapAxes = !offset.ParameterMap.SwapAxes });

@@ -40,7 +40,7 @@ public sealed partial class Brep
     }
 
     internal Brep? TryReplaceCircularBoreSection(BrepFaceId faceId, Circle3d bore, double radius, double tolerance,
-        CancellationToken cancellationToken)
+        Brep source, BrepEdgeId sourceEdge, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var face = GetFace(faceId);
@@ -104,13 +104,53 @@ public sealed partial class Brep
         faces[faceId.Index] = new BrepFace(form, face.Loops.ToArray(), face.FirstSideIsReversed, face.MassAttribute, face.ModeledDomain)
             .WithTolerance(face.Tolerance);
         var candidate = new Brep(_vertices, edges, _loops, faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
-        if (!candidate.IsManifoldSolid || candidate.GetMaterialCensus() != (1, 0) ||
-            !candidate.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
+        var proofReach = boundary.Min(edge => candidate.GetCircularRimTrimProofReach(edge, tolerance));
+        try
+        {
+            // Keep a separate share of the trim allowance for the form-to-definition deviation.
+            var procedural = TryAttachCurvatureBoreDefinition(candidate, faceId, source, sourceEdge, radius, capFirst, proofReach / 4,
+                cancellationToken);
+            // Full validation checks the procedural carrier separately from the retained spline form.
+            if (procedural is not null && form.CheckSurfaceGeometry(Tolerance, cancellationToken) == SplineSurfaceGeometryIssues.None &&
+                form.CheckControlNet(cancellationToken) == SplineSurfaceControlNetIssues.None && IsValidResult(procedural))
+                return procedural;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            // The retained form can still satisfy the original validation path.
+        }
+        return IsValidResult(candidate) ? candidate : null;
+
+        bool IsValidResult(Brep result)
+        {
+            if (!result.IsManifoldSolid || result.GetMaterialCensus() != (1, 0) ||
+                !result.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
+                return false;
+            foreach (var edge in boundary)
+                if (!result.TryBoundEdgeTrimGap(edge, result.GetCircularRimTrimProofReach(edge, tolerance), out _, cancellationToken))
+                    return false;
+            return true;
+        }
+    }
+
+    private static Brep? TryAttachCurvatureBoreDefinition(Brep candidate, BrepFaceId face, Brep source, BrepEdgeId sourceEdge,
+        double radius, bool capFirst, double bound, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!(bound > 0 && double.IsFinite(bound)))
             return null;
-        foreach (var edge in boundary)
-            if (!candidate.TryBoundEdgeTrimGap(edge, candidate.GetCircularRimTrimProofReach(edge, tolerance), out _, cancellationToken))
-                return null;
-        return candidate;
+        if (!source.TryTraceRollingBallSpine(sourceEdge, radius, out var spine) ||
+            !spine.TryCreateCircularRoundSurface(out var traced))
+            return null;
+        var forward = (source.GetFace(spine.FirstFace).Plane is not null) == capFirst;
+        var definition = ExactRoundBuilder.CreateHighOrderRoundSurface(forward ? traced.First : traced.Second,
+            forward ? traced.Second : traced.First, traced.Leader,
+            forward ? traced.FirstSeed : traced.SecondSeed, forward ? traced.SecondSeed : traced.FirstSeed,
+            order: 2, tolerance: traced.Tolerance);
+        if (definition.CoaxialRound is null)
+            return null;
+        cancellationToken.ThrowIfCancellationRequested();
+        return candidate.WithProceduralBlend(face, definition, bound);
     }
 
     internal double GetCircularRimTrimProofReach(BrepEdgeId edge, double maximumReach)

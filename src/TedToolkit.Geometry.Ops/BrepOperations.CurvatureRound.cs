@@ -19,7 +19,7 @@ public static partial class BrepOperations
     /// <param name="cancellationToken">Cancels preparation and geometric validation.</param>
     /// <returns>True when a retained cylindrical bore in a rectangular affine plate has room for both contact rails.</returns>
     /// <remarks>The curvature section is swept about the original bore axis and uses the authored circular rim clock.
-    /// The round is represented by its rational spline and preserves the retained support charts.</remarks>
+    /// The round uses a rational spline with the retained support charts. A proved order-two definition is carried in the record.</remarks>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID or radius is out of range.</exception>
     /// <exception cref="ArgumentException">The source record fails topology or geometry validation.</exception>
@@ -51,7 +51,8 @@ public static partial class BrepOperations
                 faces.Length != 1 || faces[0].Index != body.Faces.Length)
                 return false;
             var scaffold = BrepConverter.ToKernel(scaffoldRecord, validateTopology: true);
-            var candidate = scaffold.TryReplaceCircularBoreSection(faces[0], guide, radius, CircularRimProofReach, cancellationToken);
+            var candidate = scaffold.TryReplaceCircularBoreSection(faces[0], guide, radius, CircularRimProofReach, source, edge,
+                cancellationToken);
             if (candidate is null)
                 return false;
             var record = BrepConverter.ToRecordWithRadialUses(candidate);

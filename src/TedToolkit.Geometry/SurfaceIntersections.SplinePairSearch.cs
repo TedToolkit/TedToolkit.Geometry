@@ -331,7 +331,7 @@ public static partial class SurfaceIntersections
                     index = nodes[node].Edges.FirstOrDefault(part => !visited[part], -1);
                 } while (index >= 0);
 
-                if (chain.Count > 1 && chain.All(part => _segments[part.Edge].RegularClock is not null) &&
+                if ((chain.Count > 1 || preferRegularRuledSections) && chain.All(part => _segments[part.Edge].RegularClock is not null) &&
                     TryFitRegularChain())
                     return;
                 var fit = new SectionTraceFit(_origin, tolerance);

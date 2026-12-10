@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Replays solidcore-ops/src/offset/tests.rs::a_cut_balls_cap_moves_out_within_the_sphere.
+// Replays the cut-ball cap move and its PastSide refusal in solidcore-ops/src/offset/tests.rs.
 
 using System.Text.Json;
 using TedToolkit.Geometry.Convert;
@@ -39,17 +39,43 @@ internal sealed partial class OffsetFacesTests
 
     /// <summary>Reports a cap move beyond the far pole and refuses an inward move that consumes the cell.</summary>
     [Test]
-    public async Task Should_refuse_a_planar_cap_move_past_either_sphere_pole()
+    [Arguments(0d)]
+    [Arguments(2048d)]
+    public async Task Should_refuse_a_planar_cap_move_past_either_sphere_pole(double centerZ)
     {
-        var body = CutSphereStock(booleanStock: false);
+        var body = CutSphereStock(booleanStock: false, centerZ);
         var disk = CutSphereDisk(body);
         var source = BrepConverter.ToRecordWithRadialUses(body);
         var original = JsonSerializer.Serialize(source);
-        await Assert.That(() => BrepOperations.OffsetFaces(source, [disk], 25)).Throws<NotSupportedException>()
-            .WithMessageMatching("*opposite pole*");
+        var error = await Assert.That(() => BrepOperations.OffsetFaces(source, [disk], 25))
+            .Throws<BrepOffsetPastSideException>();
+        await Assert.That(error?.Message).IsEqualTo(
+            "The displaced cap reaches the opposite pole. The distance to that pole is 20.");
+        await Assert.That(error?.Face).IsEqualTo(disk);
+        await Assert.That(error?.Distance).IsEqualTo(25d);
+        await Assert.That(error?.LargestDistance is double largest && Math.Abs(largest - 20) <= 1e-9).IsTrue();
         await Assert.That(() => BrepOperations.OffsetFaces(source, [disk], -81)).Throws<InvalidOperationException>()
             .WithMessageMatching("*consumes the spherical cell*");
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(original);
+    }
+
+    /// <summary>Preserves the ordinary refusal within the pole's unresolved tolerance band.</summary>
+    [Test]
+    [Arguments(20 - Brep.DefaultTolerance / 2, 0d)]
+    [Arguments(20d, 0d)]
+    [Arguments(20 + Brep.DefaultTolerance / 2, 0d)]
+    [Arguments(20 + Brep.DefaultTolerance, 0d)]
+    [Arguments(20 + Brep.DefaultTolerance, 2048d)]
+    public async Task Should_refuse_a_spherical_cap_in_the_pole_tolerance_band(double distance, double centerZ)
+    {
+        var body = CutSphereStock(booleanStock: false, centerZ);
+        var source = BrepConverter.ToRecordWithRadialUses(body);
+        var disk = CutSphereDisk(body);
+        var error = await Assert.That(() => BrepOperations.OffsetFaces(source, [disk], distance))
+            .Throws<NotSupportedException>();
+        await Assert.That(error?.GetType()).IsEqualTo(typeof(NotSupportedException));
+        await Assert.That(error?.Message).IsEqualTo(
+            "The displaced cap reaches the opposite pole. The distance to that pole is 20.");
     }
 
     /// <summary>Refuses a nonzero relative move that rounds to the original disk in world coordinates.</summary>

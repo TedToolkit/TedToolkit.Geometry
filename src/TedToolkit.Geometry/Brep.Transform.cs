@@ -142,6 +142,8 @@ public sealed partial class Brep
                 ? MapOffsetDefinition(offset, form, transform, reverse)
                 : MapFaceLabel(face.SurfaceLabel, transform, reverse);
             result = new(form, loops, firstSideIsReversed, face.MassAttribute, face.ModeledDomain, label);
+            if (label is CylinderFaceLabel { RoundDefinition: not null } cylinder)
+                result = VerifyMappedCylinderDefinition(result, cylinder);
         }
         result = result.WithTolerance(face.Tolerance);
         if (draft is not null)
@@ -151,6 +153,20 @@ public sealed partial class Brep
         if (face.ScrewSweepDefinition?.Follow(result.Surface, transform, reverse) is { } adoptedScrew)
             return result.WithScrewSweepDefinition(adoptedScrew);
         return MapProceduralBlend(face.ProceduralBlend, result, transform, reverse);
+    }
+
+    private static BrepFace VerifyMappedCylinderDefinition(BrepFace face, CylinderFaceLabel cylinder)
+    {
+        try
+        {
+            if (ExactRoundBuilder.CertifyCylindricalRoundDefinition(cylinder, face.Surface))
+                return face;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException)
+        {
+            // The original analytic label can survive independently of the construction charts.
+        }
+        return face.WithSurfaceLabel(cylinder with { RoundDefinition = null });
     }
 
     private static BrepShell ReverseFaceUses(BrepShell shell)

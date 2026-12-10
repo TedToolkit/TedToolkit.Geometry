@@ -98,7 +98,7 @@ public static partial class BrepPrimitives
         // Both planes traverse their upper rim in increasing angular order and share the weld line in opposite directions.
         AddNotchPlane(primary, primaryPlane, [2, 0], ends[1], ends[2]);
         AddNotchPlane(secondary, secondaryPlane, [1], ends[2], ends[1]);
-        return BindNotchEndpoints(boundary.Build(), Math.Min(bodyTolerance, tolerance) / 4, cancellationToken);
+        return BindExactTrimEndpoints(boundary.Build(), Math.Min(bodyTolerance, tolerance) / 4, cancellationToken);
 
         void AddNotchPlane(Frame3d frame, PlanarSurface3d plane, int[] spans, BrepVertexId start, BrepVertexId end)
         {
@@ -121,7 +121,7 @@ public static partial class BrepPrimitives
         }
     }
 
-    private static Brep? BindNotchEndpoints(Brep body, double limit, CancellationToken cancellationToken)
+    private static Brep? BindExactTrimEndpoints(Brep body, double limit, CancellationToken cancellationToken)
     {
         var vertices = body.Vertices.ToArray();
         var endpointGaps = new double[vertices.Length];

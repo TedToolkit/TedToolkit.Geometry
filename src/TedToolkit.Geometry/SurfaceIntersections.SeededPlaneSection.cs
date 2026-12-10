@@ -70,6 +70,28 @@ public static partial class SurfaceIntersections
         }
     }
 
+    internal static bool TryTraceSurfacePlaneSectionWithFixedVEnds(ISurface3d surface, Bounds2d domain, PlanarSurface3d plane,
+        Point3d start, Point2d startUv, Point3d end, Point2d endUv, double tolerance, CancellationToken cancellationToken,
+        [NotNullWhen(true)] out SurfacePlaneSectionTrace? section)
+    {
+        section = null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var direction = end.OffsetFrom(start);
+        var chord = direction.Length;
+        if (!(chord > 0 && double.IsFinite(chord) && tolerance > 0 && double.IsFinite(tolerance)) ||
+            !domain.Contains(startUv) || !domain.Contains(endUv))
+            return false;
+        try
+        {
+            return new SeededPlaneSection(surface, domain, plane, Math.Max(1, chord), tolerance, .1, cancellationToken)
+                .TryTraceFixedVEnds(start, startUv, end, endUv, direction, chord, out section);
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentOutOfRangeException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     private sealed partial class SeededPlaneSection
     {
         private const int MaximumStations = 100_000;
@@ -109,8 +131,35 @@ public static partial class SurfaceIntersections
             [NotNullWhen(true)] out SurfacePlaneSectionTrace? section)
         {
             section = null;
-            if (!TryContact(start, out var first) || !TryContact(end, out var last) ||
-                !TryStation(first, direction, out var current))
+            return TryContact(start, out var first) && TryContact(end, out var last) &&
+                TryMarch(first, last, direction, chord, out section);
+        }
+
+        internal bool TryTraceFixedVEnds(Point3d start, Point2d first, Point3d end, Point2d last, Vector3d direction,
+            double chord, [NotNullWhen(true)] out SurfacePlaneSectionTrace? section)
+        {
+            section = null;
+            return TryFixedVContact(start, ref first) && TryFixedVContact(end, ref last) &&
+                TryMarch(first, last, direction, chord, out section);
+        }
+
+        private bool TryFixedVContact(Point3d target, ref Point2d uv)
+        {
+            // A rail contact owns its V boundary. Correct in U so the first or
+            // last station cannot leave the working surface through that boundary.
+            if (!(Math.Abs(target.OffsetFrom(_plane.Origin).Dot(_normal)) <= _tolerance) ||
+                !(_surface.Evaluate(uv.X, uv.Y).OffsetFrom(target).Length <= _tolerance) ||
+                !TryCorrect(ref uv, nearest: false, holdV: true) || !TryMap(uv, out var mapped))
+                return false;
+            uv = mapped;
+            return _surface.Evaluate(uv.X, uv.Y).OffsetFrom(target).Length <= _tolerance;
+        }
+
+        private bool TryMarch(Point2d first, Point2d last, Vector3d direction, double chord,
+            [NotNullWhen(true)] out SurfacePlaneSectionTrace? section)
+        {
+            section = null;
+            if (!TryStation(first, direction, out var current))
                 return false;
             var endPoint = _surface.Evaluate(last.X, last.Y);
             var step = chord / 16;
@@ -175,7 +224,7 @@ public static partial class SurfaceIntersections
             return _surface.Evaluate(uv.X, uv.Y).OffsetFrom(target).Length <= _tolerance;
         }
 
-        private bool TryCorrect(ref Point2d uv, bool nearest)
+        private bool TryCorrect(ref Point2d uv, bool nearest, bool holdV = false)
         {
             var residualLimit = Math.Min(1e-12 * _scale, _tolerance / 64);
             for (var attempt = 0; attempt < 40; attempt++)
@@ -186,7 +235,7 @@ public static partial class SurfaceIntersections
                 var signed = point.OffsetFrom(_plane.Origin).Dot(_normal);
                 var gu = u.Dot(_normal);
                 var gv = v.Dot(_normal);
-                var rate = new Vector2d(gu, gv);
+                var rate = new Vector2d(gu, holdV ? 0 : gv);
                 if (nearest)
                 {
                     var lu = u.Length;

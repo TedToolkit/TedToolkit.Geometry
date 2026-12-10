@@ -83,7 +83,8 @@ public static partial class ExactRoundBuilder
             return false;
         var tapers = law.Start == 0 || law.End == 0;
         if (!tapers && law.MinimumPositive == law.Maximum)
-            return TryRoundEdges(body, [edge], law.MinimumPositive, out rounded, tolerance);
+            return TryRoundEdges(body, [edge], law.MinimumPositive, out rounded, tolerance) ||
+                TryRoundConstantLawOverTaperedWedge(body, edge, law.MinimumPositive, tolerance, out rounded);
 
         Span<int> masks = stackalloc int[8];
         Span<BrepFaceId> faces = stackalloc BrepFaceId[6];

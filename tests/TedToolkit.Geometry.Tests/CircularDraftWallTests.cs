@@ -30,6 +30,61 @@ internal sealed class CircularDraftWallTests
         }
     }
 
+    /// <summary>Checks the authored conical wall trims and their exact shared clocks through strict exchange.</summary>
+    [Test]
+    [Arguments(CurveOffsetCorner.CurveExtension)]
+    [Arguments(CurveOffsetCorner.LinearExtension)]
+    public async Task Should_keep_exact_seam_pcurves_on_a_contracting_half_disc(CurveOffsetCorner corner)
+    {
+        // SolidCore issue_2405_blend_follow_ups::a_draft_cone_wall_keeps_its_exact_seam_pcurves.
+        var body = BrepPrimitives.CreateExtrusion(Profile("half-disc-inward"), Z, 10, new(10, corner), capEnds: true);
+        var record = BrepConverter.ToRecordWithRadialUses(body);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Check(body);
+        await Check(BrepConverter.ToKernel(record, validateTopology: true));
+
+        static async Task Check(Brep candidate)
+        {
+            await Assert.That(candidate.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+            await Assert.That(candidate.CheckOutwardSolid().IsOutward).IsTrue();
+            await Assert.That(candidate.Faces.Length).IsEqualTo(4);
+            await Assert.That(candidate.Edges.Length).IsEqualTo(6);
+            await Assert.That(candidate.Vertices.Length).IsEqualTo(4);
+
+            var cone = candidate.Faces.ToArray().Single(face => face.SurfaceLabel is ConeFaceLabel);
+            var uses = candidate.GetLoop(cone.Loops[0]).Edges.ToArray();
+            await Assert.That(uses.Length).IsEqualTo(4);
+            var radius = 20d;
+            var angle = Math.PI / 18;
+            var slope = Math.Tan(angle);
+            var normalScale = Math.Cos(angle);
+            var coneGap = 0d;
+            var liftGap = 0d;
+            var curvedSeams = 0;
+            foreach (var use in uses)
+            {
+                var edge = candidate.GetEdge(use.Edge);
+                var trim = use.ParameterCurve!;
+                await Assert.That(trim.DomainStart).IsEqualTo(edge.Interval.Min);
+                await Assert.That(trim.DomainEnd).IsEqualTo(edge.Interval.Max);
+                if (trim is BSplineCurve { Degree: 3 } seam && !seam.Weights.IsEmpty)
+                    curvedSeams++;
+                for (var i = 0; i <= 32; i++)
+                {
+                    var t = edge.Interval.Evaluate(i / 32d);
+                    var xyz = edge.Curve.Evaluate(t);
+                    var uv = trim.Evaluate(t);
+                    var distance = Math.Abs((double.Hypot(xyz.X, xyz.Y) - (radius - slope * xyz.Z)) * normalScale);
+                    coneGap = Math.Max(coneGap, distance);
+                    liftGap = Math.Max(liftGap, cone.Surface.Evaluate(uv.X, uv.Y).OffsetFrom(xyz).Length);
+                }
+            }
+            await Assert.That(curvedSeams).IsEqualTo(2);
+            await Assert.That(coneGap).IsLessThanOrEqualTo(1e-13);
+            await Assert.That(liftGap).IsLessThanOrEqualTo(1e-12);
+        }
+    }
+
     [Test]
     [Arguments("quarter-apex-tangent", 10d, 90d, 6d, CurveOffsetCorner.LinearExtension, false, true)]
     [Arguments("quarter-apex-extend", 10d, 90d, 6d, CurveOffsetCorner.CurveExtension, false, true)]

@@ -7,7 +7,7 @@ public static partial class SurfaceIntersections
 {
     private sealed partial class OffAxisSphereRadialTrace(
         SphereSectionChart sphere, PairChart radial, Point3d center, double sphereRadius,
-        double radiusAtOrigin, double halfAngle, double tolerance)
+        double radiusAtOrigin, double halfAngle, double tolerance, bool regularRetry = false)
     {
         private readonly List<SphereRadialIntersectionArc> _arcs = [];
         private readonly List<SurfaceIntersectionSample> _points = [];

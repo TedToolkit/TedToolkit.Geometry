@@ -10,6 +10,11 @@ public sealed partial class BSplineSurface
     internal bool CertifyPlanarBlend(ProceduralBlendDefinition3d definition, ProceduralBlendParameterMap map, double tolerance,
         bool sectionContinuation = false)
     {
+        if (!sectionContinuation && map == ProceduralBlendParameterMap.Identity &&
+            definition is HighOrderRoundSurface3d { CoaxialRound: { } coaxial } &&
+            definition.Domain == ActiveSurfaceBounds && CertifyCoaxialBlend(coaxial, tolerance))
+            return true;
+
         (int Order, Interval Thumbweight)? continuation = null;
         if (sectionContinuation)
         {
@@ -131,8 +136,9 @@ public sealed partial class BSplineSurface
         {
             var station = map.SwapAxes ? piece.V : piece.U;
             var across = map.SwapAxes ? piece.U : piece.V;
-            var s0 = map.Offset.X + (Interval)map.Scale.X * station.Min;
-            var s1 = map.Offset.X + (Interval)map.Scale.X * station.Max;
+            var identityClock = map.Scale.X == 1 && map.Offset.X == 0;
+            var s0 = identityClock ? (Interval)station.Min : map.Offset.X + (Interval)map.Scale.X * station.Min;
+            var s1 = identityClock ? (Interval)station.Max : map.Offset.X + (Interval)map.Scale.X * station.Max;
             if (chart.TryPatch(s0, s1, tolerance * .25, out var reference))
             {
                 var source = ExtractSectionControls(this, piece, spanU, spanV, chart.Origin, 1);

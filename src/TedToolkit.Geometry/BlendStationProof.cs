@@ -136,6 +136,20 @@ internal sealed class BlendStationProof(BlendSupportPatch first, BlendSupportPat
         return new RoundedVector3d(normal.X, normal.Y, normal.Z);
     }
 
+    internal bool TryReadStationRate(Motion motion, ReadOnlySpan<Interval> root, VerifiedInverse inverse, int axis,
+        out Interval rate)
+    {
+        Span<IntervalTaylor> uv = stackalloc IntervalTaylor[Dimension];
+        if (TryReadStationPath(motion, root, inverse, 1, uv))
+        {
+            rate = uv[axis][1];
+            return rate.IsFinite;
+        }
+
+        rate = default;
+        return false;
+    }
+
     private bool TryReadStationPath(Motion motion, ReadOnlySpan<Interval> root, VerifiedInverse inverse, int order,
         Span<IntervalTaylor> uv)
     {

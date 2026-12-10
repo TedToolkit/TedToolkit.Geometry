@@ -83,7 +83,7 @@ public sealed partial class Brep
     }
 
     private bool TryTraceEdgeOffsetSpine(RollingBallGuide guide, [NotNullWhen(true)] out RollingBallSpine3d? spine,
-        double tolerance)
+        double tolerance, OpenRimStationClock? openRim = null, CancellationToken cancellationToken = default)
     {
         spine = null;
         try
@@ -92,7 +92,7 @@ public sealed partial class Brep
             var first = ReadSpineSupport(GetFace(offsets.FirstFace), offsets.FirstOffset, guide.FirstSeed);
             var second = ReadSpineSupport(GetFace(offsets.SecondFace), offsets.SecondOffset, guide.SecondSeed);
             return TryContinueSpine(offsets.Edge, guide.Edge, offsets.FirstFace, offsets.SecondFace, first, second,
-                guide.DihedralSine, tolerance, out spine);
+                guide.DihedralSine, tolerance, out spine, openRim, cancellationToken);
         }
         catch (ArithmeticException)
         {
@@ -153,7 +153,8 @@ public sealed partial class Brep
 
     private static bool TryContinueSpine(BrepEdgeId edge, BrepEdge guide, BrepFaceId firstFace, BrepFaceId secondFace,
         RoundStationSupport first, RoundStationSupport second, double dihedralSine,
-        double tolerance, [NotNullWhen(true)] out RollingBallSpine3d? spine)
+        double tolerance, [NotNullWhen(true)] out RollingBallSpine3d? spine,
+        OpenRimStationClock? openRim, CancellationToken cancellationToken)
     {
         const int initialSpans = 16;
         const int maximumRefinements = 8;
@@ -189,8 +190,8 @@ public sealed partial class Brep
             if (!AppendSpan(right, 0))
                 return false;
 
-        var isClosed = (guide.StartVertex.HasValue && guide.StartVertex == guide.EndVertex) ||
-            lastGuide.Position.OffsetFrom(initialGuide.Position).Length <= tolerance;
+        var isClosed = openRim is null && ((guide.StartVertex.HasValue && guide.StartVertex == guide.EndVertex) ||
+            lastGuide.Position.OffsetFrom(initialGuide.Position).Length <= tolerance);
         var a = anchors[0].Sample;
         var b = anchors[^1].Sample;
         if (isClosed && (a.Center.OffsetFrom(b.Center).Length > tolerance ||
@@ -199,16 +200,25 @@ public sealed partial class Brep
             !a.Derivative.TryNormalizeDirection(out var firstDirection) ||
             !b.Derivative.TryNormalizeDirection(out var lastDirection) || firstDirection.Dot(lastDirection) < 1 - 1e-8))
             return false;
-        spine = new(edge, guide, firstFace, secondFace, first, second, anchors.ToArray(), tolerance, isClosed);
+        spine = new(edge, guide, firstFace, secondFace, first, second, anchors.ToArray(), tolerance, isClosed, openRim);
         return true;
 
         bool Solve(double parameter, CurveDerivatives3d jet, Point2d u, Point2d v, double fraction, out SpineAnchor anchor)
         {
             anchor = default;
+            Point3d center = default, cap = default, wall = default;
+            if (openRim is { } clock)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!clock.TryRead(parameter, jet, fraction, out u, out v, out center, out cap, out wall))
+                    return false;
+            }
             if (!ExactRoundBuilder.TrySolveSpineStation(
                 first with { Seed = u, Support = first.Support with { SignedOffset = first.Support.SignedOffset * fraction } },
                 second with { Seed = v, Support = second.Support with { SignedOffset = second.Support.SignedOffset * fraction } }, jet, tolerance,
                 includeAcceleration: false, out var sample, out var rateA, out var rateB, out _))
+                return false;
+            if (openRim is { } rim && !rim.Matches(sample, center, cap, wall, tolerance))
                 return false;
             anchor = new(parameter, sample,
                 KeepSpineSeedNear(first.AnalyticExtension, sample.FirstParameters, u),

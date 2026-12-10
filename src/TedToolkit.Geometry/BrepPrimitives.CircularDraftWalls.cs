@@ -130,8 +130,12 @@ public static partial class BrepPrimitives
         if (!apex.HasValue && !(endAngle - startAngle > tolerance / radius))
             throw new ExtrusionCornerException(ExtrusionCornerRefusal.WallCloses, arcWall.Start);
         const double angularMargin = 2e-12;
-        var low = Math.Min(0, startAngle) - angularMargin;
-        var high = Math.Max(sweep, endAngle) + angularMargin;
+        // A contracting half-turn already contains both curved seams. Start its
+        // support on the rim so the last rim and seam spans end on the quarter grid.
+        var exactHalfTurn = !apex.HasValue && sweep == Math.PI &&
+            angularMargin < startAngle && endAngle < sweep - angularMargin;
+        var low = exactHalfTurn ? 0 : Math.Min(0, startAngle) - angularMargin;
+        var high = exactHalfTurn ? sweep : Math.Max(sweep, endAngle) + angularMargin;
         if (high - low >= Math.Tau)
             return null;
         var ray = angularFrame.XAxis.Scale(Math.Cos(low)).Add(angularFrame.YAxis.Scale(Math.Sin(low)));
@@ -287,6 +291,15 @@ public static partial class BrepPrimitives
                 AddDraftPlane(upperEdges.Select(edge => (edge!.Value, false)), frame.Translate(movement), reverse: height < 0);
         }
         var result = boundary.BuildSweep();
+        if (exactHalfTurn)
+        {
+            // The exact conics and the shared pcurves retain their source controls.
+            // Cover only certified differences between independently evaluated endpoints.
+            var span = Math.Max(Math.Max(circle.Radius, radius), Math.Abs(height));
+            var roundoff = ((RoundedInterval)span).TightMultiply(CertifiedGeometry.Gamma(512)).Low;
+            var limit = Math.Min(Math.Min(tolerance, result.Tolerance) / 4, roundoff);
+            result = BindExactTrimEndpoints(result, limit, CancellationToken.None) ?? result;
+        }
         if (capEnds && !result.IsManifoldSolid)
             throw new ArithmeticException("The circular draft walls do not form a closed solid.");
         return result;

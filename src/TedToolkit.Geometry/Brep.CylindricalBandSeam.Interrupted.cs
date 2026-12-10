@@ -131,7 +131,7 @@ public sealed partial class Brep
     }
 
     private static Brep CleanBandSeamBreaks(Brep body, BrepVertexId[] breaks, IReadOnlyDictionary<BrepVertexId, BrepVertexId> map,
-        CancellationToken cancellationToken, bool joinSharedRim = false)
+        CancellationToken cancellationToken, bool joinSharedRim = false, BrepFaceId? splineRim = null, BrepFaceId? conicalRim = null)
     {
         var remaining = breaks.Where(map.ContainsKey).Select(id => (BrepVertexId?)map[id]).ToArray();
         for (var i = 0; i < remaining.Length; i++)
@@ -139,7 +139,8 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             if (remaining[i] is not { } vertex ||
                 body.TryJoinAtVertex(vertex, [], joinPlanarSplineEdges: false, cancellationToken,
-                    reuseSplitTrims: true, joinSharedCylinderRim: joinSharedRim) is not { HasExactLineage: true } edit)
+                    reuseSplitTrims: true, joinSharedCylinderRim: joinSharedRim,
+                    joinSharedSplineRim: splineRim, joinSharedConicalRim: conicalRim) is not { HasExactLineage: true } edit)
                 continue;
             for (var j = i + 1; j < remaining.Length; j++)
                 if (remaining[j] is { } next)

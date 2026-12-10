@@ -10,12 +10,21 @@ public sealed partial class BSplineSurface
 {
     // Retain the original surface weights throughout. The image and V field have
     // degrees (p + q) * d and (p + q - 1) * d for a trim of degree d.
-    internal (HomogeneousBSplineCurve Boundary, HomogeneousBSplineCurve CrossDerivative) ComposeHomogeneousTrim(BSplineCurve trim)
+    internal (HomogeneousBSplineCurve Boundary, HomogeneousBSplineCurve CrossDerivative) ComposeHomogeneousTrim(BSplineCurve trim) =>
+        ComposeTrimPieces(trim, FindHomogeneousTrimCuts(trim));
+
+    // The offset caller proves the two endpoint collars and certifies the resulting lift on the actual support.
+    internal HomogeneousBSplineCurve ComposeLaminaTrimWithoutRoundedEndCuts(BSplineCurve trim, double? firstCut, double? lastCut)
+    {
+        var cuts = Array.FindAll(FindHomogeneousTrimCuts(trim), cut => cut != firstCut && cut != lastCut);
+        return ComposeTrimPieces(trim, cuts).Boundary;
+    }
+
+    private (HomogeneousBSplineCurve Boundary, HomogeneousBSplineCurve CrossDerivative) ComposeTrimPieces(BSplineCurve trim, double[] cuts)
     {
         var chart = ActiveSurfaceBounds;
         var toleranceU = Math.ScaleB(Math.Max(Math.Abs(chart.U.Min), Math.Abs(chart.U.Max)), -47);
         var toleranceV = Math.ScaleB(Math.Max(Math.Abs(chart.V.Min), Math.Abs(chart.V.Max)), -47);
-        var cuts = FindHomogeneousTrimCuts(trim);
         var degree = (long)trim.Degree * (DegreeU + (long)DegreeV);
         if (degree + 1 > Array.MaxLength || (degree + 1) * cuts.Length > Array.MaxLength)
             throw new ArgumentException("The homogeneous trim exceeds the supported control count.", nameof(trim));

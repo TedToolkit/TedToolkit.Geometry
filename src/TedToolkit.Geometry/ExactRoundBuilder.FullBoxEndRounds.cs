@@ -40,8 +40,8 @@ public static partial class ExactRoundBuilder
                 selected |= pick;
             }
 
-            var alongX = selected is 5 or 10 or 15 && IsExactWidth(frame.YAxis, 2, size.Y, sites);
-            var alongY = selected is 3 or 12 or 15 && IsExactWidth(frame.XAxis, 1, size.X, sites);
+            var alongX = selected is 5 or 10 or 15 && IsExactFullRoundBoxSpan(source, frame.YAxis, 2, size.Y, radius, sites);
+            var alongY = selected is 3 or 12 or 15 && IsExactFullRoundBoxSpan(source, frame.XAxis, 1, size.X, radius, sites);
             if (alongX == alongY || !HasFullRoundSource(source, frame, size, sites, reach, cancellationToken))
                 return false;
 
@@ -67,16 +67,6 @@ public static partial class ExactRoundBuilder
             rounded = built;
             return true;
 
-            bool IsExactWidth(Vector3d direction, int acrossMask, double span, ReadOnlySpan<int> vertices)
-            {
-                if (span != 2 * radius)
-                    return false;
-                var first = source.GetVertex(new(vertices.IndexOf(0))).Point;
-                var last = source.GetVertex(new(vertices.IndexOf(acrossMask))).Point;
-                var width = FloatingPointExpansion.AddWithResidual(last.GetSignedProjection(default, direction),
-                    -first.GetSignedProjection(default, direction));
-                return width.Sum == span && width.Residual == 0;
-            }
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
         {
@@ -87,8 +77,20 @@ public static partial class ExactRoundBuilder
     private static bool IsSignedCoordinateAxis(Vector3d axis) => axis is
         { X: 1 or -1, Y: 0, Z: 0 } or { X: 0, Y: 1 or -1, Z: 0 } or { X: 0, Y: 0, Z: 1 or -1 };
 
+    private static bool IsExactFullRoundBoxSpan(Brep source, Vector3d direction, int acrossMask, double span, double radius,
+        ReadOnlySpan<int> sites)
+    {
+        if (span != 2 * radius)
+            return false;
+        var first = source.GetVertex(new(sites.IndexOf(0))).Point;
+        var last = source.GetVertex(new(sites.IndexOf(acrossMask))).Point;
+        var width = FloatingPointExpansion.AddWithResidual(last.GetSignedProjection(default, direction),
+            -first.GetSignedProjection(default, direction));
+        return width.Sum == span && width.Residual == 0;
+    }
+
     private static bool HasFullRoundSource(Brep source, Frame3d frame, Vector3d size, ReadOnlySpan<int> sites,
-        double reach, CancellationToken cancellationToken)
+        double reach, CancellationToken cancellationToken, bool allowRayTraversal = false)
     {
         for (var i = 0; i < source.Vertices.Length; i++)
         {
@@ -120,7 +122,7 @@ public static partial class ExactRoundBuilder
             cancellationToken.ThrowIfCancellationRequested();
             var edge = source.GetEdge(new(i));
             if (edge.MassAttribute is not null || edge.CurveLabel is not null || edge.IsNativeBareLine is not null ||
-                edge.RayTraversalIsReversed || edge.Tolerance != 0 && edge.Tolerance != source.Tolerance ||
+                !allowRayTraversal && edge.RayTraversalIsReversed || edge.Tolerance != 0 && edge.Tolerance != source.Tolerance ||
                 edge.Interval is not { Min: 0, Max: 1 } || !HasUnitClock(edge.Curve) ||
                 BrepCurveGeometry.ReadExactAffineSpline(edge.Curve, edge.Interval) is not
                     { Degree: 1, ControlPoints.Length: 2, Weights.IsEmpty: true } ||

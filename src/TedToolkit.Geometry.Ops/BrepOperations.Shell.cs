@@ -29,6 +29,7 @@ public static partial class BrepOperations
     /// capped circular cylinders and frusta, inward walls at tangent spherical or stadium openings,
     /// inward shells of polygonal prisms with circular bores, closed inward shells with planar or conic footprint branches,
     /// and inward shells opened at the cap of a cylindrical boss with a concave circular root round on a cylindrical base.
+    /// A closed box with twelve equal rounds retains the spherical corner centers and the source edge clocks where both skins remain rounded.
     /// Offset copies are generated faces. An opening rim inherits the role of the cell that supplies it.
     /// A flat bridge at the base of a split spherical opening is generated along the original equatorial edge.
     /// The cylindrical bridge of a rounded capsule is generated along the original sole rim.
@@ -39,7 +40,9 @@ public static partial class BrepOperations
     /// An opening beside four equal mitred bottom rounds traces each generated step wall to its original rim edge.
     /// A collar that remains when the wall consumes all four rounds keeps its original face and rim sources.
     /// The inset of a rectangular bar swept along two straight legs and a tangent quarter circle
-    /// traces each wall to its corresponding source wall and the opening rim to the original cap edges.</remarks>
+    /// traces each wall to its corresponding source wall and the opening rim to the original cap edges.
+    /// A drain-pocket shell records the two rims as a split of the stationary top face. New edges formed by
+    /// offset supports that met only at a source vertex have no input edge origin.</remarks>
     /// <exception cref="NotSupportedException">The shell construction cannot report exact correspondence for the supplied geometry.</exception>
     public static BrepHistoryResult ShellWithHistory(BrepRecord body, double thickness, ReadOnlySpan<BrepFaceId> openFaces = default,
         double? tolerance = null, CancellationToken cancellationToken = default)

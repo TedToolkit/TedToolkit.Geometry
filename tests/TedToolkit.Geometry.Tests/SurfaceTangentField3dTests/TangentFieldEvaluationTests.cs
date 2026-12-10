@@ -34,10 +34,7 @@ internal sealed class TangentFieldEvaluationTests
     [Test]
     public async Task Should_sample_both_adjacent_curves_and_reject_a_mismatched_endpoint()
     {
-        var trace = Trace(curved: false);
-        var boundary = new LineSegment3d(default, new(1, 0, 0));
-        var start = new SurfaceTangentSource(new LineSegment3d(default, new(0, 1, 0)), 0);
-        var end = new SurfaceTangentSource(new LineSegment3d(new(1, 0, 0), new(1, 2, 0)), 0, ReverseTangent: true);
+        var (trace, boundary, start, end) = AdjacentCurveSources();
         var field = SurfaceTangentField3d.CreateFromAdjacentCurves(trace, boundary, start, end);
         var native = await Reference();
         await CheckSamples(field, native["adjacent"], start: 0);
@@ -46,8 +43,43 @@ internal sealed class TangentFieldEvaluationTests
         await Assert.That(flags[3]).IsEqualTo(1);
         await Assert.That(((ICurve3d)field).Evaluate(.5).OffsetFrom(default)).IsEqualTo(field.Evaluate(.5));
         await Assert.That(() => ((ICurve3d)field).EvaluateJet(.5, SplineKnotSide.Right)).Throws<NotSupportedException>();
-        await Assert.That(() => SurfaceTangentField3d.CreateFromAdjacentCurves(trace, boundary, start, end with { Parameter = 1 }))
-            .Throws<ArgumentException>();
+        const double tolerance = 1e-6;
+        var error = await Assert.That(() => SurfaceTangentField3d.CreateFromAdjacentCurves(trace, boundary, start,
+                end with { Parameter = 1 }, tolerance))
+            .Throws<SurfaceTangentEndpointGapException>();
+        await Assert.That(error?.ParamName).IsEqualTo("source");
+        await Assert.That(error is { IsStart: false }).IsTrue();
+        await Assert.That(error?.Gap).IsEqualTo(2d);
+        await Assert.That(error?.Tolerance).IsEqualTo(tolerance);
+    }
+
+    /// <summary>Reports the start gap when the end matches and when both ends exceed tolerance.</summary>
+    [Test]
+    [Arguments(0d)]
+    [Arguments(1d)]
+    public async Task Should_report_the_start_gap_before_checking_the_end(double endParameter)
+    {
+        const double tolerance = 1e-6;
+        var (trace, boundary, start, end) = AdjacentCurveSources();
+        var error = await Assert.That(() => SurfaceTangentField3d.CreateFromAdjacentCurves(trace, boundary,
+                start with { Parameter = 1 }, end with { Parameter = endParameter }, tolerance))
+            .Throws<SurfaceTangentEndpointGapException>();
+        await Assert.That(error?.ParamName).IsEqualTo("source");
+        await Assert.That(error is { IsStart: true }).IsTrue();
+        await Assert.That(error?.Gap).IsEqualTo(1d);
+        await Assert.That(error?.Tolerance).IsEqualTo(tolerance);
+    }
+
+    /// <summary>Accepts both endpoints when their measured gaps equal the tolerance.</summary>
+    [Test]
+    public async Task Should_accept_endpoint_gaps_equal_to_the_tolerance()
+    {
+        const double tolerance = .125;
+        var (trace, boundary, start, end) = AdjacentCurveSources();
+        var field = SurfaceTangentField3d.CreateFromAdjacentCurves(trace, boundary,
+            start with { Parameter = tolerance }, end with { Parameter = tolerance / 2 }, tolerance);
+        await Assert.That(field.StartTangent).IsEqualTo(new Vector3d(0, 1, 0));
+        await Assert.That(field.EndTangent).IsEqualTo(new Vector3d(0, -2, 0));
     }
 
     /// <summary>Checks equivalent spline definitions and distinguishes stored direction codes from field computation.</summary>
@@ -74,6 +106,11 @@ internal sealed class TangentFieldEvaluationTests
         var parameter = new BSplineCurve(1, [new(.1, .2, 0), new(.8, .9, 0)], [0, 0, 1, 1]);
         return new(surface, parameter);
     }
+
+    private static (CurveOnSurface, LineSegment3d, SurfaceTangentSource, SurfaceTangentSource) AdjacentCurveSources() =>
+        (Trace(curved: false), new(default, new(1, 0, 0)),
+            new(new LineSegment3d(default, new(0, 1, 0)), 0),
+            new(new LineSegment3d(new(1, 0, 0), new(1, 2, 0)), 0, ReverseTangent: true));
 
     internal static Task<IReadOnlyDictionary<string, double[]>> Reference() =>
         SolidCoreReference.ReadObservations("surface_tangent_field", "TEDTOOLKIT_TANGENT_FIELD_REFERENCE");

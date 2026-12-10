@@ -259,7 +259,10 @@ internal static partial class CertifiedCurveSegments
     }
 
     private static bool AppendCartesian(BSplineCurve spline, ParameterInterval range, int depth, List<RoundedSplineControl[]> nets,
-        SplineKnotSide side, CancellationToken? continuation = null)
+        SplineKnotSide side, CancellationToken? continuation = null) =>
+        AppendSpline(ReadCartesianControls(spline), spline.Knots, spline.Degree, range, depth, nets, side, continuation);
+
+    internal static RoundedSplineControl[] ReadCartesianControls(BSplineCurve spline)
     {
         var controls = new RoundedSplineControl[spline.ControlPoints.Length];
         var weights = spline.Weights;
@@ -277,7 +280,7 @@ internal static partial class CertifiedCurveSegments
                 controls[i] = new(point.X * weight, point.Y * weight, point.Z * weight, weight);
             }
         }
-        return AppendSpline(controls, spline.Knots, spline.Degree, range, depth, nets, side, continuation);
+        return controls;
     }
 
     private static bool AppendHomogeneous(HomogeneousBSplineCurve curve, ParameterInterval range, int depth,
@@ -322,7 +325,7 @@ internal static partial class CertifiedCurveSegments
         return true;
     }
 
-    private static RoundedSplineControl[] ExtractSpan(RoundedSplineControl[] source, ReadOnlySpan<double> knots,
+    internal static RoundedSplineControl[] ExtractSpan(RoundedSplineControl[] source, ReadOnlySpan<double> knots,
         int span, double from, double to, Span<double> arguments, Span<RoundedSplineControl> work)
     {
         var degree = arguments.Length;

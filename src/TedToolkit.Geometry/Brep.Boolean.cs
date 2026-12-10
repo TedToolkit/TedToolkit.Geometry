@@ -95,7 +95,8 @@ public sealed partial class Brep
             try
             {
                 intersections = ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken,
-                    applyBooleanStripRules: true, tryRoundedSlabContact: true);
+                    applyBooleanStripRules: true, tryRoundedSlabContact: true,
+                    tryPositiveTangentCylinderBox: operation == BrepBooleanOperation.Union);
                 if (intersections.Topology.HasRoundedSlabContact)
                 {
                     var paired = intersections;
@@ -125,10 +126,39 @@ public sealed partial class Brep
                 // A failed local pairing leaves the operands available for the ordinary intersection.
             }
         }
-        intersections ??= ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken, applyBooleanStripRules: true);
-        if (!intersections.CoincidentFaces.IsEmpty &&
-            TryCombineMixedPlanarContacts(intersections, operation, zone, cancellationToken, lineage, provenance) is { } planar)
-            return planar;
+        intersections ??= ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken, applyBooleanStripRules: true,
+            tryPositiveTangentCylinderBox: operation == BrepBooleanOperation.Union);
+        try
+        {
+            if (!intersections.CoincidentFaces.IsEmpty &&
+                TryCombineMixedPlanarContacts(intersections, operation, zone, cancellationToken, lineage, provenance) is { } planar)
+                return planar;
+        }
+        catch (Exception error) when (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            ProtoTopologyManager.CanTryOutsideTangentCylinderBox(first, second) &&
+            (error is InvalidOperationException { Message: "The UV section endpoints do not identify the requested face vertices." } ||
+             error is NotSupportedException { Message: "The section endpoint has no matching boundary sector." }))
+        {
+            // Preserve the established Union result when it succeeds. A failed insertion
+            // can be retried on the original operands with the bounded signed transaction.
+            try
+            {
+                var trial = ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken,
+                    applyBooleanStripRules: true, tryOutsideTangentCylinderBox: true);
+                if (trial.HasOutsideTangentCylinderBox && !trial.CoincidentFaces.IsEmpty &&
+                    TryCombineMixedPlanarContacts(trial, operation, zone, cancellationToken) is { } joined &&
+                    (joined.Faces.Length, joined.Edges.Length, joined.Vertices.Length) == (7, 15, 10) &&
+                    joined.IsManifoldSolid && joined.GetMaterialCensus() == (1, 0) &&
+                    joined.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid &&
+                    joined.CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
+                    return joined;
+            }
+            catch (Exception retryError) when (retryError is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // The bounded trial is unpublished. Keep the original refusal.
+            }
+            throw;
+        }
         var classified = ClassifyBooleanFaces(intersections, zone, cancellationToken,
             trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true);
         if (operation == BrepBooleanOperation.Difference && !intersections.Edges.IsEmpty)

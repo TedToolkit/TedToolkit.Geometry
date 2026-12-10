@@ -9,7 +9,8 @@ public sealed partial class Brep
 {
     internal (Brep Body, BrepEdgeId Edge, BrepFaceId? NewFace) InsertFaceSection(BrepFaceId id, BrepEdge section,
         ICurve3d trim, double tolerance, CancellationToken cancellationToken, bool preserveOpenSelfCrossings = false,
-        bool fitSectionEndpoints = false, bool mergeEndpointRoundoff = false)
+        bool fitSectionEndpoints = false, bool mergeEndpointRoundoff = false,
+        TangentBoxEndpointAuthority? tangentEndpointAuthority = null, HeldTangentBaseRimEndpoint? heldTangentBaseRim = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var face = GetFace(id);
@@ -63,8 +64,8 @@ public sealed partial class Brep
                 (i != lastInterval && partition[i].End.Classification.Location != BrepFacePointLocation.Interior))
                 throw new InvalidOperationException("The section must lie in the open face between its endpoint vertices.");
         }
-        ValidateEndpoint(start, interval.Min, SplineKnotSide.Right);
-        ValidateEndpoint(end, interval.Max, SplineKnotSide.Left);
+        ValidateEndpoint(start, interval.Min, SplineKnotSide.Right, firstSite);
+        ValidateEndpoint(end, interval.Max, SplineKnotSide.Left, lastSite);
         var self = uvCurve.IntersectSelf(region.Resolution);
         var paramResolution = 64 * (double.BitIncrement(1d) - 1) * Math.Max(interval.Length, interval.MaximumMagnitude);
         if (self.Points.Any(point => !IsAllowedContact(point)) ||
@@ -145,13 +146,63 @@ public sealed partial class Brep
             : preserveOpenSelfCrossings && point.Contact.Kind == CurveIntersectionContactKind.Crossing &&
               point.FirstParameter - interval.Min > paramResolution && interval.Max - point.SecondParameter > paramResolution;
 
-        void ValidateEndpoint(BrepVertexId vertexId, double parameter, SplineKnotSide side)
+        void ValidateEndpoint(BrepVertexId vertexId, double parameter, SplineKnotSide side, FaceSectionSector sector)
         {
             var vertex = GetVertex(vertexId);
             var point = section.Curve.Evaluate(parameter, side);
-            if (point.OffsetFrom(vertex.Point).Length > Math.Max(tolerance, vertex.Tolerance) ||
-                point.OffsetFrom(trace.Evaluate(parameter, side)).Length > Math.Max(tolerance, section.Tolerance))
+            if ((point.OffsetFrom(vertex.Point).Length > Math.Max(tolerance, vertex.Tolerance) ||
+                point.OffsetFrom(trace.Evaluate(parameter, side)).Length > Math.Max(tolerance, section.Tolerance)) &&
+                !FitsTangentBoxEndpoint(vertexId, vertex.Point, point, parameter, side, sector) &&
+                !FitsHeldTangentBaseRim(parameter, side, vertex.Point, point))
                 throw new InvalidOperationException("The section, trim, and endpoint vertex do not meet within tolerance.");
+        }
+
+        bool FitsHeldTangentBaseRim(double parameter, SplineKnotSide side, Point3d vertex, Point3d guide)
+        {
+            if (heldTangentBaseRim is not { } held || parameter != held.SectionParameter ||
+                !ReferenceEquals(face.Surface, held.CapForm) || held.RimContact.Witness.SurfaceParameters is not { } heldUv ||
+                trace.EvaluateUv(parameter, side) != heldUv)
+                return false;
+
+            // Imprint already resolved the actual rim vertex and its sector in this cap. Only
+            // this end of the unchanged box-space diameter can spend the proved cap lift reach.
+            var lift = trace.Evaluate(parameter, side);
+            return CurveGapQueries.TryBoundPointDistance(guide, held.BoxPoint, out var guideError) && guideError <= held.Roundoff &&
+                CurveGapQueries.TryBoundPointDistance(vertex, held.RimContact.Witness.Point, out var vertexError) &&
+                vertexError <= held.Roundoff &&
+                CurveGapQueries.TryBoundPointDistance(guide, vertex, out var vertexGap) && vertexGap <= held.LiftReach &&
+                CurveGapQueries.TryBoundPointDistance(guide, lift, out var trimGap) && trimGap <= held.LiftReach;
+        }
+
+        bool FitsTangentBoxEndpoint(BrepVertexId vertex, Point3d held, Point3d guide, double parameter, SplineKnotSide side,
+            FaceSectionSector sector)
+        {
+            if (tangentEndpointAuthority is not { } authority || face.Plane is null)
+                return false;
+            var station = vertex == authority.Bottom.BoxCorner ? authority.Bottom : authority.Top;
+            if (vertex != station.BoxCorner || held != station.BoxPoint ||
+                !CurveGapQueries.TryBoundPointDistance(guide, station.CylinderPoint, out var guideError) ||
+                guideError > authority.Roundoff)
+                return false;
+
+            // The ordinary sector and partition already resolved the original box vertex.
+            // Its authored chart endpoint must agree exactly before spending the contact band.
+            var loop = GetLoop(face.Loops[sector.Loop]);
+            if (loop.Vertex.HasValue || loop.TrimCount == 0)
+                return false;
+            var boundary = loop.GetTrim(sector.Trim);
+            if (boundary.Edge is not { } edgeId)
+                return false;
+            var edge = GetEdge(edgeId);
+            if ((boundary.IsReversed ? edge.EndVertex : edge.StartVertex) != vertex ||
+                EvaluateParameterTrim(boundary, 0) != trace.EvaluateUv(parameter, side))
+                return false;
+
+            var lift = trace.Evaluate(parameter, side);
+            return CurveGapQueries.TryBoundPointDistance(lift, station.BoxPoint, out var liftError) &&
+                liftError <= authority.Roundoff &&
+                CurveGapQueries.TryBoundPointDistance(guide, held, out var vertexGap) && vertexGap <= authority.ContactReach &&
+                CurveGapQueries.TryBoundPointDistance(guide, lift, out var trimGap) && trimGap <= authority.ContactReach;
         }
 
         bool MatchesEndpoint(BrepFaceUvClassification contact, BrepVertexId vertex, FaceSectionSector sector) =>

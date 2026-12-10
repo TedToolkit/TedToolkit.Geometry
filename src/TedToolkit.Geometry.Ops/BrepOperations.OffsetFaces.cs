@@ -47,6 +47,7 @@ public static partial class BrepOperations
     /// <param name="tolerance">The optional positive modeling tolerance.</param>
     /// <param name="cancellationToken">Cancels clearance checks and construction.</param>
     /// <returns>A new solid record with the displaced faces.</returns>
+    /// <exception cref="BrepOffsetPastSideException">A planar cap moves beyond the proved reach of its spherical side.</exception>
     /// <seealso cref="Brep.OffsetFaces"/>
     public static BrepRecord OffsetFaces(BrepRecord body, ReadOnlySpan<BrepFaceId> faces, double distance,
         double? tolerance = null, CancellationToken cancellationToken = default) =>

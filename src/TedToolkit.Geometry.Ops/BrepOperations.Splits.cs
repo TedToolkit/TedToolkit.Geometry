@@ -43,12 +43,13 @@ public static partial class BrepOperations
         return WriteSplitParts(body, source, source.SplitBody((PlanarSurface3d)SurfaceConverter.ToKernel(plane), domain, cancellationToken));
     }
 
-    /// <summary>Splits a portable solid using one trimmed planar sheet face.</summary>
+    /// <summary>Splits a portable solid using a trimmed planar sheet or a joined spline-extrusion sheet.</summary>
     /// <param name="body">The closed manifold solid record.</param>
-    /// <param name="sheet">The separate sheet record with one face.</param>
+    /// <param name="sheet">The separate sheet record whose trim boundary covers the cut.</param>
     /// <param name="face">The face in the sheet record defining the positive direction.</param>
     /// <param name="cancellationToken">Cancels conversion and splitting.</param>
     /// <returns>The two records in negative and positive order, the input twice for a miss, or <see langword="null"/> for an incomplete cut.</returns>
+    /// <inheritdoc cref="Brep.SplitBodyBySheet" path="/remarks"/>
     /// <inheritdoc cref="Brep.SplitBodyBySheet" path="/exception"/>
     public static (BrepRecord Negative, BrepRecord Positive)? SplitBodyBySheet(BrepRecord body, BrepRecord sheet, BrepFaceId face,
         CancellationToken cancellationToken = default)

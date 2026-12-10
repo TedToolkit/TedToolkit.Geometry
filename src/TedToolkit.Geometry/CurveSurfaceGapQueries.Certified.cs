@@ -171,7 +171,8 @@ public static partial class CurveGapQueries
     }
 
     private sealed partial class LiftGapSearch(ICurve3d source, BSplineSurface target, Bounds2d targetDomain,
-        ICurve3d? parameters, PlanarSurface3d? plane, double resolution, double? sufficientBound, CancellationToken cancellationToken)
+        ICurve3d? parameters, PlanarSurface3d? plane, double resolution, double? sufficientBound, CancellationToken cancellationToken,
+        bool usePolynomialPieces = false)
     {
         private const int MaxPieces = 32768;
         private const int MaxDepth = 30;
@@ -241,17 +242,28 @@ public static partial class CurveGapQueries
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var endpoint = Math.Max(piece.A.Gap.High, piece.B.Gap.High);
-                if (TryBoundCorrection(piece, out var correction))
+                var bound = TryBoundCorrection(piece, out var correction)
+                    ? ((RoundedInterval)endpoint + correction).High : double.PositiveInfinity;
+                if (usePolynomialPieces && sufficientBound is { } reach && bound > Math.Max(max, reach) &&
+                    source is BSplineCurve spline && parameters is not null)
                 {
-                    var bound = ((RoundedInterval)endpoint + correction).High;
-                    if (double.IsFinite(bound) && (bound <= max || sufficientBound is double enough && bound <= enough ||
-                        correction <= Math.Max(resolution, Math.Max(1e-13, endpoint * .001))))
+                    var pieceRange = new ParameterInterval(piece.A.Parameter, piece.B.Parameter);
+                    var t = new RoundedInterval(pieceRange.Min, pieceRange.Max);
+                    if (TryReadParameterJet(t, 0, SplineKnotSide.Right, out _, out var u, out var v) &&
+                        TrimPiecePolynomialBound.TryBound(spline, pieceRange, parameters, pieceRange, target, u, v, out var composed) &&
+                        composed < bound)
                     {
-                        if (sufficientBound is { } limit && bound > Math.Max(max, limit))
-                            failedInterval = new(piece.A.Parameter, piece.B.Parameter);
-                        max = Math.Max(max, bound);
-                        continue;
+                        bound = composed;
+                        correction = Math.Max(0, composed - endpoint);
                     }
+                }
+                if (double.IsFinite(bound) && (bound <= max || sufficientBound is double enough && bound <= enough ||
+                    correction <= Math.Max(resolution, Math.Max(1e-13, endpoint * .001))))
+                {
+                    if (sufficientBound is { } limit && bound > Math.Max(max, limit))
+                        failedInterval = new(piece.A.Parameter, piece.B.Parameter);
+                    max = Math.Max(max, bound);
+                    continue;
                 }
 
                 var middle = double.Lerp(piece.A.Parameter, piece.B.Parameter, .5);

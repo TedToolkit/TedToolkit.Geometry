@@ -60,10 +60,10 @@ public sealed class BrepToleranceGapReport
     /// <summary>Gets whether any measured gap exceeded its individual limit before growth or stitched allowance.</summary>
     public bool CrossedIndividualLimit { get; }
 
-    /// <summary>Gets the number of individual gaps for which a measurement could not be obtained.</summary>
+    /// <summary>Gets the number of individual gaps that could not be measured or certified within tolerance.</summary>
     public int UnmeasuredGapCount { get; }
 
-    /// <summary>Gets whether all gaps were measured and passed this tolerance check.</summary>
+    /// <summary>Gets whether all gaps passed this tolerance check through measurement or certification.</summary>
     public bool Passes => _issues.Length == 0 && UnmeasuredGapCount == 0;
 
     /// <summary>Gets the greatest measured vertex-to-edge distance, or zero when absent.</summary>
@@ -219,15 +219,16 @@ public sealed partial class Brep
 
         void CheckEdge(BrepEdgeUseReference occurrence, BrepEdgeId edge)
         {
+            var data = edges[edge.Index];
+            var zone = ZoneForMeasurement(data.Tolerance);
             if (!TryGetMaximumEdgeFaceGap(occurrence, out var gap, cancellationToken))
             {
-                unmeasured++;
+                if (update || !TryCertifyRuledRoundJoinGap(edge, zone, cancellationToken))
+                    unmeasured++;
                 return;
             }
             var distance = gap.Target.Distance;
             maximumEdgeFace = Math.Max(maximumEdgeFace, distance);
-            var data = edges[edge.Index];
-            var zone = ZoneForMeasurement(data.Tolerance);
             if (distance <= zone)
                 return;
             crossed = true;

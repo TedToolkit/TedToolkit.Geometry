@@ -19,9 +19,57 @@ public sealed partial class Brep
         var size = bounds.MaximumLength;
         var axisOfFlux = ReadFluxAxis(bounds);
         var target = ((Interval)Math.ScaleB(size, -10)).TightMultiply(size).TightMultiply(size);
-        return target.IsFinite && target.Low > 0 &&
-            TryEncloseProjectedBoundary(VolumeProjection.Cardinal(bounds.Midpoint, axisOfFlux), null, signs, 0,
-                out enclosure, out _, cancellationToken, new VolumeFluxWork(axisOfFlux, target.Low, signOnly));
+        if (!(target.IsFinite && target.Low > 0))
+            return false;
+
+        if (signOnly)
+        {
+            try
+            {
+                // Moving a toroidal seam can change vertex extents without changing the material.
+                // A shared analytic sweep axis can select a sharper sign certificate.
+                if (ReadCommonCardinalTorusAxis(axisOfFlux) is { } torusAxis &&
+                    Enclose(torusAxis, out var torusVolume) && torusVolume.Sign != BrepVolumeSign.Undecided)
+                {
+                    enclosure = torusVolume;
+                    return true;
+                }
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                // The optional axis does not prevent the ordinary enclosure.
+            }
+        }
+
+        return Enclose(axisOfFlux, out enclosure);
+
+        bool Enclose(int axis, out BrepVolumeEnclosure volume) =>
+            TryEncloseProjectedBoundary(VolumeProjection.Cardinal(bounds.Midpoint, axis), null, signs, 0,
+                out volume, out _, cancellationToken, new VolumeFluxWork(axis, target.Low, signOnly));
+    }
+
+    private int? ReadCommonCardinalTorusAxis(int ordinaryAxis)
+    {
+        int? axis = null;
+        foreach (var face in _faces)
+        {
+            if (face.SurfaceLabel is not TorusFaceLabel torus)
+                continue;
+            var next = torus.Frame.ZAxis switch
+            {
+                { X: 1 or -1, Y: 0, Z: 0 } => 0,
+                { X: 0, Y: 1 or -1, Z: 0 } => 1,
+                { X: 0, Y: 0, Z: 1 or -1 } => 2,
+                _ => -1,
+            };
+            if (next < 0 || next == ordinaryAxis || axis is { } previous && next != previous ||
+                !(torus.MajorRadius > torus.MinorRadius && torus.MinorRadius > 0 && double.IsFinite(torus.MajorRadius)) ||
+                !face.NurbsForm.LiesOnAnalyticSupport(new TorusSurface3d(torus.Frame, torus.MajorRadius,
+                    torus.MinorRadius, torus.TubeStartRadians)))
+                return null;
+            axis = next;
+        }
+        return axis;
     }
 
     private bool TryEncloseFastProjectedVolume(Bounds3d bounds, int[] signs, out BrepVolumeEnclosure enclosure,
@@ -121,7 +169,7 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             var face = _faces[i];
             if (!TryReadMeasureBoundary(face, pairTrims: true, cancellationToken, out var loops, out var extent) ||
-                !VolumeTrimLift.TryRead(face, extent, projection, cancellationToken, out var patch))
+                !VolumeTrimLift.TryRead(face, extent, projection, cancellationToken, out var patch, forVolumeSign: work?.SignOnly == true))
                 return false;
             var model = new ProjectedFaceFlux();
             var integrateFace = false;
@@ -162,11 +210,10 @@ public sealed partial class Brep
                         var slot = trim.IsReversed ? uvPieces.Length - 1 - k : k;
                         var piece = uvPieces[slot];
                         var uv = piece.Controls;
-                        var lifted = traces[slot] = [];
                         var direction = trim.IsReversed ? -signs[i] : signs[i];
-                        if (!AddFaceFlux(uv, patch, model.RemainderDensity, direction, integrateFace) ||
-                            !patch.TryLiftPieces(piece, lifted, cancellationToken))
+                        if (!LiftAndAddFaceFlux(piece, patch, model, direction, integrateFace, out var lifted))
                             return false;
+                        traces[slot] = lifted;
                         var start = uv[0].Project();
                         var end = uv[^1].Project();
                         if (trim.IsReversed)
@@ -285,14 +332,33 @@ public sealed partial class Brep
             return faceRemainder.High <= maximumFaceRemainder;
         }
 
+        bool LiftAndAddFaceFlux(VolumeTrimPiece piece, VolumeTrimLift patch, ProjectedFaceFlux model,
+            int sign, bool integrateFace, out List<VolumeEdgePiece> lifted)
+        {
+            lifted = [];
+            if (!integrateFace || !patch.UsesDenseTrimPartition)
+                return AddFaceFlux(piece.Controls, patch, model.RemainderDensity, sign, integrateFace) &&
+                    patch.TryLiftPieces(piece, lifted, cancellationToken);
+            if (!patch.TryLiftPieces(piece, lifted, cancellationToken))
+                return false;
+            // Use the same parameter partition for both certified operations.
+            // A sweep across one knot bracket avoids accumulating the entire
+            // trim span's width separately on every cell it might cross.
+            foreach (var span in lifted)
+            {
+                var controls = RestrictVolumeBezier(piece.Controls, piece.Domain, span.Domain);
+                if (!patch.AddFluxSweeps(controls, sign, work!, cancellationToken))
+                    return false;
+            }
+            return true;
+        }
+
         bool CloseCorner(RoundedVector3d from, RoundedVector3d to, VolumeTrimLift patch, ProjectedFaceFlux model, int sign, bool integrateFace)
         {
             if (from.IsPoint && from == to)
                 return true;
             RoundedSplineControl[] uv = [new(from.X, from.Y, 0, 1), new(to.X, to.Y, 0, 1)];
-            var traces = new List<VolumeEdgePiece>();
-            if (!AddFaceFlux(uv, patch, model.RemainderDensity, sign, integrateFace) ||
-                !patch.TryLiftPieces(new(new(0, 1), uv), traces, cancellationToken))
+            if (!LiftAndAddFaceFlux(new(new(0, 1), uv), patch, model, sign, integrateFace, out var traces))
                 return false;
             foreach (var span in traces)
             {

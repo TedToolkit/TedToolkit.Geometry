@@ -6,18 +6,22 @@ public static partial class SurfaceIntersections
     {
         private void FitBranch(ParameterInterval arc, CircleCut[] knots, int branch)
         {
-            var fit = new SectionTraceFit(radial.Frame.Origin, tolerance);
+            var fit = new SectionTraceFit(radial.Frame.Origin, regularRetry ? tolerance / 64 : tolerance);
             var angle = arc.Min;
             foreach (var knot in knots)
             {
                 if (angle + AngularRoundoff < knot.Angle && knot.Angle < arc.Max - AngularRoundoff)
                 {
+                    if (regularRetry)
+                        throw new ArithmeticException("A retry leader must stay in one regular cell of both supports.");
                     FitPatch(fit, new(angle, knot.Angle), branch);
                     angle = knot.Angle;
                 }
             }
             FitPatch(fit, new(angle, arc.Max), branch);
             var section = fit.Build();
+            if (regularRetry)
+                section = CompactRegularRetryLeader(section, tolerance / 64);
             _arcs.Add(new(section.Curve, section.Second, section.First, section.SecondBound)
             {
                 RadialLiftDeviationBound = section.FirstBound,
@@ -34,7 +38,12 @@ public static partial class SurfaceIntersections
             var turnAtEnd = IsTurn(angles.Max);
             var startPole = PoleAt(angles.Min, branch, Read(angles.Min).Point);
             var endPole = PoleAt(angles.Max, branch, Read(angles.Max).Point);
-            fit.FitPatch(first, second, angles, fraction =>
+            if (regularRetry && (turnAtStart || turnAtEnd || startPole != 0 || endPole != 0))
+                throw new ArithmeticException("A retry leader must have a regular angular clock at both ends.");
+            fit.FitPatch(first, second, angles, ReadSite, derivative: regularRetry ? ReadRates : null,
+                duration: regularRetry ? angles.Length : 1, maximumAcceptedSpans: regularRetry ? 128 : int.MaxValue);
+
+            SectionUvPair ReadSite(double fraction)
             {
                 var angle = TraceAngle(angles, fraction, turnAtStart, turnAtEnd);
                 var sample = Read(angle);
@@ -42,7 +51,15 @@ public static partial class SurfaceIntersections
                 var direction = pole == 0 ? default : InwardTangent(sample, angle, fraction == 0);
                 return new(first.Active.Clamp(new(radial.ToU(angle), sample.Height)),
                     second.Active.Clamp(sphere.TraceCoordinates(sample.Point, near, direction, pole)));
-            });
+            }
+
+            (Vector2d First, Vector2d Second) ReadRates(double fraction)
+            {
+                var site = ReadSite(fraction);
+                var tangent = Read(TraceAngle(angles, fraction, turnAtStart: false, turnAtEnd: false)).Tangent.Scale(angles.Length);
+                return (ReadRegularRetryRate(first.Surface, site.First, tangent),
+                    ReadRegularRetryRate(second.Surface, site.Second, tangent));
+            }
 
             RaySample Read(double angle)
             {

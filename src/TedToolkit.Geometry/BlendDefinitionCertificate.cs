@@ -136,6 +136,52 @@ internal sealed class BlendDefinitionCertificate(ProceduralBlendParameterMap map
                 PlanarBlendSpine.EnclosedVector.Middle(value.Z));
     }
 
+    internal static bool TryEvaluateMixedStationSection(Point3d origin, ReadOnlySpan<HomogeneousTaylorControl> controls,
+        double section, out SmoothInteriorSectionJet jet)
+    {
+        jet = default;
+        if (!origin.IsFinite || !(section >= 0 && section <= 1) || controls.Length is < 2 or > 14)
+            return false;
+
+        const int rowLength = 3;
+        Span<RoundedSplineControl> homogeneous = stackalloc RoundedSplineControl[rowLength * rowLength];
+        for (var s = 0; s < rowLength; s++)
+        for (var t = 0; t < rowLength; t++)
+            homogeneous[s * rowLength + t] = ReadGeneral(s, t, controls, section);
+        var weight = homogeneous[0].Weight;
+        if (!(weight.Low > 0 && double.IsFinite(weight.High)))
+            return false;
+
+        // Differentiate numerator = weight * Cartesian point. Each nonconstant weight term uses
+        // a Cartesian entry already obtained at a lower station or section derivative order.
+        Span<RoundedVector3d> projected = stackalloc RoundedVector3d[rowLength * rowLength];
+        for (var s = 0; s < rowLength; s++)
+        for (var t = 0; t < rowLength; t++)
+        {
+            var index = s * rowLength + t;
+            var numerator = Vector(homogeneous[index]);
+            for (var i = 0; i <= s; i++)
+            for (var j = i == 0 ? 1 : 0; j <= t; j++)
+            {
+                var term = homogeneous[i * rowLength + j].Weight * (Choose(s, i) * Choose(t, j));
+                numerator -= projected[(s - i) * rowLength + t - j] * term;
+            }
+            var value = numerator / weight;
+            if (!value.IsFinite)
+                return false;
+            projected[index] = value;
+        }
+
+        var point = projected[0] + new RoundedVector3d(origin);
+        if (!point.IsFinite)
+            return false;
+        jet = new(new(point, projected[1], projected[2]), new(projected[3], projected[4], projected[5]),
+            new(projected[6], projected[7], projected[8]));
+        return true;
+
+        static int Choose(int order, int index) => order == 2 && index == 1 ? 2 : 1;
+    }
+
     private static bool TryProject(ReadOnlySpan<HomogeneousTaylorControl> jets, Interval section, int order,
         out RoundedVector3d position,
         out BlendPartialBounds partials)

@@ -13,10 +13,11 @@ public static partial class ExactRoundBuilder
     /// <param name="rounded">The new solid with both neighboring faces trimmed to the round rails.</param>
     /// <param name="roundFace">The face ID of the inserted round in the result.</param>
     /// <param name="tolerance">The positive finite model-space tolerance for matching the trims and seams.</param>
-    /// <returns>True when a regular toroidal round fits between the incident faces and can be inserted as a manifold face.</returns>
+    /// <returns>True when the circular round fits between the incident faces and yields a manifold solid.</returns>
     /// <remarks>Supports affine plane faces and full-turn supports with a separable meridian chart.
     /// Each seam attached to the removed vertex must belong to one of the two incident faces.
-    /// The rail must clear other planar trims, and the round's meridian enclosure must clear unrelated faces.</remarks>
+    /// The rail must clear other planar trims, and the round's meridian enclosure must clear unrelated faces.
+    /// On a proved complete cylinder with affine spline disk caps, a radius-matched upper round replaces the disk with a hemisphere.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID, radius, or tolerance is invalid.</exception>
     public static bool TryInsertCircularRound(Brep body, BrepEdgeId edge, double radius,
@@ -57,6 +58,8 @@ public static partial class ExactRoundBuilder
             return false;
         try
         {
+            if (TryRoundPrimitiveCylinderRim(body, edge, radius, tolerance, out rounded, out roundFace))
+                return true;
             var contactTolerance = Math.Max(double.Epsilon, tolerance / 16);
             if (allowSplineRound)
                 contactTolerance = Math.Min(contactTolerance, 1e-9);

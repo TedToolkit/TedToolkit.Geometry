@@ -144,7 +144,11 @@ public sealed partial class Brep
             var chord = Offset(start.Uv, end.Uv);
             var lengthSquared = chord.Dot(chord);
             var deviation = Math.Max(Distance(q), Math.Max(Distance(m), Distance(r)));
-            var derivatives = _face.Surface.EvaluateWithDerivatives(start.RawUv.X, start.RawUv.Y);
+            // Use the same support for the derivative scale and the spatial projection.
+            // A planar projection can lie beyond its finite spline chart.
+            var derivatives = _face.Plane is { } plane
+                ? plane.EvaluateWithDerivatives(start.RawUv.X, start.RawUv.Y)
+                : _face.Surface.EvaluateWithDerivatives(start.RawUv.X, start.RawUv.Y);
             var speed = Math.Max(derivatives.DerivativeU.Length, derivatives.DerivativeV.Length);
             var uvTolerance = speed > 0 ? _distanceTolerance / speed : 0;
             var flatness = Math.Max(uvTolerance / Math.Min(_domain.Width, _domain.Height), Math.Sqrt(lengthSquared) * _angleDegrees / 360);

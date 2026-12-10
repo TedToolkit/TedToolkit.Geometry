@@ -20,9 +20,11 @@ public sealed partial class RollingBallSpine3d : ICurve3d
     private readonly RoundStationSupport _second;
     private readonly SpineAnchor[] _anchors;
     private readonly double _tolerance;
+    private readonly Brep.OpenRimStationClock? _openRim;
 
     internal RollingBallSpine3d(BrepEdgeId edge, BrepEdge guide, BrepFaceId firstFace, BrepFaceId secondFace,
-        RoundStationSupport first, RoundStationSupport second, SpineAnchor[] anchors, double tolerance, bool isClosed)
+        RoundStationSupport first, RoundStationSupport second, SpineAnchor[] anchors, double tolerance, bool isClosed,
+        Brep.OpenRimStationClock? openRim)
     {
         Edge = edge;
         FirstFace = firstFace;
@@ -33,6 +35,7 @@ public sealed partial class RollingBallSpine3d : ICurve3d
         _second = second;
         _anchors = anchors;
         _tolerance = tolerance;
+        _openRim = openRim;
     }
 
     /// <summary>Gets the source edge ID within the snapshot that produced this spine.</summary>
@@ -103,9 +106,16 @@ public sealed partial class RollingBallSpine3d : ICurve3d
         var (firstSeed, secondSeed) = ReadSeeds(parameter);
         try
         {
-            return ExactRoundBuilder.TrySolveSpineStation(
+            var jet = _guide.Curve.EvaluateJet(parameter, side);
+            Point3d center = default, cap = default, wall = default;
+            if (_openRim is { } clock &&
+                !clock.TryRead(parameter, jet, 1, out firstSeed, out secondSeed, out center, out cap, out wall))
+                return false;
+            if (!ExactRoundBuilder.TrySolveSpineStation(
                 _first with { Seed = firstSeed }, _second with { Seed = secondSeed },
-                _guide.Curve.EvaluateJet(parameter, side), _tolerance, includeAcceleration, out sample, out _, out _, out acceleration);
+                jet, _tolerance, includeAcceleration, out sample, out _, out _, out acceleration))
+                return false;
+            return _openRim is not { } rim || rim.Matches(sample, center, cap, wall, _tolerance);
         }
         catch (ArithmeticException)
         {

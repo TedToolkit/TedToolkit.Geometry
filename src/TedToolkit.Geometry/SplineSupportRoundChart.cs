@@ -8,7 +8,7 @@ using Vector = TedToolkit.Geometry.PlanarBlendSpine.EnclosedVector;
 namespace TedToolkit.Geometry;
 
 // Lower-continuity crossing stations follow the bracketed sided contact solve in section.rs.
-internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d definition, Point3d origin, CurveTaylorSpan leader,
+internal sealed partial class SplineSupportRoundChart(ProceduralBlendDefinition3d definition, Point3d origin, CurveTaylorSpan leader,
     CurveTaylorSpan? law, ParameterInterval domain, CurveTaylorSpan[] firstSeed, CurveTaylorSpan[] secondSeed,
     HighOrderSectionBasis? basis, EqualAreaRoundWeight? equalArea, KnotSide? startSide, KnotSide? endSide,
     KnotSide[] positionKnots, KnotSide[] lowKnots, KnotSide[] secondOrderKnots) : RoundSpanChart
@@ -295,28 +295,89 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
         Span<Interval> wholeTube = stackalloc Interval[4];
         guess.CopyTo(wholeTube);
         Span<Interval> root = stackalloc Interval[4];
-        Span<HomogeneousTaylorControl> enclosed = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
-        Span<HomogeneousTaylorControl> start = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
-        Span<HomogeneousTaylorControl> end = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
-        if (!proof.TryEnclose(motion, guess, seeds, wholeTube, root, out var inverse))
-            return TryPatchAcrossLowKnot(s0, s1, motion, first, second, consumed, budget, wholeTube, guess, seeds, out patch);
-        if (!TryChoosePositionSide(root, seeds, guess, out var positionSide))
+        if (proof.TryEnclose(motion, guess, seeds, wholeTube, root, out var inverse))
+            return TryFinishPatch(wholeTube, root, seeds, guess, inverse, out patch);
+
+        Span<Interval> selectedTube = stackalloc Interval[4];
+        if (TryEncloseChordInOneCell(proof, first, second, motion, guess, seeds, wholeTube, root, out inverse, selectedTube) &&
+            TryFinishPatch(selectedTube, root, seeds, guess, inverse, out patch))
+            return true;
+
+        // Keep the broad tube for the existing multi-cell proof if any part of
+        // the narrower trial fails after the Newton enclosure.
+        return TryPatchAcrossLowKnot(s0, s1, motion, first, second, consumed, budget, wholeTube, guess, seeds, out patch);
+
+        bool TryFinishPatch(ReadOnlySpan<Interval> tube, ReadOnlySpan<Interval> roots, ReadOnlySpan<Interval> railSeeds,
+            ReadOnlySpan<Interval> stationGuess, BlendStationProof.VerifiedInverse verified, out RoundSpanCertificate result)
+        {
+            result = default;
+            if (!TryChoosePositionSide(roots, railSeeds, stationGuess, out var positionSide))
+                return false;
+            if (positionSide is { } pin)
+                return TryPatchAcrossPositionJump(s0, s1, pin, motion, first, second, consumed, budget, tube, roots, railSeeds, out result);
+
+            var firstBoundary = ReadBoundarySide(s0);
+            var secondBoundary = ReadBoundarySide(s1);
+            var continuity = firstBoundary is not null || secondBoundary is not null ? 0 :
+                Math.Min(first.ReadContinuity(roots[0], roots[1]), second.ReadContinuity(roots[2], roots[3])) - consumed;
+            var derivativeOrder = continuity >= 3 ? 4 : continuity >= 1 ? 2 : 1;
+            Span<HomogeneousTaylorControl> enclosed = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
+            Span<HomogeneousTaylorControl> start = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
+            Span<HomogeneousTaylorControl> end = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
+            if (!TryReadSection(proof, motion, roots, verified, derivativeOrder, enclosed) ||
+                !TryEndPoint(proof, s0, tube, start) ||
+                !TryEndPoint(proof, s1, tube, end) ||
+                (firstBoundary is { } startPin && !TryReadSidedTangent(s0, startPin, first, second, minimum, start)) ||
+                (secondBoundary is { } endPin && !TryReadSidedTangent(s1, endPin, first, second, minimum, end)) ||
+                !HermiteRoundPatch.TryCreate(start, end, enclosed, s1 - s0, budget, out var controls, out var error, continuity))
+                return false;
+            result = new(new(controls, error));
+            return true;
+        }
+    }
+
+    private bool TryEncloseChordInOneCell(BlendStationProof proof, BlendSupportPatch first, BlendSupportPatch second,
+        BlendStationProof.Motion motion, ReadOnlySpan<Interval> guess, ReadOnlySpan<Interval> seeds, ReadOnlySpan<Interval> tube,
+        Span<Interval> root, [NotNullWhen(true)] out BlendStationProof.VerifiedInverse? inverse, Span<Interval> selectedTube = default)
+    {
+        inverse = null;
+        if (definition is not ChamferSurface3d || lowKnots.Length == 0 ||
+            first.Contains(tube[0], tube[1]) && second.Contains(tube[2], tube[3]))
             return false;
-        if (positionSide is { } pin)
-            return TryPatchAcrossPositionJump(s0, s1, pin, motion, first, second, consumed, budget, wholeTube, root, seeds, out patch);
-        var firstBoundary = ReadBoundarySide(s0);
-        var secondBoundary = ReadBoundarySide(s1);
-        var continuity = firstBoundary is not null || secondBoundary is not null ? 0 :
-            Math.Min(first.ReadContinuity(root[0], root[1]), second.ReadContinuity(root[2], root[3])) - consumed;
-        var derivativeOrder = continuity >= 3 ? 4 : continuity >= 1 ? 2 : 1;
-        if (!TryReadSection(proof, motion, root, inverse, derivativeOrder, enclosed) ||
-            !TryEndPoint(proof, s0, wholeTube, start) ||
-            !TryEndPoint(proof, s1, wholeTube, end) ||
-            (firstBoundary is { } startPin && !TryReadSidedTangent(s0, startPin, first, second, minimum, start)) ||
-            (secondBoundary is { } endPin && !TryReadSidedTangent(s1, endPin, first, second, minimum, end)) ||
-            !HermiteRoundPatch.TryCreate(start, end, enclosed, s1 - s0, budget, out var controls, out var error, continuity))
+
+        Span<Interval> candidate = stackalloc Interval[4];
+        tube.CopyTo(candidate);
+        var clipped = false;
+        foreach (var knot in lowKnots)
+        {
+            var axis = (knot.OnFirst ? 0 : 2) + (knot.AlongU ? 0 : 1);
+            var room = 2e-9 * (1 + Math.Abs(knot.Knot));
+            var band = new Interval(Math.BitDecrement(knot.Knot - room), Math.BitIncrement(knot.Knot + room));
+            if (tube[axis].High < band.Low || tube[axis].Low > band.High)
+                continue;
+            if (clipped)
+                return false;
+
+            if (seeds[axis].High < band.Low && guess[axis].High < band.Low)
+                candidate[axis] = new(tube[axis].Low, band.Low);
+            else if (seeds[axis].Low > band.High && guess[axis].Low > band.High)
+                candidate[axis] = new(band.High, tube[axis].High);
+            else
+                return false;
+            clipped = true;
+        }
+
+        if (!clipped || !first.Contains(candidate[0], candidate[1]) || !second.Contains(candidate[2], candidate[3]))
             return false;
-        patch = new(new(controls, error));
+
+        // The broad Newton box can cross a low-continuity knot even when the
+        // whole stored seed lies on one side. Prove attraction, existence and
+        // uniqueness again on that side before using its polynomial.
+        Span<Interval> oneSide = stackalloc Interval[4];
+        if (!proof.TryEnclose(motion, guess, seeds, oneSide, root, out inverse, candidate))
+            return false;
+        if (!selectedTube.IsEmpty)
+            oneSide.CopyTo(selectedTube);
         return true;
     }
 
@@ -348,6 +409,9 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
         }
         if (crossed is not { } right)
             return false;
+        if (TryPatchAtHeldChamferKnot(s0, s1, right, motion, first, guess, seeds, commonTube, budget, out patch))
+            return true;
+
         var left = right with { Side = SplineKnotSide.Left };
         Span<Interval> tube = stackalloc Interval[4];
         Span<Interval> leftRoot = stackalloc Interval[4];
@@ -555,8 +619,9 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
         Span<Interval> tube = stackalloc Interval[4];
         guess.CopyTo(tube);
         Span<Interval> root = stackalloc Interval[4];
-        Span<HomogeneousTaylorControl> jets = stackalloc HomogeneousTaylorControl[3];
-        if (proof.TryEnclose(motion, guess, seeds, tube, root, out var inverse) &&
+        Span<HomogeneousTaylorControl> jets = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
+        if ((proof.TryEnclose(motion, guess, seeds, tube, root, out var inverse) ||
+                TryEncloseChordInOneCell(proof, first, second, motion, guess, seeds, tube, root, out inverse)) &&
             TryChoosePositionSide(root, seeds, guess, out var side) && side is null &&
             TryReadSection(proof, motion, root, inverse, order, jets) &&
             BlendDefinitionCertificate.TryProject(jets, section, order, out partials))
@@ -566,6 +631,8 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
             return true;
         }
 
+        if (order == 1 && TryReadHeldChamferPartials(station, section, motion, first, guess, seeds, tube, out partials))
+            return true;
         var knots = order == 1 ? lowKnots : secondOrderKnots;
         return knots.Length > 0 &&
             TryReadDefinitionCells(motion, a, b, guess, seeds, tube, knots, order, section, out partials);
@@ -608,7 +675,7 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
         if (!TryReadDefinitionLines(knots, common, expanded, out var expandedCount) || expandedCount != crossed)
             return false;
         Span<Interval> joint = stackalloc Interval[4];
-        Span<HomogeneousTaylorControl> jets = stackalloc HomogeneousTaylorControl[3];
+        Span<HomogeneousTaylorControl> jets = stackalloc HomogeneousTaylorControl[SectionDegree + 1];
         var found = false;
         for (var cell = 0; cell < cells.Length; cell++)
         {
@@ -689,10 +756,13 @@ internal sealed class SplineSupportRoundChart(ProceduralBlendDefinition3d defini
         return true;
     }
 
-    private bool TryReadMotion(Interval s0, Interval s1, out BlendStationProof.Motion motion)
+    private bool TryReadMotion(Interval s0, Interval s1, out BlendStationProof.Motion motion) =>
+        TryReadMotionFrom(leader, s0, s1, out motion);
+
+    private bool TryReadMotionFrom(CurveTaylorSpan guideSpan, Interval s0, Interval s1, out BlendStationProof.Motion motion)
     {
         motion = default;
-        if (!leader.TryRead(s0, s1, out var guide))
+        if (!guideSpan.TryRead(s0, s1, out var guide))
             return false;
         var velocity = guide.Derivative();
         var squared = velocity.Read(0).SquaredLength;

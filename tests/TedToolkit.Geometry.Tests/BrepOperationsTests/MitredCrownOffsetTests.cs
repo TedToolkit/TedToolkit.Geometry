@@ -76,6 +76,116 @@ internal sealed class MitredCrownOffsetTests
         await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
     }
 
+    /// <summary>Replays the pinned inward crown move while all four original planar walls remain.</summary>
+    [Test]
+    [Arguments(-6d)]
+    [Arguments(-6.9)]
+    public async Task Should_move_the_mitred_crown_inward_without_consuming_the_walls(double distance)
+    {
+        var source = await ReadStock();
+        var snapshot = JsonSerializer.Serialize(source);
+        var stock = BrepConverter.ToKernel(source, validateTopology: true);
+        var original = BrepConverter.ToRecordWithRadialUses(stock);
+
+        var moved = BrepOperations.OffsetFaces(source, [new BrepFaceId(Crown)], distance);
+        moved.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(moved, validateTopology: true);
+        var full = body.CheckBrep(BrepValidationLevel.Full);
+        await Assert.That(full.IsValid).IsTrue().Because(string.Join(" | ", full.Findings));
+        await Assert.That(body.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((10, 20, 12));
+        await Assert.That(body.GetFace(new(Crown)).Surface.ControlPoints.ToArray().All(point => Near(point.Z, 10 + distance))).IsTrue();
+        await Assert.That(body.Faces.ToArray().Count(face => face.SurfaceLabel is CylinderFaceLabel cylinder &&
+            Near(cylinder.Radius, 3) && Near(cylinder.Frame.Origin.Z, 7 + distance))).IsEqualTo(4);
+
+        // Native #1060 uses the box volume less the round cross sections and the four mitred overlaps.
+        var loss = 9 * (1 - Math.PI / 4);
+        var expectedVolume = 1200 * (10 + distance) - 140 * loss + 4 * (6 * loss - 9);
+        var volume = body.GetVolume(1e-8);
+        await Assert.That(volume).IsEqualTo(expectedVolume).Within(1e-7 * expectedVolume);
+        await Assert.That(volume - stock.GetVolume(1e-8)).IsEqualTo(40 * 30 * distance).Within(2e-4);
+        await Assert.That(JsonSerializer.Serialize(moved.Loops)).IsEqualTo(JsonSerializer.Serialize(original.Loops));
+        await Assert.That(JsonSerializer.Serialize(moved.Faces[Base])).IsEqualTo(JsonSerializer.Serialize(original.Faces[Base]));
+        await Assert.That(moved.Edges.Select(edge => (edge.Start, edge.End, edge.StartVertex, edge.EndVertex, edge.Tolerance))
+            .SequenceEqual(original.Edges.Select(edge => (edge.Start, edge.End, edge.StartVertex, edge.EndVertex, edge.Tolerance)))).IsTrue();
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
+    }
+
+    /// <summary>Verifies the native #2020 tangent transition on the ordinary face-offset path.</summary>
+    [Test]
+    public async Task Should_consume_the_four_straight_walls_when_the_mitred_crown_reaches_the_base()
+    {
+        const double distance = -7;
+        var source = await ReadStock();
+        var snapshot = JsonSerializer.Serialize(source);
+        var stock = BrepConverter.ToKernel(source, validateTopology: true);
+
+        var portable = BrepOperations.OffsetFaces(source, [new BrepFaceId(Crown)], distance);
+        portable.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(portable, validateTopology: true);
+        var full = body.CheckBrep(BrepValidationLevel.Full);
+        await Assert.That(full.IsValid).IsTrue().Because(string.Join(" | ", full.Findings));
+        await Assert.That(body.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((6, 12, 8));
+        await Assert.That(body.Tolerance).IsEqualTo(stock.Tolerance);
+
+        var stationary = body.Faces.ToArray().Single(face => face.Plane is not null &&
+            face.NurbsForm.ControlPoints.ToArray().All(point => point.Z == 0));
+        var oldBase = stock.GetFace(new(Base));
+        await Assert.That(stationary.ModeledDomain).IsEqualTo(oldBase.ModeledDomain);
+        await Assert.That(stationary.NurbsForm.ControlPoints.SequenceEqual(oldBase.NurbsForm.ControlPoints)).IsTrue();
+        var heldRadii = stock.Faces.ToArray().Select(face => face.SurfaceLabel).OfType<CylinderFaceLabel>()
+            .Select(cylinder => cylinder.Radius).Order().ToArray();
+        var movedRounds = body.Faces.ToArray().Select(face => face.SurfaceLabel).OfType<CylinderFaceLabel>().ToArray();
+        await Assert.That(movedRounds.Length).IsEqualTo(4);
+        await Assert.That(movedRounds.All(cylinder => Near(cylinder.Radius, 3) && Near(cylinder.Frame.Origin.Z, 0))).IsTrue();
+        await Assert.That(movedRounds.Select(cylinder => cylinder.Radius).Order().SequenceEqual(heldRadii)).IsTrue();
+
+        // The stationary footprint meets all four full quarter rounds at their tangent rails.
+        Point3d[] corners = [new(0, 0, 0), new(40, 0, 0), new(40, 30, 0), new(0, 30, 0),
+            new(3, 3, 3), new(37, 3, 3), new(37, 27, 3), new(3, 27, 3)];
+        foreach (var corner in corners)
+            await Assert.That(body.Vertices.ToArray().Any(vertex => vertex.Point.OffsetFrom(corner).Length < 1e-7)).IsTrue();
+        var oldCrownEdges = stock.Edges.ToArray().Where(edge =>
+            stock.GetVertex(edge.StartVertex!.Value).Point.Z > 0 && stock.GetVertex(edge.EndVertex!.Value).Point.Z > 0).ToArray();
+        await Assert.That(oldCrownEdges.Length).IsEqualTo(12);
+        foreach (var original in oldCrownEdges)
+            await Assert.That(body.Edges.ToArray().Count(edge => FollowsTranslatedClock(original, edge))).IsEqualTo(1);
+
+        var quarterLoss = 9 * (1 - Math.PI / 4);
+        var expectedVolume = 1200 * 3 - 140 * quarterLoss + 4 * (6 * quarterLoss - 9);
+        await Assert.That(body.GetVolume(1e-8)).IsEqualTo(expectedVolume).Within(1e-6 * expectedVolume);
+        await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(snapshot);
+
+        static bool FollowsTranslatedClock(BrepEdge original, BrepEdge moved)
+        {
+            if (original.Interval != moved.Interval || original.Tolerance != moved.Tolerance)
+                return false;
+            ReadOnlySpan<double> fractions = [0, .23, .76, 1];
+            foreach (var fraction in fractions)
+            {
+                var t = original.Interval.Evaluate(fraction);
+                if (moved.Curve.Evaluate(t).OffsetFrom(original.Curve.Evaluate(t).Along(new(0, 0, 1), distance)).Length >= 1e-7)
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Verifies that the retained-wall construction refuses once the tangent station reaches the base.</summary>
+    [Test]
+    public async Task Should_exclude_the_consumed_wall_transition_from_the_retained_crown_constructor()
+    {
+        var source = await ReadStock();
+        var body = BrepConverter.ToKernel(source, validateTopology: true);
+        var constructor = typeof(Brep).GetMethod("TryOffsetMitredCrown",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("The retained crown constructor is unavailable.");
+        // Exercise the specialized constructor so a future topology-changing public route can admit this native case.
+        await Assert.That(constructor.Invoke(body, [new BrepFaceId(Crown), -7d, body.Tolerance, CancellationToken.None])).IsNull();
+        await Assert.That(constructor.Invoke(body, [new BrepFaceId(Crown), -7.5d, body.Tolerance, CancellationToken.None])).IsNull();
+    }
+
     /// <summary>Verifies that a tracked crown move reports each original entity and marks the selected top face modified.</summary>
     [Test]
     public async Task Should_report_the_original_face_and_edge_ids_when_the_mitred_crown_moves()

@@ -40,11 +40,36 @@ public abstract record BrepSelectedRoundRefusal
     public sealed record RailLeavesFace(BrepFaceId Floor, BrepFaceId Wall, BrepFaceId Opening,
         double WallHeight) : BrepSelectedRoundRefusal;
 
+    /// <summary>Represents a concave prism round whose contact rail extends beyond a rectangular support face.</summary>
+    /// <param name="Edge">The selected edge ID in the input record.</param>
+    /// <param name="Support">The input support at the contact limit. Equal widths use the lower face ID.</param>
+    /// <param name="EdgeMidpoint">The midpoint of the selected edge, in model units.</param>
+    /// <param name="ContactRadius">The radius at which the rail first reaches the support boundary, in model units.</param>
+    public sealed record ConcavePrismRailLeavesFace(BrepEdgeId Edge, BrepFaceId Support, Coordinate3 EdgeMidpoint,
+        double ContactRadius) : BrepSelectedRoundRefusal;
+
     /// <summary>Represents an equal-radius box corner round that consumes a selected edge's entire remaining length.</summary>
     /// <param name="Edge">The first exhausted edge in the supplied selection order.</param>
     /// <param name="EdgeMidpoint">The midpoint of that edge, in model units.</param>
     /// <param name="FitRadius">A positive retry radius after subtracting the margin from the edge's stored tolerance, in model units.</param>
     public sealed record CornersTakeWholeEdge(BrepEdgeId Edge, Coordinate3 EdgeMidpoint, double FitRadius) : BrepSelectedRoundRefusal;
+
+    /// <summary>Represents a round that would open the wall of a rectangular hollow solid.</summary>
+    /// <param name="Edge">The selected exterior edge ID in the input record.</param>
+    /// <param name="FitRadius">A positive radius in model units that clears the hollow after reserving the fit margin.</param>
+    public sealed record BreaksThrough(BrepEdgeId Edge, double FitRadius) : BrepSelectedRoundRefusal;
+
+    /// <summary>Represents a round that would split a solid by consuming the bridge above an opening.</summary>
+    /// <param name="Edge">The selected exterior edge ID in the input record.</param>
+    /// <param name="FitRadius">A positive retry radius in model units that keeps material above the opening after the fit margin.</param>
+    public sealed record CutsThePart(BrepEdgeId Edge, double FitRadius) : BrepSelectedRoundRefusal;
+
+    /// <summary>Represents a round whose rolling ball has no section between the ends of its selected edge.</summary>
+    /// <param name="Edge">The selected edge ID in the input record.</param>
+    /// <param name="End">The end beyond which the rolling ball lies, in model coordinates.</param>
+    /// <param name="FitRadius">A positive analytic retry radius verified to have a section before the authored end, in model units.</param>
+    /// <param name="OffsetCollapses">Whether the requested radius also collapses the cylindrical offset onto its axis.</param>
+    public sealed record BallPastEnd(BrepEdgeId Edge, Coordinate3 End, double FitRadius, bool OffsetCollapses) : BrepSelectedRoundRefusal;
 }
 
 /// <summary>Represents the proved causes of an unblendable selected round edge.</summary>

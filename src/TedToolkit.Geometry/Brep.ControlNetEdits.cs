@@ -233,6 +233,15 @@ public sealed partial class Brep
         }
         if (curve is not (LineSegment3d or BSplineCurve or BSplineCurve2d))
             throw new NotSupportedException("The spline sheet requires authored polynomial UV trims.");
+        if (curve is BSplineCurve2d { Degree: 1, ControlPoints.Length: 2 } affine &&
+            interval.HasSameBounds(affine.DomainStart, affine.DomainEnd))
+        {
+            // The bounded Cartesian conversion may retain explicit unit weights.
+            // Lift the two authored polynomial UV controls directly in their held clock.
+            var a = affine.ControlPoints[0];
+            var b = affine.ControlPoints[1];
+            return new(1, [new(a.X, a.Y, 0), new(b.X, b.Y, 0)], affine.Knots);
+        }
         var spline = BrepCurveGeometry.ToBoundedSpline(curve, interval, 0);
         return spline.Weights.IsEmpty ? spline :
             throw new NotSupportedException("The spline sheet requires authored polynomial UV trims.");

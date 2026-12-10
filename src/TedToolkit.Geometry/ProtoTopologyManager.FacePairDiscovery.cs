@@ -14,7 +14,8 @@ internal sealed partial class ProtoTopologyManager
 
     private static PreparedFacePair PrepareFacePair((Brep Body, BrepFaceId Face) first,
         (Brep Body, BrepFaceId Face) second, double tolerance, CancellationToken cancellationToken, bool useAuthoredEdgeTraversal = false,
-        bool suppressPlanarStripCrossings = false, HashSet<(BrepEdgeId First, BrepEdgeId Second)>? linePairs = null)
+        bool suppressPlanarStripCrossings = false, HashSet<(BrepEdgeId First, BrepEdgeId Second)>? linePairs = null,
+        bool preferRegularRuledSections = false)
     {
         ArgumentNullException.ThrowIfNull(first.Body);
         ArgumentNullException.ThrowIfNull(second.Body);
@@ -87,7 +88,8 @@ internal sealed partial class ProtoTopologyManager
             try
             {
                 hit = analytic ?? SurfaceIntersections.IntersectSplineSupports(a.Face.Surface, a.Domain, b.Face.Surface, b.Domain,
-                    tolerance, useTrimBoundaries: true);
+                    tolerance, useTrimBoundaries: true,
+                    preferRegularRuledSections: preferRegularRuledSections && a.Face.SurfaceLabel is CylinderFaceLabel);
             }
             catch (ArithmeticException)
             {

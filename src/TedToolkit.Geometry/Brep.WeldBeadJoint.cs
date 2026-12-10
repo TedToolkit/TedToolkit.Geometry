@@ -116,8 +116,8 @@ public sealed partial class Brep
             failure = new(BrepPlanarWeldRefusal.LegPastFace, second.Face, fit);
             return false;
         }
-        if (!WeldBeadGeometry.TryCreateStraightSolids(joint, firstInto, secondInto, size, sagitta, normalized.AsSpan(),
-                out var built, out var construction, resolution))
+        if (!WeldBeadGeometry.TryCreateStraightSolidsCore(joint, firstInto, secondInto, size, sagitta, normalized.AsSpan(),
+                WeldBeadEnd.Square, WeldBeadEnd.Square, out var built, out var construction, resolution, labelFlatFace: false))
         {
             failure = new(BrepPlanarWeldRefusal.Construction, Construction: construction);
             return false;

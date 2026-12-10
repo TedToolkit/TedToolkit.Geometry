@@ -65,10 +65,16 @@ public sealed partial class Brep
         var countsA = CountSelectedEdges(left.Body, firstSides.AsSpan());
         var countsB = CountSelectedEdges(right.Body, secondSides.AsSpan());
         var localMates = tracked is { } imprinted ? intersections.Topology.ReadRoundedSlabMates(imprinted.First, imprinted.Second) : null;
+        var tangentPerimeter = operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            !intersections.HasOutsideTangentCylinderBox &&
+            intersections.TangentEndpoints is { } endpoints && tracked is { } tangentImprints
+            ? ReadPositiveTangentPerimeter(endpoints, tangentImprints.First, tangentImprints.Second,
+                firstSides.Select(side => side.Face).ToHashSet(), secondSides.Select(side => side.Face).ToHashSet()) : null;
         if (FindBooleanPerimeterMates(left.Body, right.Body, OpenEdges(countsA), OpenEdges(countsB), tolerance, cancellationToken,
-                certifyCurves: !allPolygonal, roundedSlabMates: localMates) is not { } mates)
+                certifyCurves: !allPolygonal, roundedSlabMates: localMates, tangentPerimeter: tangentPerimeter) is not { } mates)
             return null;
         var planarCuts = InteriorCuts(left, countsA, other: false).Concat(InteriorCuts(right, countsB, other: true));
+        var usedStation = mates.Any(mate => mate.UsesPositiveTangentStation);
         if (lineage is not null)
         {
             // Spatial imprints already record the early line splits as well as their own cuts.
@@ -80,9 +86,20 @@ public sealed partial class Brep
         }
         if (provenance is not null)
             provenance.Imprints = tracked;
-        return AssembleBooleanBoundary(left.Body, right.Body, firstSides.AsSpan(), secondSides.AsSpan(), mates, tolerance, cancellationToken,
-            planarCuts, matchSplineTrimIntervals: !allPolygonal, lineage: lineage, provenance: provenance,
-            guardUnionMaterial: operation == BrepBooleanOperation.Union);
+        try
+        {
+            var merged = AssembleBooleanBoundary(left.Body, right.Body, firstSides.AsSpan(), secondSides.AsSpan(), mates, tolerance,
+                cancellationToken, planarCuts, matchSplineTrimIntervals: !allPolygonal, lineage: lineage, provenance: provenance,
+                guardUnionMaterial: operation == BrepBooleanOperation.Union);
+            if (intersections.TangentEndpoints is { } heldEndpoints)
+                merged = merged.CoverTangentBoxEndpointZones(left.Body, right.Body, mates, heldEndpoints, cancellationToken);
+            return !usedStation || CertifiesPositiveTangentBoundary(merged, cancellationToken) ? merged : null;
+        }
+        catch (Exception error) when (usedStation &&
+            (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException))
+        {
+            return null;
+        }
 
         static bool HasPolygonalFaces(Brep body, Vector3d?[] normals) =>
             normals.All(normal => normal.HasValue) && body._edges.All(edge => IsAffineBooleanEdge(edge.Curve));

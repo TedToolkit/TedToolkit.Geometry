@@ -42,10 +42,10 @@ public static partial class BrepOperations
         return BuildSewnHistory(body, closed, history, sourceEdges);
     }
 
-    /// <summary>Thickens a sheet and reports the retained cap, offset cap, wall and edge origins.</summary>
+    /// <summary>Thickens a sheet and reports the retained skin, offset skin, wall and edge origins.</summary>
     /// <inheritdoc cref="ThickenSheet(BrepRecord, double, bool, double?, CancellationToken)" path="/param"/>
     /// <returns>The solid and its history relative to the single input sheet.</returns>
-    /// <remarks>Both caps of a symmetric thickening are offsets. A wall with multiple contributing boundary edges
+    /// <remarks>Both skins of a symmetric thickening are offsets. A wall with multiple contributing boundary edges
     /// has no single edge origin. A rail joined during cleanup retains the origins of each of its segments.</remarks>
     /// <exception cref="NotSupportedException">An offset or topology cleanup cannot report exact correspondence.</exception>
     public static BrepHistoryResult ThickenSheetWithHistory(BrepRecord sheet, double thickness, bool symmetric = false,
@@ -53,6 +53,7 @@ public static partial class BrepOperations
     {
         var source = BrepConverter.ToKernel(sheet);
         var (body, capAndWallSources, rawEdgeSources) = source.ThickenSheetWithLineage(thickness, symmetric, tolerance, cancellationToken);
+        var faceCount = sheet.Faces.Length;
         var edgeCount = sheet.Edges.Length;
         var edges = Array.ConvertAll(rawEdgeSources, origins => origins.Where(i => i < 2 * edgeCount)
             .Select(i => i % edgeCount).Distinct().Order().ToArray());
@@ -61,10 +62,14 @@ public static partial class BrepOperations
         for (var i = 0; i < record.Faces.Length; i++)
         {
             var role = capAndWallSources[i];
-            if (!symmetric && role.Contains(0))
-                faceHistory.Add(new([BrepHistoryFaceOrigin.Face(0, 0)], BrepHistoryChange.Kept));
-            else if (role.Contains(0) || role.Contains(1))
-                faceHistory.Add(new([BrepHistoryFaceOrigin.Offset(0, 0)], BrepHistoryChange.Generated));
+            var skinFace = role.FirstOrDefault(index => index < 2 * faceCount, -1);
+            if (skinFace >= 0)
+            {
+                var index = skinFace % faceCount;
+                faceHistory.Add(symmetric || skinFace >= faceCount
+                    ? new([BrepHistoryFaceOrigin.Offset(0, index)], BrepHistoryChange.Generated)
+                    : new([BrepHistoryFaceOrigin.Face(0, index)], BrepHistoryChange.Kept));
+            }
             else
             {
                 var sources = record.Faces[i].Loops.SelectMany(index => record.Loops[index].Trims)
@@ -79,9 +84,13 @@ public static partial class BrepOperations
     /// <inheritdoc cref="OffsetFaces(BrepRecord, ReadOnlySpan{BrepFaceId}, double, double?, CancellationToken)" path="/param"/>
     /// <returns>The displaced solid and its history relative to the input body.</returns>
     /// <remarks>Supports convex planar cells, planar strip moves, bounded curved partitions in a planar face,
-    /// capped circular cylinders and frusta, closed one-face spheres, supported followed planar and circular rounds,
-    /// and outward moves of rectangular crowns with four equal mitred rounds.
-    /// A crown move retains each original face and edge as a source and marks the selected face modified.
+    /// capped circular cylinders and frusta, closed one-face spheres, rounded spherical flats, supported followed
+    /// planar and circular rounds, and moves of rectangular crowns with four equal mitred rounds.
+    /// On a rounded spherical flat, the selected disk is modified and each toroidal half and boundary edge
+    /// reports its corresponding source.
+    /// Crown history marks the selected face modified. When an inward move consumes the straight walls,
+    /// each surviving face and each translated or clipped edge reports its source in the input record.
+    /// A lower edge newly formed by the intersection of a translated round and the base has an empty origin list.
     /// A new step rail has a source only when it continues an original edge.</remarks>
     /// <exception cref="NotSupportedException">The move uses a route whose topology lineage has no managed representation.</exception>
     public static BrepHistoryResult OffsetFacesWithHistory(BrepRecord body, ReadOnlySpan<BrepFaceId> faces, double distance,

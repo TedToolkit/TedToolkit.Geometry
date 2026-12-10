@@ -23,16 +23,19 @@ public sealed partial class Brep
         return SplitByPlanarSheet(CreateSplitTool(plane, domain), plane, cancellationToken, domain);
     }
 
-    /// <summary>Splits the solid with a single bounded planar sheet, retaining the sheet's actual trim boundary.</summary>
-    /// <param name="sheet">The separate planar sheet with one trimmed face.</param>
+    /// <summary>Splits the solid with a bounded planar sheet or an oriented chain of joined spline extrusions.</summary>
+    /// <param name="sheet">A distinct sheet whose actual trim boundary covers the cut.</param>
     /// <param name="face">The face whose surface chart defines the positive side.</param>
     /// <param name="cancellationToken">Cancels intersection, face classification, and boundary assembly.</param>
     /// <returns>The negative and positive parts in that order, this snapshot twice for a miss, or
     /// <see langword="null"/> when the sheet meets the solid without dividing it.</returns>
+    /// <remarks>A joined extrusion sheet must share a coordinate-axis-aligned direction in its V charts.
+    /// Its U profiles must be strictly monotone along another coordinate axis. The joined sheet must
+    /// cover the solid's full extent along both axes.</remarks>
     /// <exception cref="ArgumentNullException">The sheet is null.</exception>
-    /// <exception cref="ArgumentException">The sheet is this snapshot or lacks the required single sheet face.</exception>
+    /// <exception cref="ArgumentException">The sheet is this snapshot or has invalid sheet topology.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is outside the sheet.</exception>
-    /// <exception cref="NotSupportedException">The sheet is nonplanar, the snapshot is not a manifold solid, or the cut is unsupported.</exception>
+    /// <exception cref="NotSupportedException">The sheet geometry or the solid is outside the supported split configurations.</exception>
     /// <exception cref="ArithmeticException">The section cannot be represented at the available precision.</exception>
     /// <exception cref="InvalidOperationException">The cut could not be classified or assembled.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
@@ -40,9 +43,11 @@ public sealed partial class Brep
     {
         ArgumentNullException.ThrowIfNull(sheet);
         cancellationToken.ThrowIfCancellationRequested();
-        if (ReferenceEquals(this, sheet) || sheet.Faces.Length != 1 || !sheet.IsSheet)
-            throw new ArgumentException("A distinct one-face sheet is required.", nameof(sheet));
+        if (ReferenceEquals(this, sheet) || !sheet.IsSheet)
+            throw new ArgumentException("A distinct sheet is required.", nameof(sheet));
         var selected = sheet.RequireFaceForQuery(face);
+        if (sheet.Faces.Length > 1)
+            return SplitByJoinedExtrusionSheet(sheet, cancellationToken);
         var plane = selected.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(selected.Surface, relativeTolerance: 0) ??
             throw new NotSupportedException("The slicing sheet must have an affine planar support.");
         return SplitByPlanarSheet(sheet, plane, cancellationToken);

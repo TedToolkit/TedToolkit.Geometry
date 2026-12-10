@@ -10,6 +10,23 @@ namespace TedToolkit.Geometry;
 /// <param name="ReverseTangent">Whether to negate the sampled tangent.</param>
 public readonly record struct SurfaceTangentSource(ICurve3d Curve, double Parameter, bool ReverseTangent = false);
 
+/// <summary>Represents a measured gap between a spatial field boundary and an adjacent curve that exceeds the allowed tolerance.</summary>
+public sealed class SurfaceTangentEndpointGapException : ArgumentException
+{
+    internal SurfaceTangentEndpointGapException(bool isStart, double gap, double tolerance)
+        : base("The adjacent curve does not meet the spatial boundary within tolerance.", "source") =>
+        (IsStart, Gap, Tolerance) = (isStart, gap, tolerance);
+
+    /// <summary>Gets whether the gap is at the start of the spatial boundary. False identifies its end.</summary>
+    public bool IsStart { get; }
+
+    /// <summary>Gets the measured distance between the adjacent curve station and the boundary endpoint in model units.</summary>
+    public double Gap { get; }
+
+    /// <summary>Gets the maximum allowed endpoint gap in model units.</summary>
+    public double Tolerance { get; }
+}
+
 /// <summary>Cosine-interpolates two vectors along a UV curve and projects the interior values onto surface tangent planes.</summary>
 public sealed class SurfaceTangentField3d : ICurve3d
 {
@@ -58,7 +75,11 @@ public sealed class SurfaceTangentField3d : ICurve3d
     /// <param name="start">The curve, parameter and tangent orientation at the start.</param>
     /// <param name="end">The curve, parameter and tangent orientation at the end.</param>
     /// <param name="distanceTolerance">The finite nonnegative tolerance for matching endpoint positions.</param>
-    /// <exception cref="ArgumentException">A curve, parameter or tolerance is invalid, or the endpoints do not match.</exception>
+    /// <returns>The field with the sampled start and end tangents.</returns>
+    /// <exception cref="SurfaceTangentEndpointGapException">A finite endpoint gap exceeds the tolerance. The start is checked first.</exception>
+    /// <exception cref="ArgumentNullException">The trace, boundary or an adjacent curve is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The tolerance or an adjacent curve parameter is invalid.</exception>
+    /// <exception cref="ArgumentException">A boundary endpoint parameter, endpoint gap or sampled tangent is nonfinite, or the trace interval is invalid.</exception>
     public static SurfaceTangentField3d CreateFromAdjacentCurves(CurveOnSurface trace, ICurve3d boundary,
         SurfaceTangentSource start, SurfaceTangentSource end, double distanceTolerance = 1e-6)
     {
@@ -67,8 +88,8 @@ public sealed class SurfaceTangentField3d : ICurve3d
             throw new ArgumentOutOfRangeException(nameof(distanceTolerance));
         if (!(double.IsFinite(boundary.DomainStart) && double.IsFinite(boundary.DomainEnd)))
             throw new ArgumentException("The spatial boundary must have finite endpoints.", nameof(boundary));
-        return new(trace, ReadEndTangent(start, boundary.Evaluate(boundary.DomainStart), distanceTolerance),
-            ReadEndTangent(end, boundary.Evaluate(boundary.DomainEnd, SplineKnotSide.Left), distanceTolerance));
+        return new(trace, ReadEndTangent(start, boundary.Evaluate(boundary.DomainStart), distanceTolerance, isStart: true),
+            ReadEndTangent(end, boundary.Evaluate(boundary.DomainEnd, SplineKnotSide.Left), distanceTolerance, isStart: false));
     }
 
     /// <summary>Evaluates the vector at a finite parameter, with constant continuation beyond the interval.</summary>
@@ -140,15 +161,18 @@ public sealed class SurfaceTangentField3d : ICurve3d
     CurveDerivatives3d ICurve3d.EvaluateJet(double parameter, SplineKnotSide side) =>
         throw new NotSupportedException("A tangent field supplies only a value and first derivative. Use EvaluateWithDerivative.");
 
-    private static Vector3d ReadEndTangent(SurfaceTangentSource source, Point3d endpoint, double tolerance)
+    private static Vector3d ReadEndTangent(SurfaceTangentSource source, Point3d endpoint, double tolerance, bool isStart)
     {
         ArgumentNullException.ThrowIfNull(source.Curve);
         if (!(double.IsFinite(source.Parameter) && source.Parameter >= source.Curve.DomainStart &&
             source.Parameter <= source.Curve.DomainEnd))
             throw new ArgumentOutOfRangeException(nameof(source), "The tangent parameter is outside the adjacent curve.");
         var jet = source.Curve.EvaluateJet(source.Parameter, SplineKnotSide.Left);
-        if (!(jet.Position.OffsetFrom(endpoint).Length <= tolerance))
+        var gap = jet.Position.OffsetFrom(endpoint).Length;
+        if (!double.IsFinite(gap))
             throw new ArgumentException("The adjacent curve does not meet the spatial boundary within tolerance.", nameof(source));
+        if (gap > tolerance)
+            throw new SurfaceTangentEndpointGapException(isStart, gap, tolerance);
         return source.ReverseTangent ? jet.FirstDerivative.Scale(-1) : jet.FirstDerivative;
     }
 

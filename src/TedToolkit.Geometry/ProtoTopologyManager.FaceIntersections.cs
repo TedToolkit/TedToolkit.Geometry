@@ -20,7 +20,18 @@ internal sealed partial class ProtoTopologyManager
     }
 
     private static PreparedFaceIntersection PrepareFaceIntersection(ICurve3d curve, ProtoFaceTrace first, ProtoFaceTrace second,
-        double tolerance, CancellationToken cancellationToken, ConicSectionForm? conic = null, bool refineTangencies = false)
+        double tolerance, CancellationToken cancellationToken, ConicSectionForm? conic = null, bool refineTangencies = false) =>
+        PrepareFaceIntersectionCore(curve, first, second, tolerance, cancellationToken, conic, refineTangencies);
+
+    private static PreparedFaceIntersection PrepareProvedPositiveTangentFaceIntersection(ICurve3d curve, ProtoFaceTrace first,
+        ProtoFaceTrace second, double tolerance, double firstLiftBound, double secondLiftBound, CancellationToken cancellationToken,
+        ConicSectionForm? conic = null) =>
+        PrepareFaceIntersectionCore(curve, first, second, tolerance, cancellationToken, conic, refineTangencies: false,
+            firstLiftBound, secondLiftBound);
+
+    private static PreparedFaceIntersection PrepareFaceIntersectionCore(ICurve3d curve, ProtoFaceTrace first, ProtoFaceTrace second,
+        double tolerance, CancellationToken cancellationToken, ConicSectionForm? conic, bool refineTangencies,
+        double firstPositiveLiftBound = 0, double secondPositiveLiftBound = 0)
     {
         ArgumentNullException.ThrowIfNull(curve);
         ArgumentNullException.ThrowIfNull(first.Body);
@@ -103,8 +114,8 @@ internal sealed partial class ProtoTopologyManager
         }
 
         ProtoEdgeSources ReadSources(double parameter, SplineKnotSide side, Point3d guide, BrepFaceUvClassification x,
-            BrepFaceUvClassification y) => new(ReadTraceContact(first, x, parameter, side, guide, tolerance),
-                ReadTraceContact(second, y, parameter, side, guide, tolerance));
+            BrepFaceUvClassification y) => new(ReadTraceContact(first, x, parameter, side, guide, tolerance, firstPositiveLiftBound),
+                ReadTraceContact(second, y, parameter, side, guide, tolerance, secondPositiveLiftBound));
     }
 
     private ProtoFaceIntersectionResult ApplyFaceIntersection(PreparedFaceIntersection prepared, (Brep Body, BrepFaceId Face) first,
@@ -135,7 +146,11 @@ internal sealed partial class ProtoTopologyManager
                 StartDefinition = start.Definition,
                 EndDefinition = end.Definition,
                 Tolerance = pieceTolerance,
-                Definition = new(pieceTolerance, piece.Sources, prepared.FirstTrim, prepared.SecondTrim) { Conic = prepared.Conic },
+                Definition = new(pieceTolerance, piece.Sources, prepared.FirstTrim, prepared.SecondTrim)
+                {
+                    Conic = prepared.Conic,
+                    HeldTangentBaseRim = piece.HeldTangentBaseRim,
+                },
             };
             var found = FindOrAddEdge(candidate, cancellationToken);
             if (piece.RoundedSlabTolerance.HasValue)
@@ -200,18 +215,18 @@ internal sealed partial class ProtoTopologyManager
     }
 
     private static ProtoBoundaryContact ReadTraceContact(ProtoFaceTrace face, BrepFaceUvClassification location, double parameter,
-        SplineKnotSide side, Point3d guide, double tolerance)
+        SplineKnotSide side, Point3d guide, double tolerance, double positiveLiftBound)
     {
         var uv = face.Trace.EvaluateUv(parameter, side);
         var lifted = face.Trace.Evaluate(parameter, side);
-        return ReadFaceContact(face.Body, face.Face, location, uv, lifted, guide, tolerance);
+        return ReadFaceContact(face.Body, face.Face, location, uv, lifted, guide, tolerance, positiveLiftBound);
     }
 
     private static ProtoBoundaryContact ReadFaceContact(Brep body, BrepFaceId face, BrepFaceUvClassification location, Point2d uv,
-        Point3d lifted, Point3d guide, double tolerance)
+        Point3d lifted, Point3d guide, double tolerance, double positiveLiftBound = 0)
     {
         var deviation = lifted.OffsetFrom(guide).Length;
-        if (!(deviation <= tolerance))
+        if (!(deviation <= tolerance) && !FitsProvedPositiveStation(lifted, 0))
             throw new ArithmeticException("The face trace and spatial intersection disagree at a classified station.");
         var hit = new BrepClosestPoint(lifted, deviation, face: face, surfaceParameters: uv);
         if (location.Vertex is { } vertex)
@@ -222,12 +237,25 @@ internal sealed partial class ProtoTopologyManager
         else if (location.Edge is { } id)
         {
             var edge = body.GetEdge(id);
-            if (body.ClosestPointOnEdge(id, guide, 0) is not { } foot || foot.Distance > tolerance + edge.Tolerance)
+            if (body.ClosestPointOnEdge(id, guide, 0) is not { } foot ||
+                foot.Distance > tolerance + edge.Tolerance && !FitsProvedPositiveStation(foot.Point, edge.Tolerance))
                 throw new ArithmeticException("The intersection cannot be placed on the classified edge.");
             hit = new(foot.Point, foot.Distance, edge: id, edgeParameter: foot.EdgeParameter, edgeSide: foot.EdgeSide,
                 face: face, surfaceParameters: uv);
         }
         return new(body, hit, SourceTolerance: tolerance);
+
+        bool FitsProvedPositiveStation(Point3d witness, double incidentZone)
+        {
+            // Only this already-certified WR-510 lift can spend copy roundoff.
+            // The event classification and stored source tolerance remain the model tolerance.
+            if (!(double.IsFinite(positiveLiftBound) && positiveLiftBound > tolerance) ||
+                !CurveGapQueries.TryBoundPointDistance(witness, guide, out var gap))
+                return false;
+            var proofReach = ((RoundedInterval)positiveLiftBound).TightAdd(incidentZone).High;
+            var scale = Math.Max(witness.MaximumMagnitude, guide.MaximumMagnitude);
+            return gap <= proofReach && CoincidenceTolerance.IsWithinContact(gap, tolerance + incidentZone, scale);
+        }
     }
 
     private static bool IsShortIntersection(ICurve3d curve, ParameterInterval range, Point3d start, Point3d end,
@@ -330,6 +358,7 @@ internal sealed partial class ProtoTopologyManager
         FaceIntersectionStation End, ProtoEdgeSources Sources)
     {
         internal double? RoundedSlabTolerance { get; init; }
+        internal HeldTangentBaseRimEndpoint? HeldTangentBaseRim { get; init; }
     }
     private sealed record PreparedFaceIntersection(ICurve3d Curve, ICurve2d FirstTrim, ICurve2d SecondTrim,
         Dictionary<FaceIntersectionStation, PreparedFaceContact> Contacts, List<PreparedFaceEdge> Pieces, ConicSectionForm? Conic = null);

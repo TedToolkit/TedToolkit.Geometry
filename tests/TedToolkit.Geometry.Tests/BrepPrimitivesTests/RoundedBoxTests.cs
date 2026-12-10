@@ -27,6 +27,8 @@ internal sealed class RoundedBoxTests
         var restored = JsonSerializer.Deserialize<BrepRecord>(serialized)!;
         restored.ValidateTopology(requireMatchingTrimParameters: true);
         var body = BrepConverter.ToKernel(restored, validateTopology: true);
+        var validation = body.CheckBrep(BrepValidationLevel.Full);
+        await Assert.That(validation.IsValid).IsTrue().Because(string.Join(" | ", validation.Findings));
         await Assert.That(body.IsManifoldSolid).IsTrue();
         await Assert.That(body.GetMaterialCensus()).IsEqualTo((1, 0));
         await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecord(body))).IsEqualTo(serialized);
@@ -93,6 +95,13 @@ internal sealed class RoundedBoxTests
     {
         await Assert.That(() => BrepPrimitives.CreateRoundedBox(Frame3d.Identity, 11, 7, 3, radius))
             .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task Should_refuse_placement_that_collapses_the_rounded_contacts()
+    {
+        var frame = Frame3d.Identity.Translate(new(1e20, 1e20, 1e20));
+        await Assert.That(() => BrepPrimitives.CreateRoundedBox(frame, 30, 20, 10, 3)).Throws<ArithmeticException>();
     }
 
     private static async Task CheckSharedEdges(Brep body)

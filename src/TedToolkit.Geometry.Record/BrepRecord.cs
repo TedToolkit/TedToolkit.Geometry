@@ -156,6 +156,10 @@ public sealed record FaceRecord([property: JsonIgnore(Condition = JsonIgnoreCond
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SurfaceRecord? SurfaceLabel { get; init; }
 
+    /// <summary>Gets the optional certified round carried by an analytic cylindrical label.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExactRoundSurfaceRecord? ExactRoundDefinition { get; init; }
+
     /// <summary>Gets the procedural definition and its chart map for this face's own form.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProceduralBlendFaceRecord? ProceduralBlend { get; init; }
@@ -316,6 +320,13 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                 }
             }
             face.ProceduralBlend?.ValidateStructure();
+            if (face.ExactRoundDefinition is { } exact)
+            {
+                Require(face.SurfaceLabel is CylinderSurfaceRecord && face.Surface is not null &&
+                    face.ProceduralBlend is null && face.ScrewSweep is null && face.NativeScrewSweepProvenance is null && face.Draft is null,
+                    "An analytic round definition requires a cylindrical spline face and one construction rule.");
+                ValidateExactRound(exact);
+            }
             if (face.NativeScrewSweepProvenance is { } nativeScrew)
             {
                 Require(face.Surface is not null, "A native screw label requires an authored spline.");

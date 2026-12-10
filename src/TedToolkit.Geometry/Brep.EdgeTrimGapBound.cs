@@ -6,6 +6,29 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
+    private static bool HasPlaneToRuledSplineRound(BrepFace face) =>
+        face.ProceduralBlend is { HasVerifiedSplineForm: true, Definition: CircularRoundSurface3d round } &&
+        (round.First.Surface is PlanarSurface3d && IsRuledCubic(round.Second.Surface) ||
+         round.Second.Surface is PlanarSurface3d && IsRuledCubic(round.First.Surface));
+
+    private static bool IsRuledCubic(ISurface3d surface) => surface is BSplineSurface { Weights.IsEmpty: true } spline &&
+        (spline.DegreeU, spline.DegreeV) is (1, 3) or (3, 1);
+
+    private bool TryCertifyRuledRoundJoinGap(BrepEdgeId edge, double within, CancellationToken cancellationToken)
+    {
+        if (GetRadialEdgeUses(edge) is not [var a, var b] || a.Face == b.Face ||
+            !HasTrimmedRound(a) || !HasTrimmedRound(b))
+            return false;
+        return TryBoundEdgeTrimGap(edge, within, out _, cancellationToken);
+
+        bool HasTrimmedRound(BrepEdgeUseReference use)
+        {
+            var face = GetFace(use.Face);
+            return HasPlaneToRuledSplineRound(face) &&
+                GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex).ParameterCurve is not null;
+        }
+    }
+
     /// <summary>Bounds the largest pointwise gap between an edge and the lift of all its authored trims.</summary>
     /// <param name="edge">The spatial edge in this snapshot.</param>
     /// <param name="within">The finite nonnegative maximum permitted gap in model units.</param>
@@ -16,6 +39,7 @@ public sealed partial class Brep
     /// Compares each trim and the spatial curve at the same intrinsic edge parameter over the whole edge interval.
     /// A trim can extend outside that interval. Reversing a face use does not reverse the paired curves.
     /// Supports segments and spline curves on affine planes, spline faces and retained certified procedural blends.
+    /// On explicit affine faces, it also certifies polyline lifts from matching piecewise-linear UV trims.
     /// Ordinary spline faces are evaluated on their authored form within the modeled UV rectangle.
     /// This includes spline faces with adopted screw wall labels.
     /// The bound for a retained blend includes the certified distance from its modeled spline form.
@@ -23,7 +47,11 @@ public sealed partial class Brep
     /// <exception cref="ArgumentOutOfRangeException">The edge ID or maximum gap is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public bool TryBoundEdgeTrimGap(BrepEdgeId edge, double within, out double upperBound,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryBoundEdgeTrimGap(edge, within, out upperBound, cancellationToken, usePiecewiseSplineProof: false);
+
+    private bool TryBoundEdgeTrimGap(BrepEdgeId edge, double within, out double upperBound, CancellationToken cancellationToken,
+        bool usePiecewiseSplineProof)
     {
         if (!(within >= 0 && double.IsFinite(within)))
             throw new ArgumentOutOfRangeException(nameof(within));
@@ -53,6 +81,14 @@ public sealed partial class Brep
                 var parameters = trim is BoundedUvCurve bounded ? bounded.Source : trim;
                 if (parameters is LineSegment3d segment)
                     parameters = segment.ToBSplineCurve();
+                else if (parameters is NormalizedCurveSpan normalized)
+                {
+                    // A reversed sewn occurrence can already have the edge clock while
+                    // its affine wrapper still hides the UV net from the whole-lift proof.
+                    if (BrepCurveGeometry.ReadUnitBezierSpan(normalized) is not { } authored)
+                        return false;
+                    parameters = authored;
+                }
                 var blend = face.ProceduralBlend;
                 var form = blend is not null ? face.Surface : face.NurbsForm;
                 var domain = face.ModeledDomain ?? form.ActiveSurfaceBounds;
@@ -61,9 +97,12 @@ public sealed partial class Brep
                 var room = ((RoundedInterval)within).TightSubtract(deviation).Low;
                 double lift;
                 if (!(room > 0 && double.IsFinite(room)) ||
-                    !(face.Plane is { } affine && TryBoundSharedWeightPlanarTrim(source, parameters, affine, domain, range, room, out lift)) &&
+                    !(face.Plane is { } affine &&
+                        (blend is null && source is Polyline3d polyline &&
+                            TryBoundPlanarPolylineTrim(polyline, trim, affine, domain, range, room, out lift, cancellationToken) ||
+                            TryBoundSharedWeightPlanarTrim(source, parameters, affine, domain, range, room, out lift))) &&
                     !CurveGapQueries.TryBoundLiftGapInDomain(source, parameters, form, domain, range, room,
-                        cancellationToken, out lift, allowPolynomialTaylor: true))
+                        cancellationToken, out lift, allowPolynomialTaylor: true, usePolynomialPieces: usePiecewiseSplineProof || blend is not null))
                     return false;
 
                 var total = ((RoundedInterval)lift).TightAdd(deviation).High;
@@ -78,6 +117,38 @@ public sealed partial class Brep
         }
 
         upperBound = largest;
+        return true;
+    }
+
+    internal static bool TryBoundPlanarPolylineTrim(Polyline3d polyline, ICurve3d trim, PlanarSurface3d plane,
+        Bounds2d domain, ParameterInterval range, double within, out double bound, CancellationToken cancellationToken = default)
+    {
+        bound = 0;
+        var authored = trim is BoundedUvCurve bounded ? bounded.Source : trim;
+        if (authored is not BSplineCurve2d { Degree: 1 } guide || guide.ControlPoints.Length != polyline.Points.Length ||
+            guide.Knots[0] != polyline.DomainStart || guide.Knots[^1] != polyline.DomainEnd || !domain.IsValid ||
+            range.Min < polyline.DomainStart || range.Max > polyline.DomainEnd ||
+            range.Min < trim.DomainStart || range.Max > trim.DomainEnd)
+            return false;
+
+        var origin = new RoundedVector3d(plane.Origin);
+        var u = new RoundedVector3d(plane.AxisU);
+        var v = new RoundedVector3d(plane.AxisV);
+        var largest = 0d;
+        // Both curves are linear between matching integer knots. Their affine lift residuals
+        // are convex combinations of these control residuals, including on clipped spans.
+        for (var i = 0; i < guide.ControlPoints.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var uv = guide.ControlPoints[i];
+            if (guide.Knots[i + 1] != i || !domain.Contains(uv))
+                return false;
+            var residual = (origin + u * uv.X + v * uv.Y - new RoundedVector3d(polyline.Points[i])).ScaledLength().High;
+            if (!(residual <= within))
+                return false;
+            largest = Math.Max(largest, residual);
+        }
+        bound = largest;
         return true;
     }
 
@@ -143,7 +214,7 @@ public static partial class CurveGapQueries
 {
     internal static bool TryBoundLiftGapInDomain(ICurve3d source, ICurve3d parameters, BSplineSurface target,
         Bounds2d domain, ParameterInterval range, double within, CancellationToken cancellationToken, out double upperBound,
-        bool allowPolynomialTaylor = false)
+        bool allowPolynomialTaylor = false, bool usePolynomialPieces = false)
     {
         upperBound = 0;
         if (ReadGapSpline(source) is not { } spatial || ReadGapSpline(parameters) is not { } guide ||
@@ -152,7 +223,17 @@ public static partial class CurveGapQueries
 
         // Keep the authored net for evaluation and let the existing proof restrict the UV lift.
         var window = target.ValidateActiveDomain(domain, nameof(domain));
-        if (new LiftGapSearch(spatial, target, window, guide, null, Math.Min(1e-9, within / 16), within, cancellationToken)
+        if (usePolynomialPieces && spatial is BSplineCurve spline)
+        {
+            var affine = guide as BSplineCurve;
+            if (affine is null && parameters is BSplineCurve2d { Degree: 1, ControlPoints.Length: 2 } linear)
+                linear.EmbeddedCurve.TryToBSplineCurve(out affine);
+            if (affine is not null &&
+                TryProveClampedIsocurveLift(spline, affine, target, window, range, within, cancellationToken, out upperBound))
+                return true;
+        }
+        if (new LiftGapSearch(spatial, target, window, guide, null, Math.Min(1e-9, within / 16), within, cancellationToken,
+                usePolynomialPieces)
             .TryBound(range, out upperBound))
             return true;
         if (!allowPolynomialTaylor || spatial is not BSplineCurve || parameters is not BSplineCurve2d { Degree: 3 } trim ||
@@ -168,5 +249,27 @@ public static partial class CurveGapQueries
         var proved = new OffsetSurface3d(target, 0).TryCertifyLift(trim, spatial, range, within, out upperBound);
         cancellationToken.ThrowIfCancellationRequested();
         return proved;
+    }
+
+    private static bool TryProveClampedIsocurveLift(BSplineCurve source, BSplineCurve guide, BSplineSurface surface,
+        Bounds2d window, ParameterInterval range, double limit, CancellationToken cancellationToken, out double bound)
+    {
+        bound = 0;
+        if (guide is not { Degree: 1, ControlPoints.Length: 2, IsClamped: true } ||
+            (!guide.Weights.IsEmpty && guide.Weights[0] != guide.Weights[1]))
+            return false;
+        var a = guide.ControlPoints[0];
+        var b = guide.ControlPoints[1];
+        if (a.Z != 0 || b.Z != 0)
+            return false;
+
+        // The guide's varying coordinate is its own intrinsic clock. At a clamped
+        // fixed endpoint the isocurve copies the authored control row exactly.
+        if (a.X == b.X && a.Y == guide.DomainStart && b.Y == guide.DomainEnd && window.U.Contains(a.X) &&
+            range.IsContainedBy(window.V) && (a.X == surface.KnotsU[0] || a.X == surface.KnotsU[^1]))
+            return TryProveSplineCorrespondence(source, surface.CreateIsoCurveAtU(a.X), range, limit, cancellationToken, out bound);
+        return a.Y == b.Y && a.X == guide.DomainStart && b.X == guide.DomainEnd && window.V.Contains(a.Y) &&
+            range.IsContainedBy(window.U) && (a.Y == surface.KnotsV[0] || a.Y == surface.KnotsV[^1]) &&
+            TryProveSplineCorrespondence(source, surface.CreateIsoCurveAtV(a.Y), range, limit, cancellationToken, out bound);
     }
 }

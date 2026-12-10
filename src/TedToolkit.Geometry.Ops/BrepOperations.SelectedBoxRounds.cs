@@ -20,8 +20,9 @@ public static partial class BrepOperations
     /// <param name="roundFaces">The new cylindrical face IDs in selection order, or an empty array on refusal.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for support recognition and trimming.</param>
     /// <returns>True when the selected rounds fit and every resulting round face can be matched to its input edge.</returns>
-    /// <remarks>Each radius must exceed <paramref name="tolerance"/>. Each support shared by adjacent selected edges
-    /// must have more than <paramref name="tolerance"/> of its width left after both rounds.</remarks>
+    /// <remarks>Each radius must exceed <paramref name="tolerance"/>. Shared supports must keep more than that
+    /// tolerance in width after both rounds. On a certified axis-aligned square bar, four equal rounds that consume
+    /// all four side supports exactly can join directly into a rod.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A selected edge ID, radius, or the tolerance is outside its admitted range.</exception>
     /// <exception cref="ArgumentException">The record fails geometry or topology validation.</exception>

@@ -64,7 +64,7 @@ public sealed partial class Brep
             var sign = reverse ? -1 : 1;
             return label switch
             {
-                CylinderFaceLabel cylinder => new CylinderFaceLabel(MapLabelFrame(cylinder.Frame, transform), ScaleRadius(cylinder.Radius, scale)),
+                CylinderFaceLabel cylinder => MapCylinderLabel(cylinder, transform, scale, sign),
                 ConeFaceLabel cone => new ConeFaceLabel(MapLabelFrame(cone.Frame, transform), ScaleRadius(cone.RadiusAtOrigin, scale),
                     sign * cone.HalfAngleRadians),
                 SphereFaceLabel sphere => new SphereFaceLabel(MapLabelFrame(sphere.Frame, transform), ScaleRadius(sphere.Radius, scale)),
@@ -229,6 +229,22 @@ public sealed partial class Brep
         ChordChamfer size => size with { Length = ScaleRadius(size.Length, scale) },
         _ => null,
     };
+
+    private static CylinderFaceLabel MapCylinderLabel(CylinderFaceLabel cylinder, Transform3d transform, double scale, int sign)
+    {
+        var mapped = new CylinderFaceLabel(MapLabelFrame(cylinder.Frame, transform), ScaleRadius(cylinder.Radius, scale));
+        if (cylinder.RoundDefinition is not { } round)
+            return mapped;
+        try
+        {
+            return mapped with { RoundDefinition = MapExactRound(round, transform, scale, sign) };
+        }
+        catch (ArithmeticException)
+        {
+            // The cylinder can remain representable when its former contact charts do not.
+            return mapped;
+        }
+    }
 
     private static Frame3d MapLabelFrame(Frame3d frame, Transform3d transform)
     {

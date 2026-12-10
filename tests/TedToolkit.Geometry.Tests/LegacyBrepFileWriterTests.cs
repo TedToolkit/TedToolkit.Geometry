@@ -100,7 +100,7 @@ internal sealed class LegacyBrepFileWriterTests
     public async Task Should_write_a_nonmanifold_radial_cycle_in_order()
     {
         var box = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);
-        var body = BrepPrimitives.CreateNonManifoldLinearSweep(box, new(box, faces: [new(0)]), new(0, 0, 1), 5);
+        var body = BrepPrimitives.CreateNonManifoldLinearSweep(box, new(box, faces: [new(0)]), new(0, 0, -1), 5);
         await Assert.That(Enumerable.Range(0, body.Edges.Length).Any(i => body.GetRadialEdgeUses(new(i)).Length > 2)).IsTrue();
         await CheckRoundTrip(body, LegacyDatabaseEncoding.Ascii);
     }

@@ -1,5 +1,7 @@
 // Adapts the form and definition parameter map in SolidCore's surface/procedural_blend.rs. See NOTICE.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace TedToolkit.Geometry;
 
 /// <summary>Maps a procedural blend's spline parameters to its leader and section parameters.</summary>
@@ -71,13 +73,25 @@ public sealed partial class ProceduralBlendSurface3d : ISurface3d
     }
 
     internal static ProceduralBlendSurface3d CreateCertified(ProceduralBlendDefinition3d definition, BSplineSurface form,
-        double bound, ProceduralBlendParameterMap? map, bool sectionContinuation)
-    {
-        var blend = new ProceduralBlendSurface3d(definition, form, bound, map, sectionContinuation);
-        if (!form.CertifyPlanarBlend(definition, blend.ParameterMap, bound, sectionContinuation))
+        double bound, ProceduralBlendParameterMap? map, bool sectionContinuation) =>
+        TryCreateCertified(definition, form, bound, map, sectionContinuation, out var blend) ? blend :
             throw new ArgumentException("The spline form could not be certified against the procedural definition.", nameof(definition));
-        return blend;
+
+    internal static bool TryCreateCertified(ProceduralBlendDefinition3d definition, BSplineSurface form, double bound,
+        ProceduralBlendParameterMap? map, bool sectionContinuation, [NotNullWhen(true)] out ProceduralBlendSurface3d? blend)
+    {
+        blend = null;
+        var candidate = new ProceduralBlendSurface3d(definition, form, bound, map, sectionContinuation)
+        {
+            HasVerifiedSplineForm = true,
+        };
+        if (!form.CertifyPlanarBlend(definition, candidate.ParameterMap, bound, sectionContinuation))
+            return false;
+        blend = candidate;
+        return true;
     }
+
+    internal bool HasVerifiedSplineForm { get; private init; }
 
     /// <summary>Gets the underlying blend in its leader and section parameters.</summary>
     public ProceduralBlendDefinition3d Definition { get; }

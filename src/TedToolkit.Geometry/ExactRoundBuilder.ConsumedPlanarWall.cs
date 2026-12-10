@@ -218,7 +218,7 @@ public static partial class ExactRoundBuilder
         return true;
     }
 
-    private static bool TryProjectStraightCliffTrim(BSplineCurve curve, AffineSurfaceChart chart, double reach,
+    internal static bool TryProjectStraightCliffTrim(BSplineCurve curve, AffineSurfaceChart chart, double reach,
         [NotNullWhen(true)] out ICurve3d? projected)
     {
         projected = null;

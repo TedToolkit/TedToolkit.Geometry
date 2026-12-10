@@ -57,6 +57,18 @@ public sealed partial class BrepProvenance
     /// <summary>Copies the topology and carries its immutable values to the same entity indices.</summary>
     public BrepProvenance Copy() => new(Body.Copy(), _faces, _edges, _vertices);
 
+    /// <summary>Transforms the body and carries its application attributes to the corresponding topology.</summary>
+    /// <param name="transform">The finite, nonsingular model-space transformation.</param>
+    /// <returns>The transformed snapshot, or this instance for the identity.</returns>
+    /// <remarks>Face, edge, and vertex IDs and their immutable application values are retained, including under reflection.</remarks>
+    /// <exception cref="ArgumentException">The affine coefficients are nonfinite or the linear map is singular.</exception>
+    /// <exception cref="ArithmeticException">A mapped geometry value exceeds the finite range.</exception>
+    public BrepProvenance Transform(Transform3d transform)
+    {
+        var body = Body.Transform(transform);
+        return ReferenceEquals(body, Body) ? this : new(body, _faces, _edges, _vertices);
+    }
+
     /// <summary>Assembles application snapshots in input order and preserves their separate topology and values.</summary>
     /// <param name="sources">The snapshots to assemble. Repeated references to the same snapshot are included once.</param>
     /// <returns>The assembled geometry and its remapped application values.</returns>

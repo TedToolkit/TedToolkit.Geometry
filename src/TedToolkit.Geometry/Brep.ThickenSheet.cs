@@ -8,7 +8,7 @@ public sealed partial class Brep
 {
     /// <summary>Thickens a supported sheet into a solid.</summary>
     /// <param name="thickness">The signed distance, with magnitude at most 1e6. A single face uses its natural
-    /// normal. An orthogonal pair uses the normals of its first oriented sheet sides.</param>
+    /// normal. A supported multi-face sheet uses the normals of its first oriented sheet sides.</param>
     /// <param name="symmetric">Whether the two caps lie half the distance on either side of the sheet.</param>
     /// <param name="tolerance">The positive model-space tolerance, or the sheet's tolerance when positive.</param>
     /// <param name="cancellationToken">Cancels certification and topology construction.</param>
@@ -16,11 +16,20 @@ public sealed partial class Brep
     /// <remarks>Single-face sheets use paired caps and ruled boundary walls. The cap offsets must retain the sheet's
     /// boundary correspondence, and each boundary edge requires a finite spline representation in its intrinsic parameter.
     /// Coplanar walls can merge across their shared connector. A sheet made of two perpendicular rectangles sharing one
-    /// complete side supports one-sided thickening into its corner when the two inset walls fit within both rectangles.</remarks>
+    /// complete side supports one-sided thickening into its corner when the two inset walls fit within both rectangles.
+    /// The operation also accepts two rectangular legs tangent to a complete extruded quarter-cylinder.
+    /// An outward one-sided offset of two spherical patches sharing a meridian retains the seam on both skins.
+    /// A symmetric bend requires both offset radii to remain positive within the geometry tolerance.
+    /// A one-sided thickening of a coaxial cup can retain a regular offset outer quarter-torus bend. An inward
+    /// thickening can bridge a collapsed bend where the displaced floor and wall meet.
+    /// A coaxial cup also supports symmetric thickening when both offset bends remain regular ring tori.
+    /// This route rebuilds both skins from unannotated spline geometry with default face, edge and vertex zones.
+    /// The rebuilt solid preserves the geometric skin correspondence and assigns new topology, parameter charts and tolerances.
+    /// This bend route requires geometry without attached labels, definitions or mass attributes.</remarks>
     /// <exception cref="ArgumentException">The input is a solid or has unsupported sheet topology for the requested thickening.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The thickness or tolerance is invalid.</exception>
-    /// <exception cref="BrepOffsetRadiusCollapseException">The one-sided offset of an open spherical sheet reaches
-    /// the collapse limit for its relative radius.</exception>
+    /// <exception cref="BrepOffsetRadiusCollapseException">A supported spherical cap or cylindrical bend collapses in
+    /// a one-sided offset, or the inward second stage of a symmetric bend collapses the first offset's radius.</exception>
     /// <exception cref="InvalidOperationException">An offset folds or the walls cannot enclose a solid.</exception>
     /// <exception cref="NotSupportedException">The offset changes the boundary topology or a wall cannot be modeled.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -31,6 +40,14 @@ public sealed partial class Brep
     internal (Brep Body, int[][] Faces, int[][] Edges) ThickenSheetWithLineage(double thickness, bool symmetric,
         double? tolerance, CancellationToken cancellationToken)
     {
+        if (_faces.Length == 3 && !IsManifoldSolid &&
+            TryThickenCylindricalBendSheet(thickness, symmetric, tolerance, cancellationToken, trackLineage: true, out var bendLineage) is { } bend &&
+            bendLineage is { } mapped)
+            return (bend, mapped.Faces, mapped.Edges);
+        if (_faces.Length == 3 && !symmetric &&
+            TryThickenClosedToroidalBendCup(thickness, symmetric, tolerance, cancellationToken, trackLineage: true, out var cupLineage) is { } cup &&
+            cupLineage is { } cupOrigins)
+            return (cup, cupOrigins.Faces, cupOrigins.Edges);
         var body = ThickenSheetCore(thickness, symmetric, tolerance, cancellationToken, trackLineage: true, out var lineage);
         var (faces, edges) = lineage!.Read(body);
         return (body, faces, edges);
@@ -45,6 +62,18 @@ public sealed partial class Brep
             if (!trackLineage && !symmetric && _faces.Length == 2 && !IsManifoldSolid &&
                 TryThickenInwardOrthogonalSheet(thickness, tolerance, cancellationToken) is { } corner)
                 return corner;
+            if (!trackLineage && !symmetric && _faces.Length == 2 && !IsManifoldSolid &&
+                TryThickenSphericalSeamSheet(thickness, tolerance, cancellationToken) is { } spherical)
+                return spherical;
+            if (!trackLineage && !symmetric && _faces.Length == 2 && !IsManifoldSolid &&
+                TryThickenBentLoftSheet(thickness, tolerance, cancellationToken) is { } loft)
+                return loft;
+            if (!trackLineage && _faces.Length == 3 && !IsManifoldSolid &&
+                TryThickenCylindricalBendSheet(thickness, symmetric, tolerance, cancellationToken, trackLineage: false, out _) is { } bend)
+                return bend;
+            if (!trackLineage && _faces.Length == 3 &&
+                TryThickenClosedToroidalBendCup(thickness, symmetric, tolerance, cancellationToken, trackLineage: false, out _) is { } cup)
+                return cup;
             throw new ArgumentException("Thickening requires one non-solid sheet face.");
         }
         var reach = tolerance ?? (Tolerance > 0 ? Tolerance : DefaultTolerance);
@@ -63,7 +92,33 @@ public sealed partial class Brep
         RequireMatchingSheetCap(last);
         var paired = BrepStitcher.Compose([first, last]);
         var reverseFirst = thickness > 0;
-        var outward = new List<BrepFaceUse>(2 + boundary.Count) { new(new(0), reverseFirst), new(new(1), !reverseFirst) };
+        if (boundary.Count == 0)
+        {
+            lineage = trackLineage ? new(paired._faces.Length, paired._edges.Length) : null;
+            return BuildClosedSheetWall(paired, new(new(0), reverseFirst), new(new(1), !reverseFirst), reach, cancellationToken);
+        }
+        var solid = BuildOpenSheetWalls(first, last, paired, boundary, reverseFirst, reach, cancellationToken);
+        lineage = trackLineage ? new(solid._faces.Length, solid._edges.Length) : null;
+        var wallIds = Enumerable.Range(2, boundary.Count).Select(i => new BrepFaceId(i)).ToArray();
+        var capEdges = Enumerable.Range(0, paired._edges.Length).Select(i => new BrepEdgeId(i)).ToArray();
+        var keepVertices = Enumerable.Range(0, paired._vertices.Length).Select(i => new BrepVertexId(i)).ToArray();
+        // Rebuild the UV curves on each supporting plane before comparing its wall boundaries.
+        var planar = solid.PromotePlanarFaces(wallIds, reach / 4, out _, cancellationToken).Body;
+        var merged = planar.RemoveRedundantTopologyCore(capEdges, keepVertices, joinPlanarSplineEdges: false, cancellationToken, lineage);
+        // A removed wall boundary can leave two collinear rim edges at its former end vertices.
+        return merged._faces.Length < planar._faces.Length
+            ? merged.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: false, cancellationToken, lineage)
+            : merged;
+    }
+
+    private static Brep BuildOpenSheetWalls(Brep first, Brep last, Brep paired,
+        IReadOnlyList<BrepEdgeUse> boundary, bool reverseFirst, double reach, CancellationToken cancellationToken)
+    {
+        var outward = new List<BrepFaceUse>(paired._faces.Length + boundary.Count);
+        for (var i = 0; i < first._faces.Length; i++)
+            outward.Add(new(new(i), reverseFirst));
+        for (var i = 0; i < last._faces.Length; i++)
+            outward.Add(new(new(first._faces.Length + i), !reverseFirst));
         var vertices = paired._vertices;
         var edges = new List<BrepEdge>(paired._edges);
         var loops = new List<BrepLoop>(paired._loops);
@@ -123,26 +178,14 @@ public sealed partial class Brep
             }
         }
 
-        lineage = trackLineage ? new(faces.Count, edges.Count) : null;
         var sides = outward.ToArray();
-        if (boundary.Count == 0)
-            return BuildClosedSheetWall(paired, sides[0], sides[1], reach, cancellationToken);
         var solid = new Brep(vertices, [.. edges], [.. loops], [.. faces],
             [new(new(0), sides), new(new(1), Array.ConvertAll(sides, side => side with { IsReversed = !side.IsReversed }))],
             [new(true, [new(0)]), new(false, [new(1)])], reach);
         if (!solid.IsManifoldSolid || solid.CheckTopology(cancellationToken).Length != 0 ||
             solid.GetShellVolumeSign(sides) <= 0)
             throw new InvalidOperationException("The thickened sheet could not be assembled as a closed solid.");
-        var wallIds = Enumerable.Range(2, boundary.Count).Select(i => new BrepFaceId(i)).ToArray();
-        var capEdges = Enumerable.Range(0, paired._edges.Length).Select(i => new BrepEdgeId(i)).ToArray();
-        var keepVertices = Enumerable.Range(0, vertices.Length).Select(i => new BrepVertexId(i)).ToArray();
-        // Rebuild the UV curves on each supporting plane before comparing its wall boundaries.
-        var planar = solid.PromotePlanarFaces(wallIds, reach / 4, out _, cancellationToken).Body;
-        var merged = planar.RemoveRedundantTopologyCore(capEdges, keepVertices, joinPlanarSplineEdges: false, cancellationToken, lineage);
-        // A removed wall boundary can leave two collinear rim edges at its former end vertices.
-        return merged._faces.Length < planar._faces.Length
-            ? merged.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: false, cancellationToken, lineage)
-            : merged;
+        return solid;
     }
 
     private static Brep BuildClosedSheetWall(Brep paired, BrepFaceUse first, BrepFaceUse last, double tolerance,

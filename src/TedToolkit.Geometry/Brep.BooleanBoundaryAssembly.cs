@@ -8,7 +8,10 @@ public sealed partial class Brep
 {
     private readonly record struct BooleanEdgeMate(BrepEdgeId First, BrepEdgeId Second, bool Reversed, double Gap = 0,
         bool HasIndependentParameterization = false, ICurve3d? SecondTrim = null, double EndpointTolerance = 0,
-        BSplineCurve? SpatialGuide = null, double RoundedSlabVertexReach = 0);
+        BSplineCurve? SpatialGuide = null, double RoundedSlabVertexReach = 0)
+    {
+        internal bool UsesPositiveTangentStation { get; init; }
+    }
 
     private static Brep AssembleBooleanBoundary(BooleanFaceClassification classified, BrepBooleanOperation operation,
         double tolerance, CancellationToken cancellationToken, ShellLineage? lineage = null, BrepBooleanTrace? provenance = null)
@@ -25,8 +28,12 @@ public sealed partial class Brep
                 if (!source.IsSecond && classified.Second.Imprint.Edges.TryGetValue((source.Edge, true), out var counterpart))
                     paired.Add((edge, counterpart));
             var retained = (selected.First.Select(side => side.Face).ToHashSet(), selected.Second.Select(side => side.Face).ToHashSet());
+            var tangentPerimeter = operation == BrepBooleanOperation.Union && lineage is null && provenance is null
+                ? ReadPositiveTangentPerimeter(classified.PositiveTangentEndpoints, classified.First.Imprint,
+                    classified.Second.Imprint, retained.Item1, retained.Item2) : null;
             List<BooleanEdgeMate>? Match(BrepEdgeId[] a, BrepEdgeId[] b) => FindBooleanPerimeterMates(first, second, a, b,
-                tolerance, cancellationToken, certifyCurves: true, retainedFaces: retained, imprintedPairs: paired);
+                tolerance, cancellationToken, certifyCurves: true, retainedFaces: retained, imprintedPairs: paired,
+                tangentPerimeter: tangentPerimeter);
             var perimeterMates = Match(firstPerimeter, secondPerimeter);
             Dictionary<(bool Other, BrepEdgeId Edge), ProtoOmittedSection>? dropped = null;
             if (perimeterMates is null)
@@ -63,10 +70,16 @@ public sealed partial class Brep
 
             Brep FinishCorners(Brep result)
             {
+                var usedStation = perimeterMates is { } mated && mated.Any(mate => mate.UsesPositiveTangentStation);
+                if (usedStation && tangentPerimeter is { } held)
+                    result = result.CoverTangentBoxEndpointZones(first, second, perimeterMates!, held.Endpoints, cancellationToken);
                 var placed = result.PlaceBooleanFaceCorners(cancellationToken);
                 if (classified.HasGrazingPair)
                     placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
-                return operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
+                var finished = operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
+                if (usedStation && !CertifiesPositiveTangentBoundary(finished, cancellationToken))
+                    throw new InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
+                return finished;
             }
         }
 

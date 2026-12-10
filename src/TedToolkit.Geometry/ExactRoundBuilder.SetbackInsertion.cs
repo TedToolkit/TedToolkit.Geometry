@@ -3,9 +3,15 @@
 // Adapts the setback patch registration and local stitching in SolidCore's blend/blend_corner/setback.rs
 // and blend/fillet_executive/session/insertion.
 
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
+
+/// <summary>Represents the faces of a marked setback corner patch.</summary>
+/// <param name="SourceCorner">The corner vertex ID in the input solid.</param>
+/// <param name="PatchFaces">The fill face IDs in result face order.</param>
+public readonly record struct BrepSetbackPatchReport(BrepVertexId SourceCorner, ImmutableArray<BrepFaceId> PatchFaces);
 
 public static partial class ExactRoundBuilder
 {
@@ -23,7 +29,26 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">The vertex, an edge, a radius, the setback, or the tolerance is invalid.</exception>
     public static bool TryInsertPlanarSetback(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
         double setback, [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8) =>
-        TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, tolerance);
+        TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, out _, tolerance);
+
+    /// <summary>Inserts a G1 planar setback and optionally reports the faces of its fill.</summary>
+    /// <param name="body">The input solid, with one material shell and its matching exterior shell.</param>
+    /// <param name="corner">The input vertex where the selected edges meet.</param>
+    /// <param name="rounds">The complete set of incident edges and their constant radii.</param>
+    /// <param name="setback">The positive distance along each selected edge to its round end, in model units.</param>
+    /// <param name="rounded">The stitched solid on success, or <see langword="null"/> on refusal.</param>
+    /// <param name="patchReport">The fill faces in the result and the input corner when marking is enabled and construction succeeds.
+    /// Otherwise <see langword="null"/>.</param>
+    /// <param name="markCornerPatches">Whether to report the fill faces. The default is false.</param>
+    /// <param name="tolerance">The finite positive model-space tolerance for the fill and its joins.</param>
+    /// <returns>True if the fill, retained rounds, and edited host faces form a closed solid.</returns>
+    /// <remarks>Marking reports transient face IDs and has no effect on the constructed solid.</remarks>
+    /// <exception cref="ArgumentNullException">The input solid is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The vertex, an edge, a radius, the setback, or the tolerance is invalid.</exception>
+    public static bool TryInsertPlanarSetback(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
+        double setback, [NotNullWhen(true)] out Brep? rounded, out BrepSetbackPatchReport? patchReport,
+        bool markCornerPatches = false, double tolerance = 1e-8) =>
+        TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, out patchReport, tolerance, markCornerPatches);
 
     /// <summary>Chooses distances for a certified G1 setback and inserts it at a planar corner of a closed solid.</summary>
     /// <param name="body">The input solid, with one material shell and its matching exterior shell.</param>
@@ -39,7 +64,7 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">The vertex, an edge, a radius, or the tolerance is invalid.</exception>
     public static bool TryInsertPlanarSetback(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
         [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8) =>
-        TryInsertPlanarSetbackCore(body, corner, rounds, null, out rounded, tolerance);
+        TryInsertPlanarSetbackCore(body, corner, rounds, null, out rounded, out _, tolerance);
 
     /// <summary>Inserts a curvature-continuous setback fill and retained rounds at a planar corner.</summary>
     /// <param name="body">The input solid, with one material shell and its matching exterior shell.</param>
@@ -56,7 +81,7 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">A vertex, edge, radius, setback, shape weight, or tolerance is invalid.</exception>
     public static bool TryInsertPlanarG2Setback(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
         double setback, [NotNullWhen(true)] out Brep? rounded, double? thumbweight = null, double tolerance = 1e-8) =>
-        TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, tolerance, order: 2, thumbweight);
+        TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, out _, tolerance, order: 2, thumbweight: thumbweight);
 
     /// <summary>Uses the per-edge rule distances to insert a curvature-continuous setback fill at a planar corner.</summary>
     /// <param name="body">The input solid, with one material shell and its matching exterior shell.</param>
@@ -72,7 +97,7 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">A vertex, edge, radius, shape weight, or tolerance is invalid.</exception>
     public static bool TryInsertPlanarG2Setback(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
         [NotNullWhen(true)] out Brep? rounded, double? thumbweight = null, double tolerance = 1e-8) =>
-        TryInsertPlanarSetbackCore(body, corner, rounds, null, out rounded, tolerance, order: 2, thumbweight);
+        TryInsertPlanarSetbackCore(body, corner, rounds, null, out rounded, out _, tolerance, order: 2, thumbweight: thumbweight);
 
     /// <summary>Inserts a G2 setback that eases the retained circular rounds into their flat-contact sections.</summary>
     /// <param name="body">The input solid, with one material shell and its matching exterior shell.</param>
@@ -93,12 +118,13 @@ public static partial class ExactRoundBuilder
         ArgumentNullException.ThrowIfNull(body);
         if (!(easeLength > 0 && double.IsFinite(easeLength)))
             throw new ArgumentOutOfRangeException(nameof(easeLength));
-        return TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, tolerance, order: 2, thumbweight: 0, easeLength);
+        return TryInsertPlanarSetbackCore(body, corner, rounds, setback, out rounded, out _, tolerance,
+            order: 2, thumbweight: 0, easeLength: easeLength);
     }
 
     private static bool TryInsertPlanarSetbackCore(Brep body, BrepVertexId corner, ReadOnlySpan<BrepEdgeRound> rounds,
-        double? setback, [NotNullWhen(true)] out Brep? rounded, double tolerance, int order = 1, double? thumbweight = null,
-        double easeLength = 0)
+        double? setback, [NotNullWhen(true)] out Brep? rounded, out BrepSetbackPatchReport? patchReport, double tolerance,
+        bool markCornerPatches = false, int order = 1, double? thumbweight = null, double easeLength = 0)
     {
         ArgumentNullException.ThrowIfNull(body);
         if ((uint)corner.Index >= body.Vertices.Length)
@@ -114,6 +140,7 @@ public static partial class ExactRoundBuilder
                 throw new ArgumentOutOfRangeException(nameof(rounds));
 
         rounded = null;
+        patchReport = null;
         if (body.Shells.Length != 2 || body.GetMaterialCensus() != (1, 0) || !body.IsManifoldSolid)
             return false;
         double[]? setbacks = null;
@@ -146,7 +173,15 @@ public static partial class ExactRoundBuilder
                     return false;
                 definition = SetbackFillDefinition3d.FromBuilt(input, boundary, fill, tolerance);
             }
-            return new PlanarSetbackAttachment(body, corner, rounds.ToArray(), input, tolerance).TryBuild(fill, definition, out rounded);
+            var attachment = new PlanarSetbackAttachment(body, corner, rounds.ToArray(), input, tolerance);
+            if (!attachment.TryBuild(fill, definition, out rounded, out var firstPatchFace))
+                return false;
+            if (markCornerPatches)
+            {
+                var patchFaces = Enumerable.Range(firstPatchFace, fill.Patches.Length).Select(index => new BrepFaceId(index));
+                patchReport = new(corner, [.. patchFaces]);
+            }
+            return true;
         }
         catch (ArgumentException)
         {
@@ -174,7 +209,8 @@ public static partial class ExactRoundBuilder
         private readonly Dictionary<BrepFaceId, List<BrepEdgeId[]>> _joins = [];
         private readonly Dictionary<BrepFaceId, PlanarFaceChart> _charts = [];
 
-        internal bool TryBuild(SetbackFill fill, SetbackFillDefinition3d definition, [NotNullWhen(true)] out Brep? result)
+        internal bool TryBuild(SetbackFill fill, SetbackFillDefinition3d definition, [NotNullWhen(true)] out Brep? result,
+            out int firstPatchFace)
         {
             result = null;
             for (var i = 0; i < host.Edges.Length; i++)
@@ -184,6 +220,7 @@ public static partial class ExactRoundBuilder
                 _oldEdges[i] = new(_edges.Count);
                 _edges.Add(host.Edges[i]);
             }
+            firstPatchFace = _faces.Count;
             var parts = SetbackPatchTopology.Append(fill.Patches, definition, _vertices, _edges, _loops, _faces, tolerance,
                 junctionZoneBudget: definition.Order == 1 ? Math.Min(tolerance, host.Tolerance) : 0);
             for (var i = 0; i < parts.Length; i++)

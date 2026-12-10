@@ -51,6 +51,8 @@ internal sealed record BrepImprintEdits(List<BrepProvenanceEdit> Faces, List<Bre
 
 internal sealed partial class ProtoTopologyManager
 {
+    private (Brep Box, TangentBoxEndpointAuthority Geometry)? _positiveTangentImprint;
+
     internal ProtoFaceSectionImprint ImprintFaceSections(Brep source, ReadOnlySpan<ProtoEdgeId> sections,
         CancellationToken cancellationToken = default, bool trackProvenance = false) =>
         ImprintFaceSections(source, sections, new SectionImprintPreparation(this, cancellationToken),
@@ -218,9 +220,16 @@ internal sealed partial class ProtoTopologyManager
             if (interiors.Length != 1)
                 throw new InvalidOperationException($"Section {id.Index} does not enter a unique descendant of face {face.Index}.");
             var selected = interiors[0].Face;
+            var tangentEndpointAuthority = _positiveTangentImprint is { } tangent && ReferenceEquals(source, tangent.Box)
+                ? (TangentBoxEndpointAuthority?)tangent.Geometry : null;
+            var heldTangentBaseRim = section.Definition?.HeldTangentBaseRim;
+            if (heldTangentBaseRim is { } held &&
+                (!ReferenceEquals(source, held.RimContact.Body) || face != held.RimContact.Witness.Face))
+                heldTangentBaseRim = null;
             var inserted = body.InsertFaceSection(selected, new(section.Curve, section.Interval, start, end)
                 { Tolerance = tolerance, CurveLabel = label },
-                planar, tolerance, cancellationToken, fitSectionEndpoints: true, mergeEndpointRoundoff: CanMergeEndpointRoundoff());
+                planar, tolerance, cancellationToken, fitSectionEndpoints: true, mergeEndpointRoundoff: CanMergeEndpointRoundoff(),
+                tangentEndpointAuthority: tangentEndpointAuthority, heldTangentBaseRim: heldTangentBaseRim);
             if (inserted.NewFace is { } newFace)
             {
                 faces.Add(newFace);

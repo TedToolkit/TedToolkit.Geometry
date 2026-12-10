@@ -20,6 +20,7 @@ public sealed partial class Brep
         private int _order;
 
         internal int Axis { get; } = axis;
+        internal bool SignOnly => signOnly;
         internal bool RefineStrips { get; } = refineStrips;
         internal BrepMomentPowers Powers { get; } = powers;
 
@@ -172,7 +173,7 @@ public sealed partial class Brep
     }
 
     private sealed class SurfaceTrimSweep(BSplineSurface.ISurfaceSweepField field, CurveTaylorSpan trim,
-        Interval uDomain, Interval vDomain, int sign)
+        Interval uDomain, Interval vDomain, int sign, bool monotoneClipping = false)
     {
         // A trim point contributes the integral from the lower V knot up to its V,
         // clipped to the cell. The outer cells allow a short chart continuation.
@@ -232,7 +233,21 @@ public sealed partial class Brep
                 if (intersection.IsFinite)
                     range = intersection;
             }
-            return range.TightMultiply(area).TightMultiply(-sign);
+            var integral = range.TightMultiply(area).TightMultiply(-sign);
+            if (monotoneClipping && crossesU && (uv.X[1].Low >= 0 || uv.X[1].High <= 0) &&
+                trim.TryRead(box.Min.X, box.Min.X, out var start) && trim.TryRead(box.Max.X, box.Max.X, out var end))
+            {
+                // On a monotone interval, the integral of the clipped signed
+                // U velocity is exactly the change of the clipped coordinate.
+                var variation = Clip(end.X[0], uDomain).TightSubtract(Clip(start.X[0], uDomain));
+                variation = uv.X[1].Low >= 0 ? new(Math.Max(0, variation.Low), variation.High) :
+                    new(variation.Low, Math.Min(0, variation.High));
+                var clipped = flux.Value.TightMultiply(b).TightMultiply(variation).TightMultiply(sWidth).TightMultiply(-sign);
+                var intersection = new Interval(Math.Max(integral.Low, clipped.Low), Math.Min(integral.High, clipped.High));
+                if (intersection.IsFinite)
+                    return intersection;
+            }
+            return integral;
         }
 
         private static Interval Clip(Interval value, Interval span) =>

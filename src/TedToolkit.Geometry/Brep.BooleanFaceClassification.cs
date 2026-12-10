@@ -46,6 +46,7 @@ internal sealed record BooleanFaceClassification(BooleanFragmentBody First, Bool
     internal bool HasGrazingPair { get; init; }
     internal bool CanRemovePlanarSectionSpurs { get; init; }
     internal BooleanCapCleanupPair? CapCleanupPair { get; init; }
+    internal TangentBoxEndpointAuthority? PositiveTangentEndpoints { get; init; }
 
     // Material side normals point into their region. Selections carry the result's outward orientation.
     internal (ImmutableArray<BrepFaceUse> First, ImmutableArray<BrepFaceUse> Second) SelectBoundary(BrepBooleanOperation operation)
@@ -104,6 +105,7 @@ public sealed partial class Brep
         {
             HasCoincidentFaces = classified.HasGrazingPair || !intersections.CoincidentFaces.IsEmpty,
             CapCleanupPair = ReadCapCleanupPair(classified.First, classified.Second),
+            PositiveTangentEndpoints = intersections.HasOutsideTangentCylinderBox ? null : intersections.TangentEndpoints,
             CanRemovePlanarSectionSpurs = !intersections.CoincidentFaces.IsEmpty && !intersections.Edges.IsEmpty &&
                 !intersections.First.HasAuthoredBooleanOuterRetrace(cancellationToken) &&
                 !intersections.Second.HasAuthoredBooleanOuterRetrace(cancellationToken),

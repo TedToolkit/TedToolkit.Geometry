@@ -13,6 +13,7 @@ public readonly record struct SurfaceIntersectionGeometry(Point3d Point, Vector3
 public sealed class SurfaceIntersectionCurve3d : ICurve3d
 {
     private const int MaximumIterations = 64;
+    private const double RecordNormalLimit = 1e-9;
     private readonly SurfaceProjector _firstProjector;
     private readonly SurfaceProjector _secondProjector;
 
@@ -129,7 +130,7 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
     {
         sample = default;
         var leader = CurveParameterEvaluation.ReadFirst(Leader, parameter);
-        if (!TrySolve(leader, out var contact, useStoredTolerance: false))
+        if (!TrySolve(leader, out var contact, recordEvaluation: true))
             return false;
         var second = default(Vector3d);
         if (Leader is BSplineCurve or HomogeneousBSplineCurve)
@@ -155,7 +156,7 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
     {
         geometry = default;
         var leader = CurveParameterEvaluation.ReadFirst(Leader, parameter);
-        return TrySolve(leader, out var contact, useStoredTolerance: false) && TryGeometry(contact, out geometry);
+        return TrySolve(leader, out var contact, recordEvaluation: true) && TryGeometry(contact, out geometry);
     }
 
     private bool TrySolve(double parameter, SplineKnotSide side, out Contact contact, bool includeLeaderJet = false)
@@ -175,10 +176,10 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
             contact = default;
             return false;
         }
-        return TrySolve(leader, out contact, useStoredTolerance: true);
+        return TrySolve(leader, out contact, recordEvaluation: false);
     }
 
-    private bool TrySolve(CurveDerivatives3d leader, out Contact contact, bool useStoredTolerance)
+    private bool TrySolve(CurveDerivatives3d leader, out Contact contact, bool recordEvaluation)
     {
         contact = default;
         if (!leader.Position.IsFinite || !leader.FirstDerivative.TryNormalizeDirection(out var along))
@@ -189,8 +190,8 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
             Point2d? firstHint = null, secondHint = null;
             for (var iteration = 0; iteration < MaximumIterations; iteration++)
             {
-                if (!TryFoot(FirstSurface, _firstProjector, point, firstHint, double.PositiveInfinity, out var first) ||
-                    !TryFoot(SecondSurface, _secondProjector, point, secondHint, double.PositiveInfinity, out var second))
+                if (!TryFoot(FirstSurface, _firstProjector, point, firstHint, double.PositiveInfinity, recordEvaluation, out var first) ||
+                    !TryFoot(SecondSurface, _secondProjector, point, secondHint, double.PositiveInfinity, recordEvaluation, out var second))
                     return false;
 
                 // Use coordinates relative to the current iterate for the plane solve.
@@ -209,10 +210,10 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
                 if (movement.Length > 1e-12 * (1 + point.OffsetFrom(default).Length))
                     continue;
 
-                var distance = useStoredTolerance && Tolerance > 0 ? Tolerance : double.PositiveInfinity;
+                var distance = !recordEvaluation && Tolerance > 0 ? Tolerance : double.PositiveInfinity;
                 if (!(Math.Abs(point.OffsetFrom(leader.Position).Dot(along)) <= distance) ||
-                    !TryFoot(FirstSurface, _firstProjector, point, firstHint, distance, out first) ||
-                    !TryFoot(SecondSurface, _secondProjector, point, secondHint, distance, out second))
+                    !TryFoot(FirstSurface, _firstProjector, point, firstHint, distance, recordEvaluation, out first) ||
+                    !TryFoot(SecondSurface, _secondProjector, point, secondHint, distance, recordEvaluation, out second))
                     return false;
                 contact = new(point, leader, first, second);
                 return true;
@@ -270,15 +271,25 @@ public sealed class SurfaceIntersectionCurve3d : ICurve3d
     }
 
     private static bool TryFoot(ISurface3d surface, SurfaceProjector projector, Point3d target, Point2d? hint,
-        double maximumDistance, out Foot foot)
+        double maximumDistance, bool recordEvaluation, out Foot foot)
     {
         foot = default;
         if (!projector.TryProject(target, out var projection, maximumDistance, hint))
             return false;
         var uv = projection.Parameters;
         var (_, su, sv) = surface.EvaluateWithDerivatives(uv.X, uv.Y);
-        if (!su.TryNormalizeDirection(out var u) || !sv.TryNormalizeDirection(out var v) ||
-            !u.Cross(v).TryNormalizeDirection(out var normal))
+        Vector3d normal;
+        if (recordEvaluation)
+        {
+            // SolidCore's Record evaluator applies the cutoff in the authored parameter units.
+            var cross = su.Cross(sv);
+            var length = Math.Sqrt(cross.LengthSquared);
+            if (!(length > RecordNormalLimit && double.IsFinite(length)))
+                return false;
+            normal = cross.Divide(length);
+        }
+        else if (!su.TryNormalizeDirection(out var u) || !sv.TryNormalizeDirection(out var v) ||
+                 !u.Cross(v).TryNormalizeDirection(out normal))
             return false;
         foot = new(projection.Point, uv, normal);
         return true;

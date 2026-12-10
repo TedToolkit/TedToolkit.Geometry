@@ -217,7 +217,8 @@ public sealed partial class Brep
         !HasUnsupportedChamferFacetMetadata() && IsManifoldSolid && GetMaterialCensus() == (1, 0);
 
     private bool TryReadPlanarChamferCorner(BrepVertexId vertex, ReadOnlySpan<BrepEdgeChamfer> chamfers, double maximumOffset,
-        double tolerance, CancellationToken cancellationToken, [NotNullWhen(true)] out PlanarChamferCorner? corner)
+        double tolerance, CancellationToken cancellationToken, [NotNullWhen(true)] out PlanarChamferCorner? corner,
+        ReadOnlySpan<BrepChamferPreparation> named = default)
     {
         corner = null;
         var origin = GetVertex(vertex).Point;
@@ -227,7 +228,7 @@ public sealed partial class Brep
             !HasValidShellOrientation(allowCurvedProof: false, cancellationToken) ||
             !TryReadChamferFacetFan(vertex, origin, chamfers, tolerance, cancellationToken, out var fan, out var faces) ||
             !TryReadChamferCrossings(fan, faces, source, origin, resolution, tolerance, out var planes, out var crossings, out var gate,
-                out var mitre))
+                out var mitre, named))
             return false;
 
         corner = new(origin, resolution, gate, fan, faces, planes, crossings, mitre);
@@ -294,7 +295,7 @@ public sealed partial class Brep
             if (!offsets.TryGetValue(id, out var offset) || radial.Length != 2 || radial[0].Face == radial[1].Face ||
                 !(span.Length > tolerance && double.IsFinite(span.Length)) || !span.TryNormalizeDirection(out var direction))
                 return false;
-            fan[count++] = new(far.Value, direction, span.Length, offset, radial[0].Face, radial[1].Face);
+            fan[count++] = new(far.Value, direction, span.Length, offset, radial[0].Face, radial[1].Face, id);
         }
         if (count != fan.Length)
             return false;
@@ -319,7 +320,7 @@ public sealed partial class Brep
 
     private static bool TryReadChamferCrossings(ChamferFacetEdge[] fan, BrepFaceId[] faces, PlanarCellSupport[] source,
         Point3d origin, double resolution, double tolerance, out PlanarCellSupport[] planes, out Vector3d[] crossings,
-        out double gate, out RoundedVector3d? mitre)
+        out double gate, out RoundedVector3d? mitre, ReadOnlySpan<BrepChamferPreparation> named)
     {
         var count = fan.Length;
         planes = new PlanarCellSupport[source.Length + count];
@@ -331,9 +332,16 @@ public sealed partial class Brep
         var largestSetback = 0d;
         for (var i = 0; i < count; i++)
         {
-            var first = fan[(i + count - 1) % count].Direction;
-            var next = fan[(i + 1) % count].Direction;
-            if (!TryCreateChamferFacetBevel(fan[i], first, next, tolerance, out bevels[i], out var setback))
+            var previous = fan[(i + count - 1) % count];
+            var next = fan[(i + 1) % count];
+            double setback;
+            if (named.IsEmpty)
+            {
+                if (!TryCreateChamferFacetBevel(fan[i], previous.Direction, next.Direction, tolerance, out bevels[i], out setback))
+                    return false;
+            }
+            else if (!TryCreateNamedMitreBevel(fan[i], previous, next, faces[i], faces[(i + 1) % count], named,
+                         tolerance, out bevels[i], out setback))
                 return false;
             largestSetback = Math.Max(largestSetback, setback);
         }
@@ -528,5 +536,5 @@ public sealed partial class Brep
         BrepFaceId[] Faces, PlanarCellSupport[] Planes, Vector3d[] Crossings, RoundedVector3d? Mitre);
 
     private readonly record struct ChamferFacetEdge(BrepVertexId Far, Vector3d Direction, double Length, double Offset,
-        BrepFaceId First, BrepFaceId Second);
+        BrepFaceId First, BrepFaceId Second, BrepEdgeId Id);
 }

@@ -55,16 +55,22 @@ public static partial class SurfaceIntersections
                         var frame = new RulingProjection(_origin, normal.Divide(scale),
                             axisB.Cross(normal).Divide(a.Ruling.Length * cross.Length),
                             normal.Cross(axisA).Divide(b.Ruling.Length * cross.Length));
-                        var (regularClock, alignedClock) = (false, false);
+                        var (regularClock, alignedClock, cylinderClock) = (false, false, false);
                         if (Math.Abs(axisA.Dot(axisB)) <= AngularRoundoff &&
-                            first.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderA &&
-                            second.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderB &&
-                            Math.Abs(cylinderA.Radius - cylinderB.Radius) <= roundoff)
+                            first.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderA)
                         {
-                            regularClock = true;
-                            alignedClock = HasAlignedRuledAxisCenters(cylinderA, cylinderB, frame, roundoff / scale);
+                            if (second.RecognizeAnalyticSupport(0) is CylinderSurface3d cylinderB &&
+                                Math.Abs(cylinderA.Radius - cylinderB.Radius) <= roundoff)
+                            {
+                                regularClock = true;
+                                alignedClock = HasAlignedRuledAxisCenters(cylinderA, cylinderB, frame, roundoff / scale);
+                            }
+                            // A joined sheet supplies a proved rectangular polynomial extrusion
+                            // as the second operand. Retain the cylinder's angular clock.
+                            cylinderClock = preferRegularRuledSections && a.Profile.Degree == 2 && b.Profile.Degree == 3 &&
+                                b.Profile.Weights.IsEmpty;
                         }
-                        if (TryIntersectCrossRuled(a, b, frame, roundoff, scale, regularClock, alignedClock))
+                        if (TryIntersectCrossRuled(a, b, frame, roundoff, scale, regularClock, alignedClock, cylinderClock))
                             return true;
                     }
                 }
@@ -79,7 +85,7 @@ public static partial class SurfaceIntersections
         }
 
         private bool TryIntersectCrossRuled(RuledChart a, RuledChart b, RulingProjection frame, double roundoff, double scale,
-            bool regularClock, bool alignedClock)
+            bool regularClock, bool alignedClock, bool cylinderClock)
         {
             var heightsA = ReadMonotoneProfiles(a.Profile, frame, roundoff / scale);
             var heightsB = ReadMonotoneProfiles(b.Profile, frame, roundoff / scale);
@@ -88,7 +94,8 @@ public static partial class SurfaceIntersections
             var contacts = new List<SectionUvPair>();
             foreach (var spanA in heightsA)
             foreach (var spanB in heightsB)
-                TraceRuledProfiles(a, spanA, b, spanB, frame, roundoff / scale, _segments, contacts, regularClock, alignedClock);
+                TraceRuledProfiles(a, spanA, b, spanB, frame, roundoff / scale, _segments, contacts, regularClock, alignedClock,
+                    cylinderClock);
 
             ReadRuledJunctions(_segments, roundoff);
             AssembleDistinctSections(point => _junctions.Any(junction => junction.Point.OffsetFrom(point).Length <= tolerance / 64));
@@ -172,7 +179,7 @@ public static partial class SurfaceIntersections
 
         private void TraceRuledProfiles(RuledChart a, MonotoneProfile spanA, RuledChart b, MonotoneProfile spanB,
             RulingProjection frame, double roundoff, List<SplineSectionDraft> segments, List<SectionUvPair> contacts,
-            bool regularClock, bool alignedClock)
+            bool regularClock, bool alignedClock, bool cylinderClock)
         {
             if (!spanA.Heights.TryIntersect(spanB.Heights, out var height))
             {
@@ -232,7 +239,9 @@ public static partial class SurfaceIntersections
                         // The existing profile clock remains available when the aligned correspondence cannot be bounded.
                     }
                 }
-                if (clock is null && regularClock)
+                if (clock is null && cylinderClock && secondHeight == RuledProfileHeightShape.Regular)
+                    clock = ReadCylindricalClock(range);
+                if (clock is null && (regularClock || cylinderClock))
                     clock = ReadRegularClock(range, firstHeight, secondHeight);
                 segments.Add(new(site.Site, middle.Site, end.Site, EvaluateFirst(site.Site), EvaluateFirst(end.Site),
                     range, ReadStation, RegularClock: clock));
@@ -266,6 +275,67 @@ public static partial class SurfaceIntersections
 
                     var eased = Math.Sin(Math.PI / 2 * fraction);
                     return Read(range.Evaluate(eased * eased)).Site;
+                }
+            }
+
+            RegularRuledClock? ReadCylindricalClock(ParameterInterval range)
+            {
+                foreach (var weight in spanA.Curve.Weights)
+                    if (!(weight > 0 && double.IsFinite(weight)))
+                        return null;
+                if (spanA.Curve.Weights.IsEmpty || spanA.Curve.FindFirstLowSpeed() is not null)
+                    return null;
+
+                var cutterHeights = spanB.Heights;
+                var heightScale = Math.Max(1, Math.Max(spanA.Heights.MaximumMagnitude, cutterHeights.MaximumMagnitude));
+                var endpointRoundoff = Math.Min(roundoff, CertifiedGeometry.Gamma(8) * heightScale);
+                var u0 = ReadCylinderEnd(range.Min);
+                var u1 = ReadCylinderEnd(range.Max);
+                var step = u1 - u0;
+                if (!(Math.Abs(step) > AngularRoundoff))
+                    return null;
+                return new(Math.Abs(step), ReadClock, ReadRates);
+
+                double ReadCylinderEnd(double height)
+                {
+                    // A cylinder extremum is a regular angular station. Preserve it when its
+                    // height still belongs to the cutter, including a rounded common endpoint.
+                    var snapped = spanA.Invert(height, frame, roundoff);
+                    return InCutterHeight(frame.ReadHeight(spanA.Curve.Evaluate(snapped))) ? snapped :
+                        spanA.Invert(height, frame, 0);
+                }
+
+                bool InCutterHeight(double height) =>
+                    Math.Abs(height - cutterHeights.Clamp(height)) <= endpointRoundoff;
+
+                (double Cylinder, double Cutter, double Height) ReadPair(double fraction)
+                {
+                    var u = double.Lerp(u0, u1, fraction);
+                    var level = frame.ReadHeight(spanA.Curve.Evaluate(u));
+                    return (u, spanB.Invert(level, frame, 0), level);
+                }
+
+                SectionUvPair ReadClock(double fraction)
+                {
+                    var (u, s, _) = ReadPair(fraction);
+                    return ReadAt(u, s).Site;
+                }
+
+                (Vector2d First, Vector2d Second) ReadRates(double fraction)
+                {
+                    var (u, s, level) = ReadPair(fraction);
+                    var pa = Tangent(spanA.Curve, u).Scale(step);
+                    var pb = Tangent(spanB.Curve, s);
+                    var rateB = pb.Dot(frame.Height);
+                    // Only the cutter's height is inverted. Unlike an eased height
+                    // clock, this one keeps the angular tangent even at a circle extremum.
+                    if (!(Math.Abs(rateB) > roundoff && double.IsFinite(rateB)))
+                        throw new ArithmeticException("The cutter profile does not have a regular height inverse.");
+                    // A shared end uses the interior one-sided rate. Only a resolved clamp is constant.
+                    var ds = InCutterHeight(level) ? pa.Dot(frame.Height) / rateB : 0;
+                    var offset = pb.Scale(ds).Subtract(pa);
+                    return (MapRate(a.Map, step, offset.Dot(frame.FirstDual)),
+                        MapRate(b.Map, ds, -offset.Dot(frame.SecondDual)));
                 }
             }
 
@@ -359,14 +429,14 @@ public static partial class SurfaceIntersections
                     return (MapRate(a.Map, signA * ua, offset.Dot(frame.FirstDual)),
                         MapRate(b.Map, signB * sb, -offset.Dot(frame.SecondDual)));
                 }
-
-                static Vector3d Tangent(BSplineCurve curve, double t) =>
-                    curve.EvaluateWithDerivative(t, t == curve.DomainEnd ? SplineKnotSide.Left : SplineKnotSide.Right).Derivative;
-
-                static Vector2d MapRate(SplineChartMap map, double profile, double axial) => map.Swap
-                    ? new(axial * map.Domain.Width, profile * map.Domain.Height)
-                    : new(profile * map.Domain.Width, axial * map.Domain.Height);
             }
+
+            static Vector3d Tangent(BSplineCurve curve, double t) =>
+                curve.EvaluateWithDerivative(t, t == curve.DomainEnd ? SplineKnotSide.Left : SplineKnotSide.Right).Derivative;
+
+            static Vector2d MapRate(SplineChartMap map, double profile, double axial) => map.Swap
+                ? new(axial * map.Domain.Width, profile * map.Domain.Height)
+                : new(profile * map.Domain.Width, axial * map.Domain.Height);
 
             Point3d EvaluateFirst(SectionUvPair site) => first.Evaluate(site.First.X, site.First.Y);
 

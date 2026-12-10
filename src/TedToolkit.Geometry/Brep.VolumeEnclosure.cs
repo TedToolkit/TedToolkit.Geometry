@@ -178,7 +178,8 @@ public sealed partial class Brep
 
     private bool TryEncloseDirectVolume(out BrepVolumeEnclosure enclosure, CancellationToken cancellationToken) =>
         TryEnclosePolynomialVolume(out enclosure, cancellationToken) ||
-        IdentifyCurvedPrimitive() is { } template && TryCertifyOutwardPrimitive(template, out enclosure, cancellationToken);
+        IdentifyCurvedPrimitive() is { } template && TryCertifyOutwardPrimitive(template, out enclosure, cancellationToken) ||
+        TryEncloseAxialTensorVolume(out enclosure, cancellationToken);
 
     private bool TryReadVolumeSenses(out int[] signs)
     {

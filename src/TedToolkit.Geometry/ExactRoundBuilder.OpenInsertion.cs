@@ -8,14 +8,16 @@ namespace TedToolkit.Geometry;
 public static partial class ExactRoundBuilder
 {
     /// <summary>Replaces an open sharp edge with a constant-radius round.</summary>
-    /// <param name="body">The source solid.</param>
+    /// <param name="body">The source solid or two-face orthogonal strip.</param>
     /// <param name="edge">The open edge shared by two distinct support faces.</param>
     /// <param name="radius">The finite positive rolling-ball radius in model units.</param>
-    /// <param name="rounded">The solid with the inserted round on success.</param>
+    /// <param name="rounded">The solid or open sheet with the inserted round on success.</param>
     /// <param name="roundFace">The first face of the inserted round in the result.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for the cut and the retained trims.</param>
-    /// <returns>True when the round and its end cuts fit into the original boundary.</returns>
-    /// <remarks>Both endpoints are three-edge vertices. The ordinary straight-edge construction uses planar supports and planar, cylindrical, or conical end faces.
+    /// <returns>True when the round fits its two supports and any required end cuts fit the original boundary.</returns>
+    /// <remarks>On a solid, both endpoints are three-edge vertices. A sheet with two orthogonal axis-aligned planar walls
+    /// can round their shared ruling where both rails fit. Its ends remain open.
+    /// The ordinary straight-edge solid construction uses planar supports and planar, cylindrical, or conical end faces.
     /// A tangent end on a cylinder or cone requires two adjoining isocurves in its chart.
     /// A transverse conical end requires one cut joining the two adjacent boundary edges.
     /// An orthogonal concave circular edge has one planar and one cylindrical support. Its planar end faces can
@@ -40,12 +42,49 @@ public static partial class ExactRoundBuilder
     /// <param name="tolerance">The finite positive model distance used to verify the cuts and adjoining trims.</param>
     /// <returns>True when both rails and cuts fit in the solid's boundary.</returns>
     /// <remarks>A straight edge uses a planar chamfer. An orthogonal concave circular edge between a plane and
-    /// cylinder with tangent planar ends uses a conical chamfer. Each endpoint has three incident edges.</remarks>
+    /// cylinder with tangent planar ends uses a conical chamfer. Each endpoint has three incident edges.
+    /// A chamfer can continue to the back of an axis-aligned rectangular through-slot while keeping a bridge above it.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID, setback, or tolerance is invalid.</exception>
     public static bool TryInsertOpenChamfer(Brep body, BrepEdgeId edge, double setback,
         [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, double tolerance = 1e-8) =>
-        TryInsertOpenBlend(body, edge, setback, nameof(setback), chamfer: true, out chamfered, out chamferFace, tolerance);
+        TryInsertOpenChamferCore(body, edge, setback, reportFit: false, out chamfered, out chamferFace, out _, tolerance, default);
+
+    /// <summary>Chamfers one open edge and reports a verified setback when the requested cut would separate a bridge.</summary>
+    /// <param name="body">The source closed solid.</param>
+    /// <param name="edge">The selected edge in the source.</param>
+    /// <param name="setback">The finite positive setback on each support in model units.</param>
+    /// <param name="chamfered">The resulting solid on success, otherwise <see langword="null"/>.</param>
+    /// <param name="chamferFace">The new chamfer face on success.</param>
+    /// <param name="refusal">The cut-through refusal and verified retry setback for a proved bridge, otherwise null.</param>
+    /// <param name="tolerance">The finite positive model distance used to verify cuts and adjoining trims.</param>
+    /// <param name="cancellationToken">Cancels preparation, construction and verification.</param>
+    /// <returns>True when both rails and cuts fit in the solid's boundary.</returns>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The edge ID, setback, or tolerance is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static bool TryInsertOpenChamfer(Brep body, BrepEdgeId edge, double setback,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, out BrepChamferCutsThePartRefusal? refusal,
+        double tolerance = 1e-8, CancellationToken cancellationToken = default) =>
+        TryInsertOpenChamferCore(body, edge, setback, reportFit: true, out chamfered, out chamferFace, out refusal,
+            tolerance, cancellationToken);
+
+    private static bool TryInsertOpenChamferCore(Brep body, BrepEdgeId edge, double setback, bool reportFit,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, out BrepChamferCutsThePartRefusal? refusal,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        chamferFace = default;
+        refusal = null;
+        if (TryInsertOpenBlends(body, [edge], nameof(edge), setback, nameof(setback), chamfer: true,
+                out chamfered, out var faces, tolerance, cancellationToken))
+        {
+            chamferFace = faces[0];
+            return true;
+        }
+
+        return setback > tolerance && body.IsManifoldSolid && body.TryChamferBridgeOverOpening(edge, setback, tolerance,
+            reportFit, cancellationToken, out chamfered, out chamferFace, out refusal);
+    }
 
     internal static bool TryInsertSelectedPlanarEndedRound(Brep body, BrepEdgeRound round, double tolerance,
         CancellationToken cancellationToken, [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace,

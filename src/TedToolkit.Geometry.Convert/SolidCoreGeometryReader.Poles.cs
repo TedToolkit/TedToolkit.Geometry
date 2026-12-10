@@ -24,6 +24,24 @@ internal sealed partial class SolidCoreGeometryReader
                 if (loop.Trims.IsEmpty)
                     continue;
                 var ends = loop.Trims.Select(ReadTrimEndpoints).ToArray();
+                if ((loop.Trims.Length is 3 or 4) && ends.Any(end => !Inside(end.Start, domain) || !Inside(end.End, domain)))
+                {
+                    spline ??= SurfaceConverter.ReadSpline(support);
+                    var complete = loop.Trims.Length == 4;
+                    var heldRevolutionSeam = face.Loops.Length == 1 && spline is { DegreeU: 3, DegreeV: 2, ControlPointCountV: 9 } &&
+                        loop.Trims.Where(trim => trim.Edge.HasValue).GroupBy(trim => trim.Edge)
+                            .Any(uses => uses.Count() == 2 && uses.First().IsReversed != uses.Last().IsReversed);
+                    if ((!complete || heldRevolutionSeam) && TryNormalizeRectangularTrims(loop, edges, spline, domain) is { } normalized)
+                    {
+                        if (complete)
+                        {
+                            loops[index] = normalized;
+                            continue;
+                        }
+                        loop = normalized;
+                        ends = loop.Trims.Select(ReadTrimEndpoints).ToArray();
+                    }
+                }
                 List<TrimRecord>? completed = null;
                 int[]? positions = null;
                 for (var i = 0; i < loop.Trims.Length; i++)
@@ -86,6 +104,87 @@ internal sealed partial class SolidCoreGeometryReader
 
         static bool Inside(Coordinate2 point, FaceDomainRecord box) =>
             box.UStart <= point.X && point.X <= box.UEnd && box.VStart <= point.Y && point.Y <= box.VEnd;
+    }
+
+    private static LoopRecord? TryNormalizeRectangularTrims(LoopRecord loop, ImmutableArray<EdgeRecord> edges, BSplineSurface support,
+        FaceDomainRecord domain)
+    {
+        var bounds = support.ActiveSurfaceBounds;
+        if (!bounds.U.HasSameBounds(domain.UStart, domain.UEnd) || !bounds.V.HasSameBounds(domain.VStart, domain.VEnd) ||
+            !bounds.U.HasSameBounds(support.KnotsU[0], support.KnotsU[^1]) ||
+            !bounds.V.HasSameBounds(support.KnotsV[0], support.KnotsV[^1]))
+            return null;
+        var trims = ImmutableArray.CreateBuilder<TrimRecord>(loop.Trims.Length);
+        var sides = new HashSet<(bool FixedU, double Parameter)>();
+        foreach (var trim in loop.Trims)
+        {
+            if (trim is not { Edge: { } id, ParameterInterval: null,
+                    ParameterCurve: SplineCurve2dRecord { Degree: 1, Controls: [var first, var last], Knots: [var lo, var a, var b, var hi] } guide } ||
+                a != lo || b != hi || !(lo < hi) ||
+                !TryBoundary(first.X, bounds.U, out var u0) || !TryBoundary(last.X, bounds.U, out var u1) ||
+                !TryBoundary(first.Y, bounds.V, out var v0) || !TryBoundary(last.Y, bounds.V, out var v1) ||
+                (u0 == u1) == (v0 == v1))
+                return null;
+
+            var fixedU = u0 == u1;
+            if (!sides.Add((fixedU, fixedU ? u0 : v0)))
+                return null;
+            var iso = fixedU ? support.CreateIsoCurveAtU(u0) : support.CreateIsoCurveAtV(v0);
+            var reverse = fixedU ? v0 > v1 : u0 > u1;
+            var edge = edges[id];
+            if (!new ParameterInterval(lo, hi).HasSameBounds(edge.Start, edge.End) ||
+                !new ParameterInterval(lo, hi).HasSameBounds(iso.DomainStart, iso.DomainEnd) ||
+                !HasAlignedPoleLift(BrepConverter.ReadCurve(edge.Curve), iso, reverse, Math.Min(edge.Tolerance, 1e-8)))
+                return null;
+            trims.Add(trim with { ParameterCurve = guide with { Controls = [new(u0, v0), new(u1, v1)] } });
+        }
+
+        var normalized = trims.MoveToImmutable();
+        var endpoints = normalized.Select(ReadTrimEndpoints).ToArray();
+        var gaps = Enumerable.Range(0, endpoints.Length)
+            .Count(i => endpoints[i].End != endpoints[(i + 1) % endpoints.Length].Start);
+        // The caller still proves the omitted side collapses to the shared endpoint before retaining these trims.
+        return gaps == 4 - normalized.Length ? loop with { Trims = normalized } : null;
+
+        static bool TryBoundary(double value, ParameterInterval range, out double endpoint)
+        {
+            var scale = Math.Max(range.MaximumMagnitude, range.Length);
+            var allowance = 4 * (Math.BitIncrement(scale) - scale);
+            endpoint = Math.Abs(value - range.Min) < Math.Abs(value - range.Max) ? range.Min : range.Max;
+            return double.IsFinite(allowance) && Math.Abs(value - endpoint) <= allowance;
+        }
+    }
+
+    private static bool HasAlignedPoleLift(ICurve3d spatial, BSplineCurve iso, bool reverse, double reach)
+    {
+        if (spatial is not HomogeneousBSplineCurve homogeneous)
+        {
+            // A constant weight vector has the polynomial basis when the source curve has no weights.
+            if (spatial is BSplineCurve { Weights.IsEmpty: true } && !iso.Weights.IsEmpty &&
+                iso.Weights.ToArray().All(weight => weight == iso.Weights[0]))
+                iso = new(iso.Degree, iso.ControlPoints, iso.Knots);
+            return CurveGapQueries.TryBoundAlignedSplineControls(spatial, iso, out var gap,
+                reverse ? new ParameterInterval(iso.DomainStart, iso.DomainEnd) : null) && gap <= reach;
+        }
+
+        if (homogeneous.Degree != iso.Degree || homogeneous.Knots.Length != iso.Knots.Length ||
+            iso.Weights.Length != homogeneous.ControlPoints.Length)
+            return false;
+        var ends = FloatingPointExpansion.AddWithResidual(iso.DomainStart, iso.DomainEnd);
+        for (var i = 0; i < iso.Knots.Length; i++)
+            if (reverse ? FloatingPointExpansion.AddWithResidual(homogeneous.Knots[i], iso.Knots[^(i + 1)]) != ends :
+                homogeneous.Knots[i] != iso.Knots[i])
+                return false;
+        for (var i = 0; i < iso.ControlPoints.Length; i++)
+        {
+            var original = homogeneous.ControlPoints[i];
+            var match = reverse ? iso.ControlPoints.Length - 1 - i : i;
+            if (!(original.Weight > 0) || original.Weight != iso.Weights[match] ||
+                !((new RoundedVector3d(original.Numerator) / original.Weight - new RoundedVector3d(iso.ControlPoints[match]))
+                    .ScaledLength().High <= reach))
+                return false;
+        }
+        return true;
     }
 
     private static (Coordinate2 Start, Coordinate2 End) ReadTrimEndpoints(TrimRecord trim)

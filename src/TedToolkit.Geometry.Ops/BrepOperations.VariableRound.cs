@@ -18,7 +18,8 @@ public static partial class BrepOperations
     /// <param name="law">The normalized polynomial or rational spline radius law.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for the round construction.</param>
     /// <returns>The resulting closed body.</returns>
-    /// <remarks>The operation checks the planar band at 33 evenly spaced stations from the selected vertex before fitting the round.</remarks>
+    /// <remarks>A certified constant-radius round on a tapered triangular prism may continue to its sloping wall.
+    /// Other constructions check the planar band at 33 evenly spaced stations from the selected vertex before fitting.</remarks>
     /// <exception cref="ArgumentException">The start vertex is outside the edge or the input is an open body.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge or tolerance is invalid.</exception>
     /// <exception cref="RoundBandException">The law exceeds the band at a tested station.</exception>
@@ -38,6 +39,7 @@ public static partial class BrepOperations
     /// <param name="law">The normalized polynomial or rational spline radius law.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for the round construction.</param>
     /// <returns>The resulting closed body.</returns>
+    /// <remarks>The same tapered-wedge continuation and planar-band checks apply as for the vertex overload.</remarks>
     public static BrepRecord RoundEdgeWithRadiusLaw(BrepRecord body, BrepEdgeId edge, Point3d nearStart, SplineRadiusLaw law,
         double tolerance = 1e-6)
     {
@@ -73,6 +75,10 @@ public static partial class BrepOperations
             throw new ArgumentException("The selected vertex must belong to the edge.", nameof(start));
         if (!body.IsManifoldSolid)
             throw new ArgumentException("A variable round requires a closed manifold solid.", nameof(body));
+
+        if (law.Start > 0 && law.MinimumPositive == law.Maximum && law.End > 0 &&
+            ExactRoundBuilder.TryRoundConstantLawOverTaperedWedge(body, edge, law.Start, tolerance, out var continued))
+            return BrepConverter.ToRecord(continued);
 
         var reversed = start == guide.EndVertex;
         Span<double> stations = stackalloc double[RoundBandStationIntervals + 1];

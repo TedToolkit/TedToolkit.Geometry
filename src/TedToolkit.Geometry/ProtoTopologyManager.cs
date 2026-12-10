@@ -25,6 +25,7 @@ internal readonly record struct ProtoEdgeDefinitionInfo(double Tolerance, ProtoE
     ICurve2d? FirstTrim = null, ICurve2d? SecondTrim = null)
 {
     internal ConicSectionForm? Conic { get; init; }
+    internal HeldTangentBaseRimEndpoint? HeldTangentBaseRim { get; init; }
 }
 
 internal readonly record struct ProtoEdgeCurve(ICurve3d Curve, ParameterInterval Interval, bool IsReversed = false)

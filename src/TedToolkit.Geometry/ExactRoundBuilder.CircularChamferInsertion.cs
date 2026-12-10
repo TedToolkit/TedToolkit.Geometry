@@ -11,14 +11,17 @@ public static partial class ExactRoundBuilder
     /// <summary>Inserts a chamfer defined by dimensions around a closed circular edge of a solid.</summary>
     /// <param name="body">The source solid.</param>
     /// <param name="edge">A closed circular edge between two coaxial supports.</param>
-    /// <param name="firstSupport">The face used as the reference for the first dimension and the V = 0 rail.</param>
+    /// <param name="firstSupport">The face used as the reference for the first dimension and, on a two-rail chamfer, the V = 0 rail.</param>
     /// <param name="size">The pair of setbacks, distance and angle, or chord length.</param>
     /// <param name="chamfered">The new solid with the adjacent faces trimmed to the rails on success.</param>
     /// <param name="chamferFace">The inserted face ID in the new solid.</param>
     /// <param name="tolerance">The positive finite model-space bound for the form and adjoining trims.</param>
     /// <returns>True when both rails and the revolved section fit in the source boundary.</returns>
     /// <remarks>The rails must stay within planar faces or follow full isocurves on the coaxial supports.
-    /// The chamfer retains its requested dimensions for evaluation and exchange.</remarks>
+    /// A complete exterior cylindrical rim can consume its disk cap when the equal setbacks reach the axis exactly.
+    /// Its conical replacement keeps the cylinder's U clock and proceeds along V from the wall rail to the singular apex.
+    /// Equal setbacks short of the axis can retain the exterior disk with an exact cone when the procedural insertion cannot trim both sides.
+    /// The procedural two-rail chamfer retains its requested dimensions for evaluation and exchange.</remarks>
     /// <exception cref="ArgumentNullException">The solid or the size is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge or face ID or the tolerance is invalid.</exception>
     public static bool TryInsertCircularChamfer(Brep body, BrepEdgeId edge, BrepFaceId firstSupport, ChamferSize size,
@@ -42,11 +45,33 @@ public static partial class ExactRoundBuilder
             if (!body.TryPrepareChamfer(edge, firstSupport, size, out var prepared) || prepared.Definition is not { } definition ||
                 body.TryFindCircularChamferOffsetFold(prepared, out _))
                 return false;
+            if (TryChamferCylinderCapToApex(body, prepared, tolerance, out chamfered, out chamferFace))
+                return true;
             if (body.TryChamferConsumedThroughBore(prepared, tolerance, out chamferFace) is { } consumed)
             {
                 chamfered = consumed;
                 return true;
             }
+            if (TryInsertCircularChamferOnTwoRails(body, edge, firstSupport, vertex, prepared, definition, tolerance, out chamfered))
+            {
+                chamferFace = new(body.Faces.Length);
+                return true;
+            }
+            return TryChamferCylinderWithRetainedCap(body, prepared, tolerance, out chamfered, out chamferFace);
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryInsertCircularChamferOnTwoRails(Brep body, BrepEdgeId edge, BrepFaceId firstSupport, BrepVertexId vertex,
+        BrepChamferPreparation prepared, ExactChamfer definition, double tolerance, [NotNullWhen(true)] out Brep? chamfered)
+    {
+        chamfered = null;
+        try
+        {
+            var source = body.GetEdge(edge);
             var uses = body.GetRadialEdgeUses(edge);
             var forward = uses[0].Face == firstSupport;
             var (a, b) = (prepared.FirstNormalOffset, prepared.SecondNormalOffset);
@@ -64,7 +89,6 @@ public static partial class ExactRoundBuilder
                 !HasRingInsertionClearance(body, first.Face, second.Face, sheet.Faces[0].Surface, frame, tolerance) ||
                 !TryFinishRingInsertion(body, first, second, firstEdit, secondEdit, sheet, out chamfered))
                 return false;
-            chamferFace = new(body.Faces.Length);
             return true;
         }
         catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)

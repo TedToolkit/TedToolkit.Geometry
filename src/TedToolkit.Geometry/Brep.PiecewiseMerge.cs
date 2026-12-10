@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts boolean/api_brep.rs::piecewise_merge and the imprint/selection stages
 // in boolean/merge/p3.rs and boolean/merge/p4.rs.
+// Tracks stage face copies as in primitive/primitive_creation/model/merge.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -26,27 +27,68 @@ public sealed partial class Brep
     public static (Brep Result, Brep ImprintedSecond) MergePiecewise(Brep first, Brep second, bool mergeAsSheets = false,
         double? tolerance = null, CancellationToken cancellationToken = default)
     {
+        var (result, imprinted, _, _) = MergePiecewiseCore(first, second, mergeAsSheets, tolerance, cancellationToken,
+            includeFaceSources: false);
+        return (result, imprinted);
+    }
+
+    /// <summary>Imprints and merges two bodies and identifies the input face behind each output face.</summary>
+    /// <param name="first">The receiving snapshot.</param>
+    /// <param name="second">The contributing snapshot.</param>
+    /// <param name="mergeAsSheets">Treats each contributing face as a separate piece.</param>
+    /// <param name="tolerance">The finite positive model-space sewing tolerance, or the larger operand tolerance.</param>
+    /// <param name="cancellationToken">Cancels the imprint, face selection, or region assembly.</param>
+    /// <returns>The merged and separately imprinted bodies and one source per face, in each body's face order.
+    /// A result source identifies its operand using <c>FromSecond</c>; imprinted sources index the second input.</returns>
+    /// <remarks>Every fragment identifies the same original face after subsequent splits. If the merge retains one
+    /// coincident fragment, its source is the operand fragment that survives. Independent wire and point shells are unsupported.</remarks>
+    /// <inheritdoc cref="MergePiecewise" path="/exception"/>
+    public static (Brep Result, Brep ImprintedSecond, (bool FromSecond, BrepFaceId Face)[] ResultFaceSources,
+        BrepFaceId[] ImprintedSecondFaceSources) MergePiecewiseWithFaceSources(Brep first, Brep second, bool mergeAsSheets = false,
+        double? tolerance = null, CancellationToken cancellationToken = default) =>
+        MergePiecewiseCore(first, second, mergeAsSheets, tolerance, cancellationToken, includeFaceSources: true);
+
+    private static (Brep Result, Brep ImprintedSecond, (bool FromSecond, BrepFaceId Face)[] ResultFaceSources,
+        BrepFaceId[] ImprintedSecondFaceSources) MergePiecewiseCore(Brep first, Brep second, bool mergeAsSheets, double? tolerance,
+        CancellationToken cancellationToken, bool includeFaceSources)
+    {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         if (tolerance is { } requested && !(requested > 0 && double.IsFinite(requested)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         cancellationToken.ThrowIfCancellationRequested();
+        var hasUnattached = HasUnattachedTopology(first) || HasUnattachedTopology(second);
+        if (includeFaceSources && hasUnattached)
+            throw new NotSupportedException("Face sources are unavailable when a piecewise operand has an independent wire or point shell.");
         if (second.HasNoTopology())
-            return (first, second);
+            return (first, second, ReadUnchangedSources(first, includeFaceSources), []);
         var zone = tolerance ?? Math.Max(first.Tolerance, second.Tolerance);
         if (zone == 0)
             zone = DefaultTolerance;
-        if (HasUnattachedTopology(first) || HasUnattachedTopology(second))
-            return MergePiecewiseWithWires(first, second, mergeAsSheets, zone, cancellationToken);
-        return MergePiecewiseFaces(first, second, mergeAsSheets, zone, cancellationToken);
+        if (hasUnattached)
+        {
+            var (merged, imprinted) = MergePiecewiseWithWires(first, second, mergeAsSheets, zone, cancellationToken);
+            return (merged, imprinted, [], []);
+        }
+        return MergePiecewiseFaces(first, second, mergeAsSheets, zone, cancellationToken, includeFaceSources);
     }
 
     private static (Brep Result, Brep ImprintedSecond) MergePiecewiseFaces(Brep first, Brep second, bool mergeAsSheets,
         double zone, CancellationToken cancellationToken)
     {
+        var (result, imprinted, _, _) = MergePiecewiseFaces(first, second, mergeAsSheets, zone, cancellationToken,
+            includeFaceSources: false);
+        return (result, imprinted);
+    }
+
+    private static (Brep Result, Brep ImprintedSecond, (bool FromSecond, BrepFaceId Face)[] ResultFaceSources,
+        BrepFaceId[] ImprintedSecondFaceSources) MergePiecewiseFaces(Brep first, Brep second, bool mergeAsSheets,
+        double zone, CancellationToken cancellationToken, bool includeFaceSources)
+    {
         if (second._faces.Length == 0)
-            return (first, second);
-        var (left, right, keep, pointPairs) = ImprintPiecewiseOperands(first, second, mergeAsSheets, zone, cancellationToken);
+            return (first, second, ReadUnchangedSources(first, includeFaceSources), []);
+        var (left, right, keep, pointPairs, sources) = ImprintPiecewiseOperands(first, second, mergeAsSheets, zone, cancellationToken,
+            includeFaceSources);
         var combined = left;
         var gluedPoints = new List<(BrepVertexId, BrepVertexId)>();
         if (Array.IndexOf(keep, true) >= 0)
@@ -60,8 +102,25 @@ public sealed partial class Brep
         var secondMaterial = mergeAsSheets ? ReadIndependentFaceMaterial(second) : second;
         var result = combined.AssemblePiecewiseRegions(first, secondMaterial, zone, cancellationToken)
             .MatchSewnTrimIntervals(0, cancellationToken, makePortable: true);
-        return (gluedPoints.Count == 0 ? result : BrepStitcher.JoinShellsAtSharedVertices(result), right);
+        if (gluedPoints.Count != 0)
+            result = BrepStitcher.JoinShellsAtSharedVertices(result);
+        if (sources is not { } origins)
+            return (result, right, [], []);
+
+        // The receiving faces keep their IDs. The retained contributors are compacted in
+        // index order, appended, and sewn without changing that face order.
+        var resultSources = new List<(bool FromSecond, BrepFaceId Face)>(result._faces.Length);
+        resultSources.AddRange(origins.First.Select(static face => (false, face)));
+        for (var index = 0; index < keep.Length; index++)
+            if (keep[index])
+                resultSources.Add((true, origins.Second[index]));
+        if (resultSources.Count != result._faces.Length || origins.Second.Length != right._faces.Length)
+            throw new InvalidOperationException("The merged faces do not match the piecewise source map.");
+        return (result, right, resultSources.ToArray(), origins.Second);
     }
+
+    private static (bool FromSecond, BrepFaceId Face)[] ReadUnchangedSources(Brep body, bool includeFaceSources) =>
+        includeFaceSources ? Enumerable.Range(0, body._faces.Length).Select(index => (false, new BrepFaceId(index))).ToArray() : [];
 
     private static Brep? ReadIndependentFaceMaterial(Brep body)
     {

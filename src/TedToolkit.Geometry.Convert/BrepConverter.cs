@@ -285,6 +285,9 @@ public static partial class BrepConverter
         {
             ModeledDomain = domain,
             SurfaceLabel = face.SurfaceLabel is { } label ? WriteLabel(label, setbackFills) : null,
+            ExactRoundDefinition = face.SurfaceLabel is CylinderFaceLabel { RoundDefinition: { } exact } cylinder &&
+                face.ProceduralBlend is null && face.ScrewSweepDefinition is null && face.NativeScrewProvenance is null && face.DraftedSurface is null &&
+                ExactRoundBuilder.CertifyCylindricalRoundDefinition(cylinder, face.Surface) ? WriteExactRound(exact) : null,
             ProceduralBlend = blend,
             ScrewSweep = ScrewSweepDefinitionConverter.Write(face.ScrewSweepDefinition),
             NativeScrewSweepProvenance = NativeScrewSweepProvenanceConverter.Write(face.NativeScrewProvenance),
@@ -338,6 +341,15 @@ public static partial class BrepConverter
             if (label is OffsetFaceDefinition offset && !offset.CertifyForm(form))
                 throw new ArgumentException($"The offset definition could not be certified on face {index}.", nameof(face));
             result = new(form, loops, face.FirstSideIsReversed, mass, domain, label);
+            if (face.ExactRoundDefinition is { } exact)
+            {
+                if (label is not CylinderFaceLabel cylinder)
+                    throw new ArgumentException("An analytic round definition requires a cylinder label.", nameof(face));
+                var marked = cylinder with { RoundDefinition = ReadExactRound(exact) };
+                if (!ExactRoundBuilder.CertifyCylindricalRoundDefinition(marked, result.Surface))
+                    throw new ArgumentException($"The analytic round definition could not be certified on face {index}.", nameof(face));
+                result = result.WithSurfaceLabel(marked);
+            }
         }
         result = result.WithTolerance(face.Tolerance);
         if (face.ScrewSweep is { } screw)

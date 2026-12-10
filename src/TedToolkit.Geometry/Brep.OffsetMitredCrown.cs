@@ -7,8 +7,6 @@ public sealed partial class Brep
 {
     private Brep? TryOffsetMitredCrown(BrepFaceId selected, double distance, double tolerance, CancellationToken cancellationToken)
     {
-        if (!(distance > 0))
-            return null;
         try
         {
             if (ReadMitredCrownOffsetStock(selected, tolerance, cancellationToken) is not { } stock)
@@ -16,14 +14,23 @@ public sealed partial class Brep
             var displacement = stock.Frame.ZAxis.Scale(-distance);
             var axis = stock.Frame.ZAxis;
             var baseAnchor = stock.Frame.Origin.Along(axis, stock.Height);
-            var grow = distance / (stock.Height - stock.Radius);
-            var scale = Math.Max(stock.WorldScale, distance);
+            var sideHeight = stock.Height - stock.Radius;
+            var grow = distance / sideHeight;
+            var scale = Math.Max(stock.WorldScale, Math.Abs(distance));
             var budget = ((RoundedInterval)scale).TightMultiply(CertifiedGeometry.Gamma(1024)).High;
-            if (!(budget > 0 && budget < Math.Min(tolerance, Tolerance) / 8 && distance > budget && double.IsFinite(grow)))
+            if (!(budget > 0 && budget < Math.Min(tolerance, Tolerance) / 8 && Math.Abs(distance) > budget && double.IsFinite(grow)))
                 return null;
+            if (distance < 0)
+            {
+                // This construction keeps the four original straight walls. A move that
+                // reaches their base requires an offset with different topology.
+                var remaining = ((RoundedInterval)stock.Height).TightSubtract(stock.Radius).TightAdd(distance);
+                if (!(remaining.Low > budget && 1 + grow > 0))
+                    return null;
+            }
 
-            // The rigid crown and the straight lateral extension agree at the tangent station.
-            // A rank-one axial stretch leaves the four wall supports and the base plane fixed.
+            // The rigid crown and the axial wall transform agree at the tangent station.
+            // The transform leaves the four wall supports and the base plane fixed.
             var translate = new Transform3d(displacement.AsPoint(), new(1, 0, 0), new(0, 1, 0), new(0, 0, 1));
             var stretch = new Transform3d(default(Point3d).Along(axis, -grow * baseAnchor.OffsetFrom(default).Dot(axis)),
                 new Vector3d(1, 0, 0).Add(axis.Scale(grow * axis.X)),

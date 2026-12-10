@@ -19,15 +19,19 @@ public sealed partial class Brep
     /// The outer wall of a certified coaxial circular tube can move radially between its stationary annular caps.
     /// The sole face of a certified closed sphere can move radially while retaining its meridian and poles.
     /// A planar cap on a certified spherical cell can move along its normal between the sphere's poles.
+    /// The flat of a certified rounded spherical cell can move with both halves of its constant-radius round.
     /// Moving only part of a partitioned planar support creates walls along the stationary fragments,
     /// including bounded curved partitions inside a convex planar body.
     /// Independent constant-radius rounds on a rectangular solid and a circular round on a moved
     /// cylindrical wall follow the offset.
-    /// The crown of a rectangular solid with four equal, mitred top rounds can move outward as a unit.
+    /// The crown of a rectangular solid with four equal, mitred top rounds can move as a unit.
+    /// An inward move can consume the four straight side walls when the round rails reach the opposite plane together.
+    /// A further inward move can trim the translated round supports at the opposite plane while the crown remains separated from it.
     /// The source snapshot and its face IDs remain valid.</remarks>
     /// <exception cref="ArgumentException">The selection is empty or repeated, or the body is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A face ID, distance or tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">There is no room, no selected face moves, or the result is invalid.</exception>
+    /// <exception cref="BrepOffsetPastSideException">A planar cap moves beyond the proved reach of its spherical side.</exception>
     /// <exception cref="NotSupportedException">The neighboring support cannot be extended by this operation.</exception>
     /// <exception cref="ArithmeticException">The move exceeds the available coordinate precision.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -84,11 +88,22 @@ public sealed partial class Brep
         {
             if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
                 throw new ArgumentException("Offsetting faces requires a valid outward solid.");
-            return CheckDisplacedBoundary(MoveSphericalPlanarCap(spherical, distance, reach));
+            return CheckDisplacedBoundary(MoveSphericalPlanarCap(spherical, faces[0], distance, reach,
+                Tolerance > 0 ? Tolerance : reach));
         }
+
+        if (faces.Length == 1 && TryMoveRoundedSphericalFlat(faces[0], distance, reach, cancellationToken, lineage) is { } roundedFlat)
+            return CheckDisplacedBoundary(roundedFlat);
 
         if (faces.Length == 1 && TryOffsetAnnularCylinderWall(faces[0], distance, reach, cancellationToken, lineage) is { } annular)
             return CheckDisplacedBoundary(annular);
+
+        if (distance < 0 && faces.Length == 1 && TryMoveMitredCrown(faces[0]) is { } inwardCrown)
+        {
+            if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+                throw new ArgumentException("Offsetting faces requires a valid outward solid.");
+            return CheckDisplacedBoundary(inwardCrown);
+        }
 
         var conic = ReadCappedConic(reach, cancellationToken);
         if (distance < 0)
@@ -111,20 +126,20 @@ public sealed partial class Brep
             lineage?.ReadConic(conic);
         return CheckDisplacedBoundary(moved);
 
-        Brep? TryMoveOutwardEnd(BrepFaceId face)
-        {
-            if (TryOffsetMitredCrown(face, distance, reach, cancellationToken) is { } crown)
-            {
-                // The crown constructor maps copied geometry at each source index and reuses boundary topology.
-                lineage?.Set(Enumerable.Range(0, _faces.Length).Select(i => new[] { i }).ToArray(),
-                    Enumerable.Range(0, _edges.Length).Select(i => new[] { i }).ToArray());
-                return crown;
-            }
-
-            return lineage is null
+        Brep? TryMoveOutwardEnd(BrepFaceId face) =>
+            TryMoveMitredCrown(face) ?? (lineage is null
                 ? TryOffsetCylindricalNotch(face, distance, reach, cancellationToken)
                     ?? TryExtendPlanarEndPastDistantFeatures(face, distance, reach, cancellationToken)
-                : null;
+                : null);
+
+        Brep? TryMoveMitredCrown(BrepFaceId face)
+        {
+            if (TryOffsetMitredCrown(face, distance, reach, cancellationToken) is not { } crown)
+                return distance < 0 ? TryOffsetMitredCrownAtBase(face, distance, reach, cancellationToken, lineage) : null;
+            // The crown constructor maps copied geometry at each source index and reuses boundary topology.
+            lineage?.Set(Enumerable.Range(0, _faces.Length).Select(i => new[] { i }).ToArray(),
+                Enumerable.Range(0, _edges.Length).Select(i => new[] { i }).ToArray());
+            return crown;
         }
 
         Brep CheckDisplacedBoundary(Brep candidate)
@@ -187,13 +202,13 @@ public sealed partial class Brep
         internal void Set(int[][] faces, int[][] edges) => (Faces, Edges) = (faces, edges);
 
         internal void ReadSelection(bool[] keep, Dictionary<BrepEdgeId, BrepEdgeId> edgeMap, int edgeCount,
-            BrepFaceId? temporaryCapSource)
+            BrepFaceId? temporaryCapSource, IEnumerable<BrepEdgeId>? generatedEdges = null)
         {
             Faces = [..Enumerable.Range(0, keep.Length).Where(i => keep[i])
                 .Select(i => new[] { i == keep.Length - 1 && temporaryCapSource is { } source ? source.Index : i })];
             Edges = new int[edgeCount][];
             foreach (var (before, after) in edgeMap)
-                Edges[after.Index] = [before.Index];
+                Edges[after.Index] = generatedEdges?.Contains(before) == true ? [] : [before.Index];
         }
 
         internal SupportOffsetLineage From(SupportOffsetLineage prior) =>

@@ -8,16 +8,42 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    internal bool TryInsertTrihedralChamferMitre(ReadOnlySpan<BrepEdgeId> selected, double setback,
+    internal bool TryInsertNamedTrihedralChamferMitre(ReadOnlySpan<BrepChamferRequest> requests,
         [NotNullWhen(true)] out Brep? chamfered, out IReadOnlyList<BrepFaceId> chamferFaces, double tolerance,
         CancellationToken cancellationToken)
     {
         chamfered = null;
         chamferFaces = [];
+        if (requests.Length != 3 || !CanRebuildPlanarChamferCorner() ||
+            !TryPrepareChamfers(requests, out var prepared, cancellationToken) || prepared.Length != requests.Length)
+            return false;
+
+        Span<BrepEdgeId> selected = stackalloc BrepEdgeId[3];
+        var maximum = 0d;
+        for (var i = 0; i < selected.Length; i++)
+        {
+            var item = prepared[i];
+            if (item.Definition is not SetbackChamfer { FirstDistance: var first, SecondDistance: var second } ||
+                !(first > tolerance && second > tolerance) || item.Edge != requests[i].Edge)
+                return false;
+            selected[i] = item.Edge;
+            maximum = Math.Max(maximum, Math.Max(first, second));
+        }
+        return TryInsertTrihedralChamferMitre(selected, maximum, out chamfered, out chamferFaces, tolerance,
+            cancellationToken, prepared.AsSpan());
+    }
+
+    internal bool TryInsertTrihedralChamferMitre(ReadOnlySpan<BrepEdgeId> selected, double setback,
+        [NotNullWhen(true)] out Brep? chamfered, out IReadOnlyList<BrepFaceId> chamferFaces, double tolerance,
+        CancellationToken cancellationToken, ReadOnlySpan<BrepChamferPreparation> named = default)
+    {
+        chamfered = null;
+        chamferFaces = [];
         cancellationToken.ThrowIfCancellationRequested();
         if (selected.Length != 3 || !(setback > tolerance) || !CanRebuildPlanarChamferCorner() ||
-            Array.Exists(_edges, static edge => edge is not { Curve: LineSegment3d, IsNativeBareLine: null,
-                RayTraversalIsReversed: false } || edge.Interval != new ParameterInterval(0, 1)))
+            Array.Exists(_edges, static edge => edge is not { Curve: LineSegment3d, IsNativeBareLine: null } ||
+                edge.Interval != new ParameterInterval(0, 1)) ||
+            (named.IsEmpty && Array.Exists(_edges, static edge => edge.RayTraversalIsReversed)))
             return false;
         var first = GetEdge(selected[0]);
         if (first.StartVertex is not { } start || first.EndVertex is not { } end)
@@ -30,7 +56,7 @@ public sealed partial class Brep
         {
             Span<BrepEdgeChamfer> requests = [new(selected[0], setback), new(selected[1], setback), new(selected[2], setback)];
             if (!CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ||
-                !TryReadPlanarChamferCorner(junction, requests, setback, tolerance, cancellationToken, out var corner) ||
+                !TryReadPlanarChamferCorner(junction, requests, setback, tolerance, cancellationToken, out var corner, named) ||
                 corner.Mitre is not { } intersection ||
                 Math.Abs(corner.Fan[0].Direction.Dot(corner.Fan[1].Direction)) > CrossingEndAngularRoundoff ||
                 Math.Abs(corner.Fan[1].Direction.Dot(corner.Fan[2].Direction)) > CrossingEndAngularRoundoff ||
@@ -47,6 +73,8 @@ public sealed partial class Brep
             // Every support survived in its original slot. Edges and vertices are freshly built.
             for (var i = 0; i < _faces.Length; i++)
                 candidate._faces[i] = candidate._faces[i].WithTolerance(_faces[i].Tolerance);
+            if (!named.IsEmpty)
+                PreserveChamferRayDirections(candidate);
             candidate = candidate.WithTolerance(Tolerance);
             if (!HasTrihedralChamferMitre(candidate, _faces.Length, corner, intersection) ||
                 !CertifyPlanarChamferCorner(candidate, tolerance, cancellationToken) ||
@@ -84,6 +112,31 @@ public sealed partial class Brep
                 return false;
         }
         return true;
+    }
+
+    private void PreserveChamferRayDirections(Brep candidate)
+    {
+        var directions = new Dictionary<(int First, int Second), Vector3d>();
+        for (var i = 0; i < _edges.Length; i++)
+        {
+            if (GetRadialEdgeUses(new(i)) is not [var a, var b] || _edges[i].Curve is not LineSegment3d line)
+                continue;
+            var pair = OrderedPair(a.Face.Index, b.Face.Index);
+            var direction = line.End.OffsetFrom(line.Start).Scale(_edges[i].RayTraversalIsReversed ? -1 : 1);
+            if (!directions.TryAdd(pair, direction) && !(directions[pair].Dot(direction) > 0))
+                directions[pair] = default;
+        }
+
+        for (var i = 0; i < candidate._edges.Length; i++)
+        {
+            if (candidate.GetRadialEdgeUses(new(i)) is not [var a, var b] ||
+                candidate._edges[i].Curve is not LineSegment3d line ||
+                !directions.TryGetValue(OrderedPair(a.Face.Index, b.Face.Index), out var direction))
+                continue;
+            candidate._edges[i] = candidate._edges[i] with { RayTraversalIsReversed = direction.Dot(line.End.OffsetFrom(line.Start)) < 0 };
+        }
+
+        static (int, int) OrderedPair(int a, int b) => (Math.Min(a, b), Math.Max(a, b));
     }
 
     private static bool HasTrihedralChamferMitre(Brep candidate, int firstBevel, PlanarChamferCorner corner,
