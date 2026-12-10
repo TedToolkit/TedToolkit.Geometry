@@ -860,4 +860,3 @@ internal sealed partial class ProtoTopologyManager
         return null;
     }
 }
-
