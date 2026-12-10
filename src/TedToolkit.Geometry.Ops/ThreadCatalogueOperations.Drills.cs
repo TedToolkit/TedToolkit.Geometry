@@ -14,12 +14,8 @@ public static partial class ThreadCatalogueOperations
     public static bool TryGetTapDrills(string? designation, out ImmutableArray<ThreadCatalogueTapDrillRecord> drills, out ThreadCatalogueRefusalRecord refusal)
     {
         drills = [];
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (!ThreadCatalogue.TryGetTapDrills(reading.Thread.Designation, out var resolved))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.Refused, null, null, null);
@@ -33,12 +29,8 @@ public static partial class ThreadCatalogueOperations
     public static bool TryGetDefaultDrill(string? designation, out ThreadCatalogueDefaultDrillRecord drill, out ThreadCatalogueRefusalRecord refusal)
     {
         drill = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (!ThreadCatalogue.TryGetDefaultDrill(reading.Thread.Designation, out var resolved))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.Refused, null, null, null);
@@ -58,12 +50,8 @@ public static partial class ThreadCatalogueOperations
         out ThreadCatalogueRefusalRecord refusal, ThreadClassRecord? toleranceClass = null)
     {
         range = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
 
         var lookup = reading.IsSpecialButtress ? designation?.Trim() : reading.Thread.Designation;
         ThreadCatalogueClass? selected = null;

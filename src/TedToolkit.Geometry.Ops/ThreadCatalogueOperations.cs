@@ -26,9 +26,9 @@ public static partial class ThreadCatalogueOperations
     {
         thread = null;
         refusal = default;
-        if (!ThreadCatalogue.TryDescribe(designation, out var description, out var diagnostic))
+        if (!ThreadCatalogue.TryDescribe(designation, out var description, out var diagnostic, out var customRefusal))
         {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+            refusal = ThreadCatalogueConverter.ToRecord(diagnostic, customRefusal);
             return false;
         }
         thread = ThreadCatalogueConverter.ToRecord(description);
@@ -45,28 +45,42 @@ public static partial class ThreadCatalogueOperations
         out ThreadCatalogueRefusalRecord refusal)
     {
         limits = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (toleranceClass.Side is not (ThreadSideRecord.External or ThreadSideRecord.Internal))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.ClassNotOffered, null, null, null, toleranceClass);
             return false;
         }
 
-        var canonical = reading.Thread.Designation;
+        var lookup = reading.IsSpecialButtress ? designation?.Trim() : reading.Thread.Designation;
         var requested = ThreadCatalogueConverter.ToKernel(toleranceClass);
-        if (ThreadCatalogue.TryGetClassLimits(canonical, requested, out var resolved))
+        if (ThreadCatalogue.TryGetClassLimits(lookup, requested, out var resolved))
         {
             limits = ThreadCatalogueConverter.ToRecord(resolved);
             return true;
         }
-        refusal = ThreadCatalogue.TryGetTaperGauge(canonical, requested, out _)
-            ? new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null, Detail: "The taper thread uses gauge tolerances.")
-            : new(ThreadCatalogueRefusalKindRecord.ClassNotOffered, null, null, null, toleranceClass);
+        if (ThreadCatalogue.TryGetTaperGauge(lookup, requested, out _))
+            refusal = new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null, Detail: "The taper thread uses gauge tolerances.");
+        else if (IsOfferedInchButtressFamilyClass(reading, lookup, requested))
+            refusal = new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null,
+                Detail: "The buttress class produces invalid or unordered diameter limits.");
+        else
+            refusal = new(ThreadCatalogueRefusalKindRecord.ClassNotOffered, null, null, null, toleranceClass);
         return false;
     }
+
+    private static bool TryReadStrictDesignation(string? designation, out ThreadDesignationReading reading, out ThreadCatalogueRefusalRecord refusal)
+    {
+        refusal = default;
+        if (ThreadCatalogue.TryReadDesignationAsWritten(designation, out reading, out var diagnostic, out var customRefusal))
+            return true;
+        refusal = ThreadCatalogueConverter.ToRecord(diagnostic, customRefusal);
+        return false;
+    }
+
+    private static bool IsOfferedInchButtressFamilyClass(ThreadDesignationReading reading, string? lookup,
+        ThreadCatalogueClass requested) =>
+        reading.Thread.Item == ThreadCatalogueItem.ButtressInch && !reading.IsSpecialButtress &&
+        ThreadCatalogue.TryGetClasses(lookup, out var offered) && offered.Contains(requested);
 }

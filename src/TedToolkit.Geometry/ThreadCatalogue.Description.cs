@@ -41,10 +41,14 @@ public sealed record ThreadCatalogueDescription(ThreadDesignationReading Reading
 public static partial class ThreadCatalogue
 {
     /// <summary>Describes the thread named by a designation read according to its standard.</summary>
-    public static bool TryDescribe(string? designation, [NotNullWhen(true)] out ThreadCatalogueDescription? description, out ThreadDesignationRefusal refusal)
+    public static bool TryDescribe(string? designation, [NotNullWhen(true)] out ThreadCatalogueDescription? description, out ThreadDesignationRefusal refusal) =>
+        TryDescribe(designation, out description, out refusal, out _);
+
+    internal static bool TryDescribe(string? designation, [NotNullWhen(true)] out ThreadCatalogueDescription? description, out ThreadDesignationRefusal refusal,
+        out CustomThreadRefusal? customRefusal)
     {
         description = null;
-        if (!TryReadDesignationAsWritten(designation, out var reading, out refusal))
+        if (!TryReadDesignationAsWritten(designation, out var reading, out refusal, out customRefusal))
             return false;
         if (!TryGetBasicDimensions(reading.Thread, out var dimensions))
         {

@@ -28,9 +28,13 @@ public static partial class ThreadCatalogue
 
     /// <summary>Reads a thread designation and any tolerance class, lead or left-hand marker it supplies.</summary>
     /// <remarks>The normalized UTF-8 callout can contain at most 64 bytes. An internal <c>Rc</c> or <c>Rp</c> mate has <c>IsListed</c> false.</remarks>
-    public static bool TryReadDesignation(string? designation, out ThreadDesignationReading reading)
+    public static bool TryReadDesignation(string? designation, out ThreadDesignationReading reading) =>
+        TryReadDesignation(designation, out reading, out _);
+
+    private static bool TryReadDesignation(string? designation, out ThreadDesignationReading reading, out CustomThreadRefusal? customRefusal)
     {
         reading = default;
+        customRefusal = null;
         if (designation is null || designation.Length > MaximumDesignationBytes)
             return false;
         var text = designation.Replace('\u2013', '-');
@@ -53,12 +57,14 @@ public static partial class ThreadCatalogue
         }
         if (TryReadExtendedMetricDesignation(text, leftHanded, out reading) || TryReadExtendedInchDesignation(text, leftHanded, out reading))
             return true;
-        if (CustomThread.TryParse(text, out var custom, out _))
+        if (CustomThread.TryParse(text, out var custom, out var diagnostic, out var hasCustomPrefix))
         {
             reading = new(new(ThreadCatalogueItem.Custom, custom.Designation, custom.Dimensions.MajorDiameter, custom.Dimensions.Pitch),
                 IsListed: false, leftHanded);
             return true;
         }
+        if (hasCustomPrefix)
+            customRefusal = diagnostic;
         return false;
     }
 

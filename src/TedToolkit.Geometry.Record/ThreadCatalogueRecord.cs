@@ -3,6 +3,7 @@
 // Adapts the portable catalogue contracts in solidcore-record/src/threads.rs.
 
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace TedToolkit.Geometry.Record;
 
@@ -256,4 +257,9 @@ public enum ThreadCatalogueRefusalKindRecord
 
 /// <summary>The diagnostic details of an invalid catalogue callout.</summary>
 public readonly record struct ThreadCatalogueRefusalRecord(ThreadCatalogueRefusalKindRecord Kind, string? WrittenClass,
-    ThreadItemRecord? NamedItem, string? FoundDesignation, ThreadClassRecord? RequestedClass = null, string? Detail = null);
+    ThreadItemRecord? NamedItem, string? FoundDesignation, ThreadClassRecord? RequestedClass = null, string? Detail = null)
+{
+    /// <summary>Gets the structured diagnostic when a written custom designation could not be read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ThreadGrooveRefusalRecord? CustomRefusal { get; init; }
+}

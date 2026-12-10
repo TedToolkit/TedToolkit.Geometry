@@ -22,15 +22,21 @@ public sealed partial class CustomThread
 
     /// <summary>Parses an invariant custom thread designation, accepting a decimal point or comma and either spelling of the multiplication sign.</summary>
     /// <remarks>A V uses <c>Custom 10x1.5x60</c>. Other forms place the profile symbol before the size, as in <c>Custom Tr20x2.5</c>.</remarks>
-    public static bool TryParse(string? designation, [NotNullWhen(true)] out CustomThread? thread, out CustomThreadRefusal refusal)
+    public static bool TryParse(string? designation, [NotNullWhen(true)] out CustomThread? thread, out CustomThreadRefusal refusal) =>
+        TryParse(designation, out thread, out refusal, out _);
+
+    internal static bool TryParse(string? designation, [NotNullWhen(true)] out CustomThread? thread, out CustomThreadRefusal refusal,
+        out bool hasCustomPrefix)
     {
         thread = null;
+        hasCustomPrefix = false;
         refusal = new(CustomThreadRefusalKind.NotFound, Detail: MissingDesignation);
         if (designation is null || IsTooLong(designation))
             return false;
         var text = designation.AsSpan().TrimStart();
         if (text.Length < Word.Length || !Ascii.IsValid(text[..Word.Length]) || !text.StartsWith(Word, StringComparison.OrdinalIgnoreCase))
             return false;
+        hasCustomPrefix = true;
 
         var rest = text[Word.Length..].TrimStart();
         var endOfSymbol = ReadLetterCount(rest);

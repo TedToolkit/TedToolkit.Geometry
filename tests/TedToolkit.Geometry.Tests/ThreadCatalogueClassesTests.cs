@@ -103,6 +103,34 @@ internal sealed class ThreadCatalogueClassesTests
         await Assert.That(refusal.RequestedClass).IsEqualTo(requested);
     }
 
+    /// <summary>Preserves the distinct class and limit refusals for two readings of the same inch buttress size.</summary>
+    [Test]
+    [Arguments("0.5302-2-1/2 BUTT", ThreadCatalogueRefusalKindRecord.ClassNotOffered)]
+    [Arguments("0.5302-2 1/2 BUTT", ThreadCatalogueRefusalKindRecord.Invalid)]
+    public async Task Should_distinguish_an_unoffered_buttress_class_from_invalid_limits(string designation,
+        ThreadCatalogueRefusalKindRecord expected)
+    {
+        var requested = new ThreadClassRecord("2", ThreadSideRecord.External);
+
+        await Assert.That(ThreadCatalogueOperations.TryGetClassLimits(designation, requested, out _, out var limitRefusal)).IsFalse();
+        await Assert.That(limitRefusal.Kind).IsEqualTo(expected);
+        await Assert.That(limitRefusal.RequestedClass).IsEqualTo(expected == ThreadCatalogueRefusalKindRecord.ClassNotOffered
+            ? requested : (ThreadClassRecord?)null);
+        await Assert.That(ThreadCatalogueOperations.TryGetGroove(designation, ThreadSideRecord.External, out _, out var grooveRefusal,
+            requested)).IsFalse();
+        await Assert.That(grooveRefusal.Kind).IsEqualTo(expected);
+        await Assert.That(ThreadCatalogueOperations.TryGetModelledCrestDiameter(designation, ThreadSideRecord.External, out _,
+            out var crestRefusal, requested)).IsFalse();
+        await Assert.That(crestRefusal.Kind).IsEqualTo(expected);
+        await Assert.That(ThreadCatalogueOperations.TryGetGroove(designation, ThreadSideRecord.Internal, out _, out var otherSideRefusal,
+            requested)).IsFalse();
+        await Assert.That(otherSideRefusal.Kind).IsEqualTo(expected);
+        await Assert.That(otherSideRefusal.Detail).IsEqualTo(expected == ThreadCatalogueRefusalKindRecord.Invalid
+            ? "Use a tolerance class for the side being cut." : null);
+        await Assert.That(ThreadCatalogueOperations.TryGetClassLimits(designation, requested with { Side = ThreadSideRecord.Internal },
+            out _, out _)).IsTrue();
+    }
+
     /// <summary>Exercises the special reader when its formatted text matches a native listed size.</summary>
     [Test]
     [Arguments("11-1-1/4 BUTT", false)]

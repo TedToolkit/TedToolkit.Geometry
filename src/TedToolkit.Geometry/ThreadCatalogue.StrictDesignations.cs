@@ -29,21 +29,28 @@ public static partial class ThreadCatalogue
 {
     /// <summary>Reads a designation after trimming its spaces and checks whether its written class and series agree with the standard.</summary>
     /// <returns>True when the designation is accepted. Otherwise the refusal identifies the reason.</returns>
-    public static bool TryReadDesignationAsWritten(string? designation, out ThreadDesignationReading reading, out ThreadDesignationRefusal refusal)
+    public static bool TryReadDesignationAsWritten(string? designation, out ThreadDesignationReading reading, out ThreadDesignationRefusal refusal) =>
+        TryReadDesignationAsWritten(designation, out reading, out refusal, out _);
+
+    internal static bool TryReadDesignationAsWritten(string? designation, out ThreadDesignationReading reading, out ThreadDesignationRefusal refusal,
+        out CustomThreadRefusal? customRefusal)
     {
         refusal = default;
+        customRefusal = null;
         var text = designation?.Trim() ?? string.Empty;
         var callout = WithoutHand(text.Replace('\u2013', '-'), out _);
         var dash = callout.LastIndexOf('-');
         var writtenClass = dash < 0 ? string.Empty : callout[(dash + 1)..].Trim();
         var shapedAsMetricClass = writtenClass.Length is 2 or 4 && IsGradeAndLetter(writtenClass.AsSpan(0, 2)) &&
             (writtenClass.Length == 2 || IsGradeAndLetter(writtenClass.AsSpan(2, 2)));
-        if (!TryReadDesignation(text, out var candidate))
+        if (!TryReadDesignation(text, out var candidate, out var customDiagnostic))
         {
             reading = default;
             refusal = shapedAsMetricClass && TryReadDesignation(callout[..dash].Trim(), out var sized) && IsIsoMetric(sized.Thread.Item)
                 ? new(ThreadDesignationRefusalKind.NotAClass, writtenClass)
                 : new(ThreadDesignationRefusalKind.Refused);
+            if (refusal.Kind == ThreadDesignationRefusalKind.Refused)
+                customRefusal = customDiagnostic;
             return false;
         }
 
