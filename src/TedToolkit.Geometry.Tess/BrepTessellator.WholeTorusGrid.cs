@@ -13,7 +13,7 @@ public static partial class BrepTessellator
         private const int WholeTorusSagPointLimit = 20_000;
 
         private BrepTessellationOptions? ReadWholeTorusGridSettings(BrepFace face, Node[][] sides) =>
-            options is { FacetAngleRadians: null, MaximumEdgeLength: null, UseFaceSizing: false,
+            options is { FacetAngleRadians: null or MeshTolerance.DisplayAngleRadians, MaximumEdgeLength: null, UseFaceSizing: false,
                 UsesFaceRefinement: false, UseStructuredFaceGrids: false } settings && HasWholeTorusGrid(face, sides)
                 ? settings : null;
 
@@ -51,6 +51,13 @@ public static partial class BrepTessellator
 
             var domain = face.Surface.ActiveSurfaceBounds;
             var seed = new FaceChartGrid(nodes.Skip(boundary.Length).Select(node => node.Uv).ToArray(), triangles);
+            var display = settings.FacetAngleRadians.HasValue ? face.SurfaceLabel as TorusFaceLabel : null;
+            var center = display is null ? default : new RoundedVector3d(display.Frame.Origin);
+            var displayAxis = display is null ? default : new RoundedVector3d(display.Frame.ZAxis);
+            if (display is not null)
+                displayAxis /= displayAxis.ScaledLength();
+            if (display is not null && !seed.Triangles.Any(triangle => DisplayChord(triangle, display).Low > settings.ChordTolerance))
+                return false;
             var sag = new StructuredMeshSag(Evaluate, static (_, _) => false);
             var vertexBase = _vertices.Count;
             var accepted = false;
@@ -68,12 +75,15 @@ public static partial class BrepTessellator
                 }
                 var ring = Enumerable.Range(0, boundary.Length).ToArray();
                 if (!retained.Triangles.All(IsRegular) ||
-                    !HasWeldedPeriodicIncidence(ring, nodes.ConvertAll(node => node.Vertex), retained.Triangles))
+                    !HasWeldedPeriodicIncidence(ring, nodes.ConvertAll(node => node.Vertex), retained.Triangles) ||
+                    display is not null && !FitsDisplayTurn(retained.Triangles, display, settings.FacetAngleRadians!.Value))
                     return false;
 
                 var (maximum, unmeasured) = sag.Measure(boundary, held, retained);
                 if (unmeasured != 0)
                     return false;
+                var displayMaximum = display is null ? 0 : retained.Triangles.Max(triangle => DisplayChord(triangle, display).High);
+                maximum = Math.Max(maximum, displayMaximum);
                 if (maximum > settings.ChordTolerance)
                 {
                     var reason = (budget == 0 || refined is { Capped: true }) && retained.Interior.Length == interiorCount + budget
@@ -82,6 +92,8 @@ public static partial class BrepTessellator
                         reason |= FaceRefinementLimitReason.ParameterResolution;
                     if (refined is { BoundaryResidual: true })
                         reason |= FaceRefinementLimitReason.FixedBoundary;
+                    if (displayMaximum > settings.ChordTolerance && reason == FaceRefinementLimitReason.None)
+                        return false;
                     if (reason != FaceRefinementLimitReason.None)
                         _faceLimits.Add(new(id.Index, reason, maximum, maximum / settings.ChordTolerance)
                         {
@@ -117,6 +129,58 @@ public static partial class BrepTessellator
                 var (a, b, c) = (nodes[triangle.A], nodes[triangle.B], nodes[triangle.C]);
                 var area = (b.Uv.X - a.Uv.X) * (c.Uv.Y - a.Uv.Y) - (b.Uv.Y - a.Uv.Y) * (c.Uv.X - a.Uv.X);
                 return area > 0 && double.IsFinite(area) && a.Vertex != b.Vertex && b.Vertex != c.Vertex && a.Vertex != c.Vertex;
+            }
+
+            RoundedInterval DisplayChord(ChartTriangle triangle, TorusFaceLabel label)
+            {
+                var a = new RoundedVector3d(Position(nodes[triangle.A].Vertex)) - center;
+                var b = new RoundedVector3d(Position(nodes[triangle.B].Vertex)) - center;
+                var c = new RoundedVector3d(Position(nodes[triangle.C].Vertex)) - center;
+                var third = ((RoundedInterval)1) / 3;
+                return Max(Departure((a + b + c) * third), Max(Departure((a + b) * .5),
+                    Max(Departure((b + c) * .5), Departure((c + a) * .5))));
+
+                RoundedInterval Departure(RoundedVector3d sample)
+                {
+                    // Reduce the torus distance to its generating circle in the meridian plane.
+                    var height = sample.Dot(displayAxis);
+                    var radial = (sample - displayAxis * height).ScaledLength().TightSubtract(label.MajorRadius);
+                    var delta = new RoundedVector3d(radial, height, 0).ScaledLength().TightSubtract(label.MinorRadius);
+                    return new(delta.Low > 0 ? delta.Low : delta.High < 0 ? -delta.High : 0, delta.Magnitude);
+                }
+
+                static RoundedInterval Max(RoundedInterval first, RoundedInterval second) =>
+                    new(Math.Max(first.Low, second.Low), Math.Max(first.High, second.High));
+            }
+
+            bool FitsDisplayTurn(ChartTriangle[] facets, TorusFaceLabel label, double angle)
+            {
+                var normal = new Vector3d[nodes.Count];
+                var axis = label.Frame.ZAxis;
+                for (var i = 0; i < normal.Length; i++)
+                {
+                    var offset = Position(nodes[i].Vertex).OffsetFrom(label.Frame.Origin);
+                    var height = offset.Dot(axis);
+                    var outward = offset.Subtract(axis.Scale(height));
+                    if (!outward.TryGetLengthAndDirection(out var radius, out var radial) ||
+                        !radial.Scale(radius - label.MajorRadius).Add(axis.Scale(height)).TryNormalizeDirection(out normal[i]))
+                        return false;
+                }
+
+                var turn = Math.Cos(angle);
+                foreach (var (ia, ib, ic) in facets)
+                {
+                    var a = Position(nodes[ia].Vertex);
+                    var b = Position(nodes[ib].Vertex);
+                    var c = Position(nodes[ic].Vertex);
+                    var winding = b.OffsetFrom(a).Cross(c.OffsetFrom(a));
+                    if (reverse)
+                        winding = winding.Scale(-1);
+                    if (!(winding.Dot(normal[ia]) > 0 && winding.Dot(normal[ib]) > 0 && winding.Dot(normal[ic]) > 0 &&
+                          normal[ia].Dot(normal[ib]) >= turn && normal[ib].Dot(normal[ic]) >= turn && normal[ic].Dot(normal[ia]) >= turn))
+                        return false;
+                }
+                return true;
             }
 
             StructuredMeshSag.Sample? Evaluate(Point2d uv)

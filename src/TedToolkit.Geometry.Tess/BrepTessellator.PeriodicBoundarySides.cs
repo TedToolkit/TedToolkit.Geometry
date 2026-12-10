@@ -28,9 +28,330 @@ public static partial class BrepTessellator
                 weldedRing, out triangles, out reduced);
         }
 
+        private bool TryRecoverSplineApexSeam(BrepFace support, BrepFaceId face, BrepLoopId loop,
+            PeriodicFaceChart periodic, List<Point2d> points, List<int> vertices, int[][] rings, ChartSpan?[][] spans,
+            HashSet<EdgeSpan> collisions, IReadOnlyList<(Point2d Parameters, double Tolerance)>? poleCandidates, bool reverse,
+            out ChartTriangle[] triangles, out bool reduced)
+        {
+            triangles = [];
+            reduced = false;
+            var surface = support.Surface;
+            var alongU = periodic.UPeriod > 0;
+            if (alongU == (periodic.VPeriod > 0) || support is not { SurfaceLabel: null, Plane: null,
+                    ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null } ||
+                (alongU ? (surface.DegreeU, surface.DegreeV, surface.ControlPointCountU)
+                    : (surface.DegreeV, surface.DegreeU, surface.ControlPointCountV)) != (2, 3, 9) ||
+                surface.Weights.IsEmpty || options is not { MaximumInteriorPointsPerFace: > 0 })
+                return false;
+
+            var poles = new SurfaceChartPoles(surface, periodic, SurfaceChartPoles.BoundaryTolerance(body, support),
+                allowRoundoff: true);
+            if (!TryGetApexConeBoundary(surface, loop, periodic, points, vertices, rings[0], spans[0],
+                    collisions, poles, out var weldedRing, splineFace: face))
+                return false;
+            return TryCommitPeriodicGrid(support, face.Index, points, vertices, rings, spans, poleCandidates, poles,
+                weldedRing, out triangles, out reduced, requireInterior: true,
+                requirePositiveNormals: true, reverse: reverse);
+        }
+
+        private bool TryFillPeriodicSplineBand(BrepFace support, BrepFaceId face, BrepLoopId loop,
+            PeriodicFaceChart periodic, List<Point2d> points, List<int> vertices, int[][] rings, ChartSpan?[][] spans,
+            IReadOnlyList<(Point2d Parameters, double Tolerance)>? poleCandidates, SurfaceChartPoles poles, bool reverse,
+            out ChartTriangle[] triangles, out bool reduced)
+        {
+            triangles = [];
+            reduced = false;
+            var surface = support.Surface;
+            if (periodic is not { UPeriod: 0, VPeriod: > 0 } ||
+                support is not { SurfaceLabel: null, Plane: null, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null } ||
+                surface is not { DegreeU: 3, DegreeV: 2, ControlPointCountV: 9, ControlPointCountU: >= 4 and <= 128 } ||
+                options is not { MaximumInteriorPointsPerFace: > 0 } settings ||
+                spans[0].Any(span => !span.HasValue))
+                return false;
+
+            var authored = body.GetLoop(loop);
+            var domain = surface.ActiveSurfaceBounds;
+            if (authored.TrimCount != 4 ||
+                !domain.U.HasSameBounds(surface.KnotsU[0], surface.KnotsU[^1]) ||
+                !domain.V.HasSameBounds(surface.KnotsV[0], surface.KnotsV[^1]) ||
+                StructuredFaceGrid.TryCreate(Array.ConvertAll(rings[0], index => points[index]))?.Domain != domain)
+                return false;
+            var reach = Math.Min(settings.ChordTolerance / 16, SurfaceChartPoles.BoundaryTolerance(body, support));
+            if (!(reach > 0) || !IsRegularRevolvedBand(surface, reach))
+                return false;
+
+            // One meridian is used twice. Each orbit belongs to this face and a distinct face use.
+            // Classify the four authored trims by their exact affine UV functions.
+            var sides = new BrepTrim[4];
+            var occupied = 0;
+            for (var i = 0; i < sides.Length; i++)
+            {
+                var trim = authored.GetTrim(i);
+                if (trim is not { Edge: { } id, SingularVertex: null })
+                    return false;
+                var edge = body.GetEdge(id);
+                if (!TryReadBandSide(trim, edge.Interval, domain, out var side, out var increasing) ||
+                    (occupied & 1 << side) != 0)
+                    return false;
+                var iso = side switch
+                {
+                    0 => surface.CreateIsoCurveAtV(domain.Min.Y),
+                    1 => surface.CreateIsoCurveAtV(domain.Max.Y),
+                    2 => surface.CreateIsoCurveAtU(domain.Min.X),
+                    _ => surface.CreateIsoCurveAtU(domain.Max.X),
+                };
+                if (!HasBandBoundaryLift(edge, iso, increasing, reach))
+                    return false;
+                sides[side] = trim;
+                occupied |= 1 << side;
+            }
+            if (sides[0].Edge is not { } seam || sides[1].Edge != seam || sides[0].IsReversed == sides[1].IsReversed ||
+                sides[2].Edge is not { } firstRim || sides[3].Edge is not { } secondRim ||
+                firstRim == seam || secondRim == seam || firstRim == secondRim ||
+                body.GetRadialEdgeUses(seam) is not [var first, var second] || first.Face != face || second.Face != face ||
+                !IsHeldRim(firstRim, out var lower) || !IsHeldRim(secondRim, out var upper) || lower == upper)
+                return false;
+
+            var raw = rings[0];
+            var boundChart = poles.BindReach(settings.ChordTolerance, poleCandidates);
+            if (!HasOpposedConeSeam(face, raw, spans[0], points, vertices, domain, periodic, boundChart, null, out _))
+                return false;
+            // The default planar chart fill can weld a diagonal onto a distant copy of the seam.
+            // Keep the same shared samples and check the completed quotient before using its facets.
+            return TryCommitPeriodicGrid(support, face.Index, points, vertices, rings, spans, poleCandidates, poles,
+                raw, out triangles, out reduced, requireInterior: true, requirePositiveNormals: true, reverse: reverse);
+
+            bool IsHeldRim(BrepEdgeId edgeId, out BrepVertexId vertex)
+            {
+                vertex = default;
+                var edge = body.GetEdge(edgeId);
+                if (edge.StartVertex is not { } start || start != edge.EndVertex ||
+                    body.GetRadialEdgeUses(edgeId) is not [var a, var b] || (a.Face == face) == (b.Face == face))
+                    return false;
+                vertex = start;
+                return true;
+            }
+        }
+
+        private static bool TryReadBandSide(BrepTrim trim, ParameterInterval range, Bounds2d domain,
+            out int side, out bool increasing)
+        {
+            side = -1;
+            increasing = false;
+            if (!range.HasSameBounds(trim.ParameterCurve.DomainStart, trim.ParameterCurve.DomainEnd) ||
+                BrepCurveGeometry.ReadExactAffineSpline(trim.ParameterCurve, range) is not
+                    { Degree: 1, ControlPoints.Length: >= 2 and <= 128 } uv)
+                return false;
+            var start = uv.ControlPoints[0];
+            var finish = uv.ControlPoints[^1];
+            var alongU = start.Y == finish.Y && Ends(start.X, finish.X, domain.U);
+            var alongV = start.X == finish.X && Ends(start.Y, finish.Y, domain.V);
+            if (alongU == alongV)
+                return false;
+            var fixedValue = alongU ? start.Y : start.X;
+            var fixedRange = alongU ? domain.V : domain.U;
+            var movingRange = alongU ? domain.U : domain.V;
+            if (!range.HasSameBounds(movingRange) || fixedValue != fixedRange.Min && fixedValue != fixedRange.Max)
+                return false;
+            increasing = alongU ? start.X < finish.X : start.Y < finish.Y;
+            if (!(uv.Weights.IsEmpty || uv.Weights[0] > 0))
+                return false;
+            var ends = FloatingPointExpansion.AddWithResidual(range.Min, range.Max);
+            for (var i = 0; i < uv.ControlPoints.Length; i++)
+            {
+                var point = uv.ControlPoints[i];
+                var moving = alongU ? point.X : point.Y;
+                if ((alongU ? point.Y : point.X) != fixedValue || point.Z != 0 ||
+                    !uv.Weights.IsEmpty && uv.Weights[i] != uv.Weights[0] ||
+                    (increasing ? moving != uv.Knots[i + 1] :
+                        FloatingPointExpansion.AddWithResidual(moving, uv.Knots[i + 1]) != ends))
+                    return false;
+            }
+            side = (alongU ? 0 : 2) + (fixedValue == fixedRange.Min ? 0 : 1);
+            return true;
+        }
+
+        private static bool HasBandBoundaryLift(BrepEdge edge, BSplineCurve iso, bool increasing, double reach)
+        {
+            var range = edge.Interval;
+            if (!range.HasSameBounds(iso.DomainStart, iso.DomainEnd))
+                return false;
+
+            if (edge.Curve is BSplineCurve spatial)
+                return CurveGapQueries.TryBoundAlignedSplineControls(PolynomialBoundaryClock(spatial), PolynomialBoundaryClock(iso),
+                    out var gap, increasing ? null : range) && gap <= reach;
+
+            if (edge.Curve is not HomogeneousBSplineCurve homogeneous || homogeneous.Degree != iso.Degree ||
+                homogeneous.Knots.Length != iso.Knots.Length || iso.Weights.Length != homogeneous.ControlPoints.Length)
+                return false;
+            var ends = FloatingPointExpansion.AddWithResidual(range.Min, range.Max);
+            for (var i = 0; i < iso.Knots.Length; i++)
+                if (increasing ? homogeneous.Knots[i] != iso.Knots[i] :
+                    FloatingPointExpansion.AddWithResidual(homogeneous.Knots[i], iso.Knots[^(i + 1)]) != ends)
+                    return false;
+            for (var i = 0; i < homogeneous.ControlPoints.Length; i++)
+            {
+                var point = homogeneous.ControlPoints[i];
+                var match = increasing ? i : iso.ControlPoints.Length - i - 1;
+                if (!(point.Weight > 0 && point.Weight == iso.Weights[match]) ||
+                    !((new RoundedVector3d(point.Numerator) / point.Weight - new RoundedVector3d(iso.ControlPoints[match]))
+                        .ScaledLength().High <= reach))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsRegularRevolvedBand(BSplineSurface surface, double reach)
+        {
+            // Four full angular quarters with a common positive radial meridian.
+            var angle = surface.ActiveSurfaceBounds.V;
+            if (!surface.KnotsV.SequenceEqual([angle.Min, angle.Min, angle.Min, angle.Evaluate(.25), angle.Evaluate(.25),
+                    angle.Midpoint, angle.Midpoint, angle.Evaluate(.75), angle.Evaluate(.75), angle.Max, angle.Max, angle.Max]) ||
+                surface.Weights.Length != surface.ControlPoints.Length)
+                return false;
+            var points = surface.ControlPoints;
+            var reference = points[0].Along(points[4].OffsetFrom(points[0]), .5);
+            if (!points[0].OffsetFrom(reference).TryNormalizeDirection(out var x) ||
+                !points[2].OffsetFrom(reference).TryNormalizeDirection(out var y))
+                return false;
+            var a = new RoundedVector3d(x);
+            var b = new RoundedVector3d(y);
+            var origin = new RoundedVector3d(points[0]) * .5 + new RoundedVector3d(points[4]) * .5;
+            ReadOnlySpan<int> signsX = [1, 1, 0, -1, -1, -1, 0, 1, 1];
+            ReadOnlySpan<int> signsY = [0, 1, 1, 1, 0, -1, -1, -1, 0];
+            for (var row = 0; row < surface.ControlPointCountU; row++)
+            {
+                var at = row * 9;
+                var first = new RoundedVector3d(points[at]);
+                var center = first * .5 + new RoundedVector3d(points[at + 4]) * .5;
+                var offset = center - origin;
+                var radius = (first - center).Dot(a);
+                if (!(radius.Low > reach) || offset.Dot(a).Magnitude > reach || offset.Dot(b).Magnitude > reach ||
+                    (a.Dot(b) * radius).Magnitude > reach)
+                    return false;
+                for (var i = 0; i < 9; i++)
+                {
+                    var expected = center + a * (radius * signsX[i]) + b * (radius * signsY[i]);
+                    var weight = (i & 1) == 0 ? 1 : Math.Sqrt(.5);
+                    if (surface.Weights[at + i] != weight ||
+                        !((new RoundedVector3d(points[at + i]) - expected).ScaledLength().High <= reach))
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static BSplineCurve PolynomialBoundaryClock(BSplineCurve curve)
+        {
+            var weights = curve.Weights;
+            if (weights.IsEmpty)
+                return curve;
+            for (var i = 1; i < weights.Length; i++)
+                if (weights[i] != weights[0])
+                    return curve;
+            return weights[0] > 0 ? new BSplineCurve(curve.Degree, curve.ControlPoints, curve.Knots) : curve;
+        }
+
+        private bool ProvesSplineApexClocks(BSplineSurface surface, BrepFaceId owner, bool alongU,
+            BrepEdgeId seam, BrepEdgeId rim, BrepTrim first, BrepTrim second)
+        {
+            if (body.GetRadialEdgeUses(seam) is not [var s0, var s1] || s0.Face != owner || s1.Face != owner ||
+                body.GetRadialEdgeUses(rim) is not [var r0, var r1] || r0.Face == r1.Face ||
+                r0.Face != owner && r1.Face != owner)
+                return false;
+            var edge = body.GetEdge(seam);
+            var range = edge.Interval;
+            if (edge.Curve is not BSplineCurve spatial || !range.HasSameBounds(spatial.DomainStart, spatial.DomainEnd))
+                return false;
+
+            var domain = surface.ActiveSurfaceBounds;
+            var period = alongU ? domain.U : domain.V;
+            var sweep = alongU ? domain.V : domain.U;
+            var periodKnots = alongU ? surface.KnotsU : surface.KnotsV;
+            if (!period.HasSameBounds(periodKnots[0], periodKnots[^1]) || !sweep.HasSameBounds(range) ||
+                !ReadSeam(first, out var a, out var aAscending) || !ReadSeam(second, out var b, out var bAscending) ||
+                a == b || aAscending != bAscending)
+                return false;
+            var reach = Math.Min(options!.ChordTolerance / 16, SurfaceChartPoles.BoundaryTolerance(body, body.GetFace(owner)));
+            return reach > 0 && CloseSide(a) && CloseSide(b);
+
+            bool ReadSeam(BrepTrim trim, out double side, out bool ascending)
+            {
+                side = default;
+                ascending = false;
+                if (trim.ParameterCurve.DomainStart != range.Min || trim.ParameterCurve.DomainEnd != range.Max ||
+                    BrepCurveGeometry.ReadExactAffineSpline(trim.ParameterCurve, range) is not { Degree: 1 } uv)
+                    return false;
+                var start = uv.ControlPoints[0];
+                var end = uv.ControlPoints[^1];
+                side = alongU ? start.X : start.Y;
+                var from = alongU ? start.Y : start.X;
+                var to = alongU ? end.Y : end.X;
+                ascending = from < to;
+                if (!(side == period.Min || side == period.Max) || !Ends(from, to, sweep))
+                    return false;
+                var weight = uv.Weights.IsEmpty ? 1 : uv.Weights[0];
+                if (!(weight > 0))
+                    return false;
+                var reflected = FloatingPointExpansion.AddWithResidual(range.Min, range.Max);
+                for (var i = 0; i < uv.ControlPoints.Length; i++)
+                {
+                    var point = uv.ControlPoints[i];
+                    var coordinate = alongU ? point.Y : point.X;
+                    if ((alongU ? point.X : point.Y) != side || point.Z != 0 ||
+                        !uv.Weights.IsEmpty && uv.Weights[i] != weight ||
+                        (ascending ? coordinate != uv.Knots[i + 1] :
+                            FloatingPointExpansion.AddWithResidual(coordinate, uv.Knots[i + 1]) != reflected))
+                        return false;
+                }
+                return true;
+            }
+
+            bool CloseSide(double side)
+            {
+                var curve = alongU ? surface.CreateIsoCurveAtU(side) : surface.CreateIsoCurveAtV(side);
+                return range.HasSameBounds(curve.DomainStart, curve.DomainEnd) &&
+                    CurveGapQueries.TryBoundAlignedSplineControls(PolynomialBoundaryClock(spatial), PolynomialBoundaryClock(curve), out var gap,
+                        aAscending ? null : range) &&
+                    gap <= reach;
+            }
+
+        }
+
+        private bool HasPositivePeriodicFacetNormals(BSplineSurface surface, List<Point2d> points, List<int> vertices,
+            ChartTriangle[] triangles, bool reverse)
+        {
+            foreach (var triangle in triangles)
+            {
+                var a = CoincidentRoot(vertices[triangle.A]);
+                var b = CoincidentRoot(vertices[triangle.B]);
+                var c = CoincidentRoot(vertices[triangle.C]);
+                if (a == b || b == c || c == a)
+                    continue;
+                var ab = Model(b) - Model(a);
+                var ac = Model(c) - Model(a);
+                var uv0 = points[triangle.A];
+                var uv1 = points[triangle.B];
+                var uv2 = points[triangle.C];
+                var u = ((RoundedInterval)uv0.X + uv1.X + uv2.X).TightDivide(3);
+                var v = ((RoundedInterval)uv0.Y + uv1.Y + uv2.Y).TightDivide(3);
+                if (!SurfaceCertification.TryEncloseNormal(surface, u, v,
+                        reversed: reverse, out var normal, includeBothLimits: true) ||
+                    !(ab.Cross(ac).Dot(normal * (reverse ? -1 : 1)).Low > 0))
+                    return false;
+            }
+            return true;
+
+            RoundedVector3d Model(int index)
+            {
+                var point = _vertices[index];
+                return new RoundedVector3d(new Point3d(point.X, point.Y, point.Z));
+            }
+        }
+
         private bool TryGetApexConeBoundary(BSplineSurface surface, BrepLoopId loop, PeriodicFaceChart periodic,
             List<Point2d> points, List<int> vertices, int[] ring, ChartSpan?[] spans, HashSet<EdgeSpan> collisions,
-            SurfaceChartPoles poles, out int[] weldedRing)
+            SurfaceChartPoles poles, out int[] weldedRing, BrepFaceId? splineFace = null)
         {
             weldedRing = [];
             var authored = body.GetLoop(loop);
@@ -52,7 +373,8 @@ public static partial class BrepTessellator
                 return false;
             var rimEdge = body.GetEdge(rim);
             var seamEdge = body.GetEdge(seam);
-            if (seamEdge.Curve is not LineSegment3d || rimEdge.StartVertex is not { } rimVertex ||
+            if ((splineFace is { } owner ? !ProvesSplineApexClocks(surface, owner, periodic.UPeriod > 0, seam, rim, firstSeam, secondSeam)
+                    : seamEdge.Curve is not LineSegment3d) || rimEdge.StartVertex is not { } rimVertex ||
                 rimEdge.EndVertex != rimVertex || rimVertex == apex ||
                 !(seamEdge.StartVertex == apex && seamEdge.EndVertex == rimVertex ||
                   seamEdge.EndVertex == apex && seamEdge.StartVertex == rimVertex))
@@ -156,13 +478,11 @@ public static partial class BrepTessellator
             openQuotient = false;
             var raw = rings[0];
             var uses = spans[0];
-            // Most irregular cones do not have any of the collapsed seam pairs in this retry.
-            if ((collisions is null && !original.Any(t => HasCollapsedPeriodicPair(t))) ||
-                StructuredFaceGrid.TryCreate(Array.ConvertAll(raw, i => points[i])) is not null)
+            if (StructuredFaceGrid.TryCreate(Array.ConvertAll(raw, i => points[i])) is not null)
                 return false;
             var poles = new SurfaceChartPoles(support.Surface, periodic, SurfaceChartPoles.BoundaryTolerance(body, support),
                 allowRoundoff: true);
-            if (!HasOpposedConeSeam(raw, uses, points, vertices, support.Surface.ActiveSurfaceBounds, periodic,
+            if (!HasOpposedConeSeam(new(face), raw, uses, points, vertices, support.Surface.ActiveSurfaceBounds, periodic,
                     poles.BindReach(options!.ChordTolerance, poleCandidates), collisions, out var copies))
                 return false;
             if (collisions is null)
@@ -181,18 +501,12 @@ public static partial class BrepTessellator
             reduced = reducedGrid;
             openQuotient = false;
             return true;
-
-            bool HasCollapsedPeriodicPair(ChartTriangle triangle) =>
-                Wraps(triangle.A, triangle.B) || Wraps(triangle.B, triangle.C) || Wraps(triangle.C, triangle.A);
-
-            bool Wraps(int a, int b) => CoincidentRoot(vertices[a]) == CoincidentRoot(vertices[b]) &&
-                IsWholePeriodPair(points[a], points[b], support.Surface.ActiveSurfaceBounds, periodic);
         }
 
         private bool TryCommitPeriodicGrid(BrepFace support, int face, List<Point2d> points, List<int> vertices,
             int[][] rings, ChartSpan?[][] spans, IReadOnlyList<(Point2d Parameters, double Tolerance)>? poleCandidates,
             SurfaceChartPoles poles, int[] weldedRing, out ChartTriangle[] triangles, out bool reduced, bool requireInterior = false,
-            BrepTessellationOptions? fixedSphereSettings = null)
+            BrepTessellationOptions? fixedSphereSettings = null, bool requirePositiveNormals = false, bool reverse = false)
         {
             triangles = [];
             reduced = false;
@@ -208,7 +522,8 @@ public static partial class BrepTessellator
                     (requireInterior && trialPoints.Count == points.Count) ||
                     FindPeriodicBoundarySideCollisions(rings, spans, trialVertices, candidate) is not null ||
                     !FollowsReducedBoundary(rings, spans, trialVertices, candidate) ||
-                    !HasWeldedPeriodicIncidence(weldedRing, trialVertices, candidate))
+                    !HasWeldedPeriodicIncidence(weldedRing, trialVertices, candidate) ||
+                    requirePositiveNormals && !HasPositivePeriodicFacetNormals(support.Surface, trialPoints, trialVertices, candidate, reverse))
                     return false;
 
                 points.AddRange(trialPoints.Skip(points.Count));
@@ -232,13 +547,16 @@ public static partial class BrepTessellator
             }
         }
 
-        private bool HasOpposedConeSeam(int[] ring, ChartSpan?[] uses, List<Point2d> points, List<int> vertices,
+        private bool HasOpposedConeSeam(BrepFaceId face, int[] ring, ChartSpan?[] uses, List<Point2d> points, List<int> vertices,
             Bounds2d domain, PeriodicFaceChart periodic, Func<Point2d, SurfaceParameterAxis, bool> collapsed,
             HashSet<EdgeSpan>? collisions, out HashSet<Side> copies)
         {
             copies = [];
             if ((periodic.UPeriod > 0) == (periodic.VPeriod > 0))
                 return false;
+            var alongU = periodic.UPeriod > 0;
+            var along = alongU ? domain.U : domain.V;
+            var acrossRoundoff = SurfaceChartPoles.BoundedEndpointRoundoff(alongU ? domain.V : domain.U);
             var first = new Dictionary<EdgeSpan, int>();
             var paired = new HashSet<EdgeSpan>();
             int? seam = null;
@@ -252,8 +570,10 @@ public static partial class BrepTessellator
                 var b = ring[(i + 1) % ring.Length];
                 var end = ring[(j + 1) % ring.Length];
                 var start = ring[j];
+                var opposite = uses[j]!.Value;
                 if (!paired.Add(use.Edge) || seam is int edge && edge != use.Edge.Edge ||
-                    uses[j]!.Value.IsReversed == use.IsReversed || !Pair(a, end) || !Pair(b, start))
+                    opposite.IsReversed == use.IsReversed ||
+                    !Pair(a, end, use.Trim, opposite.Trim) || !Pair(b, start, use.Trim, opposite.Trim))
                     return false;
                 seam = use.Edge.Edge;
                 copies.Add(Side.Of(a, end));
@@ -261,10 +581,28 @@ public static partial class BrepTessellator
             }
             return seam is not null && (collisions is null || collisions.IsSubsetOf(paired));
 
-            bool Pair(int a, int b) => CoincidentRoot(vertices[a]) == CoincidentRoot(vertices[b]) &&
-                IsWholePeriodPair(points[a], points[b], domain, periodic) &&
-                !collapsed(points[a], SurfaceParameterAxis.U) && !collapsed(points[a], SurfaceParameterAxis.V) &&
-                !collapsed(points[b], SurfaceParameterAxis.U) && !collapsed(points[b], SurfaceParameterAxis.V);
+            bool Pair(int a, int b, BrepTrim trim, BrepTrim opposite)
+            {
+                var p = points[a];
+                var q = points[b];
+                if (CoincidentRoot(vertices[a]) != CoincidentRoot(vertices[b]))
+                    return false;
+                if (!IsWholePeriodPair(p, q, domain, periodic) && !AuthoredStationRoundoff(p, q, trim, opposite))
+                    return false;
+                return !collapsed(p, SurfaceParameterAxis.U) && !collapsed(p, SurfaceParameterAxis.V) &&
+                    !collapsed(q, SurfaceParameterAxis.U) && !collapsed(q, SurfaceParameterAxis.V);
+            }
+
+            bool AuthoredStationRoundoff(Point2d p, Point2d q, BrepTrim trim, BrepTrim opposite)
+            {
+                // A loop node can carry the outgoing rim trim's station at the end of the seam.
+                var firstEnd = alongU ? p.X : p.Y;
+                var secondEnd = alongU ? q.X : q.Y;
+                var delta = alongU ? p.Y - q.Y : p.X - q.X;
+                return Ends(firstEnd, secondEnd, along) && Math.Abs(delta) <= acrossRoundoff &&
+                    TryReadAuthoredSeamEnd(face, trim, periodic, out _, out var authoredFirst) && authoredFirst == firstEnd &&
+                    TryReadAuthoredSeamEnd(face, opposite, periodic, out _, out var authoredSecond) && authoredSecond == secondEnd;
+            }
         }
 
         private static bool IsWholePeriodPair(Point2d a, Point2d b, Bounds2d domain, PeriodicFaceChart periodic) =>

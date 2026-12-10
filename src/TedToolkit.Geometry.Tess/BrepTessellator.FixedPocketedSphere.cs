@@ -8,13 +8,24 @@ public static partial class BrepTessellator
 {
     private sealed partial class Plan
     {
-        private readonly record struct FixedPocketSphere(BrepEdgeId Seam, BrepVertexId Pole, Point3d Center,
+        private readonly record struct PocketSphere(BrepEdgeId Seam, BrepVertexId Pole, Point3d Center,
             BrepTessellationOptions Settings);
 
-        private FixedPocketSphere? ReadFixedPocketSphere(BrepFaceId id, BrepFace face, BrepLoopId loopId, int[] orientations)
+        private PocketSphere? ReadPocketSphere(BrepFaceId id, BrepFace face, BrepLoopId loopId, int[] orientations)
         {
-            if (curvedEdgeSegments is < 3 or > 512 ||
-                (body.Faces.Length, body.Edges.Length, body.Vertices.Length) != (6, 14, 10) ||
+            if (options is { } adaptive)
+            {
+                if (refusals is not null || _readAuthoredGuideTrimParameters || adaptive is not
+                    {
+                        FacetAngleRadians: null, MaximumEdgeLength: null, UsesFaceRefinement: false,
+                        UseFaceSizing: false, UseQualityMeshSizing: false, UseStructuredFaceGrids: false,
+                    })
+                    return null;
+            }
+            else if (curvedEdgeSegments is < 3 or > 512)
+                return null;
+
+            if ((body.Faces.Length, body.Edges.Length, body.Vertices.Length) != (6, 14, 10) ||
                 face.SurfaceLabel is not SphereFaceLabel { Radius: > 0 and < double.PositiveInfinity } label ||
                 face.ProceduralBlend is not null || face.ProceduralSweep is not null || face.DraftedSurface is not null ||
                 face.Surface is not { DegreeU: 2, DegreeV: 2, ControlPointCountU: 9, ControlPointCountV: 5 } surface ||
@@ -37,7 +48,7 @@ public static partial class BrepTessellator
                 return null;
             for (var i = 0; i < body.Edges.Length; i++)
             {
-                // The fixed mesh uses these same material-side reversals for the sphere, walls and pocket floor.
+                // Both mesh paths use these material-side reversals for the sphere, walls and pocket floor.
                 var uses = body.GetRadialEdgeUses(new(i));
                 if (uses is not [var a, var b] || (a.Face == b.Face) != (i == seam.Index) ||
                     Math.Abs(orientations[a.Face.Index]) != 1 || Math.Abs(orientations[b.Face.Index]) != 1 ||
@@ -79,6 +90,9 @@ public static partial class BrepTessellator
             if (walls.Count != 4)
                 return null;
 
+            if (options is { } settings)
+                return new(seam, pole, label.Frame.Origin, settings);
+
             var divisions = Math.Clamp(curvedEdgeSegments, 12, 64);
             var halfChordAngle = Math.Sin(Math.PI / (4 * divisions));
             var chord = Math.Max(double.Epsilon, label.Radius * (2 * halfChordAngle * halfChordAngle));
@@ -102,16 +116,17 @@ public static partial class BrepTessellator
             }
         }
 
-        private bool TryReadFixedPocketSphereRing(BrepFace support, FixedPocketSphere pocket, SurfaceChartPoles poles,
+        private bool TryReadPocketSphereRing(BrepFace support, PocketSphere pocket, SurfaceChartPoles poles,
             List<Point2d> points, List<int> vertices, int[] ring, ChartSpan?[] spans, out int[] welded)
         {
             welded = [];
             var bounds = support.Surface.ActiveSurfaceBounds;
             var pole = _topologicalVertices[pocket.Pole.Index];
-            if (pole < 0)
+            var seamSegments = _edges[pocket.Seam.Index].Vertices.Length - 1;
+            if (pole < 0 || seamSegments < 1)
                 return false;
             var collapsed = poles.BindReach(pocket.Settings.ChordTolerance, null);
-            var seam = new (int First, int Last, bool Reverse, bool Matched)?[curvedEdgeSegments];
+            var seam = new (int First, int Last, bool Reverse, bool Matched)?[seamSegments];
             var joinU = SurfaceChartPoles.BoundedEndpointRoundoff(bounds.U, 4);
             var joinV = SurfaceChartPoles.BoundedEndpointRoundoff(bounds.V, 4);
             var reach = SurfaceChartPoles.BoundaryTolerance(body, support);
@@ -131,8 +146,10 @@ public static partial class BrepTessellator
                     omitted = i;
                     continue;
                 }
-                var samples = _edges[span.Edge.Edge].Vertices;
-                if (samples.Length != curvedEdgeSegments + 1 || (uint)span.Edge.Start >= (uint)curvedEdgeSegments)
+                var (samples, fractions) = _edges[span.Edge.Edge];
+                var segments = samples.Length - 1;
+                if (segments < 1 || (uint)span.Edge.Start >= (uint)segments ||
+                    (options is null ? segments != curvedEdgeSegments : fractions?.Length != samples.Length))
                     return false;
                 var first = span.IsReversed ? span.Edge.Start + 1 : span.Edge.Start;
                 var last = span.IsReversed ? span.Edge.Start : span.Edge.Start + 1;
@@ -160,7 +177,8 @@ public static partial class BrepTessellator
                 {
                     if (vertices[index] != samples[sample])
                         return false;
-                    var authored = body.EvaluateParameterTrim(span.Trim with { IsReversed = false }, sample / (double)curvedEdgeSegments);
+                    var fraction = fractions is null ? sample / (double)segments : fractions[sample];
+                    var authored = body.EvaluateParameterTrim(span.Trim with { IsReversed = false }, fraction);
                     var uv = points[index];
                     var heldPoint = _vertices[vertices[index]];
                     return bounds.Contains(uv) && Math.Abs(uv.X - authored.X) <= joinU && Math.Abs(uv.Y - authored.Y) <= joinV &&

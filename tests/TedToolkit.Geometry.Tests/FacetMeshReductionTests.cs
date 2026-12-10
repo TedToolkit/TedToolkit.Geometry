@@ -54,6 +54,31 @@ internal sealed class FacetMeshReductionTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_report_uncertain_volume_when_duplicate_removal_requires_closed_mesh_orientation(bool duplicate)
+    {
+        // SolidCore's mesh_reduce.rs uses four nondegenerate coplanar facets with closed edge incidence.
+        var faces = ImmutableArray.Create(new FacetTriangleRecord(0, 2, 1), new FacetTriangleRecord(0, 1, 3),
+            new FacetTriangleRecord(0, 3, 2), new FacetTriangleRecord(1, 2, 3));
+        var mesh = new FacetMeshRecord([new(0, 0, 0), new(2, 0, 0), new(0, 2, 0), new(.5, .5, 0)],
+            duplicate ? faces.Add(faces[0]) : faces);
+
+        var success = FacetExchangeOperations.TryReduceMesh(mesh, 4, out var reduced, out var refusal);
+
+        await Assert.That(success).IsEqualTo(!duplicate);
+        if (duplicate)
+        {
+            await Assert.That(refusal).IsEqualTo(FacetMeshReductionRefusalRecord.UncertainVolume);
+            await Assert.That(reduced).IsNull();
+            return;
+        }
+        await Assert.That(refusal).IsEqualTo(FacetMeshReductionRefusalRecord.None);
+        await Assert.That(reduced!.IsClosed).IsTrue();
+        await Assert.That(reduced.Mesh.Triangles.SequenceEqual(faces)).IsTrue();
+    }
+
+    [Test]
     public async Task Should_cancel_even_an_empty_reduction_without_affecting_the_next_call()
     {
         var mesh = new FacetMeshRecord([], []);

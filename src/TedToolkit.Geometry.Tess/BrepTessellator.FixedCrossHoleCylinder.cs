@@ -8,12 +8,13 @@ public static partial class BrepTessellator
 {
     private sealed partial class Plan
     {
-        private bool TryFillFixedCrossHoleCylinder(BrepFaceId id, BrepFace face, BrepLoopId[] loops, int[] orientations, bool reverse)
+        private bool TryFillCrossHoleCylinder(BrepFaceId id, BrepFace face, BrepLoopId[] loops, int[] orientations, bool reverse)
         {
-            // Limit the constrained chart work before reading any fixed edge arrays.
-            if (loops.Length != 3 || curvedEdgeSegments is < 3 or > 512 ||
+            // Limit the constrained chart work before reading the shared edge arrays.
+            if (loops.Length != 3 ||
                 face.SurfaceLabel is not CylinderFaceLabel { Radius: > 0 and < double.PositiveInfinity } cylinder ||
-                face.ProceduralBlend is not null || face.ProceduralSweep is not null || face.DraftedSurface is not null)
+                face.ProceduralBlend is not null || face.ProceduralSweep is not null || face.DraftedSurface is not null ||
+                !TryReadCrossHoleGrid(cylinder.Radius, out var alongSteps, out var budget))
                 return false;
             var surface = face.Surface;
             if (!HasBoundedNet(surface))
@@ -82,7 +83,6 @@ public static partial class BrepTessellator
             var height = body.GetVertex(first).Point.OffsetFrom(body.GetVertex(last).Point).Length;
             if (!(circumference > 0 && double.IsFinite(circumference) && height > 0 && double.IsFinite(height)))
                 return false;
-            var alongSteps = Math.Clamp(curvedEdgeSegments / 2, 16, 64);
             var acrossSteps = (int)Math.Ceiling(Math.Clamp(alongSteps * (height / circumference), 4, 32));
             var alongGrid = Divide(along, alongSteps);
             var acrossGrid = Divide(across, acrossSteps);
@@ -90,7 +90,7 @@ public static partial class BrepTessellator
             var axialScale = height / across.Length;
             // The existing grid and constrained band fill leave the three authored rings intact.
             var fill = TrimmedFaceGrid.TryCreate(chart, rings, alongU ? alongGrid : acrossGrid, alongU ? acrossGrid : alongGrid,
-                alongU ? new(angularScale, axialScale) : new(axialScale, angularScale), maximumPoints: 4096);
+                alongU ? new(angularScale, axialScale) : new(axialScale, angularScale), maximumPoints: budget);
             if (fill is null)
                 return false;
 
@@ -117,6 +117,8 @@ public static partial class BrepTessellator
                 for (var i = 0; i < trims.Length; i++)
                 {
                     var nodes = ReadBoundary(id, trims[i], allowCollapsed: false, useSharedEdgeClock: true);
+                    if (nodes.Length > 513)
+                        return false;
                     var edge = body.GetEdge(trims[i].Edge!.Value);
                     var lift = 1e-6 + edge.Tolerance;
                     for (var j = 0; j < nodes.Length; j++)
@@ -264,6 +266,40 @@ public static partial class BrepTessellator
                     return range.Min;
                 return Math.Abs(value - range.Max) <= epsilon ? range.Max : value;
             }
+        }
+
+        private bool TryReadCrossHoleGrid(double radius, out int alongSteps, out int budget)
+        {
+            alongSteps = 0;
+            budget = 4096;
+            if (options is null)
+            {
+                if (curvedEdgeSegments is < 3 or > 512)
+                    return false;
+                alongSteps = Math.Clamp(curvedEdgeSegments / 2, 16, 64);
+                return true;
+            }
+            if (refusals is not null || options is not
+                {
+                    MaximumInteriorPointsPerFace: > 0,
+                    MaximumEdgeLength: null,
+                    FacetAngleRadians: null,
+                    UsesFaceRefinement: false,
+                    UseFaceSizing: false,
+                    UseQualityMeshSizing: false,
+                    UseStructuredFaceGrids: false,
+                } chordOnly)
+                return false;
+
+            // Use a quarter of the requested chord departure on the interior cylinder rows.
+            // One angular interval with half-angle 2a has radius departure 2R sin²(a).
+            var quarterAngle = Math.Asin(Math.Sqrt(Math.Min(1, chordOnly.ChordTolerance / radius / 8)));
+            var intervals = Math.Tau / (4 * quarterAngle);
+            if (!(intervals <= 64))
+                return false;
+            alongSteps = (int)Math.Ceiling(Math.Max(16, intervals));
+            budget = Math.Min(budget, chordOnly.MaximumInteriorPointsPerFace);
+            return true;
         }
     }
 }
