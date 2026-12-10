@@ -108,22 +108,75 @@ public sealed class CurveInVolume3d : ICurve3d
     {
         var source = Source.EvaluateJet(parameter, side);
         var order = source.ThirdDerivative.HasValue ? 3 : 2;
+        ReadOnlySpan<Vector3d> input = [source.FirstDerivative, source.SecondDerivative, source.ThirdDerivative.GetValueOrDefault()];
+        Span<Vector3d> derivatives = stackalloc Vector3d[3];
+        var point = LiftDerivatives(source.Position, input, derivatives[..order]);
+        return new(point, derivatives[0], derivatives[1], order == 3 ? derivatives[2] : null);
+    }
+
+    internal Point3d EvaluateBoundedDerivatives(double parameter, Span<Vector3d> derivatives, SplineKnotSide side)
+    {
+        Span<Vector3d> input = stackalloc Vector3d[3];
+        var requested = input[..derivatives.Length];
+        var position = Source switch
+        {
+            HermiteCurve3d source => source.EvaluateDerivatives(parameter, requested, side),
+            BSplineCurve { IsClamped: true } source => EvaluateBoundedSpline(source, parameter, requested, side),
+            _ => throw new NotSupportedException("Bounded curve-in-volume evaluation requires a Hermite or clamped Cartesian spline source."),
+        };
+        return LiftDerivatives(position, requested, derivatives);
+    }
+
+    private static Point3d EvaluateBoundedSpline(BSplineCurve source, double parameter, Span<Vector3d> derivatives, SplineKnotSide side)
+    {
+        var start = source.DomainStart;
+        var end = source.DomainEnd;
+        if (parameter < start || parameter > end)
+            throw new ArgumentOutOfRangeException(nameof(parameter));
+        var atStart = parameter == start;
+        var atEnd = parameter == end;
+        if (derivatives.IsEmpty && (atStart || atEnd))
+            return atStart ? source.ControlPoints[0] : source.ControlPoints[^1];
+        if (source.Degree >= 32)
+            throw new NotSupportedException("The spline degree exceeds the native curve evaluation workspace.");
+        if (derivatives.IsEmpty)
+            return source.Evaluate(parameter, SplineKnotSide.Right);
+
+        // The native derivative evaluator skips narrow terminal spans. The managed spline evaluator retains them.
+        const double terminalTolerance = 1e-12;
+        var knots = source.Knots;
+        var degree = source.Degree;
+        if (source.ControlPoints.Length > degree + 1 &&
+            (atStart && knots[degree + 1] < start + terminalTolerance ||
+             atEnd && end < knots[^(degree + 2)] + terminalTolerance))
+            throw new NotSupportedException("The native curve knot search skips the terminal span at this parameter.");
+        return source.EvaluateDerivatives(parameter, derivatives, side);
+    }
+
+    private Point3d LiftDerivatives(Point3d position, ReadOnlySpan<Vector3d> input, Span<Vector3d> derivatives)
+    {
+        var order = derivatives.Length;
         Frame3d? frame = InputSpace == VolumeInputSpace.Model ? Volume.Frame : null;
-        var uvw = frame.HasValue ? Volume.ReadProjectionPoint(source.Position) : source.Position;
+        var uvw = frame.HasValue ? Volume.ReadProjectionPoint(position) : position;
         Span<Vector3d> partials = stackalloc Vector3d[VolumeMap3d.MaximumPartials];
         var point = Volume.EvaluateDerivatives(uvw, order, partials);
+        if (order == 0)
+            return point;
+
         var map = new VolumeDerivativeJet(order, partials, frame);
-        var first = source.FirstDerivative;
-        var second = source.SecondDerivative;
-        Span<Vector3d> derivatives = stackalloc Vector3d[3];
+        var first = input[0];
         derivatives[0] = map.First(first);
-        derivatives[1] = map.Second(first, first, second);
-        if (source.ThirdDerivative is { } third)
-            derivatives[2] = map.Third(first, first, first, second, second, second, third);
-        for (var i = 0; i < order; i++)
-            if (!derivatives[i].IsFinite)
+        if (order >= 2)
+        {
+            var second = input[1];
+            derivatives[1] = map.Second(first, first, second);
+            if (order == 3)
+                derivatives[2] = map.Third(first, first, first, second, second, second, input[2]);
+        }
+        foreach (var derivative in derivatives)
+            if (!derivative.IsFinite)
                 throw new ArithmeticException("A mapped curve derivative exceeds the finite range.");
-        return new(point, derivatives[0], derivatives[1], order == 3 ? derivatives[2] : null);
+        return point;
     }
 
     /// <summary>Gets an exact Cartesian or homogeneous spline image when every stage acts affinely on the curve.</summary>
