@@ -141,12 +141,20 @@ public sealed partial class Brep
                 var tolerance = Math.Max(first.Tolerance, second.Tolerance);
                 try
                 {
-                    foreach (var overlap in first.Curve.FindCoincidentSpans(second.Curve, first.Domain, second.Domain, tolerance))
+                    var overlaps = first.Curve.FindCoincidentSpans(second.Curve, first.Domain, second.Domain, tolerance);
+                    HashSet<SplineCurveOverlap>? terminalTouches = null;
+                    foreach (var overlap in overlaps)
                     {
-                        if (!IsPointSizedSpan(first.Curve, overlap.FirstParameters, tolerance) &&
-                            !IsPointSizedSpan(second.Curve, new(overlap.SecondStartParameter, overlap.SecondEndParameter), tolerance) &&
-                            (!distinguishTerminalTouches || !IsSharedTerminalTouch(first, second, overlap, tolerance, cancellationToken)))
-                            return ((first.Id, second.Id), unmeasured);
+                        if (IsPointSizedSpan(first.Curve, overlap.FirstParameters, tolerance) ||
+                            IsPointSizedSpan(second.Curve, new(overlap.SecondStartParameter, overlap.SecondEndParameter), tolerance))
+                            continue;
+                        if (distinguishTerminalTouches)
+                        {
+                            terminalTouches ??= FindSharedTerminalTouches(first, second, overlaps, tolerance, cancellationToken);
+                            if (terminalTouches.Contains(overlap))
+                                continue;
+                        }
+                        return ((first.Id, second.Id), unmeasured);
                     }
                 }
                 catch (Exception error) when (error is ArithmeticException or NotSupportedException)
@@ -158,27 +166,28 @@ public sealed partial class Brep
         return (null, unmeasured);
     }
 
-    private bool IsSharedTerminalTouch(BoundaryCurve first, BoundaryCurve second, SplineCurveOverlap overlap,
+    private HashSet<SplineCurveOverlap> FindSharedTerminalTouches(BoundaryCurve first, BoundaryCurve second, SplineCurveOverlap[] overlaps,
         double tolerance, CancellationToken cancellationToken)
     {
+        var touches = new HashSet<SplineCurveOverlap>();
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
-            return false;
+            return touches;
         var a = GetEdge(first.Id);
         var b = GetEdge(second.Id);
         if (a.Curve is not BSplineCurve || b.Curve is not BSplineCurve ||
             a.StartVertex is not { } a0 || a.EndVertex is not { } a1 || a0 == a1 ||
             b.StartVertex is not { } b0 || b.EndVertex is not { } b1 || b0 == b1)
-            return false;
+            return touches;
         var aStarts = a0 == b0 || a0 == b1;
         var aEnds = a1 == b0 || a1 == b1;
         if (aStarts == aEnds)
-            return false;
+            return touches;
         var bStarts = (aStarts ? a0 : a1) == b0;
         var atA = aStarts ? first.Domain.Min : first.Domain.Max;
         var atB = bStarts ? second.Domain.Min : second.Domain.Max;
-        if (!(overlap.FirstParameters.Min == atA && overlap.SecondStartParameter == atB) &&
-            !(overlap.FirstParameters.Max == atA && overlap.SecondEndParameter == atB))
-            return false;
+        if (!overlaps.Any(o => aStarts ? o.FirstParameters.Min == atA && o.SecondStartParameter == atB
+                : o.FirstParameters.Max == atA && o.SecondEndParameter == atB))
+            return touches;
 
         try
         {
@@ -191,16 +200,34 @@ public sealed partial class Brep
                 !CurveProximity.HasOpenBoundaryTangentCone(first.Curve, first.Domain, cancellationToken) ||
                 !CurveProximity.HasOpenBoundaryTangentCone(second.Curve, second.Domain, cancellationToken) ||
                 !SnapsToSharedTerminal(first, aStarts, second, atB, tolerance) ||
-                !SnapsToSharedTerminal(second, bStarts, first, atA, tolerance))
-                return false;
-            return ProvePointApart(farA, second.Curve, second.Domain, tolerance, cancellationToken) &&
-                ProvePointApart(farB, first.Curve, first.Domain, tolerance, cancellationToken) &&
-                ProveAnalyticDeparture(first.Curve, overlap.FirstParameters, second.Curve,
-                    new(overlap.SecondStartParameter, overlap.SecondEndParameter), cancellationToken);
+                !SnapsToSharedTerminal(second, bStarts, first, atA, tolerance) ||
+                !ProvePointApart(farA, second.Curve, second.Domain, tolerance, cancellationToken) ||
+                !ProvePointApart(farB, first.Curve, first.Domain, tolerance, cancellationToken))
+                return touches;
+
+            // A single terminal tolerance band can cross Bézier knots. Both curve clocks
+            // must continue from the last certified pair, with a fresh departure proof on each span.
+            var ordered = aStarts ? overlaps.OrderBy(o => o.FirstParameters.Min) : overlaps.OrderByDescending(o => o.FirstParameters.Max);
+            foreach (var overlap in ordered)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var (startA, endA) = aStarts ? (overlap.FirstParameters.Min, overlap.FirstParameters.Max) :
+                    (overlap.FirstParameters.Max, overlap.FirstParameters.Min);
+                var (startB, endB) = aStarts ? (overlap.SecondStartParameter, overlap.SecondEndParameter) :
+                    (overlap.SecondEndParameter, overlap.SecondStartParameter);
+                if (startA != atA || startB != atB || !(bStarts ? endB > startB : endB < startB))
+                    continue;
+                if (!ProveAnalyticDeparture(first.Curve, overlap.FirstParameters, second.Curve, new(startB, endB), cancellationToken))
+                    break;
+                touches.Add(overlap);
+                atA = endA;
+                atB = endB;
+            }
+            return touches;
         }
         catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
         {
-            return false;
+            return touches;
         }
 
         static bool TryReadTerminal(BoundaryCurve edge, bool start, out RoundedVector3d point) =>

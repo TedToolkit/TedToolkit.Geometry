@@ -4,6 +4,11 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
 
+/// <summary>Chooses the circular section between two round rails.</summary>
+/// <param name="Mirror">Reflects each section about the chord joining its contacts.</param>
+/// <param name="Complement">Takes the other arc of the circle between the same two contacts.</param>
+public readonly record struct RoundSectionArcOptions(bool Mirror = false, bool Complement = false);
+
 public static partial class ExactRoundBuilder
 {
     /// <summary>Skins circular sections between rebuilt round rails and makes their boundary edges and end sections.</summary>
@@ -25,6 +30,14 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentException">The three spatial curves have different active intervals.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled.</exception>
     public static bool TryCreateRebuiltRoundSheet(RebuiltRoundRails rails, double maximumDeviation,
+        [NotNullWhen(true)] out Brep? sheet, bool closeSeam = false, CancellationToken cancellationToken = default) =>
+        TryCreateRebuiltRoundSheet(rails, maximumDeviation, default, out sheet, closeSeam, cancellationToken);
+
+    /// <summary>Skins the specified circular section at every station between the two rebuilt rails.</summary>
+    /// <remarks>Reflection uses each station's own contact chord, including both ends. A complemented section has a
+    /// single rational quintic span so all stations use the same transverse basis across a change of sweep angle.
+    /// The mirror and complement choices require equal contact radii to within the native 1e-8 circular-case threshold.</remarks>
+    public static bool TryCreateRebuiltRoundSheet(RebuiltRoundRails rails, double maximumDeviation, RoundSectionArcOptions options,
         [NotNullWhen(true)] out Brep? sheet, bool closeSeam = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rails);
@@ -80,10 +93,10 @@ public static partial class ExactRoundBuilder
                 sites.Add(u.Evaluate(i / 4d));
 
             var sections = new Dictionary<double, BSplineCurve>();
-            var startWeight = 1d;
-            var endWeight = 1d;
-            if ((tipStart && !ReadTipWeight(fromStart: true, out startWeight)) ||
-                (tipEnd && !ReadTipWeight(fromStart: false, out endWeight)))
+            BSplineCurve? startProfile = null;
+            BSplineCurve? endProfile = null;
+            if ((tipStart && !ReadTipProfile(fromStart: true, out startProfile)) ||
+                (tipEnd && !ReadTipProfile(fromStart: false, out endProfile)))
                 return false;
 
             var parameters = sites.ToArray();
@@ -141,7 +154,7 @@ public static partial class ExactRoundBuilder
                         sites.Add(knot);
             }
 
-            bool ReadTipWeight(bool fromStart, out double weight)
+            bool ReadTipProfile(bool fromStart, out BSplineCurve? template)
             {
                 var basis = fromStart ? sites : sites.Reverse();
                 var firstSite = fromStart ? u.Min : u.Max;
@@ -149,12 +162,9 @@ public static partial class ExactRoundBuilder
                 {
                     if (knot == firstSite || knot == (fromStart ? u.Max : u.Min))
                         continue;
-                    if (!TryReadRoundSkinSection(center.Evaluate(knot), first.Evaluate(knot), second.Evaluate(knot), out var section))
-                        break;
-                    weight = section.Weights[1];
-                    return true;
+                    return TryReadRoundSkinSection(center.Evaluate(knot), first.Evaluate(knot), second.Evaluate(knot), out template, options);
                 }
-                weight = default;
+                template = null;
                 return false;
             }
 
@@ -166,8 +176,13 @@ public static partial class ExactRoundBuilder
                     return true;
                 var a = first.Evaluate(t);
                 if ((tipStart && t == u.Min) || (tipEnd && t == u.Max))
-                    profile = new(2, [a, a, a], [0, 0, 0, 1, 1, 1], [1, t == u.Min ? startWeight : endWeight, 1]);
-                else if (!TryReadRoundSkinSection(center.Evaluate(t), a, second.Evaluate(t), out profile))
+                {
+                    var template = t == u.Min ? startProfile! : endProfile!;
+                    var controls = new Point3d[template.ControlPoints.Length];
+                    Array.Fill(controls, a);
+                    profile = new(template.Degree, controls, template.Knots, template.Weights);
+                }
+                else if (!TryReadRoundSkinSection(center.Evaluate(t), a, second.Evaluate(t), out profile, options))
                     return false;
                 sections.Add(t, profile);
                 return true;
@@ -185,7 +200,7 @@ public static partial class ExactRoundBuilder
     }
 
     internal static bool TryReadRoundSkinSection(Point3d center, Point3d first, Point3d second,
-        [NotNullWhen(true)] out BSplineCurve? section)
+        [NotNullWhen(true)] out BSplineCurve? section, RoundSectionArcOptions options = default)
     {
         section = null;
         var a = first.OffsetFrom(center);
@@ -194,16 +209,42 @@ public static partial class ExactRoundBuilder
             !b.TryGetLengthAndDirection(out var secondRadius, out var y) ||
             !(firstRadius >= 1e-12 && secondRadius >= 1e-12) || Math.Abs(firstRadius - secondRadius) > firstRadius / 10)
             return false;
+        if (options != default && Math.Abs(firstRadius - secondRadius) > 1e-8)
+            return false;
         var angle = Math.Atan2(x.Cross(y).Length, x.Dot(y));
         if (!(angle >= 1e-6 && angle <= Math.PI - 1e-6))
             return false;
 
-        var weight = Math.Cos(angle / 2);
         var averageRadius = firstRadius + .5 * (secondRadius - firstRadius);
-        var middle = center.Along(x.Add(y), averageRadius / (2 * weight * weight));
-        if (!middle.IsFinite)
-            return false;
-        section = new(2, [first, middle, second], [0, 0, 0, 1, 1, 1], [1, weight, 1]);
+        if (options.Complement)
+        {
+            if (!Frame3d.TryCreate(center, x, x.Cross(y).Cross(x).Scale(-1), out var frame))
+                return false;
+            var arc = new CircularArc3d(new(frame, averageRadius), 0, Math.Tau - angle);
+            section = WithRoundSkinEndpoints(arc.ToBSplineCurve(CircularSplineDegree.Quintic).Reparameterize(new(0, 1)), first, second);
+        }
+        else
+        {
+            var weight = Math.Cos(angle / 2);
+            var middle = center.Along(x.Add(y), averageRadius / (2 * weight * weight));
+            if (!middle.IsFinite)
+                return false;
+            section = new(2, [first, middle, second], [0, 0, 0, 1, 1, 1], [1, weight, 1]);
+        }
+        if (options.Mirror)
+        {
+            if (!second.OffsetFrom(first).TryNormalizeDirection(out var chord))
+                return false;
+            var controls = section.ControlPoints.ToArray();
+            for (var i = 1; i < controls.Length - 1; i++)
+            {
+                var delta = controls[i].OffsetFrom(first);
+                controls[i] = first.Along(chord.Scale(2 * delta.Dot(chord)).Subtract(delta), 1);
+                if (!controls[i].IsFinite)
+                    return false;
+            }
+            section = new(section.Degree, controls, section.Knots, section.Weights);
+        }
         return true;
     }
 

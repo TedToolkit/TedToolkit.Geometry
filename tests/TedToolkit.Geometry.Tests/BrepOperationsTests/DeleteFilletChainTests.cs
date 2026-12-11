@@ -35,6 +35,10 @@ internal sealed class DeleteFilletChainTests
             .Throws<ArgumentOutOfRangeException>();
         await Assert.That(tolerance?.ParamName).IsEqualTo("tolerance");
         await Assert.That(BrepOperations.DeleteFilletChain(box, [new(0), new(1)])).IsNull();
+        var accepted = BrepOperations.TryDeleteFilletChainWithRefusal(box, [new(0), new(1)], out var absent, out var refusal);
+        await Assert.That(accepted).IsFalse();
+        await Assert.That(absent).IsNull();
+        await Assert.That(refusal).IsNull();
         var noTolerance = await Assert.That(() => BrepOperations.DeleteFilletChain(box with { Tolerance = 0 },
                 [new(0), new(1)]))
             .Throws<ArgumentException>();
@@ -124,6 +128,76 @@ internal sealed class DeleteFilletChainTests
             await Assert.That(removal.EdgeSources[secondCrest]).IsEqualTo(new BrepEdgeId(2));
             await Assert.That(removal.EdgeSources[meridian]).IsEqualTo(new BrepEdgeId(1));
         }
+    }
+
+    /// <summary>Names the rails when the newly made cap trim exceeds the available certificate budget.</summary>
+    [Test]
+    public async Task Should_report_a_missing_sharp_rail_trim_certificate_without_editing_the_input()
+    {
+        // Port the sub-roundoff rail budget from fillet_removal_check.rs::
+        // a_sharp_rail_trim_without_a_certificate_restores_the_original_rails to the supported split hemisphere.
+        var (input, bands) = CreateSplitRound();
+        var source = BrepConverter.ToKernel(input, validateTopology: true);
+        var cap = Enumerable.Range(0, source.Faces.Length).Select(index => new BrepFaceId(index)).Single(id =>
+            source.GetFace(id).Surface.ControlPoints.ToArray().All(point => point.Z == 0));
+        var bandEdges = ReadBandEdges(input, bands[0]);
+        var otherBandEdges = ReadBandEdges(input, bands[1]);
+        var capRail = source.GetFaceEdgeIds(cap).Single(edge => bandEdges.Contains(edge.Index));
+        var oppositeRail = new BrepEdgeId(bandEdges.Single(index => index != capRail.Index && !otherBandEdges.Contains(index)));
+        var looseEdges = input.Edges;
+        foreach (var rail in bandEdges.Except(otherBandEdges).Concat(otherBandEdges.Except(bandEdges)))
+            looseEdges = looseEdges.SetItem(rail, looseEdges[rail] with { Tolerance = Tolerance });
+        var loose = input with { Edges = looseEdges };
+
+        // Keep the existing rail within its measured tolerance, so refusal comes from the new trim's proof.
+        var sourceGap = 0d;
+        foreach (var occurrence in source.GetRadialEdgeUses(capRail).ToArray())
+        {
+            if (!source.TryGetMaximumEdgeFaceGap(occurrence, out var gap))
+                throw new InvalidOperationException("The input rail must have a measured gap on each support.");
+            sourceGap = Math.Max(sourceGap, gap.Target.Distance);
+        }
+        var tightBudget = Math.Max(Math.BitIncrement(1d) - 1d, Math.BitIncrement(sourceGap));
+        var tightEdges = looseEdges.SetItem(capRail.Index, looseEdges[capRail.Index] with { Tolerance = tightBudget });
+        var exactCapAccepts = BrepOperations.TryDeleteFilletChainWithRefusal(loose with { Edges = tightEdges }, bands,
+            out var exactCapResult, out var exactCapRefusal, Tolerance);
+        await Assert.That(exactCapAccepts).IsTrue();
+        await Assert.That(exactCapResult).IsNotNull();
+        await Assert.That(exactCapRefusal).IsNull();
+
+        // The fourth control moves inside the original support plane. The source rails retain their spatial
+        // geometry, while the retained cap's bilinear form now contributes to the new affine trim certificate.
+        var capForm = (SplineSurfaceRecord)SurfaceConverter.ToRecord(source.GetFace(cap).NurbsForm);
+        var first = capForm.Controls[0];
+        var corner = capForm.Controls[3];
+        var dx = corner.X - first.X;
+        var dy = corner.Y - first.Y;
+        var diagonal = double.Hypot(dx, dy);
+        const double inPlaneShift = 1e-12;
+        var moved = new Coordinate3(corner.X + inPlaneShift * dx / diagonal, corner.Y + inPlaneShift * dy / diagonal, corner.Z);
+        var capFace = loose.Faces[cap.Index] with { Plane = null, Surface = capForm with { Controls = capForm.Controls.SetItem(3, moved) } };
+        var perturbed = loose with { Faces = loose.Faces.SetItem(cap.Index, capFace) };
+        var accepted = BrepOperations.TryDeleteFilletChainWithRefusal(perturbed, bands, out var removed, out var looseRefusal, Tolerance);
+        await Assert.That(accepted).IsTrue();
+        await Assert.That(removed).IsNotNull();
+        await Assert.That(looseRefusal).IsNull();
+
+        var tight = perturbed with { Edges = tightEdges };
+        tight.ValidateTopology(requireMatchingTrimParameters: true);
+        var snapshot = JsonSerializer.Serialize(tight);
+        var tightSource = BrepConverter.ToKernel(tight, validateTopology: true);
+        await Assert.That(tightSource.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(tightSource.CheckOutwardSolid().IsOutward).IsTrue();
+
+        foreach (var selection in new[] { bands, bands.Reverse().ToArray() })
+        {
+            var rejected = BrepOperations.TryDeleteFilletChainWithRefusal(tight, selection, out var result, out var refusal, Tolerance);
+            await Assert.That(rejected).IsFalse();
+            await Assert.That(result).IsNull();
+            await Assert.That(refusal).IsEqualTo(new BrepFilletChainRailTrimRefusal(capRail, oppositeRail, tightBudget));
+        }
+        await Assert.That(BrepOperations.DeleteFilletChain(tight, bands, Tolerance)).IsNull();
+        await Assert.That(JsonSerializer.Serialize(tight)).IsEqualTo(snapshot);
     }
 
     private static (BrepRecord Record, BrepFaceId[] Bands) CreateSplitRound()

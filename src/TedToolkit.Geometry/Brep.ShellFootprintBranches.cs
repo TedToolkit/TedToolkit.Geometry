@@ -6,7 +6,7 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    private sealed record DetachedBranch(Brep Body, PlanarCellSupport Attachment, SupportOffsetLineage? Origins);
+    private sealed record DetachedBranch(Brep Body, PlanarCellSupport Attachment, SupportOffsetLineage? Origins, BrepFaceId[] SourceFaces);
     private readonly record struct BranchCavity(Brep Cell, BranchCavityKind Kind, SupportOffsetLineage? Origins);
     private enum BranchCavityKind { Planar, Circular, Detached }
 
@@ -24,6 +24,7 @@ public sealed partial class Brep
         var groups = lineage is null ? null : new int[supports.Length];
         var planes = GroupCoincidentSupports(supports, resolution, groups)!;
         stock.RequireInwardClearance(wall, [], cancellationToken);
+        RefuseMeetingBranchInsets(branches, origin, wall, resolution, cancellationToken);
         var extensions = new List<(BranchCavity Cavity, PlanarCellSupport Attachment, Bounds3d Bounds)>();
         foreach (var branch in branches)
         {
@@ -97,7 +98,7 @@ public sealed partial class Brep
                 var detached = CapFootprintBranch(support, footprint, component, tolerance, origins);
                 if (!detached.IsManifoldSolid)
                     return null;
-                branches.Add(new(detached, attachment, origins));
+                branches.Add(new(detached, attachment, origins, component));
             }
             baseFaces[i] = face.WithLoops([face.Loops[0]]);
         }
@@ -205,7 +206,7 @@ public sealed partial class Brep
     }
 
     private Brep CapFootprintBranch(BrepFaceId support, BrepLoopId footprint, BrepFaceId[] component, double tolerance,
-        SupportOffsetLineage? selection)
+        SupportOffsetLineage? selection, bool enclosesVoid = false)
     {
         var loop = GetLoop(footprint);
         var trims = new BrepTrim[loop.TrimCount];
@@ -217,6 +218,9 @@ public sealed partial class Brep
         var reversed = !ReadOutwardFaceUse(support).IsReversed;
         var cap = GetFace(support).WithLoops([new(_loops.Length)], firstSideIsReversed: reversed).WithMassAttribute(null);
         BrepFaceUse[] sides = [.. component.Select(ReadOutwardFaceUse), new(new(_faces.Length), reversed)];
+        if (enclosesVoid)
+            for (var i = 0; i < sides.Length; i++)
+                sides[i] = sides[i] with { IsReversed = !sides[i].IsReversed };
         return CreateFootprintSolid([.. _faces, cap], [.. _loops, new(trims)], sides, tolerance, selection, support);
     }
 

@@ -80,16 +80,24 @@ public sealed partial class Brep
                     continue;
                 }
                 var analytic = ReadAnalyticFootSupport(face)?.Surface ?? face.Surface.RecognizeAnalyticSupport(torusClearance: 0);
+                FaceUvRegion? region = null;
+                OrthographicConeChart? coneChart = null;
+                if (analytic is ConeSurface3d cone)
+                {
+                    region = new(this, face);
+                    if (!OrthographicConeChart.TryPrepare(face.Surface, cone, region.Domain, out coneChart))
+                        analytic = null;
+                }
                 if (ReadSilhouetteAxis(analytic) is not { } axis)
                 {
                     if (includeFreeform)
-                        curves.AddRange(ProjectFreeformSilhouettes(id, face.Surface, new FaceUvRegion(this, face), frame,
+                        curves.AddRange(ProjectFreeformSilhouettes(id, face.Surface, region ?? new FaceUvRegion(this, face), frame,
                             cancellationToken, spatialTracks));
                     else
                         unsupported.Add(id);
                     continue;
                 }
-                var region = new FaceUvRegion(this, face);
+                region ??= new(this, face);
                 var bounds = face.Surface.GetControlNetBounds();
                 var boundary = ReadSilhouetteBoundary(face, cancellationToken);
                 var size = bounds.Size.Length;
@@ -98,9 +106,9 @@ public sealed partial class Brep
                 // Nearby supports can share a trace. Analytic accuracy requires the same certified sphere.
                 var isCertifiedSphere = analytic is SphereSurface3d && (set is null || set.Axis == axis) &&
                     face is { SurfaceLabel: null or SphereFaceLabel, ProceduralSweep: null, ScrewSweepDefinition: null, DraftedSurface: null };
-                var part = new SilhouettePart(id, face.Surface, region, bounds, boundary, reach, trims?[index], isCertifiedSphere);
+                var part = new SilhouettePart(id, face.Surface, region, bounds, boundary, reach, trims?[index], isCertifiedSphere, coneChart);
                 if (set is null)
-                    sets.Add(new(id, axis, [part]));
+                    sets.Add(new(axis, [part]));
                 else
                     set.Parts.Add(part);
             }
@@ -113,14 +121,33 @@ public sealed partial class Brep
         foreach (var set in sets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var incident = spatialTracks is null ? default : set.Parts.Select(part => part.Face).ToImmutableArray();
-            var isCertifiedSphere = spatialTracks is not null && set.Parts.TrueForAll(part => part.IsCertifiedSphere);
-            foreach (var track in set.Trace(frame.ZAxis, cancellationToken))
+            var traces = set.Trace(frame.ZAxis, cancellationToken).ToArray();
+            var parts = new List<SilhouettePart>(set.Parts.Count);
+            var rangesByTrack = Array.ConvertAll(traces, _ => new List<ParameterInterval>());
+            foreach (var part in set.Parts)
             {
+                var clips = Array.ConvertAll(traces, track => part.Clip(track, cancellationToken));
+                if (Array.Exists(clips, clip => clip is null))
+                {
+                    // Keep every track from an independently resolved face and discard this face's partial result.
+                    unsupported.Add(part.Face);
+                    continue;
+                }
+                parts.Add(part);
+                for (var i = 0; i < clips.Length; i++)
+                    if (clips[i] is { } resolved)
+                        rangesByTrack[i].AddRange(resolved);
+            }
+            if (parts.Count == 0)
+                continue;
+            var incident = spatialTracks is null ? default : parts.Select(part => part.Face).ToImmutableArray();
+            var isCertifiedSphere = spatialTracks is not null && parts.TrueForAll(part => part.IsCertifiedSphere);
+            var owner = parts[0].Face;
+            for (var index = 0; index < traces.Length; index++)
+            {
+                var track = traces[index];
                 var candidate = track.Curve;
-                var ranges = new List<ParameterInterval>();
-                foreach (var part in set.Parts)
-                    ranges.AddRange(part.Clip(track, cancellationToken));
+                var ranges = rangesByTrack[index];
                 ranges.Sort(static (a, b) => a.Min.CompareTo(b.Min));
                 var resolution = 1e-12 * (candidate.DomainEnd - candidate.DomainStart);
                 var merged = new List<ParameterInterval>();
@@ -152,24 +179,24 @@ public sealed partial class Brep
                     };
                     if (piece is not null)
                     {
-                        curves.Add(new(set.Face, piece) { MaximumSampledDeviation = track.SampledDeviation });
+                        curves.Add(new(owner, piece) { MaximumSampledDeviation = track.SampledDeviation });
                         if (spatialTracks is not null)
                         {
                             if (max > candidate.DomainEnd)
                             {
-                                spatialTracks.Add(new(new(candidate, new(min, candidate.DomainEnd)), set.Face, incident,
+                                spatialTracks.Add(new(new(candidate, new(min, candidate.DomainEnd)), owner, incident,
                                     track.SampledDeviation, isCertifiedSphere));
-                                spatialTracks.Add(new(new(candidate, new(candidate.DomainStart, max - Math.Tau)), set.Face, incident,
+                                spatialTracks.Add(new(new(candidate, new(candidate.DomainStart, max - Math.Tau)), owner, incident,
                                     track.SampledDeviation, isCertifiedSphere));
                             }
                             else
-                                spatialTracks.Add(new(new(candidate, range), set.Face, incident, track.SampledDeviation, isCertifiedSphere));
+                                spatialTracks.Add(new(new(candidate, range), owner, incident, track.SampledDeviation, isCertifiedSphere));
                         }
                     }
                 }
             }
         }
-        return new([.. curves.OrderBy(curve => curve.Face.Index)], unsupported.ToImmutable());
+        return new([.. curves.OrderBy(curve => curve.Face.Index)], [.. unsupported.OrderBy(face => face.Index)]);
     }
 
     private Point3d[] ReadSilhouetteBoundary(BrepFace face, CancellationToken cancellationToken)
@@ -303,7 +330,7 @@ public sealed partial class Brep
         }
     }
 
-    private sealed record SilhouetteSupport(BrepFaceId Face, SilhouetteAxis Axis, List<SilhouettePart> Parts)
+    private sealed record SilhouetteSupport(SilhouetteAxis Axis, List<SilhouettePart> Parts)
     {
         internal IEnumerable<SilhouetteTrack> Trace(Vector3d direction, CancellationToken cancellationToken)
         {
@@ -373,9 +400,9 @@ public sealed partial class Brep
     }
 
     private sealed record SilhouettePart(BrepFaceId Face, BSplineSurface Surface, FaceUvRegion Region, Bounds3d Bounds,
-        Point3d[] Boundary, double Reach, OrthographicTrimBoundary? Trim, bool IsCertifiedSphere)
+        Point3d[] Boundary, double Reach, OrthographicTrimBoundary? Trim, bool IsCertifiedSphere, OrthographicConeChart? ConeChart)
     {
-        internal List<ParameterInterval> Clip(SilhouetteTrack track, CancellationToken cancellationToken)
+        internal List<ParameterInterval>? Clip(SilhouetteTrack track, CancellationToken cancellationToken)
         {
             const int intervals = 256;
             var curve = track.Curve;
@@ -401,13 +428,15 @@ public sealed partial class Brep
 
             var ranges = new List<ParameterInterval>();
             var before = min;
-            var inside = Contains(before);
+            if (Contains(before) is not { } inside)
+                return null;
             var start = min;
             foreach (var t in parameters)
             {
                 if (t == before)
                     continue;
-                var current = Contains(t);
+                if (Contains(t) is not { } current)
+                    return null;
                 if (current != inside)
                 {
                     var lo = before;
@@ -415,7 +444,9 @@ public sealed partial class Brep
                     for (var i = 0; i < 40; i++)
                     {
                         var middle = double.Lerp(lo, hi, .5);
-                        if (Contains(middle) == inside)
+                        if (Contains(middle) is not { } middleInside)
+                            return null;
+                        if (middleInside == inside)
                             lo = middle;
                         else
                             hi = middle;
@@ -432,10 +463,30 @@ public sealed partial class Brep
                 ranges.Add(new(start, max));
             return ranges;
 
-            bool Contains(double t)
+            bool? Contains(double t)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var position = curve.Evaluate(t);
+                if (ConeChart is { } cone)
+                {
+                    if (!Bounds.Contains(position, Reach))
+                        return false;
+                    Span<SurfacePointDrop> witnesses = stackalloc SurfacePointDrop[OrthographicConeChart.MaximumWitnessCount];
+                    try
+                    {
+                        if (!cone.TryFindWitnesses(position, Reach, witnesses, out var count))
+                            return null;
+                        foreach (var witness in witnesses[..count])
+                            if (Region.Contains(witness.Parameters, Reach, witness.Point) ||
+                                Trim is { } coneTrim && coneTrim.IsNear(position, Reach))
+                                return true;
+                        return false;
+                    }
+                    catch (ArithmeticException)
+                    {
+                        return null;
+                    }
+                }
                 return Bounds.Contains(position, modelReach) &&
                     Surface.TryDropPoint(position, out var drop, Region.Domain, SurfacePointDropMode.OnSurface, modelReach) &&
                     (Region.Contains(drop.Parameters, Reach, drop.Point) || Trim is { } trim && trim.IsNear(position, Reach));

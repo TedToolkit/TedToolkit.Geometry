@@ -42,6 +42,44 @@ internal sealed class RemoveIntersectingRingGrooveTests
         await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(input))).IsEqualTo(saved);
     }
 
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Should_require_each_support_to_reach_the_pinned_interior_circle(bool lowerShort)
+    {
+        // The native cylinder/cone join is at z=10, halfway between the rims at z=8 and 12.
+        // Both slant reaches come from the same intersection station in annular.rs::Closure.
+        var (record, picks) = CreateStock("native");
+        var input = BrepConverter.ToKernel(record, validateTopology: true);
+        var saved = JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(input));
+        var available = lowerShort ? new BrepRingGrooveReach(.25, 10) : new BrepRingGrooveReach(10, .25);
+        await Assert.That(input.RemoveRingGroove(picks, available, out var refusal)).IsNull();
+        if (refusal is not { } shortfall)
+            throw new InvalidOperationException("Each deficient support should report its reach to the interior circle.");
+        await Assert.That(shortfall.Available).IsEqualTo(available);
+        var sufficient = shortfall.Sufficient;
+        await Assert.That(sufficient.Lower).IsGreaterThanOrEqualTo(2d);
+        await Assert.That(sufficient.Lower).IsEqualTo(2d).Within(1e-11);
+        var upperSlant = 2 * double.Hypot(1, .25);
+        await Assert.That(sufficient.Upper).IsGreaterThanOrEqualTo(upperSlant);
+        await Assert.That(sufficient.Upper).IsEqualTo(upperSlant).Within(1e-11);
+
+        var below = lowerShort
+            ? new BrepRingGrooveReach(Math.BitDecrement(sufficient.Lower), 10)
+            : new BrepRingGrooveReach(10, Math.BitDecrement(sufficient.Upper));
+        await Assert.That(input.RemoveRingGroove(picks.Reverse().ToArray(), below, out var belowRefusal)).IsNull();
+        await Assert.That(belowRefusal).IsEqualTo(new BrepRingGrooveReachRefusal(below, sufficient));
+
+        var restored = input.RemoveRingGroove(picks.Reverse().ToArray(), sufficient, out var retryRefusal);
+        await Assert.That(retryRefusal).IsNull();
+        if (restored is null)
+            throw new InvalidOperationException("The advertised reaches should close the two original wall supports.");
+        await Assert.That((restored.Faces.Length, restored.Edges.Length, restored.Vertices.Length)).IsEqualTo((4, 5, 3));
+        await Assert.That(restored.GetVolume(1e-9)).IsEqualTo(3875d / 6 * Math.PI).Within(1e-6);
+        await CheckJoin(restored);
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(input))).IsEqualTo(saved);
+    }
+
     /// <summary>Refuses disjoint supports, a join outside the groove, and a join at the apex.</summary>
     [Test]
     [Arguments("parallel", 552d)]
@@ -54,6 +92,8 @@ internal sealed class RemoveIntersectingRingGrooveTests
         var input = BrepConverter.ToKernel(source, validateTopology: true);
         await CheckInput(input, picks, volumeOverPi);
         await Assert.That(BrepOperations.RemoveRingGroove(source, picks)).IsNull();
+        await Assert.That(input.RemoveRingGroove(picks, new(10, 10), out var reachRefusal)).IsNull();
+        await Assert.That(reachRefusal).IsNull();
         var success = input.TryRemoveRingGroove(picks, out var restored, out var extracted);
         await Assert.That(success).IsFalse();
         await Assert.That(restored is null && extracted is null).IsTrue();

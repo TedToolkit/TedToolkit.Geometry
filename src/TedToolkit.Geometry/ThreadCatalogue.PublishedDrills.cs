@@ -114,7 +114,8 @@ public static partial class ThreadCatalogue
                 if (table is not { } available)
                     return [];
                 var percent = MetricThreadGeometry.GetThreadPercentage(entry.MajorDiameterMillimetres, choice.Diameter, entry.PitchMillimetres);
-                return [FromIsoDrill(available, choice.Diameter, (int)Math.Round(percent, MidpointRounding.AwayFromZero))];
+                var marked = available == ThreadTapDrillTable.MetricFine && entry.MajorDiameterMillimetres == 3.5 && entry.PitchMillimetres == .35;
+                return [FromIsoDrill(available, choice.Diameter, (int)Math.Round(percent), marked)];
             case ThreadCatalogueFamily.Pipe when IsoPipeThreadCatalogue.TryParseDesignation(entry.Designation, out var pipe) &&
                                                  PipeThreadTapDrills.TryGetIso2306(pipe, out var pipeDrill):
                 return [FromIsoDrill(pipeDrill.Iso2306Table == 5 ? ThreadTapDrillTable.G : ThreadTapDrillTable.Rp, pipeDrill.DiameterMillimetres,

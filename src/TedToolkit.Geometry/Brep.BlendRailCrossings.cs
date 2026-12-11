@@ -38,9 +38,17 @@ public sealed partial class Brep
         double otherOffset, out BrepBlendRailCrossing crossing, double? edgeSeed = null, Point2d? otherSeed = null,
         double tolerance = 1e-6, CancellationToken cancellationToken = default)
     {
+        return TrySolveBlendRailCrossingCore(side, this, otherFace, crossingOffset, otherOffset, out crossing,
+            edgeSeed, otherSeed, tolerance, cancellationToken);
+    }
+
+    private bool TrySolveBlendRailCrossingCore(BrepEdgeUseReference side, Brep otherBody, BrepFaceId otherFace,
+        double crossingOffset, double otherOffset, out BrepBlendRailCrossing crossing, double? edgeSeed,
+        Point2d? otherSeed, double tolerance, CancellationToken cancellationToken)
+    {
         ValidateRailCrossingOffsets(crossingOffset, otherOffset, tolerance);
         var (face, trim, edge) = RequireFaceEdgeUse(side);
-        var opposite = RequireFaceForQuery(otherFace);
+        var opposite = otherBody.RequireFaceForQuery(otherFace);
         if (edgeSeed is { } parameter && (!double.IsFinite(parameter) || !edge.Interval.Contains(parameter)))
             throw new ArgumentOutOfRangeException(nameof(edgeSeed));
         if (otherSeed is { } uv && (!double.IsFinite(uv.X) || !double.IsFinite(uv.Y)))
@@ -48,7 +56,7 @@ public sealed partial class Brep
         cancellationToken.ThrowIfCancellationRequested();
         crossing = default;
         var accuracy = tolerance + edge.Tolerance;
-        if (side.Face == otherFace || edge.Interval.Length <= 0 || !double.IsFinite(accuracy) ||
+        if ((ReferenceEquals(this, otherBody) && side.Face == otherFace) || edge.Interval.Length <= 0 || !double.IsFinite(accuracy) ||
             face.ProceduralBlend is not null || opposite.ProceduralBlend is not null)
             return false;
 

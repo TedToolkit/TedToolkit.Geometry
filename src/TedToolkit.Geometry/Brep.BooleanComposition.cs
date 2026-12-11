@@ -4,6 +4,16 @@
 
 namespace TedToolkit.Geometry;
 
+/// <summary>A binary operator in a Boolean tree was reached before two operands were on its stack.</summary>
+public sealed class BrepBooleanTreeArityException : ArgumentException
+{
+    internal BrepBooleanTreeArityException(int available)
+        : base("An operator of the Boolean tree has fewer than two operands.", "tokens") => Available = available;
+
+    /// <summary>The number of operand slots available to the operator.</summary>
+    public int Available { get; }
+}
+
 /// <summary>A reference to an operand or a binary material operation in a postfix expression.</summary>
 public readonly record struct BrepBooleanToken
 {
@@ -68,7 +78,9 @@ public sealed partial class Brep
                 slots[index] = null;
                 continue;
             }
-            if (stack.Count < 2 || stack[^2] is not { } first || stack[^1] is not { } second)
+            if (stack.Count < 2)
+                throw new BrepBooleanTreeArityException(stack.Count);
+            if (stack[^2] is not { } first || stack[^1] is not { } second)
                 throw new ArgumentException("A Boolean operator requires two non-null operands.", nameof(tokens));
             stack[^2] = Boolean(first, second, operation, cancellationToken: cancellationToken);
             stack.RemoveAt(stack.Count - 1);

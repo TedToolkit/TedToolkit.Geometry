@@ -12,7 +12,8 @@ public static partial class ExactRoundBuilder
 
     private sealed record OpenRoundRail(BrepFaceId Face, BrepLoopId Loop, Func<BrepEdgeId, ICurve3d, ICurve3d> Trim);
 
-    private readonly record struct OpenRoundShortening(ICurve3d Edge, ICurve3d CapTrim, ParameterInterval? HeldClock = null);
+    private readonly record struct OpenRoundShortening(ICurve3d Edge, ICurve3d CapTrim, ParameterInterval? HeldClock = null,
+        bool PreserveRayTraversal = false);
 
     private static bool TryAssembleOpenRound(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         PlanarTaperFace first, PlanarTaperFace second, PlanarTaperCap capStart, PlanarTaperCap capEnd,
@@ -119,7 +120,7 @@ public static partial class ExactRoundBuilder
             var b = edge.EndVertex == at ? replacement : edge.EndVertex!.Value;
             if (preserveLocalEndClocks && (at == start ? capStart.UsesHeldEndClocks : capEnd.UsesHeldEndClocks))
             {
-                if (!TryKeepLocalCylinderClock(edge, at, cut.Edge, contactReach, out var kept, cut.HeldClock))
+                if (!TryKeepLocalCylinderClock(edge, at, cut.Edge, contactReach, out var kept, cut.HeldClock, cut.PreserveRayTraversal))
                     return false;
                 edges[id.Index] = kept with { StartVertex = a, EndVertex = b };
             }
@@ -271,7 +272,12 @@ public static partial class ExactRoundBuilder
             var original = body.GetEdge(use.Edge).Interval;
             var held = edges[use.Edge.Index].Interval;
             if (preserveLocalEndClocks)
-                return new BoundedUvCurve(use.ParameterCurve, held);
+            {
+                var basis = use.ParameterCurve;
+                while (basis is BoundedUvCurve bounded)
+                    basis = bounded.Source;
+                return new BoundedUvCurve(basis, held);
+            }
             if (contactReach > 0 && use.ParameterCurve is HomogeneousBSplineCurve2d rational)
             {
                 var piece = rational.EmbeddedCurve.Extract(held);

@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using TedToolkit.Geometry.Convert;
+using TedToolkit.Geometry.Ops;
+using TedToolkit.Geometry.Record;
+
 namespace TedToolkit.Geometry.Tests;
 
 internal sealed class DatumConstructionTests
@@ -142,6 +146,51 @@ internal sealed class DatumConstructionTests
         await Compare("nearest-empty", () => Read(DatumConstruction.NearestPoint([], default)));
     }
 
+    [Test]
+    public async Task Should_report_datum_failure_kinds_alongside_the_original_curve_reasons()
+    {
+        // Pinned error/datum.rs::tests::a_datum_failure_reads_back_with_its_kind.
+        var circle = new Circle3d(XY, 2);
+        var notStraight = await Assert.That(() => DatumCurveQueries.GetLine(circle)).Throws<DatumConstructionException>();
+        if (notStraight is null)
+            throw new InvalidOperationException("The circle should refuse the datum line query.");
+        await Assert.That(notStraight.Reason).IsEqualTo(DatumFailure.NotStraight);
+        await Assert.That(notStraight.Kind).IsEqualTo(DatumFailureKind.InvalidInput);
+
+        var span = new DatumCurveSpan(circle, 0, Math.Tau);
+        var pastEnd = await Assert.That(() => DatumCurveQueries.GetPointAtFraction(span, 1.5)).Throws<DatumConstructionException>();
+        if (pastEnd is null)
+            throw new InvalidOperationException("The fraction beyond the curve should be refused.");
+        await Assert.That(pastEnd.Reason).IsEqualTo(DatumFailure.PastEnd);
+        await Assert.That(pastEnd.Kind).IsEqualTo(DatumFailureKind.OutsideDomain);
+        await Assert.That(pastEnd.Fraction.GetValueOrDefault(double.NaN)).IsEqualTo(1.5);
+    }
+
+    [Test]
+    public async Task Should_classify_the_record_vertex_and_local_projection_refusals()
+    {
+        var rectangle = BrepPrimitives.CreatePlanarRectangle(XY, 2, 3);
+        var record = BrepConverter.ToRecord(rectangle);
+        var noVertex = await Assert.That(() => DatumOperations.GetNearestVertex(record with { Vertices = [] }, default))
+            .Throws<DatumConstructionException>();
+        if (noVertex is null)
+            throw new InvalidOperationException("The body without vertices should refuse the vertex query.");
+        await Assert.That(noVertex.Reason).IsEqualTo(DatumFailure.NoVertex);
+        await Assert.That(noVertex.Kind).IsEqualTo(DatumFailureKind.InvalidInput);
+
+        var face = new BrepFaceId(0);
+        var support = (SplineSurfaceRecord)SurfaceConverter.ToRecord(rectangle.GetFace(face).NurbsForm);
+        var numeric = record with { Faces = [record.Faces[0] with { Surface = support, Plane = null, SurfaceLabel = null }] };
+        var far = new Point3d(double.MaxValue, double.MaxValue, double.MaxValue);
+        var projection = await Assert.That(() => DatumOperations.GetFaceFootAndNormal(numeric, face, far))
+            .Throws<DatumConstructionException>();
+        if (projection is null)
+            throw new InvalidOperationException("The face projection exceeds the finite arithmetic range.");
+        await Assert.That(projection.Reason).IsEqualTo(DatumFailure.ProjectionDidNotConverge);
+        await Assert.That(projection.Kind).IsEqualTo(DatumFailureKind.Degenerate);
+        await Assert.That(projection.Face).IsEqualTo(face);
+    }
+
     private static double Flag(bool value) => value ? 1 : 0;
 
     private static double[] Read(Point3d p) => [p.X, p.Y, p.Z];
@@ -163,6 +212,8 @@ internal sealed class DatumConstructionTests
         }
         catch (DatumConstructionException error)
         {
+            await Assert.That(error.Kind).IsEqualTo(error.Reason == DatumFailure.NoPoints
+                ? DatumFailureKind.InvalidInput : DatumFailureKind.Degenerate).Because(key);
             actual = [error.Reason switch
             {
                 DatumFailure.ParallelPlanes => 0,

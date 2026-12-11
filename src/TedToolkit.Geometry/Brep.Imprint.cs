@@ -21,12 +21,31 @@ public sealed partial class Brep
     internal ProtoFaceSectionImprint ImprintSections(Brep tool, double? tolerance, CancellationToken cancellationToken,
         bool trackProvenance)
     {
+        var sections = FindImprintSections(tool, tolerance, cancellationToken);
+        return sections.Topology.ImprintFaceSections(sections.First, sections.Edges.AsSpan(), cancellationToken, trackProvenance);
+    }
+
+    /// <summary>Imprints both operands and reports corresponding section edges and contact vertices in the resulting snapshots.</summary>
+    /// <param name="tool">The other operand.</param>
+    /// <param name="tolerance">The optional finite positive model tolerance.</param>
+    /// <param name="cancellationToken">Cancels the intersection or topology reconstruction.</param>
+    /// <returns>The two imprinted snapshots and their common entities, ordered by their first-operand indices.</returns>
+    /// <exception cref="BrepImprintConflictException">An entity is related to two distinct counterparts.</exception>
+    public BrepImprintPair ImprintBoth(Brep tool, double? tolerance = null, CancellationToken cancellationToken = default)
+    {
+        var sections = FindImprintSections(tool, tolerance, cancellationToken);
+        var (first, second) = sections.Topology.ImprintFaceSections(sections.First, sections.Second,
+            sections.Edges.AsSpan(), cancellationToken);
+        return BrepImprintPair.FromSections(first, second, cancellationToken);
+    }
+
+    private ProtoBodyFaceIntersections FindImprintSections(Brep tool, double? tolerance, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(tool);
         if (tolerance is { } value && (!(value > 0) || !double.IsFinite(value)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         var (stock, cutter) = MatchBooleanOperandTolerances(this, tool, cancellationToken);
         var zone = tolerance ?? Math.Max(DefaultTolerance, Math.Max(stock.Tolerance, cutter.Tolerance));
-        var sections = ProtoTopologyManager.IntersectBodyFaces(stock, cutter, zone, cancellationToken);
-        return sections.Topology.ImprintFaceSections(sections.First, sections.Edges.AsSpan(), cancellationToken, trackProvenance);
+        return ProtoTopologyManager.IntersectBodyFaces(stock, cutter, zone, cancellationToken);
     }
 }

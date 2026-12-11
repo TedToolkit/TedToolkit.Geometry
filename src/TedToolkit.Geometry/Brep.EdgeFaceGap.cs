@@ -4,6 +4,10 @@
 
 namespace TedToolkit.Geometry;
 
+/// <summary>A spatial edge with a single-point interval has no length over which to measure a face gap.</summary>
+/// <param name="Parameter">The edge parameter shared by the two endpoints of the interval.</param>
+public readonly record struct BrepDegenerateEdgeIntervalRefusal(double Parameter);
+
 public sealed partial class Brep
 {
     /// <summary>Estimates the largest separation of a spatial edge occurrence from its face support.</summary>
@@ -19,13 +23,28 @@ public sealed partial class Brep
     /// <exception cref="ArithmeticException">A required evaluation exceeds double precision.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public bool TryGetMaximumEdgeFaceGap(BrepEdgeUseReference edgeUse, out SurfaceGapSample<double> gap,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryGetMaximumEdgeFaceGapWithRefusal(edgeUse, out gap, out _, cancellationToken);
+
+    /// <summary>Estimates the largest separation of a spatial edge occurrence from its face support and reports a single-point interval.</summary>
+    /// <param name="edgeUse">The occurrence in the face's natural loop order.</param>
+    /// <param name="gap">The maximum sampled gap and its edge and surface witnesses on success.</param>
+    /// <param name="refusal">The parameter of a finite single-point edge interval, or <see langword="null"/> otherwise.</param>
+    /// <param name="cancellationToken">Cancels the scan between sites.</param>
+    /// <inheritdoc cref="TryGetMaximumEdgeFaceGap" path="/returns|/remarks|/exception"/>
+    public bool TryGetMaximumEdgeFaceGapWithRefusal(BrepEdgeUseReference edgeUse, out SurfaceGapSample<double> gap,
+        out BrepDegenerateEdgeIntervalRefusal? refusal, CancellationToken cancellationToken = default)
     {
         var (face, trim, edge) = RequireFaceEdgeUse(edgeUse, new(edgeUse.Face, false), 0);
         cancellationToken.ThrowIfCancellationRequested();
         gap = default;
+        refusal = null;
         if (!(edge.Interval.Length > 0))
+        {
+            if (edge.Interval.Min == edge.Interval.Max && double.IsFinite(edge.Interval.Min))
+                refusal = new(edge.Interval.Min);
             return false;
+        }
         if (face.ProceduralBlend is { } blend)
             return TryMeasureBlendEdgeGap(edge, trim.ParameterCurve, blend, out gap, cancellationToken);
         if (TryMeasureAffineRulingGap(face, edge, trim.ParameterCurve, out gap))

@@ -70,7 +70,8 @@ public sealed partial class Brep
             var v = blend.ActiveSurfaceBounds.V;
             var a = new BlendRolloverSideSearch(first, analysis.First, ReadBlendTrim(u, v.Min));
             var b = new BlendRolloverSideSearch(second, analysis.Second, ReadBlendTrim(u, v.Max));
-            if (!TryGetBlendRolloverStep(blend, a, b, convex, default, out var step, tangencyTolerance, cancellationToken) ||
+            if (!TryGetBlendRolloverStep(blend, a, b, (offsets.FirstOffset, offsets.SecondOffset),
+                    convex, default, out var step, tangencyTolerance, cancellationToken) ||
                 step.Next.Corner.HasValue ||
                 !IsTangentChoice(step.First) && !IsTangentChoice(step.Second))
                 return false;

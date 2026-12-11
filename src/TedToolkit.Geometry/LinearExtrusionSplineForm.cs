@@ -74,10 +74,11 @@ public sealed partial class LinearExtrusionSplineForm
     {
         if (_profileMap == ProfileMap.Identity)
             return parameter;
+        if (_profileMap == ProfileMap.Hyperbolic)
+            return MapHyperbolicParameter(parameter, from, toSpline);
         var fraction = parameter == from.Max ? 1 : (parameter - from.Min) / from.Length;
         if (fraction is > 0 and < 1 && _halfSpan >= 1e-8)
-            fraction = _profileMap == ProfileMap.Circular ? MapArcFraction(fraction, toSpline) :
-                MapHyperbolicFraction(fraction, toSpline);
+            fraction = MapArcFraction(fraction, toSpline);
         return to.Evaluate(Math.Clamp(fraction, 0, 1));
     }
 
@@ -102,25 +103,37 @@ public sealed partial class LinearExtrusionSplineForm
         return Math.Clamp((index + mapped) / _arcCount, 0, 1);
     }
 
-    private double MapHyperbolicFraction(double fraction, bool toSpline)
+    private double MapHyperbolicParameter(double parameter, ParameterInterval range, bool toSpline)
     {
-        // The rational parameter is the ratio of the two half-chord sinh terms.
+        // The analytic and rational hyperbola retain the same parameter interval.
+        if (_halfSpan < 1e-8 || parameter == range.Min || parameter == range.Max)
+            return parameter;
+        var fromStart = parameter - range.Min;
+        var fromEnd = range.Max - parameter;
+        var near = Math.Min(fromStart, fromEnd);
+        var width = ScaledNumber.From(range.Length);
+        var distance = ScaledNumber.From(near);
+        double mapped;
         if (toSpline)
         {
-            var first = Math.Sinh(fraction * _halfSpan);
-            var complementary = Math.Sinh((1 - fraction) * _halfSpan);
-            return first / (first + complementary);
+            // Multiply by the whole interval before rounding the ratio to binary64.
+            var first = near < 1e-8 ? distance.Multiply(ScaledNumber.From(.5)) : ScaledNumber.From(Math.Sinh(.5 * near));
+            var other = ScaledNumber.From(Math.Sinh(.5 * (range.Length - near)));
+            mapped = first.Multiply(width).Divide(first.Add(other)).ToDouble();
         }
-
-        // Symmetry keeps the logarithm arguments well scaled near the far endpoint.
-        // Factor exp(halfSpan) - 1 so it never has to be represented on its own.
-        var reflected = fraction > .5;
-        var near = reflected ? 1 - fraction : fraction;
-        var scale = (2 * near) * Math.Sinh(.5 * _halfSpan);
-        var plus = double.LogP1(scale * Math.Exp(.5 * _halfSpan));
-        var minus = double.LogP1(-scale * Math.Exp(-.5 * _halfSpan));
-        var mapped = (plus - minus) / (2 * _halfSpan);
-        return reflected ? 1 - mapped : mapped;
+        else
+        {
+            // log(1 + t (exp(h) - 1)) - log(1 + t (exp(-h) - 1)), t = near/width.
+            var fraction = distance.Divide(width);
+            var positive = fraction.Multiply(ScaledNumber.From(2 * Math.Sinh(.5 * _halfSpan)))
+                .Multiply(ScaledNumber.From(Math.Exp(.5 * _halfSpan)));
+            var negative = fraction.Multiply(ScaledNumber.From(GeometryMath.ExpMinusOne(-_halfSpan)));
+            // At this size log1p(x) rounds to x. Combine the terms before a subnormal can underflow.
+            mapped = positive.MagnitudeWithin(ScaledNumber.From(Math.ScaleB(1, -55)))
+                ? positive.Subtract(negative).ToDouble()
+                : GeometryMath.LogOnePlus(positive.ToDouble()) - GeometryMath.LogOnePlus(negative.ToDouble());
+        }
+        return fromStart <= fromEnd ? range.Min + mapped : range.Max - mapped;
     }
 }
 

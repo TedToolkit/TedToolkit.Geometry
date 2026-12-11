@@ -15,6 +15,7 @@ public static partial class BrepOperations
     /// <returns>The measurements computed from the reconstructed B-rep.</returns>
     public static BrepMeasurements Measure(BrepRecord record, double relativeTolerance = 1e-6)
     {
+        using var call = BrepOperationSession.Begin("measure");
         var body = BrepConverter.ToKernel(record);
         var counts = body.GetMaterialCensus();
         return new(body.GetSurfaceArea(relativeTolerance), body.GetVolume(relativeTolerance), counts.SolidCount, counts.VoidCount);

@@ -43,11 +43,11 @@ public enum ShaftSplinePlanRefusal
 }
 
 /// <summary>A failed planning check with the applicable parameter name and numerical guidance.</summary>
-public sealed class ShaftSplinePlanException : InvalidOperationException
+public sealed partial class ShaftSplinePlanException : InvalidOperationException
 {
     internal ShaftSplinePlanException(ShaftSplinePlanRefusal reason, string? parameterName = null, double? value = null,
         double? minimum = null, double? maximum = null, string? requiredUnit = null, string? detail = null, Exception? inner = null)
-        : base(MessageFor(reason, parameterName, detail), inner) =>
+        : base(DescribeRefusal(reason, parameterName, value, minimum, maximum, requiredUnit, detail) ?? MessageFor(reason, parameterName, detail), inner) =>
         (Reason, ParameterName, Value, Minimum, Maximum, RequiredUnit, Detail) =
         (reason, parameterName, value, minimum, maximum, requiredUnit, detail);
 

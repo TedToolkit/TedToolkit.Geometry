@@ -17,7 +17,8 @@ public static partial class ExactRoundBuilder
     /// <param name="tangencyToleranceRadians">The finite nonnegative tangent-field fitting tolerance.</param>
     /// <param name="cancellationToken">Cancels tracing, curve work, or sewing.</param>
     /// <returns>True when the selected boundary traces an unambiguous four-edge cycle and closes into one manifold solid.</returns>
-    /// <remarks>The other endpoint of the original portion is the rail crossing used as the collapsed side of the patch.</remarks>
+    /// <remarks>The other endpoint of the original portion is the rail crossing used as the collapsed side of the patch.
+    /// The original corner remains a vertex between the two sewn portions of the side.</remarks>
     /// <exception cref="ArgumentNullException">The retained shell is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A tolerance is invalid.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
@@ -166,8 +167,29 @@ public static partial class ExactRoundBuilder
                 var originalAtStart = retained.GetEdge(extendedEdge).StartVertex == middle;
                 apex = originalAtStart ? combined.StartVertex : combined.EndVertex;
             }
-            return TryClosePreparedTriangularCorner(edit.Body, triangle, out solid, apex, modelTolerance: modelTolerance,
-                tangencyToleranceRadians: tangencyToleranceRadians, cancellationToken: cancellationToken);
+            if (!TryClosePreparedTriangularCorner(edit.Body, triangle, out var sewn, apex, modelTolerance: modelTolerance,
+                tangencyToleranceRadians: tangencyToleranceRadians, cancellationToken: cancellationToken))
+                return false;
+            if (!useRailCrossingApex)
+            {
+                solid = sewn;
+                return true;
+            }
+            // The executive sews the three-sided fill to the original four-edge opening.
+            // The joined seam is a construction curve. Its two uses retain the original joint.
+            var seam = edit.Edges[extendedEdge];
+            var boundary = sewn.GetEdge(seam);
+            var vertex = retained.GetVertex(middle);
+            if (boundary.Curve.SolvePoint(vertex.Point, new(DistanceLimit: modelTolerance), boundary.Interval)
+                is not [{ IsRange: false } hit] || !(hit.Distance <= modelTolerance &&
+                boundary.Interval.Min < hit.Parameters.Min && hit.Parameters.Min < boundary.Interval.Max))
+                return false;
+            var at = new BrepVertexId(sewn.Vertices.Length);
+            BrepVertex[] vertices = [.. sewn.Vertices, vertex with { Tolerance = Math.Max(vertex.Tolerance, boundary.Tolerance + 2 * hit.Distance) }];
+            var (split, pieces) = sewn.ApplyBoundarySplits(vertices, new() { [seam] = [(hit.Parameters.Min, at)] },
+                cancellationToken, preserveMatchedTrimParameters: true);
+            solid = split.MatchSewnTrimIntervals([.. pieces[seam]], cancellationToken, makePortable: true);
+            return true;
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
         {

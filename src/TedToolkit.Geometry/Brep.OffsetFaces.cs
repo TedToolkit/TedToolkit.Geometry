@@ -290,6 +290,7 @@ public sealed partial class Brep
                         if (!perimeter.Remove(use.Edge))
                             perimeter.Add(use.Edge, (face, use));
 
+            var corners = ReadSweepFootprintCorners(perimeter.Keys, cancellationToken);
             var profile = new BSplineCurve[perimeter.Count];
             var index = 0;
             foreach (var (face, use) in perimeter.Values)
@@ -300,8 +301,8 @@ public sealed partial class Brep
                     if (radial.Face != face && Math.Abs(supports[radial.Face.Index].Normal.Dot(axis)) > angularNoise &&
                         !plane.IsCoincidentWith(supports[radial.Face.Index], resolution))
                         throw new NotSupportedException("A neighboring face cannot be continued by a parallel sweep.");
-                var from = GetVertex(edge.StartVertex!.Value).Point;
-                var to = GetVertex(edge.EndVertex!.Value).Point;
+                var from = Corner(edge.StartVertex!.Value);
+                var to = Corner(edge.EndVertex!.Value);
                 profile[index++] = (use.IsReversed ? new LineSegment3d(to, from) : new LineSegment3d(from, to)).ToBSplineCurve();
             }
             // Extrusion closes the gap at each stationary coplanar neighbor and follows the perpendicular supports.
@@ -309,10 +310,83 @@ public sealed partial class Brep
                 .RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
             moved = Boolean(moved, change, distance > 0 ? BrepBooleanOperation.Union : BrepBooleanOperation.Difference,
                 tolerance, cancellationToken);
+
+            Point3d Corner(BrepVertexId id) => corners.TryGetValue(id, out var point) ? point : GetVertex(id).Point;
         }
         var compacted = moved.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
         var unslit = compacted.RemovePlanarOffsetSlits(cancellationToken);
         return ReferenceEquals(compacted, unslit) ? compacted
             : unslit.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+    }
+
+    private Dictionary<BrepVertexId, Point3d> ReadSweepFootprintCorners(IEnumerable<BrepEdgeId> perimeter,
+        CancellationToken cancellationToken)
+    {
+        var stars = new Dictionary<BrepVertexId, List<BrepEdge>>();
+        foreach (var id in perimeter)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var edge = GetEdge(id);
+            Add(edge.StartVertex!.Value, edge);
+            Add(edge.EndVertex!.Value, edge);
+        }
+        var corners = new Dictionary<BrepVertexId, Point3d>();
+        foreach (var (id, edges) in stars)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (edges.Count != 2 || !TryLine(edges[0], out var first) || !TryLine(edges[1], out var second))
+                continue;
+            var vertex = GetVertex(id);
+            var a = Endpoint(edges[0]);
+            var b = Endpoint(edges[1]);
+            if (a == vertex.Point && b == vertex.Point || !a.IsFinite || !b.IsFinite ||
+                OnLine(vertex.Point, first) && OnLine(vertex.Point, second))
+                continue;
+
+            // At a toleranced corner, a rounded parameter of one edge can miss the other line
+            // by one floating-point step. Retain an actual end on both carriers for the sweep.
+            var useFirst = Accepts(a, b, edges[1].Tolerance);
+            var useSecond = Accepts(b, a, edges[0].Tolerance);
+            if (useFirst != useSecond || a == b && useFirst)
+                corners.Add(id, useFirst ? a : b);
+
+            Point3d Endpoint(BrepEdge edge) =>
+                edge.Curve.Evaluate(edge.StartVertex == id ? edge.Interval.Min : edge.Interval.Max);
+
+            bool Accepts(Point3d point, Point3d other, double edgeTolerance) =>
+                Adjacent(point.X, vertex.Point.X) && Adjacent(point.Y, vertex.Point.Y) && Adjacent(point.Z, vertex.Point.Z) &&
+                point.OffsetFrom(vertex.Point).Length <= vertex.Tolerance && point.OffsetFrom(other).Length <= edgeTolerance &&
+                OnLine(point, first) && OnLine(point, second);
+        }
+        return corners;
+
+        void Add(BrepVertexId id, BrepEdge edge)
+        {
+            if (GetVertex(id).Tolerance <= 0)
+                return;
+            if (!stars.TryGetValue(id, out var edges))
+                stars.Add(id, edges = []);
+            edges.Add(edge);
+        }
+
+        static bool Adjacent(double value, double origin) =>
+            value >= Math.BitDecrement(origin) && value <= Math.BitIncrement(origin);
+
+        static bool TryLine(BrepEdge edge, out LineSegment3d line)
+        {
+            line = edge.Curve switch
+            {
+                LineSegment3d segment => segment,
+                BSplineCurve { Degree: 1, ControlPoints.Length: 2 } spline =>
+                    new(spline.ControlPoints[0], spline.ControlPoints[1]),
+                _ => default,
+            };
+            return line.Start != line.End && line.Start.IsFinite && line.End.IsFinite;
+        }
+
+        static bool OnLine(Point3d p, LineSegment3d line) =>
+            ExactVectorAlignment.HaveSameAffineParameter(p.X, line.Start.X, line.End.X, p.Y, line.Start.Y, line.End.Y) &&
+            ExactVectorAlignment.HaveSameAffineParameter(p.Y, line.Start.Y, line.End.Y, p.Z, line.Start.Z, line.End.Z) &&
+            ExactVectorAlignment.HaveSameAffineParameter(p.Z, line.Start.Z, line.End.Z, p.X, line.Start.X, line.End.X);
     }
 }

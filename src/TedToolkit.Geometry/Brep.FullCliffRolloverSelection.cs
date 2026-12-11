@@ -134,13 +134,15 @@ public sealed partial class Brep
                 guide.ReverseBoundary, tolerance, cancellationToken);
     }
 
-    private bool TryMeasureCliffTangency(BrepEdgeId edge, double angleToleranceRadians, out bool tangent, out bool opposing)
+    private bool TryMeasureCliffTangency(BrepEdgeId edge, double angleToleranceRadians, out bool tangent, out bool opposing) =>
+        TryMeasureCliffTangencyAt(edge, GetEdge(edge).Interval.Evaluate(.34), angleToleranceRadians, out tangent, out opposing);
+
+    private bool TryMeasureCliffTangencyAt(BrepEdgeId edge, double parameter, double angleToleranceRadians, out bool tangent, out bool opposing)
     {
         tangent = opposing = false;
         var radial = GetRadialEdgeUses(edge);
         if (radial.Length != 2 || radial[0].Face == radial[1].Face)
             return false;
-        var parameter = GetEdge(edge).Interval.Evaluate(.34);
         if (!TryGetEdgeUseBinormal(radial[0], parameter, new(radial[0].Face, false), out var a, projectWhenTrimMissing: true) ||
             !TryGetEdgeUseBinormal(radial[1], parameter, new(radial[1].Face, false), out var b, projectWhenTrimMissing: true))
             return false;

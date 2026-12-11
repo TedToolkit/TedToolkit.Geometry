@@ -32,6 +32,11 @@ internal static class ExactVectorAlignment
             Product(-b, a1, 1), Product(b, a0, 1), Product(b0, a1, 1), Product(-b0, a0, 1)]);
     }
 
+    // Certifies the stored translation of one affine coordinate without rounding intermediate products.
+    internal static bool HasExactAffineImage(Point3d source, Vector3d row, double origin, double image) =>
+        SumIsZero([Product(source.X, row.X, 1), Product(source.Y, row.Y, 1), Product(source.Z, row.Z, 1),
+            Product(origin, 1, 1), Product(-image, 1, 1)]);
+
     internal static bool HasExactOffset(double start, double end, double offset) =>
         SumIsZero([Product(end, 1, 1), Product(-start, 1, 1), Product(-offset, 1, 1)]);
 

@@ -68,6 +68,8 @@ public enum BrepValidationKind
     PlanarSurfaceGeometry,
     /// <summary>The geometric search failed to confirm the region marked exterior.</summary>
     ExteriorRegion,
+    /// <summary>The stored spatial spline polygon turns back at one or both ends.</summary>
+    EdgeCurveTurnsBack,
 }
 
 /// <summary>Describes the effect of a finding on the validity decision.</summary>
@@ -118,7 +120,7 @@ public sealed class BrepValidationReport
     /// <summary>Gets the tolerance measurements when the geometry phase could produce them.</summary>
     public BrepToleranceGapReport? ToleranceGaps { get; }
 
-    /// <summary>Gets whether the entity walk ran after the structural and tolerance preflight.</summary>
+    /// <summary>Gets whether the requested entity checks ran.</summary>
     public bool GeometryChecked { get; }
 
     /// <summary>Gets whether the requested checks passed, allowing warnings.</summary>
@@ -139,13 +141,17 @@ public sealed partial class Brep
     /// <exception cref="ArgumentOutOfRangeException">The level or scope is unsupported.</exception>
     /// <exception cref="OperationCanceledException">Validation was canceled.</exception>
     public BrepValidationReport CheckBrep(BrepValidationLevel level = BrepValidationLevel.Basic,
-        BrepToleranceScope scope = BrepToleranceScope.Body, CancellationToken cancellationToken = default)
+        BrepToleranceScope scope = BrepToleranceScope.Body, CancellationToken cancellationToken = default) =>
+        CheckBrepCore(level, scope, cancellationToken, null);
+
+    internal BrepValidationReport CheckBrepCore(BrepValidationLevel level, BrepToleranceScope scope,
+        CancellationToken cancellationToken, BrepValidationMemo.Pass? memo)
     {
         if (level is not (BrepValidationLevel.Basic or BrepValidationLevel.Geometry or BrepValidationLevel.Full))
             throw new ArgumentOutOfRangeException(nameof(level));
         if (scope is not (BrepToleranceScope.Body or BrepToleranceScope.Stitched))
             throw new ArgumentOutOfRangeException(nameof(scope));
-        var topology = CheckTopology(cancellationToken);
+        var topology = memo?.CheckTopology(this, cancellationToken) ?? CheckTopology(cancellationToken);
         var findings = new List<BrepValidationFinding>();
         if (topology.Length != 0)
             return new(topology, [], findings, geometryChecked: false);
@@ -161,21 +167,7 @@ public sealed partial class Brep
             return new(topology, vertexTolerances, findings, geometryChecked: false);
 
         var full = level == BrepValidationLevel.Full;
-        BrepToleranceGapReport? gaps = null;
-        try
-        {
-            gaps = RunToleranceGapPass(update: false, scope, cancellationToken, exactEntityZone: Tolerance).Report;
-            foreach (var gap in gaps.Issues)
-                findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Failure,
-                    gap.Vertex.HasValue ? BrepTopologyEntity.Vertex : BrepTopologyEntity.Face,
-                    gap.Vertex?.Index ?? gap.Occurrence.Face.Index, gap.Occurrence));
-        }
-        catch (Exception error) when (error is ArithmeticException or NotSupportedException)
-        {
-            findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Unmeasured, BrepTopologyEntity.Body, 0));
-        }
-        if (gaps is { UnmeasuredGapCount: > 0 })
-            findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Unmeasured, BrepTopologyEntity.Body, 0));
+        var gaps = CollectToleranceGapFindings(scope, findings, cancellationToken);
 
         if (_faces.Length > 1 && _shells.Count(shell => !shell.Faces.IsEmpty) == _faces.Length && !IsManifoldSolid)
             findings.Add(new(BrepValidationKind.SeparateFaceShells, BrepValidationSeverity.Warning, BrepTopologyEntity.Body, 0));
@@ -211,7 +203,7 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var vertex in GetFaceBoundary(_faces[i]).Vertices)
                 (incidentFaces[vertex.Index] ??= []).Add(i);
-            CollectFaceFindings(new(i), full, findings, cancellationToken);
+            CollectFaceFindings(new(i), full, findings, cancellationToken, memo);
         }
         var sideShells = ReadFaceSideShells();
         Func<BrepFaceUse, int> getShellOwner = side => sideShells[2 * side.Face.Index + (side.IsReversed ? 1 : 0)];
@@ -225,17 +217,129 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             if (incidentFaces[i] is not { } faces)
                 continue;
-            var vertex = CheckVertexOccurrences(new(i), faces, inPointShell: false, invalidOwnership: false,
-                measureFaceGaps: full, cancellationToken);
-            const BrepVertexIssues unmeasured = BrepVertexIssues.UnmeasuredFaceGap | BrepVertexIssues.UnmeasuredSector;
-            if (vertex.Issues != BrepVertexIssues.None)
-                findings.Add(new(BrepValidationKind.VertexGeometry, GetSeverity((vertex.Issues & ~unmeasured) != 0),
-                    BrepTopologyEntity.Vertex, i));
+            CollectVertexFindings(new(i), faces, full, inPointShell: false, findings, cancellationToken);
         }
         return new(topology, vertexTolerances, findings, geometryChecked: true, gaps);
     }
 
-    private void CollectFaceFindings(BrepFaceId face, bool full, List<BrepValidationFinding> findings, CancellationToken cancellationToken)
+    /// <summary>Checks selected faces and their loops, and selected edges and their endpoint vertices.</summary>
+    /// <param name="faces">The faces in this snapshot. Each face is checked once in selection order.</param>
+    /// <param name="edges">The edges in this snapshot. Each edge is checked once in selection order.</param>
+    /// <param name="level">The depth of the geometric checks.</param>
+    /// <param name="cancellationToken">Cancels the selected checks.</param>
+    /// <returns>The local geometric findings and the tolerance measurements for the selected edges.</returns>
+    /// <remarks>The gap pass measures selected edges and their uses. The result applies only to the requested entities.
+    /// The input snapshot is immutable and an empty selection passes.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">A selected ID is outside the snapshot or the level is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">Validation was canceled.</exception>
+    public BrepValidationReport CheckBrepLocal(ReadOnlySpan<BrepFaceId> faces, ReadOnlySpan<BrepEdgeId> edges,
+        BrepValidationLevel level = BrepValidationLevel.Basic, CancellationToken cancellationToken = default)
+    {
+        if (level is not (BrepValidationLevel.Basic or BrepValidationLevel.Geometry or BrepValidationLevel.Full))
+            throw new ArgumentOutOfRangeException(nameof(level));
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var face in faces)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((uint)face.Index >= _faces.Length)
+                throw new ArgumentOutOfRangeException(nameof(faces));
+        }
+        var measured = new HashSet<BrepEdgeId>();
+        foreach (var edge in edges)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((uint)edge.Index >= _edges.Length)
+                throw new ArgumentOutOfRangeException(nameof(edges));
+            measured.Add(edge);
+        }
+
+        var full = level == BrepValidationLevel.Full;
+        var findings = new List<BrepValidationFinding>();
+        var gaps = CollectToleranceGapFindings(BrepToleranceScope.Body, findings, cancellationToken, measured);
+        var checkedFaces = new HashSet<BrepFaceId>();
+        foreach (var face in faces)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (checkedFaces.Add(face))
+                CollectFaceFindings(face, full, findings, cancellationToken);
+        }
+        if (measured.Count == 0)
+            return new([], [], findings, geometryChecked: true, gaps);
+
+        var sideShells = ReadFaceSideShells();
+        var incidentFaces = new Dictionary<BrepVertexId, List<int>>();
+        var vertexOrder = new List<BrepVertexId>();
+        foreach (var edge in edges)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!measured.Remove(edge))
+                continue;
+            CollectEdgeFindings(edge, full, GetShellOwner, findings, cancellationToken);
+            AddEndpoint(_edges[edge.Index].StartVertex);
+            AddEndpoint(_edges[edge.Index].EndVertex);
+        }
+        if (vertexOrder.Count != 0)
+        {
+            for (var i = 0; i < _faces.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var vertex in GetFaceBoundary(_faces[i]).Vertices)
+                    if (incidentFaces.TryGetValue(vertex, out var owners))
+                        owners.Add(i);
+            }
+            var points = _shells.Where(shell => shell.Vertex.HasValue).Select(shell => shell.Vertex!.Value).ToHashSet();
+            foreach (var vertex in vertexOrder)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                CollectVertexFindings(vertex, incidentFaces[vertex], full, points.Contains(vertex), findings, cancellationToken);
+            }
+        }
+        return new([], [], findings, geometryChecked: true, gaps);
+
+        int GetShellOwner(BrepFaceUse side) => sideShells[2 * side.Face.Index + (side.IsReversed ? 1 : 0)];
+
+        void AddEndpoint(BrepVertexId? vertex)
+        {
+            if (vertex is { } id && incidentFaces.TryAdd(id, []))
+                vertexOrder.Add(id);
+        }
+    }
+
+    private BrepToleranceGapReport? CollectToleranceGapFindings(BrepToleranceScope scope, List<BrepValidationFinding> findings,
+        CancellationToken cancellationToken, IReadOnlySet<BrepEdgeId>? selected = null)
+    {
+        if (selected is { Count: 0 })
+            return new([], false, 0, 0, 0, 0);
+        try
+        {
+            var gaps = RunToleranceGapPass(update: false, scope, cancellationToken, exactEntityZone: Tolerance, edgesToMeasure: selected).Report;
+            foreach (var gap in gaps.Issues)
+                findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Failure,
+                    gap.Vertex.HasValue ? BrepTopologyEntity.Vertex : BrepTopologyEntity.Face,
+                    gap.Vertex?.Index ?? gap.Occurrence.Face.Index, gap.Occurrence));
+            if (gaps.UnmeasuredGapCount > 0)
+                findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Unmeasured, BrepTopologyEntity.Body, 0));
+            return gaps;
+        }
+        catch (Exception error) when (error is ArithmeticException or NotSupportedException)
+        {
+            findings.Add(new(BrepValidationKind.ToleranceGap, BrepValidationSeverity.Unmeasured, BrepTopologyEntity.Body, 0));
+            return null;
+        }
+    }
+
+    private void CollectVertexFindings(BrepVertexId id, IEnumerable<int> faces, bool full, bool inPointShell,
+        List<BrepValidationFinding> findings, CancellationToken cancellationToken)
+    {
+        // A vertex checked by this walk already belongs to a boundary occurrence or a selected edge.
+        var vertex = CheckVertexOccurrences(id, faces, inPointShell, invalidOwnership: inPointShell, measureFaceGaps: full, cancellationToken);
+        const BrepVertexIssues unmeasured = BrepVertexIssues.UnmeasuredFaceGap | BrepVertexIssues.UnmeasuredSector;
+        if (vertex.Issues != BrepVertexIssues.None)
+            findings.Add(new(BrepValidationKind.VertexGeometry, GetSeverity((vertex.Issues & ~unmeasured) != 0),
+                BrepTopologyEntity.Vertex, id.Index));
+    }
+
+    private void CollectFaceFindings(BrepFaceId face, bool full, List<BrepValidationFinding> findings, CancellationToken cancellationToken, BrepValidationMemo.Pass? memo = null)
     {
         var entity = _faces[face.Index];
         if (AnalyticSurfaceValidation.CheckDefinition(entity.SurfaceLabel) != AnalyticSurfaceGeometryIssues.None)
@@ -244,8 +348,9 @@ public sealed partial class Brep
         {
             try
             {
-                if (plane.CheckGeometry(entity.ModeledDomain ?? entity.NurbsForm.ActiveSurfaceBounds, entity.NurbsForm) !=
-                    PlanarSurfaceGeometryIssues.None)
+                var domain = entity.ModeledDomain ?? entity.NurbsForm.ActiveSurfaceBounds;
+                if (memo?.HasCleanPlane(plane, domain, entity.NurbsForm) != true &&
+                    plane.CheckGeometry(domain, entity.NurbsForm) != PlanarSurfaceGeometryIssues.None)
                     Add(BrepValidationKind.PlanarSurfaceGeometry);
             }
             catch (ArithmeticException)
@@ -343,6 +448,10 @@ public sealed partial class Brep
         const BrepEdgeGeometryIssues geometryUnmeasured = BrepEdgeGeometryIssues.UnmeasuredCurve | BrepEdgeGeometryIssues.UnmeasuredFaceGap;
         if (geometry.Issues != BrepEdgeGeometryIssues.None)
             Add(BrepValidationKind.EdgeGeometry, (geometry.Issues & ~geometryUnmeasured) != 0);
+        const BrepEdgeGeometryIssues endpointGaps = BrepEdgeGeometryIssues.StartVertexGap | BrepEdgeGeometryIssues.EndVertexGap;
+        if ((geometry.StartTurnsBack || geometry.EndTurnsBack) && geometry.StartGap.HasValue && geometry.EndGap.HasValue &&
+            (geometry.Issues & endpointGaps) == 0)
+            findings.Add(new(BrepValidationKind.EdgeCurveTurnsBack, BrepValidationSeverity.Warning, BrepTopologyEntity.Edge, edge.Index));
         var order = CheckEdgeRadialOrder(edge, cancellationToken);
         if (order.Status is BrepEdgeRadialOrderStatus.OutOfOrder or BrepEdgeRadialOrderStatus.Unmeasured)
             Add(BrepValidationKind.EdgeRadialOrder, order.Status == BrepEdgeRadialOrderStatus.OutOfOrder);

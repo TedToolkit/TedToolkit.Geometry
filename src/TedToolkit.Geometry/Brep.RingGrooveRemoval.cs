@@ -4,6 +4,16 @@
 
 namespace TedToolkit.Geometry;
 
+/// <summary>Available or sufficient extensions of the two supports bordering a ring groove.</summary>
+/// <param name="Lower">Reach along the lower support toward the upper rim.</param>
+/// <param name="Upper">Reach along the upper support toward the lower rim.</param>
+public readonly record struct BrepRingGrooveReach(double Lower, double Upper);
+
+/// <summary>The supplied reaches and a sufficient pair for retrying a ring groove removal.</summary>
+/// <param name="Available">The reaches supplied for the two supports.</param>
+/// <param name="Sufficient">Reaches that together cover the interval between the rims.</param>
+public readonly record struct BrepRingGrooveReachRefusal(BrepRingGrooveReach Available, BrepRingGrooveReach Sufficient);
+
 public sealed partial class Brep
 {
     /// <summary>Restores the cylindrical or tapered wall across a selected annular groove.</summary>
@@ -21,14 +31,38 @@ public sealed partial class Brep
     public Brep? RemoveRingGroove(ReadOnlySpan<BrepFaceId> faces, CancellationToken cancellationToken = default) =>
         RemoveRingGrooveWithSources(faces, cancellationToken)?.Body;
 
+    /// <summary>Restores a square shaft groove using explicit extension reaches along its wall supports.</summary>
+    /// <param name="faces">All distinct faces of the groove in this snapshot.</param>
+    /// <param name="availableReach">Finite nonnegative reaches in length units along the respective wall generators.</param>
+    /// <param name="refusal">The shortfall and sufficient reaches when the recognized supports cannot yet close.</param>
+    /// <param name="cancellationToken">Cancels recognition and solid validation.</param>
+    /// <returns>The restored solid, or <see langword="null"/> if the groove or reaches cannot close the wall.</returns>
+    /// <remarks>On a common cylinder or cone the two reaches can meet at any station. When the wall supports
+    /// intersect within the groove, each reach must extend to that support intersection.</remarks>
+    /// <inheritdoc cref="RemoveRingGroove(ReadOnlySpan{BrepFaceId}, CancellationToken)" path="/exception"/>
+    /// <exception cref="ArgumentOutOfRangeException">A reach is negative or nonfinite.</exception>
+    public Brep? RemoveRingGroove(ReadOnlySpan<BrepFaceId> faces, BrepRingGrooveReach availableReach,
+        out BrepRingGrooveReachRefusal? refusal, CancellationToken cancellationToken = default)
+    {
+        if (!(double.IsFinite(availableReach.Lower) && availableReach.Lower >= 0 &&
+              double.IsFinite(availableReach.Upper) && availableReach.Upper >= 0))
+            throw new ArgumentOutOfRangeException(nameof(availableReach), "Both reaches must be finite and nonnegative.");
+        return RemoveRingGrooveWithSources(faces, availableReach, out refusal, cancellationToken)?.Body;
+    }
+
     internal sealed record RingGrooveRemoval(Brep Body, int[][] FaceSources, int[][] EdgeSources)
     {
         public Brep? Extracted { get; init; }
     }
 
     internal RingGrooveRemoval? RemoveRingGrooveWithSources(ReadOnlySpan<BrepFaceId> faces,
-        CancellationToken cancellationToken, bool includeExtractedFeature = false)
+        CancellationToken cancellationToken, bool includeExtractedFeature = false) =>
+        RemoveRingGrooveWithSources(faces, null, out _, cancellationToken, includeExtractedFeature);
+
+    private RingGrooveRemoval? RemoveRingGrooveWithSources(ReadOnlySpan<BrepFaceId> faces, BrepRingGrooveReach? availableReach,
+        out BrepRingGrooveReachRefusal? refusal, CancellationToken cancellationToken, bool includeExtractedFeature = false)
     {
+        refusal = null;
         cancellationToken.ThrowIfCancellationRequested();
         if (faces.Length is < 1 or > 100_000)
             throw new ArgumentException("Supply between one and 100,000 face IDs.", nameof(faces));
@@ -51,7 +85,8 @@ public sealed partial class Brep
             _ => RingGrooveShape.Unsupported,
         };
         var maximumFaceControls = shape == RingGrooveShape.RoundShaft ? 45 : 32;
-        if (shape == RingGrooveShape.Unsupported || _shells.Length != 2 ||
+        if (shape == RingGrooveShape.Unsupported || (availableReach.HasValue && shape != RingGrooveShape.SquareShaft) ||
+            _shells.Length != 2 ||
             !(Tolerance > 0) || GetMaterialCensus() != (1, 0) || !IsManifoldSolid ||
             _faces.Any(face => face.MassAttribute.HasValue || face.SurfaceLabel is not null ||
                 face.ProceduralBlend is not null || face.ProceduralSweep is not null || face.DraftedSurface is not null ||
@@ -83,9 +118,10 @@ public sealed partial class Brep
                 axis = axis.Scale(-1);
             var radius = lower.Far.Circle.Radius;
             var inward = shape == RingGrooveShape.SquareBore;
+            var gap = Height(upper.Contact, lower.Contact, axis);
             if (rings.Any(ring => ring.Circle.Frame.ZAxis.Cross(axis).Length * ring.Circle.Radius > proof ||
                     ring.Circle.Center.OffsetFrom(origin).Cross(axis).Length > proof) ||
-                Height(upper.Contact, lower.Contact, axis) <= proof)
+                gap <= proof)
                 return null;
 
             ConeSurface3d? taper = null;
@@ -124,6 +160,48 @@ public sealed partial class Brep
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!TryBoundEdgeTrimGap(new(i), proof, out _, cancellationToken))
                     return null;
+            }
+            if (availableReach is { } separateReach && intersection is not null)
+            {
+                if (intersection.RequiredReach is not { } required)
+                    return null;
+                if (separateReach.Lower < required.Lower || separateReach.Upper < required.Upper)
+                {
+                    refusal = new(separateReach, required);
+                    return null;
+                }
+            }
+            else if (availableReach is { } reach)
+            {
+                if (!double.IsFinite(gap))
+                    return null;
+
+                var lowerScale = 1d;
+                var upperScale = 1d;
+                if (taper is not null)
+                {
+                    if (ReadGrooveGenerator(upper, upper.Contact, upper.Far, axis, proof) is not { Surface: ConeSurface3d upperCone })
+                        return null;
+                    lowerScale = double.Hypot(1, taper.Slope);
+                    upperScale = double.Hypot(1, upperCone.Slope);
+                }
+
+                var missing = gap - (reach.Lower / lowerScale + reach.Upper / upperScale);
+                if (missing > 0)
+                {
+                    // Share the missing axial distance before converting back to slant lengths.
+                    var lowerReach = reach.Lower + (0.5 * missing) * lowerScale;
+                    var upperReach = reach.Upper + (0.5 * missing) * upperScale;
+                    var lowerAxial = lowerReach / lowerScale;
+                    if (lowerAxial + upperReach / upperScale < gap)
+                    {
+                        var remaining = ((RoundedInterval)gap).TightSubtract(lowerAxial).High;
+                        upperReach = ((RoundedInterval)remaining).TightMultiply(upperScale).High;
+                    }
+                    if (double.IsFinite(lowerReach) && double.IsFinite(upperReach))
+                        refusal = new(reach, new(lowerReach, upperReach));
+                    return null;
+                }
             }
             if (intersection is not null)
                 return CloseIntersectingGroove(selected, lower, upper, intersection, axis, proof, includeExtractedFeature, cancellationToken);

@@ -97,6 +97,8 @@ public static partial class BrepPrimitives
                     var radial = rotated.OffsetFrom(center);
                     var frame = MakeFrame(center, radial, axis.Cross(radial));
                     var orbit = new CircularArc3d(new(frame, radial.Length), 0, sweepDegrees * (Math.PI / 180)).ToBSplineCurve();
+                    if (capEnds && !closedTurn && profile.CapFrame.HasValue)
+                        orbit = BindCappedRotationalOrbit(orbit, boundary.GetPoint(current[i]), boundary.GetPoint(following[i]), tolerance);
                     edge = boundary.AddSplineEdge(orbit, current[i], following[i]);
                 }
                 orbits[i] = new(current[i], following[i], edge, null);
@@ -205,6 +207,27 @@ public static partial class BrepPrimitives
             }
             return edges;
         }
+    }
+
+    private static BSplineCurve BindCappedRotationalOrbit(BSplineCurve orbit, Point3d start, Point3d end, double tolerance)
+    {
+        var first = orbit.ControlPoints[0];
+        var last = orbit.ControlPoints[^1];
+        if (first == start && last == end || !orbit.IsClamped)
+            return orbit;
+        var scale = Math.Max(1, Math.Max(start.MaximumMagnitude, end.MaximumMagnitude));
+        var reach = Math.Min(tolerance, CertifiedGeometry.Gamma(128) * scale);
+        if (!CurveGapQueries.TryBoundPointDistance(first, start, out var startGap) || !(startGap <= reach) ||
+            !CurveGapQueries.TryBoundPointDistance(last, end, out var endGap) || !(endGap <= reach))
+            return orbit;
+
+        // The cap station and the new orbit are separate evaluations of the same
+        // rotation. Use the station already shared by the adjoining profile edges.
+        // The generated arc's positive weights and basis are kept, so its edit is
+        // bounded over the whole interval by the larger of the two control changes.
+        if (first != start)
+            orbit = orbit.WithControlPoint(0, start);
+        return last == end ? orbit : orbit.WithControlPoint(orbit.ControlPoints.Length - 1, end);
     }
 
     private static void AddPlanarRotation(SolidBoundary boundary, SweepVertex lower, SweepVertex upper, BrepEdgeId start,

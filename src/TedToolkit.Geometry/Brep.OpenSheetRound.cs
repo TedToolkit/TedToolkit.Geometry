@@ -91,7 +91,7 @@ public sealed partial class Brep
         Vector3d Away, Vector3d Normal, double Width);
 
     private bool TryReadOpenSheetSide(BrepFaceId faceId, BrepEdgeId guide, BrepVertexId start, BrepVertexId end,
-        Vector3d axis, double height, out OpenSheetSide side)
+        Vector3d axis, double height, out OpenSheetSide side, bool allowAttachedOuter = false)
     {
         side = default;
         var face = GetFace(faceId);
@@ -123,8 +123,11 @@ public sealed partial class Brep
             }
         }
         if (vertices.Count != 4 || !vertices.Contains(start) || !vertices.Contains(end) ||
-            opposite is not { } outer || GetRadialEdgeUses(outer.Edge).Length != 1 ||
+            opposite is not { } outer ||
             !ReadOpenSheetLine(GetEdge(outer.Edge), out var outerStart, out var outerEnd))
+            return false;
+        var outerUses = GetRadialEdgeUses(outer.Edge);
+        if (outerUses.Length != 1 && !(allowAttachedOuter && outerUses is [var firstUse, var secondUse] && firstUse.Face != secondUse.Face))
             return false;
 
         var boundary = new HashSet<(int, int)>

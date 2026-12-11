@@ -1,5 +1,7 @@
 // Adapts collapse_near and onto_range in SolidCore's eval/collapse.rs. See NOTICE.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace TedToolkit.Geometry;
 
 internal static partial class CertifiedSplinePartials
@@ -7,27 +9,53 @@ internal static partial class CertifiedSplinePartials
     internal static double BoundaryRoundingMargin(ParameterInterval range) =>
         1e-9 * Math.Max(1, Math.Max(range.Length, range.MaximumMagnitude));
 
-    internal static bool TryClassifyNear(Net source, Point2d point, double reach, out SurfaceSingularDirections directions)
+    internal static bool TryClassifyNear(Net source, Point2d point, double reach, out SurfaceSingularDirections directions) =>
+        TryClassifyNear(source, point, reach, out directions, out _);
+
+    internal static bool TryClassifyNear(Net source, Point2d point, double reach, out SurfaceSingularDirections directions,
+        [NotNullWhen(false)] out EvaluationFailure? failure)
     {
+        failure = null;
         directions = SurfaceSingularDirections.None;
         var budget = ScaledNumber.From(reach);
-        if (!TryBoundKnotRangeShift(source, point, out var onRange, out var debit, out var moved))
+        if (!TryBoundKnotRangeShift(source, point, out var onRange, out var debit, out var moved, out var rationalBeyondBothRanges))
+        {
+            failure = rationalBeyondBothRanges
+                ? new(EvaluationFailureKind.OffRange, FormattableString.Invariant($"({point.X}, {point.Y}) is off the spline's knot range on a rational net, whose continuation past the range is not bounded"))
+                : new(EvaluationFailureKind.Unevaluable, "pole classification: the shift onto the spline's knot range is not proved");
             return false;
+        }
         if (moved)
         {
-            if (budget.MagnitudeWithin(debit))
+            var shift = debit.ToDouble();
+            if (!double.IsFinite(shift))
+            {
+                failure = new(EvaluationFailureKind.Unevaluable, "pole classification: a shift onto the knot range is not finite");
                 return false;
+            }
+            if (budget.MagnitudeWithin(debit))
+            {
+                failure = new(EvaluationFailureKind.OffRange, FormattableString.Invariant($"OffRangeBeyondReach: ({point.X}, {point.Y}) is off the spline's knot range; moving it onto the range shifts the surface by up to {shift} mm, not under the reach {reach} mm"));
+                return false;
+            }
             // Spend the full upper bound and round the remaining reach down.
             budget = budget.Subtract(debit).Multiply(ScaledNumber.From(1 - Gamma(2)));
         }
-        return TryClassify(source, onRange, budget, SplineKnotSide.Right, SplineKnotSide.Right, out directions);
+        if (TryClassify(source, onRange, budget, SplineKnotSide.Right, SplineKnotSide.Right, out directions))
+            return true;
+        failure = new(EvaluationFailureKind.Unevaluable, "pole classification: the isocurve extent is not proved");
+        return false;
     }
 
     internal static bool TryBoundKnotRangeShift(Net source, Point2d point, out Point2d onRange, out ScaledNumber debit,
-        out bool moved)
+        out bool moved) => TryBoundKnotRangeShift(source, point, out onRange, out debit, out moved, out _);
+
+    private static bool TryBoundKnotRangeShift(Net source, Point2d point, out Point2d onRange, out ScaledNumber debit,
+        out bool moved, out bool rationalBeyondBothRanges)
     {
         debit = default;
         moved = false;
+        rationalBeyondBothRanges = false;
         onRange = default;
         if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
             return false;
@@ -45,8 +73,11 @@ internal static partial class CertifiedSplinePartials
         if (!TryBoundAxisShift(source, alongU: true, offU, offV, spanU, spanV.Shortest, out var shiftU) ||
             !TryBoundAxisShift(source, alongU: false, offV, offU, spanV, spanU.Shortest, out var shiftV))
         {
-            if (offU.IsZero == offV.IsZero)
+            if (!offU.IsZero && !offV.IsZero)
+            {
+                rationalBeyondBothRanges = HasVariableEndStripWeights(source, true, spanU) || HasVariableEndStripWeights(source, false, spanV);
                 return false;
+            }
             return offU.IsZero
                 ? TryBoundRationalKnotRangeShift(source, alongU: false, point.Y, onRange.Y, offV, spanV, uRange, out debit)
                 : TryBoundRationalKnotRangeShift(source, alongU: true, point.X, onRange.X, offU, spanU, vRange, out debit);

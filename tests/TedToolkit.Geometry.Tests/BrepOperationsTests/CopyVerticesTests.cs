@@ -72,4 +72,55 @@ internal sealed class CopyVerticesTests
         var (empty, ids) = box.CopyVertices([]);
         await Assert.That(ids.IsEmpty && empty.Vertices.IsEmpty).IsTrue();
     }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_copy_reference_values_into_an_independent_or_shared_snapshot(bool sameSnapshot)
+    {
+        // SolidCore sweep/topology_sweep/store/merge.rs::copying_vertices_keeps_reference_attributes_and_notifies_the_source_context.
+        static Brep PointBody(Point3d point) => new([new(point)], [], [], [],
+            [new(new(0), [], [], new(0))], [new(true, [new(0)])]);
+
+        var id = new BrepVertexId(0);
+        var point = new Point3d(1, 2, 3);
+        var sourceTag = new VertexCopyTag(19);
+        var destinationTag = new VertexCopyTag(31);
+        var source = new BrepProvenance(PointBody(point)).WithVertex(id, sourceTag);
+        var destination = sameSnapshot ? source : new BrepProvenance(PointBody(new(9, 9, 9))).WithVertex(id, destinationTag);
+        var expectedDestinationTag = sameSnapshot ? sourceTag : destinationTag;
+
+        var (result, copies) = source.CopyVertices([id, id], destination);
+        await Assert.That(result.Body.Vertices.Length).IsEqualTo(3);
+        await Assert.That(copies.Length).IsEqualTo(2);
+        await Assert.That(copies[0]).IsEqualTo(new BrepVertexId(1));
+        await Assert.That(copies[1]).IsEqualTo(new BrepVertexId(2));
+        await Assert.That(result.Body.GetVertex(id).Point).IsEqualTo(destination.Body.GetVertex(id).Point);
+        await Assert.That(ReferenceEquals(result.GetVertex<VertexCopyTag>(id), expectedDestinationTag)).IsTrue();
+        foreach (var copy in copies)
+        {
+            await Assert.That(result.Body.GetVertex(copy).Point).IsEqualTo(point);
+            await Assert.That(ReferenceEquals(result.GetVertex<VertexCopyTag>(copy), sourceTag)).IsTrue();
+        }
+        BrepConverter.ToRecordWithRadialUses(result.Body).ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(source.Body.Vertices.Length).IsEqualTo(1);
+        await Assert.That(destination.Body.Vertices.Length).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(source.GetVertex<VertexCopyTag>(id), sourceTag)).IsTrue();
+        await Assert.That(ReferenceEquals(destination.GetVertex<VertexCopyTag>(id), expectedDestinationTag)).IsTrue();
+
+        var (detached, detachedIds) = source.CopyVertices([id]);
+        await Assert.That(detachedIds[0]).IsEqualTo(id);
+        await Assert.That(ReferenceEquals(detached.GetVertex<VertexCopyTag>(id), sourceTag)).IsTrue();
+        var (unchanged, empty) = source.CopyVertices([], destination);
+        await Assert.That(ReferenceEquals(unchanged, destination) && empty.IsEmpty).IsTrue();
+    }
+
+    private sealed record VertexCopyTag(int Value) : IBrepProvenance<VertexCopyTag>
+    {
+        public static ulong Id => BrepProvenance.FirstApplicationId + 59;
+
+        public VertexCopyTag? Split(VertexCopyTag? child) => throw new InvalidOperationException("Unexpected split rule during copy.");
+        public VertexCopyTag? Merge(VertexCopyTag? survivor) => throw new InvalidOperationException("Unexpected merge rule during copy.");
+        public VertexCopyTag? Coincident(VertexCopyTag? survivor) => throw new InvalidOperationException("Unexpected coincidence rule during copy.");
+    }
 }

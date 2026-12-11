@@ -13,8 +13,10 @@ public sealed partial class Brep
 
         private delegate void BoundaryDensity(double fraction, Span<double> values);
 
-        private void IntegrateBoundarySpan(BoundaryDensity density, Span<double> result)
+        private void IntegrateBoundarySpan(BoundaryDensity density, Span<double> result, double outerRate = 1)
         {
+            if (!(outerRate > 0 && double.IsFinite(outerRate)))
+                throw new ArithmeticException("The face boundary parameter rate is outside the finite integration range.");
             ReadOnlySpan<double> nodes = [.20778495500789847, .40584515137739717, .58608723546769113,
                 .74153118559939444, .86486442335976907, .94910791234275852, .99145537112081264];
             ReadOnlySpan<double> fineWeights = [.20443294007529889, .19035057806478541, .16900472663926790,
@@ -60,8 +62,10 @@ public sealed partial class Brep
                 {
                     var value = (high - low) * center[component] + half * fine[component];
                     var error = half * Math.Abs(fine[component] - coarse[component]);
-                    var scale = Math.Max(Math.Abs(value), _componentScale[component]);
-                    accepted &= double.IsFinite(value) && error <= _accuracy * scale;
+                    // The strip contributes its density times |du/dt| and the outer parameter width.
+                    // Use that factor for the absolute test. The relative test is invariant under it.
+                    accepted &= double.IsFinite(value) && double.IsFinite(error) &&
+                        (error <= _accuracy * Math.Abs(value) || WithinAbsoluteError(error, _componentScale[component]));
                     fine[component] = value;
                 }
                 if (accepted)
@@ -77,6 +81,15 @@ public sealed partial class Brep
             }
             for (var component = 0; component < result.Length; component++)
                 result[component] = total[component].Value;
+
+            bool WithinAbsoluteError(double error, double componentScale)
+            {
+                var limit = _accuracy * componentScale;
+                if (double.IsNormal(limit))
+                    return error * outerRate <= limit;
+                return ScaledNumber.From(error).Multiply(ScaledNumber.From(outerRate))
+                    .MagnitudeWithin(ScaledNumber.From(_accuracy).Multiply(ScaledNumber.From(componentScale)));
+            }
         }
 
         private static void ReadBoundaryDensity(BoundaryDensity density, double fraction, Span<double> values)

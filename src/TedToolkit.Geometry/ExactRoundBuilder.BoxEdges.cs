@@ -89,9 +89,11 @@ public static partial class ExactRoundBuilder
         Span<BrepFaceId> sideFaces = stackalloc BrepFaceId[6];
         try
         {
-            // Ordinary all-edge selection retains the canonical frame independent of application order.
             var whole = selection.Count == 12;
             var reference = checkResolution && whole ? new BrepEdgeId(0) : rounds[0].Edge;
+            // A mitre uses the same original frame in either selection order.
+            if (selection.Count == 11 || selection.Count == 2 && SharesRoundBoxCorner(body, selection.Keys.First(), selection.Keys.Last()))
+                reference = selection.Keys.MinBy(edge => edge.Index);
             if (!TryReadRoundBox(body, reference, tolerance, vertexMasks, sideFaces, out var frame, out var size))
                 return false;
 
@@ -127,7 +129,7 @@ public static partial class ExactRoundBuilder
                     allowRayTraversal: true)))
                 return false;
 
-            refusal = checkResolution && (whole || parallel) ? ReadRoundTooSmallRefusal(body, rounds, cancellationToken) : null;
+            refusal = checkResolution && (whole || parallel || selection.Count is 2 or 11) ? ReadRoundTooSmallRefusal(body, rounds, cancellationToken) : null;
             if (refusal.HasValue)
                 return false;
 
@@ -175,6 +177,14 @@ public static partial class ExactRoundBuilder
         }
     }
 
+    private static bool SharesRoundBoxCorner(Brep body, BrepEdgeId first, BrepEdgeId second)
+    {
+        var a = body.GetEdge(first);
+        var b = body.GetEdge(second);
+        return a.StartVertex is { } start && (b.StartVertex == start || b.EndVertex == start) ||
+            a.EndVertex is { } end && (b.StartVertex == end || b.EndVertex == end);
+    }
+
     // SolidCore's round_too_small applies before construction. Planar material supports have the
     // same normal turn at all five native stations, with blend eligibility evaluated at .34.
     private static BrepRoundTooSmallRefusal? ReadRoundTooSmallRefusal(Brep source, ReadOnlySpan<BrepEdgeRound> rounds,
@@ -192,7 +202,7 @@ public static partial class ExactRoundBuilder
     }
 
     private static bool TryReadPlanarRoundResolution(Brep source, BrepEdgeRound round, bool requireTrimProof,
-        CancellationToken cancellationToken, out BrepRoundTooSmallRefusal? refusal)
+        CancellationToken cancellationToken, out BrepRoundTooSmallRefusal? refusal, bool supportsProvedAffine = false)
     {
         refusal = null;
         cancellationToken.ThrowIfCancellationRequested();
@@ -205,8 +215,7 @@ public static partial class ExactRoundBuilder
 
         var uses = source.GetRadialEdgeUses(id);
         if (uses.Length != 2 || uses[0].Face == uses[1].Face ||
-            source.GetFace(uses[0].Face) is not { Plane: not null, ProceduralBlend: null } ||
-            source.GetFace(uses[1].Face) is not { Plane: not null, ProceduralBlend: null } ||
+            !CanReadSupport(uses[0].Face) || !CanReadSupport(uses[1].Face) ||
             !source.TryReadRadialFaceSides(uses[0].Face, uses[1].Face, out var firstSide, out var secondSide, requireMaterial: true) ||
             (uses[0].IsUpper ^ firstSide.IsReversed) == (uses[1].IsUpper ^ secondSide.IsReversed))
             return false;
@@ -247,6 +256,9 @@ public static partial class ExactRoundBuilder
         if (tooSmall)
             refusal = new(id, turn, zone, Math.Max(zone / reach, narrowest));
         return true;
+
+        bool CanReadSupport(BrepFaceId faceId) => source.GetFace(faceId) is { ProceduralBlend: null } face &&
+            (face.Plane is not null || supportsProvedAffine);
     }
 
     private static bool HasHeldRoundTrim(Brep body, BrepEdgeUseReference use, BrepEdgeId edge, ParameterInterval clock)

@@ -31,7 +31,7 @@ internal sealed partial class ProtoTopologyManager
 
     private static PreparedFaceIntersection PrepareFaceIntersectionCore(ICurve3d curve, ProtoFaceTrace first, ProtoFaceTrace second,
         double tolerance, CancellationToken cancellationToken, ConicSectionForm? conic, bool refineTangencies,
-        double firstPositiveLiftBound = 0, double secondPositiveLiftBound = 0)
+        double firstPositiveLiftBound = 0, double secondPositiveLiftBound = 0, double exactSupportScale = 0)
     {
         ArgumentNullException.ThrowIfNull(curve);
         ArgumentNullException.ThrowIfNull(first.Body);
@@ -114,8 +114,8 @@ internal sealed partial class ProtoTopologyManager
         }
 
         ProtoEdgeSources ReadSources(double parameter, SplineKnotSide side, Point3d guide, BrepFaceUvClassification x,
-            BrepFaceUvClassification y) => new(ReadTraceContact(first, x, parameter, side, guide, tolerance, firstPositiveLiftBound),
-                ReadTraceContact(second, y, parameter, side, guide, tolerance, secondPositiveLiftBound));
+            BrepFaceUvClassification y) => new(ReadTraceContact(first, x, parameter, side, guide, tolerance, firstPositiveLiftBound, exactSupportScale),
+                ReadTraceContact(second, y, parameter, side, guide, tolerance, secondPositiveLiftBound, exactSupportScale));
     }
 
     private ProtoFaceIntersectionResult ApplyFaceIntersection(PreparedFaceIntersection prepared, (Brep Body, BrepFaceId Face) first,
@@ -215,18 +215,18 @@ internal sealed partial class ProtoTopologyManager
     }
 
     private static ProtoBoundaryContact ReadTraceContact(ProtoFaceTrace face, BrepFaceUvClassification location, double parameter,
-        SplineKnotSide side, Point3d guide, double tolerance, double positiveLiftBound)
+        SplineKnotSide side, Point3d guide, double tolerance, double positiveLiftBound, double exactSupportScale)
     {
         var uv = face.Trace.EvaluateUv(parameter, side);
         var lifted = face.Trace.Evaluate(parameter, side);
-        return ReadFaceContact(face.Body, face.Face, location, uv, lifted, guide, tolerance, positiveLiftBound);
+        return ReadFaceContact(face.Body, face.Face, location, uv, lifted, guide, tolerance, positiveLiftBound, exactSupportScale);
     }
 
     private static ProtoBoundaryContact ReadFaceContact(Brep body, BrepFaceId face, BrepFaceUvClassification location, Point2d uv,
-        Point3d lifted, Point3d guide, double tolerance, double positiveLiftBound = 0)
+        Point3d lifted, Point3d guide, double tolerance, double positiveLiftBound = 0, double exactSupportScale = 0)
     {
         var deviation = lifted.OffsetFrom(guide).Length;
-        if (!(deviation <= tolerance) && !FitsProvedPositiveStation(lifted, 0))
+        if (!(deviation <= tolerance) && !FitsProvedPositiveStation(lifted, 0, exactSupportScale))
             throw new ArithmeticException("The face trace and spatial intersection disagree at a classified station.");
         var hit = new BrepClosestPoint(lifted, deviation, face: face, surfaceParameters: uv);
         if (location.Vertex is { } vertex)
@@ -245,15 +245,15 @@ internal sealed partial class ProtoTopologyManager
         }
         return new(body, hit, SourceTolerance: tolerance);
 
-        bool FitsProvedPositiveStation(Point3d witness, double incidentZone)
+        bool FitsProvedPositiveStation(Point3d witness, double incidentZone, double supportScale = 0)
         {
-            // Only this already-certified WR-510 lift can spend copy roundoff.
-            // The event classification and stored source tolerance remain the model tolerance.
+            // An exactly registered support can evaluate near the origin after cancellation at the patch scale.
+            // The independently computed edge foot and the WR-510 station use their own coordinate scales.
             if (!(double.IsFinite(positiveLiftBound) && positiveLiftBound > tolerance) ||
                 !CurveGapQueries.TryBoundPointDistance(witness, guide, out var gap))
                 return false;
             var proofReach = ((RoundedInterval)positiveLiftBound).TightAdd(incidentZone).High;
-            var scale = Math.Max(witness.MaximumMagnitude, guide.MaximumMagnitude);
+            var scale = Math.Max(supportScale, Math.Max(witness.MaximumMagnitude, guide.MaximumMagnitude));
             return gap <= proofReach && CoincidenceTolerance.IsWithinContact(gap, tolerance + incidentZone, scale);
         }
     }

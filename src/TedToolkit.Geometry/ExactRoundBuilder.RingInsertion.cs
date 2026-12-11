@@ -91,7 +91,12 @@ public static partial class ExactRoundBuilder
                 (!toroidal && !CheckSplineRingCapLoops(candidate, splineSupports.FirstIsCap ? first.Face : second.Face,
                     splineSupports.FirstIsCap ? first.Use.Edge : new(body.Edges.Length))))
                 return false;
-            rounded = candidate;
+            var conicalContact = UsesRetainedConicalRingEdit(a) || UsesRetainedConicalRingEdit(b) ||
+                toroidal && HasCompleteFrustumRimContactGap(body, candidate, vertex, a.Seam, b.Seam, tolerance);
+            if (!(conicalContact
+                ? TryCompleteRetainedConicalRing(body, candidate, edge, vertex, tolerance, out rounded)
+                : TryCoverRetainedCylinderRingJunctions(body, candidate, vertex, a, b, tolerance, out rounded)))
+                return false;
             roundFace = new(body.Faces.Length);
             return true;
         }
@@ -107,6 +112,40 @@ public static partial class ExactRoundBuilder
         {
             return false;
         }
+    }
+
+    private static bool HasCompleteFrustumRimContactGap(Brep source, Brep candidate, BrepVertexId anchor,
+        BrepEdgeId? firstSeam, BrepEdgeId? secondSeam, double tolerance)
+    {
+        var retainedRib = IsRestoredShortRibMeeting(source);
+        if (!retainedRib && (source.Faces.Length, source.Edges.Length, source.Vertices.Length, source.Loops.Length) != (3, 3, 2, 3) ||
+            firstSeam.HasValue == secondSeam.HasValue || (firstSeam ?? secondSeam) is not { } seam ||
+            source.GetRadialEdgeUses(seam) is not [var a, var b] || a.Face != b.Face || a.IsUpper == b.IsUpper)
+            return false;
+
+        var added = new BrepVertexId(source.Vertices.Length);
+        var edge = candidate.GetEdge(seam);
+        var gap = candidate.CheckEdgeGeometry(seam).Issues;
+        if (!(gap == BrepEdgeGeometryIssues.StartVertexGap && (edge.StartVertex == anchor || edge.StartVertex == added) ||
+            gap == BrepEdgeGeometryIssues.EndVertexGap && (edge.EndVertex == anchor || edge.EndVertex == added)))
+            return false;
+
+        if (retainedRib)
+            return HasRetainedShortRibOpening(source, candidate, a.Face, anchor, tolerance);
+
+        var wall = source.GetFace(a.Face);
+        if (wall.Loops is not [var outer] || source.GetLoop(outer).TrimCount != 4 ||
+            wall.Surface is not { DegreeU: 2, DegreeV: 1, ControlPointCountU: 9, ControlPointCountV: 2 } ||
+            wall.Surface.RecognizeAnalyticSupport(tolerance) is not ConeSurface3d)
+            return false;
+        for (var i = 0; i < source.Faces.Length; i++)
+        {
+            var cap = source.Faces[i];
+            if (i != a.Face.Index && (cap.Loops is not [var rim] || source.GetLoop(rim).TrimCount != 1 ||
+                !AffineSurfaceChart.TryCreate(cap.Surface, out _)))
+                return false;
+        }
+        return source.CheckBrep(BrepValidationLevel.Full).IsValid && source.CheckOutwardSolid().IsOutward;
     }
 
     private static bool TryFinishRingInsertion(Brep body, RingRail first, RingRail second, RingSideEdit a, RingSideEdit b,
@@ -200,7 +239,14 @@ public static partial class ExactRoundBuilder
         else if (Math.Abs(previous - domain.V.Max) <= parameterSlack)
             retained = new(domain.V.Min, target);
         else
-            return false;
+        {
+            if (splineRound || seam is not { } held ||
+                !TryPrepareRetainedCylinderRingTrim(body, original.Face, original.Use.Edge, held, rail, swapped, target, tolerance,
+                    default, out var retainedRing))
+                return false;
+            edit = new(retainedRing.Face, new() { [retainedRing.Loop] = retainedRing.Trims }, retainedRing.Seam, retainedRing.ContinuedSeam);
+            return true;
+        }
 
         var trim = BrepPrimitives.RingIsoTrim(RingParameters(Along(start), target, swapped),
             RingParameters(Along(end), target, swapped), rail.Interval);
@@ -217,7 +263,8 @@ public static partial class ExactRoundBuilder
         var clip = new Bounds2d(domain.U, retained);
         var side = new RingSide(face, original.Use, seam);
         if (!TryContinueRingSide(body, side, original, rail, false, surface.Extract(clip), swapped, target, trim, tolerance, out var prepared))
-            return false;
+            return !splineRound && seam is { } retainedSeam &&
+                   TryTrimRetainedConicalRingSide(body, face, original, retainedSeam, rail, swapped, target, tolerance, out edit);
         var modeled = swapped ? clip.Transpose() : clip;
         if (splineRound && !SplineRingWallTrimsFit(prepared, modeled))
             return false;

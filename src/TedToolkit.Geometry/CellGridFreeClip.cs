@@ -45,15 +45,33 @@ internal static class CellGridFreeClip
     }
 
     private static List<CellGridContour>? Intersect(CellGridField field, CellGridPiece[] cell, Bounds2d bounds,
-        Func<Point2d, bool> contains)
+        Func<Point2d, bool> contains) =>
+        Intersect(cell, field.NearbyPieces(CellGridBoundaryIndex.Grow(bounds, CellGridPiece.BoundaryTolerance)),
+            contains, field.Contains, default);
+
+    internal static List<CellGridContour>? Intersect(CellGridField field, CellGridContour cell, CancellationToken token) =>
+        Intersect(cell.Pieces, field.NearbyPieces(CellGridBoundaryIndex.Grow(cell.Bounds, CellGridPiece.BoundaryTolerance)),
+            cell.Contains, field.Contains, token);
+
+    internal static List<CellGridContour>? Intersect(CellGridContour field, CellGridContour cell, CancellationToken token) =>
+        Intersect(cell.Pieces, field.Pieces, cell.Contains, field.Contains, token);
+
+    internal static double BoundaryDistance(CellGridPiece first, CellGridPiece second)
     {
-        var near = field.NearbyPieces(CellGridBoundaryIndex.Grow(bounds, CellGridPiece.BoundaryTolerance));
+        Span<Point2d> hits = stackalloc Point2d[4];
+        return Intersections(first, second, hits) == 0 ? first.DistanceToDisjointPiece(second) : 0;
+    }
+
+    private static List<CellGridContour>? Intersect(CellGridPiece[] cell, CellGridPiece[] near,
+        Func<Point2d, bool> contains, Func<Point2d, bool> fieldContains, CancellationToken token)
+    {
         var nearBoxes = Array.ConvertAll(near, piece => piece.GetBounds());
         var cellCuts = new List<Cut>?[cell.Length];
         var fieldCuts = new List<Cut>?[near.Length];
         Span<Point2d> crossings = stackalloc Point2d[4];
         for (var i = 0; i < cell.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             var cellPiece = cell[i];
             var cellBounds = cellPiece.GetBounds();
             for (var j = 0; j < near.Length; j++)
@@ -74,6 +92,7 @@ internal static class CellGridFreeClip
         var kept = new List<CellGridPiece>();
         for (var i = 0; i < cell.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             foreach (var piece in Split(cell[i], cellCuts[i]))
             {
                 var midpoint = piece.Midpoint;
@@ -88,12 +107,13 @@ internal static class CellGridFreeClip
                         along = edge;
                     }
                 }
-                if (along is { } boundary ? piece.DirectionAt(midpoint).Dot(boundary.DirectionAt(midpoint)) > 0 : field.Contains(midpoint))
+                if (along is { } boundary ? piece.DirectionAt(midpoint).Dot(boundary.DirectionAt(midpoint)) > 0 : fieldContains(midpoint))
                     kept.Add(piece);
             }
         }
         for (var i = 0; i < near.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             foreach (var piece in Split(near[i], fieldCuts[i]))
             {
                 var midpoint = piece.Midpoint;
@@ -103,7 +123,7 @@ internal static class CellGridFreeClip
                     kept.Add(piece);
             }
         }
-        return Chain(kept);
+        return Chain(kept, token);
     }
 
     private static CellGridPiece[] CellPieces(CellGridConvex polygon, Point2d center, double? radius)
@@ -239,12 +259,13 @@ internal static class CellGridFreeClip
             piece.StartAngle + first.Fraction * piece.Sweep, sweep) : null;
     }
 
-    private static List<CellGridContour>? Chain(List<CellGridPiece> segments)
+    private static List<CellGridContour>? Chain(List<CellGridPiece> segments, CancellationToken token)
     {
         var used = new bool[segments.Count];
         var loops = new List<CellGridContour>();
         for (var i = 0; i < used.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             if (used[i])
                 continue;
             var first = segments[i];
@@ -253,6 +274,7 @@ internal static class CellGridFreeClip
             var end = first.End;
             while (end.DistanceTo(first.Start) > CellGridPiece.BoundaryTolerance)
             {
+                token.ThrowIfCancellationRequested();
                 var nearest = double.PositiveInfinity;
                 var next = -1;
                 for (var j = 0; j < used.Length; j++)

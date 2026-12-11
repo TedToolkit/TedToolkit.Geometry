@@ -62,29 +62,34 @@ public sealed partial class BSplineSurface
         axis /= length;
         var product = new SquareBernsteinGrid(DegreeU, DegreeV);
         var origin = new RoundedVector3d(equation.Frame.Origin);
-        var countU = DegreeU + 1;
-        var countV = DegreeV + 1;
-
         foreach (var (u, spanU) in spansU)
         foreach (var (v, spanV) in spansV)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var firstU = spanU - DegreeU;
-            var firstV = spanV - DegreeV;
-            var controls = new ProofControl[countU * countV];
-            for (var i = 0; i < countU; i++)
-            for (var j = 0; j < countV; j++)
-            {
-                var at = (firstU + i) * ControlPointCountV + firstV + j;
-                var weight = Weights.IsEmpty ? 1 : Weights[at];
-                controls[i * countV + j] = new((new RoundedVector3d(ControlPoints[at]) - origin) * weight, weight);
-            }
-            controls = ExtractAxis(controls, countU, countV, firstU, KnotsU, u.Min, u.Max, alongU: true);
-            controls = ExtractAxis(controls, countU, countV, firstV, KnotsV, v.Min, v.Max, alongU: false);
+            var controls = ReadRadialProofCell(origin, u, spanU, v, spanV);
             if (!IsRadialCellWithin(controls, product, axis, equation.Radius, equation.Slope, reach))
                 return false;
         }
         return true;
+    }
+
+    private ProofControl[] ReadRadialProofCell(RoundedVector3d origin, ParameterInterval u, int spanU,
+        ParameterInterval v, int spanV)
+    {
+        var firstU = spanU - DegreeU;
+        var firstV = spanV - DegreeV;
+        var countU = DegreeU + 1;
+        var countV = DegreeV + 1;
+        var controls = new ProofControl[countU * countV];
+        for (var i = 0; i < countU; i++)
+        for (var j = 0; j < countV; j++)
+        {
+            var at = (firstU + i) * ControlPointCountV + firstV + j;
+            var weight = Weights.IsEmpty ? 1 : Weights[at];
+            controls[i * countV + j] = new((new RoundedVector3d(ControlPoints[at]) - origin) * weight, weight);
+        }
+        controls = ExtractAxis(controls, countU, countV, firstU, KnotsU, u.Min, u.Max, alongU: true);
+        return ExtractAxis(controls, countU, countV, firstV, KnotsV, v.Min, v.Max, alongU: false);
     }
 
     private static bool IsRadialCellWithin(ProofControl[] controls, SquareBernsteinGrid product, RoundedVector3d axis,

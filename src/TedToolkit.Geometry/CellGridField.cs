@@ -12,15 +12,19 @@ internal sealed class CellGridField
     private const double ClipChord = 1e-4;
     private const double ClearanceChord = 1e-3;
     private const double Graze = 1e-9;
+    private enum MeasuredBoundary { Unknown, Field, Keepout }
+
     private readonly (CellGridContour Outer, List<CellGridContour> Holes)[] _parts;
     private readonly CellGridPiece[] _pieces;
     private readonly bool[] _keepout;
     private readonly CellGridBoundaryIndex _pieceIndex;
     private readonly CellGridMeasuredEdge[] _edges;
     private readonly CellGridBoundaryIndex _edgeIndex;
+    private readonly MeasuredBoundary[]? _measuredBoundaries;
 
     private CellGridField((CellGridContour Outer, List<CellGridContour> Holes)[] parts, CellGridMeasuredEdge[] edges,
-        CellGridBoundaryIndex edgeIndex, double pitch, bool flattened, ImmutableArray<string> warnings)
+        CellGridBoundaryIndex edgeIndex, double pitch, bool flattened, ImmutableArray<string> warnings,
+        MeasuredBoundary[]? measuredBoundaries = null)
     {
         HasCurvedChords = flattened;
         Warnings = warnings;
@@ -39,6 +43,7 @@ internal sealed class CellGridField
         _pieceIndex = new(Array.ConvertAll(_pieces, p => p.GetBounds()), pitch);
         _edges = edges;
         _edgeIndex = edgeIndex;
+        _measuredBoundaries = measuredBoundaries;
 
         void Add(CellGridContour loop, bool isHole)
         {
@@ -54,7 +59,7 @@ internal sealed class CellGridField
     internal CellGridContour? SingleKeepout => _parts.Length == 1 && _parts[0].Holes.Count == 1 ? _parts[0].Holes[0] : null;
 
     internal static CellGridField Create(ReadOnlySpan<PlanarProfileLoop> field, CellGridSpecification spec,
-        double pitch, CancellationToken cancellationToken)
+        double pitch, CancellationToken cancellationToken, bool distinguishMeasuredKeepouts = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (field.Length > 2000)
@@ -64,6 +69,7 @@ internal sealed class CellGridField
         var shift = Rotate(new(-spec.Anchor.X, -spec.Anchor.Y));
         var loops = new List<CellGridContour>(field.Length);
         var edges = new List<CellGridMeasuredEdge>();
+        var edgeRanges = distinguishMeasuredKeepouts ? new List<(int Start, int Count)>(field.Length) : null;
         var total = 0;
         var flattened = false;
         foreach (var loop in field)
@@ -72,6 +78,7 @@ internal sealed class CellGridField
             ArgumentNullException.ThrowIfNull(loop);
             if (!loop.IsClosed(1e-4))
                 throw new ArgumentException("Every field loop must be nonempty and closed within 0.0001 units.", nameof(field));
+            var firstEdge = edges.Count;
             var pieces = new List<CellGridPiece>();
             var loopFlattened = false;
             foreach (var segment in loop.Segments)
@@ -112,13 +119,28 @@ internal sealed class CellGridField
             total += pieces.Count;
             var contour = new CellGridContour(pieces.ToArray(), loopFlattened);
             if (Math.Abs(contour.Area) > CellGridPiece.BoundaryTolerance * CellGridPiece.BoundaryTolerance)
+            {
                 loops.Add(contour);
+                edgeRanges?.Add((firstEdge, edges.Count - firstEdge));
+            }
         }
         var boundaryEdges = edges.ToArray();
+        var loopBoundaries = flattened && edgeRanges is not null ? new MeasuredBoundary[loops.Count] : null;
+        var parts = Nest(loops.ToArray(), loopBoundaries);
+        MeasuredBoundary[]? measuredBoundaries = null;
+        if (loopBoundaries is not null && edgeRanges is not null)
+        {
+            measuredBoundaries = new MeasuredBoundary[boundaryEdges.Length];
+            for (var i = 0; i < loopBoundaries.Length; i++)
+            {
+                var (start, count) = edgeRanges[i];
+                measuredBoundaries.AsSpan(start, count).Fill(loopBoundaries[i]);
+            }
+        }
         ImmutableArray<string> warnings = flattened
             ? ["Curves other than lines and arcs are followed with a 0.0001-unit chord tolerance when trimmed."] : [];
-        return new(Nest(loops.ToArray()), boundaryEdges, new(Array.ConvertAll(boundaryEdges, e => e.Bounds), 2 * pitch),
-            pitch, flattened, warnings);
+        return new(parts, boundaryEdges, new(Array.ConvertAll(boundaryEdges, e => e.Bounds), 2 * pitch),
+            pitch, flattened, warnings, measuredBoundaries);
 
         Point2d Rotate(Point2d p) => new(cosine * p.X - sine * p.Y, sine * p.X + cosine * p.Y);
         Point2d Move(Point2d p)
@@ -253,6 +275,70 @@ internal sealed class CellGridField
     internal CellGridPiece[] NearbyPieces(Bounds2d bounds) =>
         _pieceIndex.Near(bounds).Select(i => _pieces[i]).ToArray();
 
+    internal bool HasSketchBoundary(Bounds2d bounds) =>
+        _pieceIndex.Near(CellGridBoundaryIndex.Grow(bounds, CellGridPiece.BoundaryTolerance)).Count > 0;
+
+    internal bool? IsSketchKeepoutBoundary(Point2d point)
+    {
+        const double reach = 1e-6;
+        var nearest = reach;
+        bool? keepout = null;
+        foreach (var i in _pieceIndex.Near(CellGridBoundaryIndex.Grow(new(point), reach)))
+        {
+            var distance = _pieces[i].DistanceTo(point);
+            if (distance <= reach && (!keepout.HasValue || distance < nearest))
+            {
+                nearest = distance;
+                keepout = _keepout[i];
+            }
+        }
+        return keepout;
+    }
+
+    internal bool KeepsSketchMargin(CellGridContour cell, double margin, CancellationToken token)
+    {
+        var limit = margin - Graze;
+        foreach (var i in _pieceIndex.Near(CellGridBoundaryIndex.Grow(cell.Bounds, margin)))
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var piece in cell.Pieces)
+                if (!(CellGridFreeClip.BoundaryDistance(piece, _pieces[i]) > limit))
+                    return false;
+        }
+        return true;
+    }
+
+    internal bool ClearsOriginalSketchBoundaries(CellGridContour cell, CellGridSpecification spec, CancellationToken token)
+    {
+        if (!HasCurvedChords)
+            return spec.Margin <= 0 || KeepsSketchMargin(cell, spec.Margin, token);
+        var fieldWhole = spec.Clipping == CellGridClipping.Whole;
+        var keepoutWhole = (spec.KeepoutClipping ?? spec.Clipping) == CellGridClipping.Whole;
+        if (!fieldWhole && !keepoutWhole)
+            return true;
+        var curvesOnly = spec.Margin == 0;
+        var limit = curvesOnly ? 0 : spec.Margin - Graze;
+        var search = CellGridBoundaryIndex.Grow(cell.Bounds, Math.Max(0, limit) + 4 * ClearanceChord);
+        foreach (var i in _edgeIndex.Near(search))
+        {
+            token.ThrowIfCancellationRequested();
+            var edge = _edges[i];
+            var boundary = _measuredBoundaries?[i] ?? MeasuredBoundary.Unknown;
+            var usesWhole = boundary switch
+            {
+                MeasuredBoundary.Field => fieldWhole,
+                MeasuredBoundary.Keepout => keepoutWhole,
+                _ => fieldWhole || keepoutWhole,
+            };
+            if (!usesWhole || curvesOnly && !edge.IsCurve)
+                continue;
+            foreach (var piece in cell.Pieces)
+                if (edge.WithinPiece(piece, limit, token))
+                    return false;
+        }
+        return true;
+    }
+
     internal bool HasClearanceContact(double? radius, Point2d center, CellGridConvex polygon, CellGridConvex inner, double margin)
     {
         var bounds = radius is { } r ? new Bounds2d(center.X - r, center.Y - r, center.X + r, center.Y + r) : polygon.Bounds;
@@ -272,7 +358,7 @@ internal sealed class CellGridField
         return false;
     }
 
-    private static void ValidateSegment(PlanarProfileSegment segment)
+    internal static void ValidateSegment(PlanarProfileSegment segment)
     {
         var valid = segment switch
         {
@@ -302,7 +388,8 @@ internal sealed class CellGridField
         }
     }
 
-    private static (CellGridContour Outer, List<CellGridContour> Holes)[] Nest(CellGridContour[] loops)
+    private static (CellGridContour Outer, List<CellGridContour> Holes)[] Nest(CellGridContour[] loops,
+        Span<MeasuredBoundary> measuredBoundaries)
     {
         var containers = new List<int>[loops.Length];
         for (var i = 0; i < loops.Length; i++)
@@ -316,8 +403,13 @@ internal sealed class CellGridField
         }
         var parts = new SortedDictionary<int, (CellGridContour Outer, List<CellGridContour> Holes)>();
         for (var i = 0; i < loops.Length; i++)
-            if ((containers[i].Count & 1) == 0)
+        {
+            var isField = (containers[i].Count & 1) == 0;
+            if (!measuredBoundaries.IsEmpty)
+                measuredBoundaries[i] = isField ? MeasuredBoundary.Field : MeasuredBoundary.Keepout;
+            if (isField)
                 parts.Add(i, (loops[i].Oriented(true), []));
+        }
         for (var i = 0; i < loops.Length; i++)
         {
             if ((containers[i].Count & 1) == 0)
@@ -353,6 +445,24 @@ internal sealed class CellGridField
         }
 
         internal Bounds2d Bounds { get; }
+
+        internal bool IsCurve => _chords is not null;
+
+        internal bool WithinPiece(CellGridPiece piece, double limit, CancellationToken token)
+        {
+            if (_chords is null)
+                return !(CellGridFreeClip.BoundaryDistance(piece, _piece) > limit);
+            // Each original curve and its measured chords are within ClearanceChord of each other.
+            // Debit that enclosure before concluding that the complete cell is clear of the curve.
+            for (var i = 1; i < _chords.Length; i++)
+            {
+                if ((i & 127) == 0)
+                    token.ThrowIfCancellationRequested();
+                if (!(piece.DistanceToSegment(_chords[i - 1], _chords[i]) - ClearanceChord > limit))
+                    return true;
+            }
+            return false;
+        }
 
         internal bool WithinPoint(Point2d point, double limit)
         {

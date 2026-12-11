@@ -26,14 +26,18 @@ public sealed partial class Brep
     /// <exception cref="InvalidOperationException">The section could not be assigned to a unique face fragment.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
     public (Brep Body, ImmutableArray<int> AdditionalFaces)? SplitFaces(ReadOnlySpan<BrepFaceId> faces,
-        ReadOnlySpan<(ISurface3d Surface, Bounds2d Domain)> tools, CancellationToken cancellationToken = default)
+        ReadOnlySpan<(ISurface3d Surface, Bounds2d Domain)> tools, CancellationToken cancellationToken = default) =>
+        SplitFacesCore(faces, tools, out _, cancellationToken);
+
+    private (Brep Body, ImmutableArray<int> AdditionalFaces)? SplitFacesCore(ReadOnlySpan<BrepFaceId> faces,
+        ReadOnlySpan<(ISurface3d Surface, Bounds2d Domain)> tools, out List<BrepFaceId>[] groups, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (faces.IsEmpty || faces.Length > 100_000)
             throw new ArgumentException("Select between one and 100,000 faces.", nameof(faces));
         if (tools.IsEmpty || tools.Length > 4096)
             throw new ArgumentException("Supply between one and 4096 tools.", nameof(tools));
-        var groups = new List<BrepFaceId>[faces.Length];
+        groups = new List<BrepFaceId>[faces.Length];
         var unique = new HashSet<BrepFaceId>();
         for (var i = 0; i < faces.Length; i++)
         {

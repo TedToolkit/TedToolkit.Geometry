@@ -6,7 +6,8 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    private sealed record IntersectingGrooveJoin(Point3d Center, double Radius, ISurface3d Lower, ISurface3d Upper);
+    private sealed record IntersectingGrooveJoin(Point3d Center, double Radius, ISurface3d Lower, ISurface3d Upper,
+        BrepRingGrooveReach? RequiredReach);
 
     private readonly record struct GrooveGenerator(ISurface3d Surface, RoundedInterval Slope);
 
@@ -29,8 +30,21 @@ public sealed partial class Brep
             radius.Low <= proof || station.High - station.Low > proof || radius.High - radius.Low > proof)
             return null;
 
+        var lowerReach = SlantUpperBound(station, low.Slope);
+        var upperReach = SlantUpperBound(gap.TightSubtract(station), high.Slope);
+        BrepRingGrooveReach? required = double.IsFinite(lowerReach) && double.IsFinite(upperReach)
+            ? new(lowerReach, upperReach)
+            : null;
         return new(lower.Contact.Circle.Center.Along(axis, double.Lerp(station.Low, station.High, .5)),
-            double.Lerp(radius.Low, radius.High, .5), low.Surface, high.Surface);
+            double.Lerp(radius.Low, radius.High, .5), low.Surface, high.Surface, required);
+
+        static double SlantUpperBound(RoundedInterval axial, RoundedInterval slope)
+        {
+            if (slope == default)
+                return axial.High;
+            var scale = BlendJoinGap.Root(((RoundedInterval)1).TightAdd(slope.Square()));
+            return axial.TightMultiply(scale).High;
+        }
     }
 
     private GrooveGenerator? ReadGrooveGenerator(GrooveSupport support, GrooveRing from, GrooveRing to, Vector3d axis, double proof)

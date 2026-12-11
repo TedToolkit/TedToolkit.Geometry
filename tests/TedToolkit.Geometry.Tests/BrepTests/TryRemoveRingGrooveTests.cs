@@ -54,6 +54,102 @@ internal sealed class TryRemoveRingGrooveTests
         await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source))).IsEqualTo(saved);
     }
 
+    /// <summary>Reports the sufficient reaches measured from the two cylindrical rims in the native square-groove case.</summary>
+    [Test]
+    [Arguments(0.25, 0.25, 2d, 2d)]
+    [Arguments(0.25, 1.25, 1.5, 2.5)]
+    public async Task Should_report_sufficient_shaft_reaches_and_accept_retry(double lower, double upper,
+        double sufficientLower, double sufficientUpper)
+    {
+        // issue_3218_defeature_limits.rs::ring_grooves::supports_that_cannot_reach_each_other_leave_the_groove_unchanged
+        var (source, selected, _) = CreateStock("square");
+        var saved = JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source));
+        var available = new BrepRingGrooveReach(lower, upper);
+
+        var rejected = source.RemoveRingGroove(selected.Reverse().ToArray(), available, out var refusal);
+        await Assert.That(rejected).IsNull();
+        if (refusal is not { } shortfall)
+            throw new InvalidOperationException("The short reaches should report their sufficient values.");
+        await Assert.That(shortfall.Available).IsEqualTo(available);
+        await Assert.That(shortfall.Sufficient).IsEqualTo(new BrepRingGrooveReach(sufficientLower, sufficientUpper));
+        await Assert.That(source.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(source.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That(source.GetVolume(1e-9)).IsEqualTo(464 * Math.PI).Within(1e-6);
+
+        var restored = source.RemoveRingGroove(selected, shortfall.Sufficient, out var retryRefusal);
+        await Assert.That(retryRefusal).IsNull();
+        if (restored is null)
+            throw new InvalidOperationException("The reported reaches should close the groove.");
+        await Assert.That(restored.Faces.Length).IsEqualTo(3);
+        await Assert.That(restored.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(restored.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That(restored.GetVolume(1e-9)).IsEqualTo(500 * Math.PI).Within(1e-6);
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source))).IsEqualTo(saved);
+    }
+
+    [Test]
+    public async Task Should_round_a_sufficient_reach_outward_when_even_sharing_rounds_short()
+    {
+        var (source, selected, _) = CreateStock("square");
+        var available = new BrepRingGrooveReach(0.001, 0.002);
+        var halfMissing = 0.5 * (4 - (available.Lower + available.Upper));
+        var roundedShort = new BrepRingGrooveReach(available.Lower + halfMissing, available.Upper + halfMissing);
+
+        await Assert.That(source.RemoveRingGroove(selected, roundedShort, out _)).IsNull();
+        await Assert.That(source.RemoveRingGroove(selected, available, out var refusal)).IsNull();
+        if (refusal is not { } shortfall)
+            throw new InvalidOperationException("The short reaches should report a representable retry.");
+        await Assert.That(shortfall.Sufficient.Lower).IsEqualTo(roundedShort.Lower);
+        await Assert.That(shortfall.Sufficient.Upper > roundedShort.Upper).IsTrue();
+        await Assert.That(source.RemoveRingGroove(selected, shortfall.Sufficient, out var retryRefusal)).IsNotNull();
+        await Assert.That(retryRefusal).IsNull();
+    }
+
+    [Test]
+    public async Task Should_measure_reach_along_the_taper_and_accept_the_sufficient_retry()
+    {
+        // SolidCore issue_3218_defeature_limits.rs::ring_grooves, the TAPERED witness.
+        var (source, selected, _) = CreateStock("tapered");
+        var saved = JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source));
+        var slantScale = double.Hypot(1, .1);
+        var available = new BrepRingGrooveReach(.001, .003);
+
+        await Assert.That(source.RemoveRingGroove(selected.Reverse().ToArray(), available, out var refusal)).IsNull();
+        if (refusal is not { } shortfall)
+            throw new InvalidOperationException("The short reaches on the taper should report sufficient slant lengths.");
+        await Assert.That(shortfall.Available).IsEqualTo(available);
+        var sufficientAxial = shortfall.Sufficient.Lower / slantScale + shortfall.Sufficient.Upper / slantScale;
+        await Assert.That(sufficientAxial).IsGreaterThanOrEqualTo(4d);
+        await Assert.That(sufficientAxial).IsEqualTo(4d).Within(1e-12);
+        await Assert.That(shortfall.Sufficient.Upper - shortfall.Sufficient.Lower).IsEqualTo(.002).Within(1e-12);
+        await Assert.That(source.RemoveRingGroove(selected, new(2, 2), out var shortAxial)).IsNull();
+        await Assert.That(shortAxial.HasValue).IsTrue();
+
+        var restored = source.RemoveRingGroove(selected, shortfall.Sufficient, out var retryRefusal);
+        if (restored is null)
+            throw new InvalidOperationException("The reported reach must restore the certified shared cone.");
+        await Assert.That(retryRefusal).IsNull();
+        await Assert.That(restored.Faces.Length).IsEqualTo(3);
+        await Assert.That(restored.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Assert.That(restored.CheckOutwardSolid().IsOutward).IsTrue();
+        await Assert.That(restored.GetVolume(1e-9)).IsEqualTo(2180d / 3 * Math.PI).Within(1e-6);
+        var atEquality = source.RemoveRingGroove(selected, new(2 * slantScale, 2 * slantScale), out var equalityRefusal);
+        await Assert.That(equalityRefusal).IsNull();
+        await Assert.That(atEquality).IsNotNull();
+        await Assert.That(source.GetVolume(1e-9)).IsEqualTo(2048d / 3 * Math.PI).Within(1e-6);
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source))).IsEqualTo(saved);
+    }
+
+    [Test]
+    public async Task Should_preserve_the_automatic_reach_route_for_other_grooves()
+    {
+        var (source, selected, _) = CreateStock("vee");
+
+        await Assert.That(source.RemoveRingGroove(selected, new(4, 4), out var refusal)).IsNull();
+        await Assert.That(refusal).IsNull();
+        await Assert.That(source.RemoveRingGroove(selected)).IsNotNull();
+    }
+
     private static (Brep Source, BrepFaceId[] Selected, double AreaOverPi) CreateStock(string groove)
     {
         // Source-constructed issue_3218_defeature_limits.rs::ring_grooves. Native checks the square's
@@ -66,6 +162,8 @@ internal sealed class TryRemoveRingGrooveTests
                 new(5, 0, 20), new(0, 0, 20), default], 40 + 18 * Math.Sqrt(5)),
             "bore" => ([new(7, 0, 0), new(7, 0, 20), new(3, 0, 20), new(3, 0, 12), new(4, 0, 12),
                 new(4, 0, 8), new(3, 0, 8), new(3, 0, 0), new(7, 0, 0)], 70),
+            "tapered" => ([default, new(5, 0, 0), new(5.8, 0, 8), new(4.8, 0, 8), new(5.2, 0, 12),
+                new(6.2, 0, 12), new(7, 0, 20), new(0, 0, 20), default], 22 + 88 * double.Hypot(1, .1)),
             _ => throw new ArgumentOutOfRangeException(nameof(groove)),
         };
         var meridian = profile.Meridian;

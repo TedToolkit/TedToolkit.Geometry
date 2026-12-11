@@ -77,6 +77,8 @@ public sealed partial class Brep
                 if (classified.HasGrazingPair)
                     placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
                 var finished = operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
+                if (operation == BrepBooleanOperation.Union && finished._faces.Any(f => f.ProceduralBlend is not null))
+                    finished = BooleanBoundaryReturns.Repair(finished, cancellationToken);
                 if (usedStation && !CertifiesPositiveTangentBoundary(finished, cancellationToken))
                     throw new InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
                 return finished;

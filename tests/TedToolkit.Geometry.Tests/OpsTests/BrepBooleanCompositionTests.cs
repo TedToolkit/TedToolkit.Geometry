@@ -42,9 +42,16 @@ internal sealed class BrepBooleanCompositionTests
         var body = Box(0, 2);
         var union = BrepBooleanToken.Operator(BrepBooleanOperation.Union);
         await Assert.That(() => Brep.EvaluateBooleanForest([body], [BrepBooleanToken.Operand(1)])).Throws<ArgumentException>();
-        await Assert.That(() => Brep.EvaluateBooleanForest([body], [union])).Throws<ArgumentException>();
-        await Assert.That(() => Brep.EvaluateBooleanForest([body, null], [BrepBooleanToken.Operand(0), BrepBooleanToken.Operand(1), union]))
-            .Throws<ArgumentException>();
+        foreach (var depth in new[] { 0, 1 })
+        {
+            BrepBooleanToken[] tokens = depth == 0 ? [union] : [BrepBooleanToken.Operand(0), union, BrepBooleanToken.Operand(100)];
+            var arity = await Assert.That(() => Brep.EvaluateBooleanForest([body], tokens)).Throws<BrepBooleanTreeArityException>();
+            await Assert.That(arity!.Available).IsEqualTo(depth);
+            await Assert.That(arity.ParamName).IsEqualTo("tokens");
+        }
+        var missing = await Assert.That(() => Brep.EvaluateBooleanForest([body, null],
+            [BrepBooleanToken.Operand(0), BrepBooleanToken.Operand(1), union])).Throws<ArgumentException>();
+        await Assert.That(missing!.GetType()).IsEqualTo(typeof(ArgumentException));
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
         await Assert.That(() => Brep.EvaluateBooleanForest([body], [], canceled.Token)).Throws<OperationCanceledException>();

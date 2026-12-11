@@ -74,6 +74,17 @@ public sealed partial class HomogeneousBSplineCurve
         var radialOrigin = double.Hypot(OriginScale(origin, frame.XAxis, xRadius), OriginScale(origin, frame.YAxis, yRadius));
         var planeOrigin = OriginScale(origin, normal, planeScale);
         var roundoff = ConicRoundoff(8.0 * (degree + 1) + 16);
+        var recordPlaneLimit = 0d;
+        if (completeLocusCheck)
+        {
+            // spine_on_offsets includes max(|O|) * max(|normal|) in the plane's absolute
+            // equation scale, where O is the first Cartesian control of the native spline.
+            var first = pointsAreHomogeneous ? homogeneous[0].Numerator.Divide(homogeneous[0].Weight).MaximumMagnitude
+                : points[0].MaximumMagnitude;
+            var limit = roundoff * normal.MaximumMagnitude * first / planeScale;
+            if (double.IsFinite(limit))
+                recordPlaneLimit = limit;
+        }
         var measured = 0d;
         var agreement = ConicFormAgreement.Matched;
         Vector2d? previousEnd = null;
@@ -91,7 +102,7 @@ public sealed partial class HomogeneousBSplineCurve
                 (agreement == ConicFormAgreement.InvalidTraversal && !completeLocusCheck))
                 return;
             var piece = ReadConicPiece(controls, out var height);
-            if (!LiesOnConic(piece, height, radialOrigin, planeOrigin, roundoff))
+            if (!LiesOnConic(piece, height, radialOrigin, planeOrigin, roundoff, recordPlaneLimit))
             {
                 agreement = ConicFormAgreement.OffConic;
                 return;
@@ -137,19 +148,26 @@ public sealed partial class HomogeneousBSplineCurve
         return piece;
     }
 
-    private static bool LiesOnConic(ConicControl[] points, double height, double radialOrigin, double planeOrigin, double roundoff)
+    private static bool LiesOnConic(ConicControl[] points, double height, double radialOrigin, double planeOrigin,
+        double roundoff, double recordPlaneLimit)
     {
         var radialScale = 1d;
+        var smallestWeight = 1d;
         foreach (var point in points)
         {
             if (!double.IsFinite(point.X) || !double.IsFinite(point.Y) || !(point.Weight > 0))
                 return false;
             radialScale = Math.Max(radialScale, double.Hypot(point.X, point.Y));
+            smallestWeight = Math.Min(smallestWeight, point.Weight);
         }
 
         // In the conic frame the two homogeneous equations are H = 0 and X² + Y² - W² = 0.
         // Bound every coefficient, with a scale for rounding in the translated control net.
         var planeLimit = roundoff * (radialScale + planeOrigin);
+        // A large coordinate can dominate the native rounding bound after registration.
+        // Limit this extra allowance to 1e-12 of the conic size in Cartesian distance,
+        // even for a small weight. Kernel geometry proofs retain their directional bound.
+        planeLimit = Math.Max(planeLimit, Math.Min(recordPlaneLimit, 1e-12 * smallestWeight));
         var shiftError = roundoff * radialOrigin;
         var radialLimit = roundoff * (radialScale * radialScale + 1) + shiftError * (2 * radialScale + shiftError);
         if (!(height <= planeLimit) || !double.IsFinite(radialLimit))

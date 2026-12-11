@@ -102,7 +102,13 @@ internal sealed class PlanarRoundChart(Point3d origin, ParameterInterval station
         var firstSpan = SplineBasis.FindSpan(law.Knots, 1, range.Min);
         var lastSpan = SplineBasis.FindSpan(law.Knots, 1, range.Max, SplineKnotSide.Left);
         if (firstSpan != lastSpan)
-            return null;
+        {
+            if (!(law.DomainStart <= range.Min && range.Min < range.Max && range.Max <= law.DomainEnd) ||
+                !ExactRoundBuilder.TryReadAffineRadiusLawAcrossKnots(law, out var affine))
+                return null;
+            law = affine;
+            firstSpan = law.Degree;
+        }
         if (!law.Weights.IsEmpty && law.Weights[firstSpan - 1] != law.Weights[firstSpan])
             return null;
 

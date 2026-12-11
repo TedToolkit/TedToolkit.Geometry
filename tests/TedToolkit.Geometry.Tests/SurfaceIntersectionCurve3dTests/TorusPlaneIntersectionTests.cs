@@ -288,6 +288,69 @@ internal sealed class TorusPlaneIntersectionTests
         }
     }
 
+    [Test]
+    [Arguments(.45, .2, 1e-6, 0d)]
+    [Arguments(.45, .2, 1e-6, .05)]
+    [Arguments(.45, .2, 1e-6, .64)]
+    [Arguments(12.5, 2d, 1e-5, 0d)]
+    [Arguments(12.5, 2d, 1e-5, .05)]
+    [Arguments(12.5, 2d, 1e-5, .64)]
+    public async Task Should_keep_one_torus_rib_at_a_shallow_axial_crossing(double radius, double roundRadius,
+        double tolerance, double angleDegrees)
+    {
+        // tangent_end_rib.rs::a_round_rib_at_a_shallow_transverse_crossing_certifies_cleanly.
+        // Clip to positive X to select the native rib's branch between its two rail endpoints.
+        var (torus, domain, plane) = ReadTransverseRound(radius, roundRadius, angleDegrees);
+        var clip = new Bounds2d(0, -roundRadius - .5 * radius, torus.MajorRadius + .5 * radius, .5 * radius);
+        var hit = SurfaceIntersections.IntersectTorusPlane(torus, domain, plane, clip, tolerance);
+        await Assert.That(hit.Curves.Length).IsEqualTo(1);
+        await Assert.That(hit.Points.Length).IsEqualTo(0);
+        var rib = hit.Curves.ToArray().Single();
+        await Assert.That(rib.TorusParameters.ControlPoints.Length).IsLessThanOrEqualTo(97);
+        await CheckLifts(hit, rib, torus, plane, clip, tolerance);
+
+        var y = plane.Origin.Y;
+        var theta = angleDegrees * (Math.PI / 180);
+        var start = new Point3d(radius * Math.Sin(theta), y, -roundRadius);
+        var end = new Point3d(Math.Sqrt((torus.MajorRadius - y) * (torus.MajorRadius + y)), y, 0);
+        await Close(EndGap(rib.Curve, start, end), 0, 1e-8);
+        for (var i = 1; i < 16; i++)
+        {
+            var t = double.Lerp(rib.Curve.DomainStart, rib.Curve.DomainEnd, i / 16d);
+            var uv = rib.TorusParameters.Evaluate(t);
+            var meridian = hit.Torus.Spline.Evaluate(hit.Torus.ModeledDomain.U.Min, uv.Y);
+            var rho = double.Hypot(meridian.X, meridian.Y);
+            var exact = new Point3d(Math.Sqrt(Math.Max(0, (rho - y) * (rho + y))), y, meridian.Z);
+            await Close(rib.Curve.Evaluate(t).OffsetFrom(exact).Length, 0, tolerance);
+        }
+    }
+
+    [Test]
+    public async Task Should_keep_a_short_axial_section_between_distinct_clip_edges()
+    {
+        var (torus, domain, plane) = ReadTransverseRound(.45, .2, .64);
+        const double left = .2;
+        const double right = left + 5e-8;
+        var clip = new Bounds2d(left, -.425, right, .225);
+        var hit = SurfaceIntersections.IntersectTorusPlane(torus, domain, plane, clip);
+        var rib = hit.Curves.ToArray().Single();
+        var first = rib.Curve.Evaluate(rib.Curve.DomainStart);
+        var last = rib.Curve.Evaluate(rib.Curve.DomainEnd);
+        await Close(Math.Min(first.X, last.X), left, 1e-12);
+        await Close(Math.Max(first.X, last.X), right, 1e-12);
+        await CheckLifts(hit, rib, torus, plane, clip);
+    }
+
+    private static (TorusFaceLabel Torus, Bounds2d Domain, PlanarSurface3d Plane) ReadTransverseRound(
+        double radius, double roundRadius, double angleDegrees)
+    {
+        var frame = Frame3d.Identity.Translate(new(0, 0, -roundRadius));
+        var torus = new TorusFaceLabel(frame, radius + roundRadius, roundRadius, Math.PI / 2);
+        var domain = new Bounds2d(Math.PI / 18, 0, 5 * Math.PI / 9, Math.PI / 2);
+        var y = radius * Math.Cos(angleDegrees * (Math.PI / 180));
+        return (torus, domain, new(new(0, y, 0), new(1, 0, 0), new(0, 0, 1)));
+    }
+
     private static PlanarSurface3d Flat(double height) => new(new(0, 0, height), new(1, 0, 0), new(0, 1, 0));
     private static PlanarSurface3d Axial() => new(default, new(0, 1, 0), new(0, 0, 1));
     private static PlanarSurface3d Sloped(Point3d origin, double slope)
@@ -385,13 +448,13 @@ internal sealed class TorusPlaneIntersectionTests
     }
 
     private static async Task CheckLifts(TorusPlaneIntersection result, TorusPlaneIntersectionCurve curve, TorusFaceLabel torus,
-        PlanarSurface3d plane, Bounds2d rectangle)
+        PlanarSurface3d plane, Bounds2d rectangle, double requestedTolerance = Tolerance)
     {
         var range = new ParameterInterval(curve.Curve.DomainStart, curve.Curve.DomainEnd);
         await Assert.That(new ParameterInterval(curve.TorusParameters.DomainStart, curve.TorusParameters.DomainEnd)).IsEqualTo(range);
         await Assert.That(new ParameterInterval(curve.PlaneParameters.DomainStart, curve.PlaneParameters.DomainEnd)).IsEqualTo(range);
-        await Assert.That(curve.PlaneLiftDeviationBound).IsLessThanOrEqualTo(Tolerance);
-        await Assert.That(curve.TorusLiftDeviationBound).IsLessThanOrEqualTo(Tolerance);
+        await Assert.That(curve.PlaneLiftDeviationBound).IsLessThanOrEqualTo(requestedTolerance);
+        await Assert.That(curve.TorusLiftDeviationBound).IsLessThanOrEqualTo(requestedTolerance);
         for (var i = 0; i <= 128; i++)
         {
             var t = range.Evaluate(i / 128d);

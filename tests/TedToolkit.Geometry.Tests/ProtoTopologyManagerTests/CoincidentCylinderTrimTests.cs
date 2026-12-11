@@ -256,6 +256,7 @@ internal sealed class CoincidentCylinderTrimTests
             new(27.251797986352237, -15.049724595762823, -24));
         var full = result.CheckBrep(BrepValidationLevel.Full);
         await Assert.That(full.GeometryChecked).IsTrue();
+        await Assert.That(full.IsValid).IsTrue();
         await Assert.That(full.Findings.Any(finding => finding.Severity == BrepValidationSeverity.Unmeasured)).IsFalse();
         await Assert.That(result.Regions.ToArray().Count(region => !region.IsExterior)).IsEqualTo(1);
         await Assert.That(result.Regions.ToArray().Count(region => !region.IsVoid)).IsEqualTo(1);
@@ -263,6 +264,38 @@ internal sealed class CoincidentCylinderTrimTests
         await Assert.That(result.GetSurfaceArea()).IsEqualTo(previousArea).Within(1e-9 * previousArea);
         // SolidCore's curved_strip_join_union_is_one_valid_solid requires a residual within three enclosure widths.
         await Assert.That(result.GetVolume()).IsEqualTo(first.GetVolume() + second.GetVolume()).Within(3 * .04);
+        if (!swap)
+            await ArchivedStripVolumeEnclosureTests.Check(first, second, result);
+        var vertexPoints = result.Vertices.ToArray().Select(v => v.Point).ToArray();
+        var firstEnd = new Point3d(27.24842113450118, -15.09178384887231, -24);
+        var secondEnd = new Point3d(27.248424211760682, -15.09174628248158, -24);
+        var firstId = Array.FindIndex(vertexPoints, p => p.OffsetFrom(firstEnd).Length < 1e-11);
+        var secondId = Array.FindIndex(vertexPoints, p => p.OffsetFrom(secondEnd).Length < 1e-11);
+        await Assert.That(firstId >= 0 && secondId >= 0 && firstId != secondId &&
+            result.Edges.ToArray().Any(e => (e.StartVertex?.Index, e.EndVertex?.Index) == (firstId, secondId) ||
+                (e.StartVertex?.Index, e.EndVertex?.Index) == (secondId, firstId))).IsTrue();
+        // Both original short blend runs now bound the large cap. The adjacent
+        // three-edge cap closes directly from the survivor to the long blend run.
+        var shortCaps = new List<BrepFaceId>();
+        foreach (var pair in new[] {
+            (new Point3d(32.23172922992921, -10.5, 0), new Point3d(32.214051407527094, -10.5, 0)),
+            (new Point3d(27.251372709610497, -15.055109945548432, 0), new Point3d(27.248703167528202, -15.088335025741305, 0))
+        })
+        {
+            var edge = Enumerable.Range(0, result.Edges.Length).Select(i => new BrepEdgeId(i)).Single(id =>
+            {
+                var e = result.GetEdge(id);
+                var a = e.Curve.Evaluate(e.Interval.Min);
+                var b = e.Curve.Evaluate(e.Interval.Max);
+                return (a.OffsetFrom(pair.Item1).Length < 1e-9 && b.OffsetFrom(pair.Item2).Length < 1e-9) ||
+                    (a.OffsetFrom(pair.Item2).Length < 1e-9 && b.OffsetFrom(pair.Item1).Length < 1e-9);
+            });
+            var support = result.GetRadialEdgeUses(edge).ToArray().Select(use => use.Face).ToArray();
+            await Assert.That(support.Count(id => result.GetFace(id).ProceduralBlend is not null)).IsEqualTo(1);
+            shortCaps.Add(support.Single(id => result.GetFace(id).Plane is not null));
+        }
+        await Assert.That(shortCaps[0]).IsEqualTo(shortCaps[1]);
+        await Assert.That(result.GetLoop(result.GetFace(shortCaps[0]).Loops[0]).TrimCount > 5).IsTrue();
 
         async Task CheckUnsplitCapRun(Point3d start, Point3d end, Point3d previousJoin)
         {

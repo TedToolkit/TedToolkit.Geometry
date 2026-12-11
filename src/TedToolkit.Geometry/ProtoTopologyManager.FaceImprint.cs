@@ -121,6 +121,8 @@ internal sealed partial class ProtoTopologyManager
             section = prepared.Edge;
             definition = section.Definition!.Value;
             ICurve3d? label = section.Curve is BSplineCurve spline ? definition.Conic?.ReadLabel(spline) : null;
+            if (label is Circle3d circle && ReadActiveCylinderCapSection(section, links, definition, circle, cancellationToken) is { } active)
+                prepared = prepared with { Edge = section with { Curve = active, PrimaryGeometry = null } };
             if (originalCurve is Line3d or LineSegment3d && section.Curve is BSplineCurve)
                 label = new LineSegment3d(section.Curve.Evaluate(section.Interval.Min),
                     section.Curve.Evaluate(section.Interval.Max, SplineKnotSide.Left));
@@ -296,6 +298,52 @@ internal sealed partial class ProtoTopologyManager
                 return true;
             }
         }
+    }
+
+    private static BSplineCurve? ReadActiveCylinderCapSection(ProtoEdge section, ProtoEdgeSources sources,
+        ProtoEdgeDefinitionInfo definition, Circle3d circle, CancellationToken token)
+    {
+        if (section.Curve is not BSplineCurve curve || section.Start == section.End ||
+            sources.First.Witness.Face is not { } firstId || sources.Second.Witness.Face is not { } secondId ||
+            !sources.First.IsOnFace || !sources.Second.IsOnFace ||
+            definition.FirstTrim is not ICurve3d firstTrim || definition.SecondTrim is not ICurve3d secondTrim)
+            return null;
+        var range = section.Interval;
+        var head = ((RoundedInterval)range.Min).TightSubtract(curve.DomainStart);
+        var tail = ((RoundedInterval)curve.DomainEnd).TightSubtract(range.Max);
+        // Some conic intersections retain a numerical continuation past their actual endpoint.
+        // The imprint only owns the active curve, with its original parameter clock and both lifts.
+        var terminalBudget = 8e-12 * (1 + range.MaximumMagnitude);
+        if (!(range.Length > 0 && head.Low >= 0 && tail.Low >= 0 &&
+              Math.Max(head.High, tail.High) > 0 && Math.Max(head.High, tail.High) <= terminalBudget))
+            return null;
+
+        var first = sources.First.Body.GetFace(firstId);
+        var second = sources.Second.Body.GetFace(secondId);
+        if (!IsPlaneAndCylinder(first, second) && !IsPlaneAndCylinder(second, first))
+            return null;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var clipped = curve.Extract(range);
+            if (definition.Conic?.ReadLabel(clipped) is not Circle3d ||
+                !clipped.TryBoundLiftGap(firstTrim, first.Surface, out var firstGap, range, sufficientBound: definition.Tolerance,
+                    cancellationToken: token) || firstGap > definition.Tolerance ||
+                !clipped.TryBoundLiftGap(secondTrim, second.Surface, out var secondGap, range, sufficientBound: definition.Tolerance,
+                    cancellationToken: token) || secondGap > definition.Tolerance)
+                return null;
+            return clipped;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+
+        bool IsPlaneAndCylinder(BrepFace planar, BrepFace wall) => planar.Plane is { } plane &&
+            wall is { SurfaceLabel: CylinderFaceLabel cylinder, ProceduralSweep: null, ProceduralBlend: null } &&
+            Math.Abs(cylinder.Radius - circle.Radius) <= CertifiedGeometry.Gamma(256) * cylinder.Radius &&
+            plane.Normal.Cross(cylinder.Frame.ZAxis).Length <= CertifiedGeometry.Gamma(64) &&
+            circle.Frame.ZAxis.Cross(cylinder.Frame.ZAxis).Length <= CertifiedGeometry.Gamma(64);
     }
 
     private readonly record struct PreparedSection(ProtoEdge Edge, SectionVertexPair Start, SectionVertexPair End);

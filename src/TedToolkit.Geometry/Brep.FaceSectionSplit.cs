@@ -29,11 +29,19 @@ public sealed partial class Brep
             trim = uvCurve;
             section = section with { Tolerance = edgeTolerance };
         }
+        var firstAxial = fitSectionEndpoints ? TryFitAxialSlitSector(id, face, section, start, uvCurve, atEnd: false, tolerance, cancellationToken) : null;
+        if (firstAxial is { } firstFit)
+            trim = uvCurve = firstFit.Trim;
+        var lastAxial = fitSectionEndpoints ? TryFitAxialSlitSector(id, face, section, end, uvCurve, atEnd: true, tolerance, cancellationToken) : null;
+        if (lastAxial is { } lastFit)
+            trim = uvCurve = lastFit.Trim;
         var trace = new CurveOnSurface(face.Surface, uvCurve);
         var firstUv = trace.EvaluateUv(interval.Min);
         var lastUv = trace.EvaluateUv(interval.Max, SplineKnotSide.Left);
-        var firstSite = FindFaceSectionSector(face, start, firstUv, region.Resolution, uvCurve, atEnd: false, cancellationToken, section);
-        var lastSite = FindFaceSectionSector(face, end, lastUv, region.Resolution, uvCurve, atEnd: true, cancellationToken, section);
+        var firstSite = firstAxial?.Site ?? FindFaceSectionSector(face, start, firstUv, region.Resolution, uvCurve,
+            atEnd: false, cancellationToken, section);
+        var lastSite = lastAxial?.Site ?? FindFaceSectionSector(face, end, lastUv, region.Resolution, uvCurve,
+            atEnd: true, cancellationToken, section);
         var closed = start == end && firstSite == lastSite;
         if (closed && (GetLoop(face.Loops[firstSite.Loop]).Vertex != start ||
                 double.Hypot(firstUv.X - lastUv.X, firstUv.Y - lastUv.Y) > region.Resolution * 8))
@@ -256,6 +264,131 @@ public sealed partial class Brep
         }
     }
 
+    // A transverse circular section can meet both axial parts of a two-sided cylindrical slit.
+    // Their physical carriers agree while their directed occurrences leave into different sectors.
+    private (BSplineCurve Trim, FaceSectionSector Site)? TryFitAxialSlitSector(BrepFaceId owner, BrepFace face, BrepEdge section,
+        BrepVertexId vertex, BSplineCurve trim, bool atEnd, double tolerance, CancellationToken token)
+    {
+        if (face is not { SurfaceLabel: CylinderFaceLabel cylinder, ProceduralSweep: null, ProceduralBlend: null } ||
+            section.CurveLabel is not Circle3d circle || section.Curve is not BSplineCurve guide ||
+            !trim.IsClamped || trim.Degree < 2 || trim.DomainStart != section.Interval.Min || trim.DomainEnd != section.Interval.Max)
+            return null;
+        var point = GetVertex(vertex).Point;
+        var domain = face.Surface.ActiveSurfaceBounds;
+        var uvRoundoff = CertifiedGeometry.Gamma(32) * (1 + domain.MaximumMagnitude);
+        var modelRoundoff = CertifiedGeometry.Gamma(256) * (1 + point.MaximumMagnitude + cylinder.Frame.Origin.MaximumMagnitude);
+        var axis = new RoundedVector3d(cylinder.Frame.ZAxis);
+        if (!(modelRoundoff < tolerance / 32 &&
+              ((Interval)circle.Radius).TightSubtract(cylinder.Radius).Magnitude <= modelRoundoff &&
+              new RoundedVector3d(circle.Frame.ZAxis).Cross(axis).ScaledLength().High <= CertifiedGeometry.Gamma(64) &&
+              (new RoundedVector3d(circle.Center) - new RoundedVector3d(cylinder.Frame.Origin)).Cross(axis).ScaledLength().High <= modelRoundoff))
+            return null;
+
+        try
+        {
+            var controlIndex = atEnd ? trim.ControlPoints.Length - 1 : 0;
+            var proposed = trim.ControlPoints[controlIndex];
+            if (!domain.Contains(new(proposed.X, proposed.Y)))
+                return null;
+            var candidates = new List<(FaceSectionSector Site, int BackSlot, BrepTrim Out, BrepTrim Back)>(2);
+            for (var i = 0; i < face.Loops.Length; i++)
+            {
+                var loop = GetLoop(face.Loops[i]);
+                if (loop.Vertex == vertex)
+                    return null;
+                for (var j = 0; j < loop.TrimCount; j++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var outgoing = loop.GetTrim(j);
+                    if (outgoing.Edge is not { } id || !StartsAt(GetEdge(id), outgoing.IsReversed))
+                        continue;
+                    var uv = EvaluateParameterTrim(outgoing, 0);
+                    if (uv.DistanceTo(new(proposed.X, proposed.Y)) > uvRoundoff)
+                        continue;
+                    var previous = (j + loop.TrimCount - 1) % loop.TrimCount;
+                    candidates.Add((new(i, j), previous, outgoing, loop.GetTrim(previous)));
+                }
+            }
+            if (candidates is not [var a, var b] || a.Site.Loop != b.Site.Loop ||
+                a.Out.Edge is not { } left || a.Back.Edge is not { } right || left == right ||
+                a.Out.Edge != b.Back.Edge || a.Back.Edge != b.Out.Edge ||
+                a.Out.IsReversed == b.Back.IsReversed || a.Back.IsReversed == b.Out.IsReversed ||
+                !HasPairedOccurrences(left, new(owner, a.Site.Loop, a.Site.Trim, a.Out.IsReversed),
+                    new(owner, b.Site.Loop, b.BackSlot, b.Back.IsReversed)) ||
+                !HasPairedOccurrences(right, new(owner, b.Site.Loop, b.Site.Trim, b.Out.IsReversed),
+                    new(owner, a.Site.Loop, a.BackSlot, a.Back.IsReversed)) ||
+                !ReadAxialArm(a.Out, a.Out.IsReversed, out var first) || !ReadAxialArm(a.Back, !a.Back.IsReversed, out var second) ||
+                !ReadAxialArm(b.Out, b.Out.IsReversed, out var third) || !ReadAxialArm(b.Back, !b.Back.IsReversed, out var fourth))
+                return null;
+
+            var tip = End(first, a.Out.IsReversed);
+            if (tip != End(second, !a.Back.IsReversed) || tip != End(third, b.Out.IsReversed) || tip != End(fourth, !b.Back.IsReversed) ||
+                new Point2d(tip.X, tip.Y).DistanceTo(new(proposed.X, proposed.Y)) > uvRoundoff ||
+                !(domain.U.Min < tip.X && tip.X < domain.U.Max && domain.V.Min < tip.Y && tip.Y < domain.V.Max) ||
+                (!AllFixed(first, second, third, fourth, axisU: true, tip.X) && !AllFixed(first, second, third, fourth, axisU: false, tip.Y)) ||
+                !TryBoundEdgeTrimGap(left, tolerance, out _, token) || !TryBoundEdgeTrimGap(right, tolerance, out _, token))
+                return null;
+            var parameter = atEnd ? section.Interval.Max : section.Interval.Min;
+            var side = atEnd ? SplineKnotSide.Left : SplineKnotSide.Right;
+            if (!CurveGapQueries.TryBoundPointDistance(guide.Evaluate(parameter, side), point, out var spatialGap) || spatialGap > modelRoundoff ||
+                !CurveGapQueries.TryBoundPointDistance(face.Surface.Evaluate(tip.X, tip.Y), point, out var tipGap) || tipGap > modelRoundoff)
+                return null;
+
+            var adjusted = trim.WithControlPoint(controlIndex, tip);
+            if (FindDirectedFaceSectionSector(face, vertex, adjusted, atEnd, new(tip.X, tip.Y), [a.Site, b.Site], token,
+                    readActiveBoundary: true) is not { } site ||
+                !guide.TryBoundLiftGap(adjusted, face.Surface, out var gap, section.Interval, sufficientBound: tolerance,
+                    cancellationToken: token) || gap > tolerance)
+                return null;
+            return (adjusted, site);
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+
+        bool StartsAt(BrepEdge edge, bool decreasing) => (decreasing ? edge.EndVertex : edge.StartVertex) == vertex;
+
+        bool HasPairedOccurrences(BrepEdgeId id, BrepEdgeUseReference first, BrepEdgeUseReference second) =>
+            GetRadialEdgeUses(id) is [var a, var b] && (a == first && b == second || a == second && b == first);
+
+        bool ReadAxialArm(BrepTrim use, bool decreasing, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out BSplineCurve? parameters)
+        {
+            parameters = null;
+            if (use.Edge is not { } id || use.ParameterCurve is not { } source || !StartsAt(GetEdge(id), decreasing))
+                return false;
+            var carrier = GetEdge(id);
+            if (source.DomainStart != carrier.Interval.Min || source.DomainEnd != carrier.Interval.Max ||
+                BrepCurveGeometry.ReadExactAffineSpline(carrier.Curve, carrier.Interval) is not { } spatial ||
+                BrepCurveGeometry.ReadExactAffineSpline(source, carrier.Interval) is not { IsClamped: true } active)
+                return false;
+            var authoredTip = decreasing ? source.Evaluate(carrier.Interval.Max, SplineKnotSide.Left) :
+                source.Evaluate(carrier.Interval.Min, SplineKnotSide.Right);
+            if (authoredTip != End(active, decreasing))
+                return false;
+            var anchor = new RoundedVector3d(point);
+            foreach (var control in spatial.ControlPoints)
+                if ((new RoundedVector3d(control) - anchor).Cross(axis).ScaledLength().High > modelRoundoff)
+                    return false;
+            parameters = active;
+            return true;
+        }
+
+        static Point3d End(BSplineCurve arm, bool decreasing) => decreasing ? arm.ControlPoints[^1] : arm.ControlPoints[0];
+
+        static bool AllFixed(BSplineCurve first, BSplineCurve second, BSplineCurve third, BSplineCurve fourth, bool axisU, double value) =>
+            IsFixed(first, axisU, value) && IsFixed(second, axisU, value) && IsFixed(third, axisU, value) && IsFixed(fourth, axisU, value);
+
+        // An exact axial trim carries the same angular parameter over its entire retained window.
+        static bool IsFixed(BSplineCurve arm, bool axisU, double value)
+        {
+            foreach (var control in arm.ControlPoints)
+                if ((axisU ? control.X : control.Y) != value)
+                    return false;
+            return true;
+        }
+    }
+
     private Point2d ReadLoopWitness(BrepFace face, BrepLoopId id, double tolerance)
     {
         var loop = GetLoop(id);
@@ -463,7 +596,7 @@ public sealed partial class Brep
     }
 
     private FaceSectionSector? FindDirectedFaceSectionSector(BrepFace face, BrepVertexId vertex, BSplineCurve section,
-        bool atEnd, Point2d uv, List<FaceSectionSector> candidates, CancellationToken cancellationToken)
+        bool atEnd, Point2d uv, List<FaceSectionSector> candidates, CancellationToken cancellationToken, bool readActiveBoundary = false)
     {
         if (face.ProceduralSweep is not null || face.ProceduralBlend is not null)
             return null;
@@ -490,8 +623,8 @@ public sealed partial class Brep
                 return null;
             var previousBoundary = GetEdge(previousEdge);
             if ((previous.IsReversed ? previousBoundary.StartVertex : previousBoundary.EndVertex) != vertex ||
-                !ReadArm(begin.ParameterCurve, begin.IsReversed, out var firstTip, out var outgoing) || firstTip != commonTip ||
-                !ReadArm(previous.ParameterCurve, !previous.IsReversed, out var lastTip, out var incoming) || lastTip != commonTip)
+                !ReadArm(ReadBoundary(begin), begin.IsReversed, out var firstTip, out var outgoing) || firstTip != commonTip ||
+                !ReadArm(ReadBoundary(previous), !previous.IsReversed, out var lastTip, out var incoming) || lastTip != commonTip)
                 return null;
 
             // Directions classify a local wedge only at a proved common tip. The material sector
@@ -512,6 +645,10 @@ public sealed partial class Brep
             }
         }
         return inside;
+
+        ICurve3d? ReadBoundary(BrepTrim use) => readActiveBoundary && use.ParameterCurve is { } curve
+            ? BrepCurveGeometry.ReadExactAffineSpline(curve, new(curve.DomainStart, curve.DomainEnd))
+            : use.ParameterCurve;
 
         static bool ReadArm(ICurve3d? curve, bool decreasing, out Point2d tip, out RoundedVector3d direction)
         {

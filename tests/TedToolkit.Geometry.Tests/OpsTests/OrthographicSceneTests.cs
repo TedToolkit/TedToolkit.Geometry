@@ -7,6 +7,8 @@ namespace TedToolkit.Geometry.Tests.OpsTests;
 
 internal sealed class OrthographicSceneTests
 {
+    private const double ConeFoldCenter = .6085;
+
     [Test]
     [Arguments("box")]
     [Arguments("sphere")]
@@ -74,6 +76,171 @@ internal sealed class OrthographicSceneTests
             await Assert.That(wire.RootElement.GetProperty(nameof(OrthographicScenePieceRecord.Accuracy)).GetProperty("kind").GetString())
                 .IsEqualTo("analytic");
         }
+    }
+
+    [Test]
+    [Arguments(.01, true)]
+    [Arguments(-.01, true)]
+    [Arguments(1e-6, true)]
+    [Arguments(-1e-6, true)]
+    [Arguments(.01, false)]
+    [Arguments(-.01, false)]
+    public async Task Should_certify_the_nappe_of_a_folded_rational_cone(double minimum, bool clamped)
+    {
+        // hlr/tests.rs::a_spline_on_a_double_cone_is_recognised_only_on_one_side_of_the_tip.
+        // Multiply a unit rational quarter circle at Z = 1 by h(v) = (v - center)^2 + minimum.
+        var patch = ReadFoldedConePatch(minimum, clamped);
+        await Assert.That(patch.ControlPoints[1].Z).IsLessThan(0);
+        var lowest = patch.Evaluate(.5, ConeFoldCenter);
+        await Assert.That(lowest.Z).IsEqualTo(minimum).Within(1e-14);
+        await Assert.That(double.Hypot(lowest.X, lowest.Y)).IsEqualTo(Math.Abs(minimum)).Within(1e-14);
+
+        var cone = BrepPrimitives.CreateRectangularSplineSheet(patch, null);
+        await Assert.That(Frame3d.TryCreateFromStep(default, new(1, -1, 0), new(0, 0, 1), out var view)).IsTrue();
+        var witness = CreateConeWitness(view, .1);
+        var identity = FrameConverter.ToRecord(Frame3d.Identity);
+        var drawing = OrthographicSceneOperations.Project([BrepConverter.ToRecord(cone), BrepConverter.ToRecord(witness)],
+            [new(0, identity), new(1, identity)], FrameConverter.ToRecord(view));
+        var contour = drawing.Lines.Where(line => line.Source is OrthographicSceneSource.Silhouette).ToArray();
+        if (minimum < 0)
+        {
+            await Assert.That(drawing.UnsupportedFaces.Single()).IsEqualTo(new OrthographicUnsupportedFace(0, new(0)));
+            await Assert.That(contour.Length).IsEqualTo(0);
+            await CheckWitness(drawing, 1, OrthographicVisibility.Uncertain);
+            return;
+        }
+
+        await Assert.That(drawing.UnsupportedFaces.Length).IsEqualTo(0);
+        var generator = contour.Single();
+        await Assert.That(generator.Placement).IsEqualTo(0);
+        await Assert.That(generator.Source).IsEqualTo(new OrthographicSceneSource.Silhouette(new(0)));
+        var low = double.PositiveInfinity;
+        var high = double.NegativeInfinity;
+        foreach (var piece in generator.Pieces)
+        {
+            await Assert.That(piece.Accuracy).IsTypeOf<CurveAccuracyRecord.Analytic>();
+            var segment = (PlanarCurvePiece.Segment)PlanarProfileConverter.ToKernel(piece.Geometry.Single());
+            var line = (ProfileLine)segment.Geometry;
+            await Assert.That(line.Start.X + line.Start.Y).IsEqualTo(0).Within(1e-9);
+            await Assert.That(line.End.X + line.End.Y).IsEqualTo(0).Within(1e-9);
+            low = Math.Min(low, Math.Min(line.Start.X, line.End.X));
+            high = Math.Max(high, Math.Max(line.Start.X, line.End.X));
+        }
+        await Assert.That(low).IsEqualTo(minimum).Within(1e-8);
+        await Assert.That(high).IsEqualTo(ConeFoldCenter * ConeFoldCenter + minimum).Within(2e-7);
+        await CheckWitness(drawing, 1, OrthographicVisibility.Hidden);
+    }
+
+    [Test]
+    public async Task Should_use_the_retained_root_of_a_trimmed_folded_cone()
+    {
+        var patch = ReadFoldedConePatch(.01, clamped: true);
+        // At height .1 the source stations are .3085 and .9085. Author the trims on the
+        // latter branch and keep the original support, which still contains both stations.
+        const double trimStart = .7;
+        var trimmed = BrepPrimitives.CreateRectangularSplineSheet(patch.Extract(new(0, trimStart, 1, 1)), null);
+        var sourceFace = trimmed.GetFace(new(0));
+        var fullChartFace = new BrepFace(patch, sourceFace.Loops.ToArray(), sourceFace.FirstSideIsReversed);
+        var cone = new Brep(trimmed.Vertices.ToArray(), trimmed.Edges.ToArray(), trimmed.Loops.ToArray(),
+            [fullChartFace], trimmed.Shells.ToArray(), trimmed.Regions.ToArray());
+        await Assert.That(Frame3d.TryCreateFromStep(default, new(1, -1, 0), new(0, 0, 1), out var view)).IsTrue();
+        var kept = CreateConeWitness(view, .1);
+        var belowTrim = CreateConeWitness(view, .015);
+        var identity = FrameConverter.ToRecord(Frame3d.Identity);
+        var drawing = OrthographicSceneOperations.Project(
+            [BrepConverter.ToRecord(cone), BrepConverter.ToRecord(kept), BrepConverter.ToRecord(belowTrim)],
+            [new(0, identity), new(1, identity), new(2, identity)], FrameConverter.ToRecord(view));
+        await Assert.That(drawing.UnsupportedFaces.Length).IsEqualTo(0);
+        var generator = drawing.Lines.Single(line => line.Source is OrthographicSceneSource.Silhouette);
+        var points = generator.Pieces.SelectMany(piece => piece.Geometry).Select(value =>
+            (ProfileLine)((PlanarCurvePiece.Segment)PlanarProfileConverter.ToKernel(value)).Geometry).ToArray();
+        await Assert.That(points.Min(line => Math.Min(line.Start.X, line.End.X))).IsEqualTo(patch.Evaluate(.5, trimStart).Z).Within(1e-8);
+        await Assert.That(points.Max(line => Math.Max(line.Start.X, line.End.X))).IsEqualTo(patch.Evaluate(.5, 1).Z).Within(1e-8);
+        await CheckWitness(drawing, 1, OrthographicVisibility.Hidden);
+        await CheckWitness(drawing, 2, OrthographicVisibility.Visible);
+    }
+
+    [Test]
+    public async Task Should_keep_an_unprepared_higher_degree_fold_as_a_potential_occluder()
+    {
+        var patch = ReadFoldedConePatch(.01, clamped: true).ElevateDegreeV(3);
+        var support = new ConeSurface3d(Frame3d.Identity, 0, Math.PI / 4);
+        await Assert.That(patch.LiesOnAnalyticSupport(support)).IsTrue();
+        await Assert.That(OrthographicConeChart.TryPrepare(patch, support, patch.ActiveSurfaceBounds, out _)).IsFalse();
+        var cone = BrepPrimitives.CreateRectangularSplineSheet(patch, null);
+        await Assert.That(Frame3d.TryCreateFromStep(default, new(1, -1, 0), new(0, 0, 1), out var view)).IsTrue();
+        var witness = CreateConeWitness(view, .1);
+        var identity = FrameConverter.ToRecord(Frame3d.Identity);
+        var drawing = OrthographicSceneOperations.Project([BrepConverter.ToRecord(cone), BrepConverter.ToRecord(witness)],
+            [new(0, identity), new(1, identity)], FrameConverter.ToRecord(view));
+        await Assert.That(drawing.UnsupportedFaces.Single()).IsEqualTo(new OrthographicUnsupportedFace(0, new(0)));
+        await Assert.That(drawing.Lines.Any(line => line.Source is OrthographicSceneSource.Silhouette)).IsFalse();
+        await CheckWitness(drawing, 1, OrthographicVisibility.Uncertain);
+    }
+
+    [Test]
+    public async Task Should_report_unresolved_azimuth_on_a_positive_cone_near_its_tip()
+    {
+        // An exact dyadic fold lets the nappe proof establish positivity at this height.
+        var patch = ReadFoldedConePatch(1e-11, clamped: true, center: .5);
+        var support = new ConeSurface3d(Frame3d.Identity, 0, Math.PI / 4);
+        await Assert.That(patch.LiesOnAnalyticSupport(support)).IsTrue();
+        var prepared = OrthographicConeChart.TryPrepare(patch, support, patch.ActiveSurfaceBounds, out var chart);
+        await Assert.That(prepared).IsTrue();
+        if (chart is null)
+            throw new InvalidOperationException("The positive quadratic fold must admit the specialized chart.");
+        var near = patch.Evaluate(.5, .5);
+        await Assert.That(near.Z).IsGreaterThan(0d);
+        var witnesses = new SurfacePointDrop[OrthographicConeChart.MaximumWitnessCount];
+        var resolved = chart.TryFindWitnesses(near, 1e-14, witnesses, out var count);
+        await Assert.That(resolved).IsFalse();
+        await Assert.That(count).IsEqualTo(0);
+
+        // These two points are provably outside the height interval or the angular patch, respectively.
+        resolved = chart.TryFindWitnesses(default, 1e-14, witnesses, out count);
+        await Assert.That(resolved).IsTrue();
+        await Assert.That(count).IsEqualTo(0);
+        resolved = chart.TryFindWitnesses(new(-.1 / Math.Sqrt(2), -.1 / Math.Sqrt(2), .1), 1e-14, witnesses, out count);
+        await Assert.That(resolved).IsTrue();
+        await Assert.That(count).IsEqualTo(0);
+
+        var cone = BrepPrimitives.CreateRectangularSplineSheet(patch, null);
+        await Assert.That(Frame3d.TryCreateFromStep(default, new(1, -1, 0), new(0, 0, 1), out var view)).IsTrue();
+        var witness = CreateConeWitness(view, .1);
+        var identity = FrameConverter.ToRecord(Frame3d.Identity);
+        var drawing = OrthographicSceneOperations.Project([BrepConverter.ToRecord(cone), BrepConverter.ToRecord(witness)],
+            [new(0, identity), new(1, identity)], FrameConverter.ToRecord(view));
+        await Assert.That(drawing.UnsupportedFaces.Single()).IsEqualTo(new OrthographicUnsupportedFace(0, new(0)));
+        await Assert.That(drawing.Lines.Any(line => line.Source is OrthographicSceneSource.Silhouette)).IsFalse();
+        await CheckWitness(drawing, 1, OrthographicVisibility.Hidden);
+    }
+
+    private static BSplineSurface ReadFoldedConePatch(double minimum, bool clamped, double center = ConeFoldCenter)
+    {
+        var first = center * center + minimum;
+        var middle = first - center;
+        var last = first + 1 - 2 * center;
+        double[] heights = clamped ? [first, middle, last] : [2 * first - middle, middle, 2 * last - middle];
+        double[] knots = clamped ? [0, 0, 0, 1, 1, 1] : [-2, -1, 0, 1, 2, 3];
+        return BSplineSurface.CreateUnclamped(2, 2,
+            [.. heights.Select(h => new Point3d(h, 0, h)), .. heights.Select(h => new Point3d(h, h, h)),
+             .. heights.Select(h => new Point3d(0, h, h))], [0, 0, 0, 1, 1, 1], knots,
+            [1, 1, 1, Math.Sqrt(.5), Math.Sqrt(.5), Math.Sqrt(.5), 1, 1, 1]);
+    }
+
+    private static Brep CreateConeWitness(Frame3d view, double height)
+    {
+        // These rays enter the quarter cone around azimuth pi/6, away from its side trims and silhouette.
+        var origin = new Point3d(height * Math.Sqrt(3) / 2, height / 2, height).Along(view.ZAxis, -.15)
+            .Along(view.XAxis, -.0005).Along(view.YAxis, -.0005);
+        return BrepPrimitives.CreatePlanarRectangle(view.Translate(origin.OffsetFrom(default)), .001, .001);
+    }
+
+    private static async Task CheckWitness(OrthographicSceneProjectionRecord drawing, int placement, OrthographicVisibility state)
+    {
+        var edges = drawing.Lines.Where(line => line.Placement == placement).ToArray();
+        await Assert.That(edges.Length).IsEqualTo(4);
+        await Assert.That(edges.All(line => !line.Pieces.IsEmpty && line.Pieces.All(piece => piece.Visibility == state))).IsTrue();
     }
 
     [Test]

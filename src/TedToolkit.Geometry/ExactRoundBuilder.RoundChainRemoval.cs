@@ -23,7 +23,7 @@ public static partial class ExactRoundBuilder
         [NotNullWhen(true)] out Brep? sharpened, out BrepEdgeId[] sharpEdges, double tolerance = 1e-8)
     {
         sharpEdges = [];
-        if (!TryRemoveRoundChainCore(body, faces, out sharpened, out _, out var firstBandStartsAtSeam, tolerance))
+        if (!TryRemoveRoundChainCore(body, faces, out sharpened, out _, out var firstBandStartsAtSeam, out _, tolerance))
             return false;
         sharpEdges = firstBandStartsAtSeam ? [new(0), new(1)] : [new(1), new(0)];
         return true;
@@ -35,16 +35,18 @@ public static partial class ExactRoundBuilder
     /// <param name="sharpened">The restored solid on success, or <see langword="null"/> on refusal.</param>
     /// <param name="faceSources">Original face IDs in new face index order, or an empty array on refusal.</param>
     /// <param name="edgeSources">Original retained edge IDs in new edge index order, or an empty array on refusal.</param>
+    /// <param name="trimRefusal">A paired source rail whose replacement trim failed lift certification.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for certifying the selected chain.</param>
     /// <returns>True when the chain can be removed and its retained source entities can be identified.</returns>
     internal static bool TryRemoveRoundChainWithSources(Brep body, ReadOnlySpan<BrepFaceId> faces,
         [NotNullWhen(true)] out Brep? sharpened, out ImmutableArray<BrepFaceId> faceSources,
-        out ImmutableArray<BrepEdgeId> edgeSources, double tolerance)
+        out ImmutableArray<BrepEdgeId> edgeSources, out RoundChainRailTrimRefusal? trimRefusal, double tolerance)
     {
         sharpened = null;
         faceSources = [];
         edgeSources = [];
-        if (!TryRemoveRoundChainCore(body, faces, out var result, out var section, out var firstBandStartsAtSeam, tolerance) ||
+        if (!TryRemoveRoundChainCore(body, faces, out var result, out var section, out var firstBandStartsAtSeam,
+                out trimRefusal, tolerance) ||
             !TryGetHemisphereCrestSource(body, faces[0], faces[1], section.First, out var first) ||
             !TryGetHemisphereCrestSource(body, faces[1], faces[0], section.Second, out var second))
             return false;
@@ -55,7 +57,8 @@ public static partial class ExactRoundBuilder
     }
 
     private static bool TryRemoveRoundChainCore(Brep body, ReadOnlySpan<BrepFaceId> faces,
-        [NotNullWhen(true)] out Brep? sharpened, out HemisphereChainSection section, out bool firstBandStartsAtSeam, double tolerance)
+        [NotNullWhen(true)] out Brep? sharpened, out HemisphereChainSection section, out bool firstBandStartsAtSeam,
+        out RoundChainRailTrimRefusal? trimRefusal, double tolerance)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
@@ -67,6 +70,7 @@ public static partial class ExactRoundBuilder
         sharpened = null;
         section = default;
         firstBandStartsAtSeam = false;
+        trimRefusal = null;
         if (faces is not [var first, var second] || first == second ||
             (body.Faces.Length, body.Loops.Length, body.Edges.Length, body.Vertices.Length, body.Shells.Length) != (4, 4, 7, 5, 2) ||
             body.GetMaterialCensus() != (1, 0))
@@ -76,7 +80,7 @@ public static partial class ExactRoundBuilder
         {
             if (!HasBoundedHemisphereChainGeometry(body, first, second) ||
                 !TryReadHemisphereChain(body, first, second, tolerance, out section) || !body.CheckOutwardSolid().IsOutward ||
-                !TryContinueHemisphereChain(body, section, tolerance, out var result, out firstBandStartsAtSeam) ||
+                !TryContinueHemisphereChain(body, section, tolerance, out var result, out firstBandStartsAtSeam, out trimRefusal) ||
                 !result.CheckOutwardSolid().IsOutward)
                 return false;
             sharpened = result;
@@ -87,6 +91,8 @@ public static partial class ExactRoundBuilder
             return false;
         }
     }
+
+    internal readonly record struct RoundChainRailTrimRefusal(BrepEdgeId CapRail, BrepEdgeId OppositeRail, double Tolerance);
 
     private readonly record struct HemisphereChainSection(Frame3d Frame, double Radius, double Level, double DomeHeight,
         BrepFaceId Dome, BrepFaceId Cap, AffineSurfaceChart CapChart, BrepVertexId Pole, BrepEdgeId Seam,

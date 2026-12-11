@@ -281,8 +281,13 @@ public static partial class BrepStitcher
                             Near(site, segment.End, patch.Epsilon))
                             continue;
                         var point = patch.Lift(site);
-                        var parameter = Drop(edge, point, .5)?.Parameters.Min ??
-                            throw new ArithmeticException("An imprint vertex could not be located on its boundary edge.");
+                        // A prior cut can leave a segment with a restricted interval. Use the
+                        // original segment clock when it evaluates exactly to this arrangement site.
+                        // Remapping through the shortened interval can move an exact cut by one ulp.
+                        var parameter = edge.Curve is LineSegment3d line &&
+                            line.ClosestPointTo(point) is var foot && foot.Point == point && edge.Interval.Contains(foot.Parameter)
+                            ? foot.Parameter : Drop(edge, point, .5)?.Parameters.Min ??
+                                throw new ArithmeticException("An imprint vertex could not be located on its boundary edge.");
                         if (parameter <= edge.Interval.Min || parameter >= edge.Interval.Max)
                             continue;
                         if (!cuts.TryGetValue(use.Edge, out var locations))
@@ -373,7 +378,8 @@ public static partial class BrepStitcher
                         if (!trims.TryGetValue(key, out var trim))
                         {
                             var edgeId = new BrepEdgeId(edges.Count);
-                            edges.Add(new(new LineSegment3d(patch.Lift(ring[k]), patch.Lift(ring[next])), new(0, 1), start, end));
+                            var line = new LineSegment3d(ImprintEndpoint(start, ring[k]), ImprintEndpoint(end, ring[next]));
+                            edges.Add(new(line, new(0, 1), start, end));
                             var uvStart = patch.ParameterPoint(ring[k]);
                             var uvEnd = patch.ParameterPoint(ring[next]);
                             trim = new(edgeId, null, false, new LineSegment3d(new(uvStart.X, uvStart.Y, 0), new(uvEnd.X, uvEnd.Y, 0)));
@@ -385,6 +391,13 @@ public static partial class BrepStitcher
                 }
                 faces.Add(face.WithLoops(boundaries));
                 fragments?.Add((new(i), patch.Lift(cell.Interior)));
+            }
+
+            Point3d ImprintEndpoint(BrepVertexId id, Point2d location)
+            {
+                // A zero-zone endpoint must equal its vertex exactly. A toleranced vertex can lie off the plane.
+                var vertex = vertices[id.Index];
+                return vertex.Tolerance == 0 ? vertex.Point : patch.Lift(location);
             }
 
             Point2d[] IncludeBoundarySplits(Point2d[] ring)

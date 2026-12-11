@@ -145,9 +145,13 @@ Eighteen binary targets failed to compile. Those targets serve 79 of the
 143 live CI captures. The affected probes include the default driver,
 `geometric_queries`, `spline_chamfer`, and `planar_import`. Adapt the probes
 to new API and record contracts, such as the new support record and station
-options fields. Locate equivalent upstream coverage for imports absent from
-the vendored tree, such as `solidcore::query::member_turn` and
-`solidcore_ops::hatch`. Run the live captures and their managed comparisons
+options fields. The current blend station includes `equal_setback`, and the
+procedural NURBS support record includes `revolution`. The former
+`query::member_turn` operations now live in `query/edge_turn.rs` and
+`solidcore-ops/src/measure.rs`. Clipping line families and deriving dot regions
+now live in `solidcore-ops/src/profile.rs`. Thirteen groups have a [current
+profile fixture](../../tests/Reference/profile_line_families.solidcore.json).
+Run each migrated capture and its managed comparison
 against the shared tree before retiring the historical capture job.
 
 The migration inventory finds
@@ -156,7 +160,10 @@ commit. Of the 956 files at the historical pin, 180 have the same path and blob,
 756 have changed at the same path, and 20 paths have disappeared. The target
 adds 392 paths in that set.
 
-The 429 historical bundled snapshots retain their original source commit. Keep those
+Of the 594 bundled snapshots, 165 record the current mirror commit and 429
+record the historical commit. The current harness registers 165 probes.
+Regular CI runs the current Hermite capture. A manual workflow dispatch runs
+the 143 historical CI mappings. Keep those
 provenance records when updating the harness. Capture new evidence from the
 clean target checkout and verify each affected TUnit comparison before giving
 it target-commit credit. Track compatibility and recapture for all 143 live CI
@@ -876,7 +883,10 @@ pieces follow seams and bends. The layout can also cut a panel along
 its own seam. Fold roots continue to correspond to the resulting
 connected pieces.
 
-Assembly of the developed regions into a manufacturing blank remains open.
+SolidCore returns the developed panels, bend zones, trims and cuts separately.
+SolidCraft assembles them into a manufacturing blank in the document layer.
+See [the pinned development result](../../externals/solidcraft/solidcore/crates/solidcore/src/develop/flat.rs)
+and [the document-layer assembly](../../externals/solidcraft/crates/doc/src/sheet_surface.rs).
 
 `HermiteCurveApproximation.GetSmoothSpans` and its portable Ops entry
 point expose the derivative bounds and the separate position rounding

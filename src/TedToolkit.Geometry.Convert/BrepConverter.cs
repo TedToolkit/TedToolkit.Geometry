@@ -556,13 +556,13 @@ public static partial class BrepConverter
 
     private static void ValidateConicForm(ICurve3d curve, ICurve3d? label)
     {
-        var matches = label switch
+        var agreement = label switch
         {
-            Circle3d circle => HomogeneousBSplineCurve.MatchesConic(curve, circle.Frame, circle.Radius, circle.Radius),
-            Ellipse3d ellipse => HomogeneousBSplineCurve.MatchesConic(curve, ellipse.Frame, ellipse.XRadius, ellipse.YRadius),
-            _ => true,
+            Circle3d circle => HomogeneousBSplineCurve.ClassifyNativeConicForm(curve, circle.Frame, circle.Radius, circle.Radius),
+            Ellipse3d ellipse => HomogeneousBSplineCurve.ClassifyNativeConicForm(curve, ellipse.Frame, ellipse.XRadius, ellipse.YRadius),
+            _ => HomogeneousBSplineCurve.ConicFormAgreement.Matched,
         };
-        if (!matches)
+        if (agreement != HomogeneousBSplineCurve.ConicFormAgreement.Matched)
             throw new ArgumentException("The spline form must lie on the conic label and traverse it anticlockwise by up to one turn.");
     }
 

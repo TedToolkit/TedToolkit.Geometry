@@ -264,7 +264,7 @@ public static partial class ExactRoundBuilder
             new(id, reverse, new BSplineCurve2d(1, reverse ? [to, from] : [from, to], [0, 0, 1, 1]));
     }
 
-    private static bool TryCoverTaperedWedgeRoundoff(Brep candidate, ReadOnlySpan<BrepVertexId> generated, double roundoff,
+    internal static bool TryCoverTaperedWedgeRoundoff(Brep candidate, ReadOnlySpan<BrepVertexId> generated, double roundoff,
         out BrepVertex[] covered)
     {
         covered = candidate.Vertices.ToArray();

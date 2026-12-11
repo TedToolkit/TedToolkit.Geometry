@@ -11,7 +11,7 @@ namespace TedToolkit.Geometry;
 /// <param name="SecondRail">The rail on the second unoffset support.</param>
 /// <param name="FirstParameters">The first rail in its support chart.</param>
 /// <param name="SecondParameters">The second rail in its support chart.</param>
-public sealed record RebuiltRoundRails(BSplineCurve Centerline, BSplineCurve FirstRail, BSplineCurve SecondRail,
+public sealed partial record RebuiltRoundRails(BSplineCurve Centerline, BSplineCurve FirstRail, BSplineCurve SecondRail,
     BSplineCurve2d FirstParameters, BSplineCurve2d SecondParameters);
 
 public static partial class ExactRoundBuilder

@@ -88,6 +88,12 @@ public sealed partial class Brep
             return ReadRetainedOperand(splineContact);
         if (TryCombineCoincidentAxialBands(first, second, operation, zone, cancellationToken, lineage) is { } axial)
             return ReadRetainedOperand(axial);
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            TryUnionShortRibFrustum(first, second, zone, cancellationToken) is { } ribbedFrustum)
+            return ribbedFrustum;
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            TryStageRevolvedWedgeStock(first, second, zone, cancellationToken) is { } revolvedWedge)
+            return revolvedWedge;
         ProtoBodyFaceIntersections? intersections = null;
         if (operation == BrepBooleanOperation.Union && lineage is null &&
             ProtoTopologyManager.CanTryRoundedSlabContact(first, second))
@@ -128,6 +134,11 @@ public sealed partial class Brep
         }
         intersections ??= ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken, applyBooleanStripRules: true,
             tryPositiveTangentCylinderBox: operation == BrepBooleanOperation.Union);
+        if (operation == BrepBooleanOperation.Difference && lineage is null &&
+            intersections.Edges.Length is > 0 and <= 12 && intersections.CoincidentFaces.IsEmpty &&
+            intersections.IsolatedVertices.IsEmpty && first._faces.Length == 3 && second._faces.Length == 3 &&
+            first.ReadCappedConic(zone, cancellationToken) is { } stock && second.ReadCappedConic(zone, cancellationToken) is { } drill)
+            intersections.Topology.PrepareCrossBoreSections(intersections, stock.Wall, drill.Wall, zone, cancellationToken);
         try
         {
             if (!intersections.CoincidentFaces.IsEmpty &&

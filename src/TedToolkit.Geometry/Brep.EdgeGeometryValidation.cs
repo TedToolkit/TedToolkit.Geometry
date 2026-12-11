@@ -55,6 +55,11 @@ public readonly record struct BrepEdgeGeometryCheck(BrepEdgeGeometryIssues Issue
     public BSplineSmallRadiusIssue? SmallRadiusIssue { get; init; }
     /// <summary>Gets the first span with coincident controls, when found.</summary>
     public ParameterInterval? CoincidentControlSpan { get; init; }
+
+    /// <summary>Gets whether the first two legs of the stored spline polygon turn back at its start.</summary>
+    public bool StartTurnsBack { get; init; }
+    /// <summary>Gets whether the first two legs read from the stored spline polygon's end turn back.</summary>
+    public bool EndTurnsBack { get; init; }
 }
 
 public sealed partial class Brep
@@ -142,12 +147,20 @@ public sealed partial class Brep
         BSplineKnotIssue? knotIssue = null;
         BSplineLowSpeedIssue? lowSpeed = null;
         BSplineSmallRadiusIssue? smallRadius = null;
+        var startTurnsBack = false;
+        var endTurnsBack = false;
         try
         {
             if (curve is CurveOnSurface trace)
                 issues |= CheckTraceNaturalUvDomain(trace, cancellationToken);
             // The vertices of a marked exterior polyline wire are authored bends.
             var spline = wirePolyline is null ? ReadKnotValidationSpline(curve) : null;
+            if (curve is (BSplineCurve or HomogeneousBSplineCurve) && spline is { ControlPoints.Length: >= 5 })
+            {
+                var points = spline.ControlPoints;
+                startTurnsBack = SplineEndTurnsBack(points[0], points[1], points[2]);
+                endTurnsBack = SplineEndTurnsBack(points[^1], points[^2], points[^3]);
+            }
             knotIssue = spline?.FindFirstKnotContinuityIssue(cancellationToken);
             if (knotIssue is { } knot)
                 issues |= knot.Kind == BSplineKnotIssueKind.Unmeasured ? BrepEdgeGeometryIssues.UnmeasuredCurve :
@@ -174,7 +187,7 @@ public sealed partial class Brep
         return new(issues, length, start, end, maximum)
         {
             KnotIssue = knotIssue, LowSpeedIssue = lowSpeed, SmallRadiusIssue = smallRadius,
-            CoincidentControlSpan = coincidentSpan,
+            CoincidentControlSpan = coincidentSpan, StartTurnsBack = startTurnsBack, EndTurnsBack = endTurnsBack,
         };
 
         double? MeasureEndpoint(BrepVertexId? id, double parameter, SplineKnotSide side, BrepEdgeGeometryIssues failure)
@@ -202,6 +215,17 @@ public sealed partial class Brep
                 return null;
             }
         }
+    }
+
+    // SolidCore validation/pointers.rs::end_turns_back uses the spatial polygon for a 3D spline.
+    private static bool SplineEndTurnsBack(Point3d end, Point3d next, Point3d third)
+    {
+        var first = next.OffsetFrom(end);
+        var second = third.OffsetFrom(next);
+        var firstLength = Math.Sqrt(first.LengthSquared);
+        var secondLength = Math.Sqrt(second.LengthSquared);
+        return firstLength > 0 && double.IsFinite(firstLength) && secondLength > 1e-7 && double.IsFinite(secondLength) &&
+            first.Scale(1 / firstLength).Dot(second.Scale(1 / secondLength)) < -0.95;
     }
 
     private bool IsStandalonePolylineWire(BrepEdgeId edge, BrepEdge entity) =>

@@ -190,9 +190,22 @@ internal sealed partial class ProtoTopologyManager
                         continue;
                     var curve = trim.ParameterCurve;
                     var uv = BrepCurveGeometry.ToBoundedSpline(curve, new(curve.DomainStart, curve.DomainEnd), tolerance);
-                    if (useAuthoredEdgeTraversal && trim.Edge is { } edge && source.Body.GetEdge(edge).RayTraversalIsReversed)
-                        uv = uv.Reverse();
-                    PrepareTrim(uv);
+                    if (useAuthoredEdgeTraversal && trim.Edge is { } edgeId)
+                    {
+                        var edge = source.Body.GetEdge(edgeId);
+                        if (edge.RayTraversalIsReversed)
+                            uv = uv.Reverse();
+                        if (correspondence is null &&
+                            (source.Body != target.Body || source.Id != target.Id) &&
+                            edge.StartVertex is { } start && edge.EndVertex is { } end && start != end &&
+                            edge.Curve is BSplineCurve spatial &&
+                            !source.Body.IsFaceOnBothSidesOfEdge(source.Id, edgeId))
+                        {
+                            PrepareAuthoredBoundary(spatial, edge, uv);
+                            continue;
+                        }
+                    }
+                    PrepareTrim(uv, useAuthoredEdgeTraversal ? trim.Edge : null);
                 }
             }
             if (source.Face.Loops.IsEmpty)
@@ -203,12 +216,98 @@ internal sealed partial class ProtoTopologyManager
                     PrepareTrim(ParameterSegment(corners[i], corners[(i + 1) % corners.Length]));
             }
 
-            void PrepareTrim(BSplineCurve uv)
+            void PrepareAuthoredBoundary(BSplineCurve spatial, BrepEdge edge, BSplineCurve uv)
+            {
+                // face_intersect_breps_cached trims the edge's spatial curve for coincident faces.
+                var range = edge.Interval;
+                var guide = spatial.Extract(range);
+                if (edge.RayTraversalIsReversed)
+                    guide = guide.Reverse();
+                var own = range.HasSameBounds(uv.DomainStart, uv.DomainEnd) ? uv : uv.Reparameterize(range);
+                var peer = own;
+                if (targetPlane is not null)
+                {
+                    var projected = SurfaceParameterCurves.OnPlane(targetPlane, guide, range) as ICurve3d ??
+                        throw new ArithmeticException("The spatial boundary could not be projected onto the other plane.");
+                    peer = BrepCurveGeometry.ToBoundedSpline(projected, range, tolerance);
+                }
+                var zone = Math.Max(source.Face.Tolerance > 0 ? source.Face.Tolerance : source.Body.Tolerance,
+                    target.Face.Tolerance > 0 ? target.Face.Tolerance : target.Body.Tolerance);
+                var allowance = zone;
+                var exactSupportScale = 0d;
+                if (zone == 0 && (sourcePlane is not null && targetPlane is not null
+                        ? LiesExactlyInPlane(guide, sourcePlane) && LiesExactlyInPlane(guide, targetPlane)
+                        : source.Trace(own).Trace.TryExtractExactIsoparametricCurve(range, out var iso) &&
+                          CurveGapQueries.TryBoundAlignedSplineControls(guide, iso, out var difference) && difference == 0))
+                {
+                    // The guide lies on both supports exactly. Its stored double UVs can still round on evaluation.
+                    var sourceBounds = source.Face.Surface.GetControlNetBounds();
+                    var peerBounds = target.Face.Surface.GetControlNetBounds();
+                    var bounds = sourceBounds.Union(peerBounds);
+                    exactSupportScale = Math.Max(bounds.Min.MaximumMagnitude, bounds.Max.MaximumMagnitude);
+                    allowance = CertifiedGeometry.Gamma(256) * exactSupportScale;
+                }
+                var section = PrepareFaceIntersectionCore(guide, a.Trace(reverse ? peer : own), b.Trace(reverse ? own : peer),
+                    zone, cancellationToken, conic: null, refineTangencies: false, allowance, allowance, exactSupportScale);
+                // The other face's rectangle may clip the guide. Only the retained pieces have two modeled lifts.
+                var resolution = Math.Max(double.Epsilon, allowance / 8);
+                foreach (var piece in section.Pieces)
+                {
+                    if (!FitsLift(own, source.Face.Surface, sourcePlane, piece.Interval) ||
+                        !FitsLift(peer, target.Face.Surface, targetPlane, piece.Interval))
+                        throw new ArithmeticException("The spatial boundary could not be certified on both faces over its classified interval.");
+                }
+                sections.Add((section, true));
+
+                bool FitsLift(BSplineCurve parameters, BSplineSurface support, PlanarSurface3d? plane, ParameterInterval retained)
+                {
+                    if (guide.TryBoundLiftGap(parameters, support, out var gap, retained, resolution, allowance, cancellationToken))
+                        return gap <= allowance;
+                    if (plane is null || retained == range)
+                        return false;
+
+                    // At a clip station such as 1/3, the restricted UV endpoint may round just outside
+                    // the active rectangle. Certify a bounded witness on the same clock and charge its
+                    // entire separation from the original UV curve to the model-space allowance.
+                    var restricted = parameters.Extract(retained);
+                    var domain = support.ActiveSurfaceBounds;
+                    var controls = restricted.ControlPoints.ToArray();
+                    for (var i = 0; i < controls.Length; i++)
+                        controls[i] = new(domain.U.Clamp(controls[i].X), domain.V.Clamp(controls[i].Y), 0);
+                    var witness = BSplineCurve.FromControlNet(restricted.Degree, controls, restricted.Knots, restricted.Weights);
+                    if (!parameters.TryBoundCorrespondenceGap(retained, witness, retained, out var uvGap, cancellationToken: cancellationToken) ||
+                        uvGap > CertifiedGeometry.Gamma(256) * domain.MaximumMagnitude ||
+                        !guide.TryBoundLiftGap(witness, support, out gap, retained, resolution, allowance, cancellationToken))
+                        return false;
+                    var chartScale = new RoundedVector3d(plane.AxisU).ScaledLength() + new RoundedVector3d(plane.AxisV).ScaledLength();
+                    return (gap + uvGap * chartScale).High <= allowance;
+                }
+            }
+
+            static bool LiesExactlyInPlane(BSplineCurve guide, PlanarSurface3d plane)
+            {
+                if (!FloatingPointExpansion.TryDeterminant(plane.AxisU, plane.AxisV, plane.Origin.OffsetFrom(default), out var normalOrigin))
+                    return false;
+                foreach (var point in guide.ControlPoints)
+                    if (!FloatingPointExpansion.TryDeterminant(plane.AxisU, plane.AxisV, point.OffsetFrom(default), out var normalPoint) ||
+                        !FloatingPointExpansion.IsZero(FloatingPointExpansion.Subtract(normalPoint, normalOrigin)))
+                        return false;
+                return true;
+            }
+
+            void PrepareTrim(BSplineCurve uv, BrepEdgeId? rawEdge = null)
             {
                 if (correspondence is not null)
                 {
-                    foreach (var (own, mapped) in correspondence(uv, cancellationToken))
-                        PrepareSection(source.Trace(own).Trace, reverse ? mapped : own, reverse ? own : mapped, coincident: true);
+                    foreach (var pair in correspondence(uv, cancellationToken))
+                    {
+                        if (rawEdge is { } id &&
+                            TryPrepareAuthoredCylinderBoundary(source, target, id, pair, reverse, cancellationToken) is { } section)
+                            sections.Add((section, true));
+                        else
+                            PrepareSection(source.Trace(pair.Source).Trace, reverse ? pair.Target : pair.Source,
+                                reverse ? pair.Source : pair.Target, coincident: true);
+                    }
                     return;
                 }
                 ICurve3d curve = source.Trace(uv).Trace;

@@ -35,7 +35,9 @@ public static partial class BrepOperations
     /// with one periodic spline wall and two planar caps can take a round where both rail lifts fit. A closed cubic rim
     /// with a sharp turn can join its rolling faces along a mitre and retain the adjacent wall seam. Both rims on one
     /// end of a coaxial tube can take independently fitting rounds. A convex straight edge of a six-face planar solid can take
-    /// a round ending on its own square planar caps. The reflex edge of a certified orthogonal L prism can take a round
+    /// a round ending on its own square planar caps. A convex upright of a supported beveled prism can round into
+    /// its original perpendicular and oblique caps. A planar guide can also end on a proved single tangent branch
+    /// of an adjoining cylindrical round. The reflex edge of a certified orthogonal L prism can take a round
     /// ending on its two planar caps. The convex outer edge can take a concentric round when the retained inner
     /// bend and both caps clear the cut. A convex axial edge between a plane and a circular cylinder can take a
     /// round with planar ends when both contacts fit. A single straight round can also consume one wall of a
@@ -44,6 +46,10 @@ public static partial class BrepOperations
     /// A supported planar ledge can round along its straight convex intersection with a cylindrical bore.
     /// An adjoining concave guide of the same radius can continue that round across the tangent bore seam.
     /// The four root edges of a rectangular boss can take equal concave rounds that meet at swept horn-torus corners.
+    /// A convex outer edge can round on a planar block while retaining a circular boss or blind hole clear of the band.
+    /// The same round can retain a complete upright circular boss or deep blind hole whose footprint is inside the band.
+    /// A straight round that covers an upright rectangular boss or deep rectangular blind pocket continues all four walls to its band.
+    /// It can also retain one of each when their footprints are separated along the guide.
     /// A flat-capped sphere can round its
     /// complete two-arc rim at one radius while retaining the sphere meridian. An exterior roof edge over a rectangular
     /// through-opening can take a convex round past the opposite rim if the remaining bridge clears the opening.
@@ -89,7 +95,8 @@ public static partial class BrepOperations
     /// <param name="refusal">The first proved resolution refusal in selection order or a proved smooth-seam or lamina refusal
     /// for a single edge, overlap of equal-radius bands, a box corner taking the whole of an edge, a pocket wall limit,
     /// a round that lies past an end of an edge shared by a cylinder and a spherical pocket, breakthrough into a rectangular hollow,
-    /// or a round that would take all the material above a rectangular opening.
+    /// a round that would take all the material above a rectangular opening, separate round ends beyond their opening rims,
+    /// or the side-edge radius limit for a circular round on a D-shaped prism.
     /// This is <see langword="null"/> on success or when no supported reason is proved.</param>
     /// <param name="cancellationToken">Checks for cancellation before processing, during supported proof work, and before publishing a result or refusal.</param>
     /// <returns>True when the entire selection was rounded.</returns>
@@ -105,7 +112,8 @@ public static partial class BrepOperations
     /// The retry radius certifies a local section inside that end. A single horizontal convex roof edge of an axis-aligned box
     /// with a bottom-open rectangular hollow can carry a circular round that clears the hollow, or report a positive retry radius
     /// when the requested round would cut through it. A round on a proved rectangular bridge may report a positive
-    /// retry radius when it would split the material on either side of the opening.</remarks>
+    /// retry radius when it would split the material on either side of the opening. A pair of separate round ends at
+    /// a through opening may report the exact radius that consumes both rims and still closes in the source solid.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID or radius is outside its documented range.</exception>
     /// <exception cref="ArgumentException">The input record fails geometry or topology validation.</exception>
@@ -165,6 +173,19 @@ public static partial class BrepOperations
             if (ExactRoundBuilder.TryReadPastCylinderRoundEnd(stock, past, cancellationToken, out var limit))
                 detail = new BrepSelectedRoundRefusal.BallPastEnd(past.Edge, new(limit.End.X, limit.End.Y, limit.End.Z),
                     limit.FitRadius, limit.OffsetCollapses);
+        }
+        detail ??= TryReadPostFootRoundBelowResolution(body, rounds, cancellationToken);
+        detail ??= TryReadPostFootSeparateEndFit(body, rounds, cancellationToken);
+        if (detail is null && rounds is [var arcRound])
+            detail = TryReadDPrismArcEndLimit(body, source, arcRound, cancellationToken);
+        if (detail is null && rounds is [var shaftRound])
+            detail = TryReadOpenShaftFitRefusal(body, source, shaftRound, cancellationToken);
+        if (detail is null && rounds is [var kept] && body.Faces.Length == 8 &&
+            body.Faces.Any(face => face.SurfaceLabel is ConeSurfaceRecord))
+        {
+            var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+            if (stock.TryReadTiltedBossUnderStraightRound(kept, cancellationToken, out var support, out var wall))
+                detail = new BrepSelectedRoundRefusal.WallsNotUpright(kept.Edge, support, wall);
         }
         cancellationToken.ThrowIfCancellationRequested();
         refusal = detail;
@@ -246,6 +267,14 @@ public static partial class BrepOperations
             TryRoundConsumedCylinderWallSelection(body, rounds, cancellationToken) ??
             TryRoundConsumedDiscWallSelection(body, rounds, cancellationToken) ??
             TryRoundRetainedRevolvedWallSelection(body, rounds, cancellationToken) ??
+            TryRoundRetainedConicalRimSelection(body, ordinarySource, rounds, cancellationToken) ??
+            TryRoundCrossBoreRim(body, ordinarySource, rounds, cancellationToken) ??
+            TryRoundRimWithKeptBoss(body, ordinarySource, rounds, cancellationToken, out geometryRefusal) ??
+            TryRoundBoxWithKeptConicalBoss(body, ordinarySource, rounds, cancellationToken) ??
+            TryRoundIndependentFeatureChains(body, ordinarySource, rounds, cancellationToken) ??
+            TryRoundEdgeWithClearCircularFeature(body, rounds, cancellationToken) ??
+            TryRoundThroughUprightCircularFeature(body, ordinarySource, rounds, cancellationToken) ??
+            TryRoundThroughRectangularFeature(body, ordinarySource, rounds, cancellationToken) ??
             TryRoundBentTubeRimSelection(body, rounds, cancellationToken) ??
             TryRoundClosedRimSelection(body, ordinarySource, rounds, cancellationToken) ??
             TryRoundPairedTubeRimSelection(body, rounds, cancellationToken) ??
@@ -259,6 +288,8 @@ public static partial class BrepOperations
         ordinary ??= TryRoundFlatSphereRimSelection(body, rounds, cancellationToken, out roundSphereSource);
         ordinary ??= TryRoundNearFocalPairSelection(body, ordinarySource, rounds, cancellationToken);
         ordinary ??= TryRoundConvexBoreLedgePairSelection(body, ordinarySource, rounds, cancellationToken);
+        ordinary ??= TryRoundPlanarLedgeRolloverSelection(body, ordinarySource, rounds, cancellationToken);
+        ordinary ??= TryRoundRectangularPocketSelection(body, ordinarySource, rounds, cancellationToken);
         if (ordinary is null && rounds.Length == 1)
         {
             var round = rounds[0];
@@ -273,6 +304,13 @@ public static partial class BrepOperations
             }
             if (openSource is not null)
                 ordinary = TryRoundOrdinaryOpenSelection(openSource, round, cancellationToken, out resolutionRefusal);
+            else if ((body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length) == (7, 15, 10, 7) &&
+                     body.Edges[round.Edge.Index] is { Curve: SegmentRecord, CurveLabel: null, NativeCarrier: null })
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var prism = BrepConverter.ToKernel(body, validateTopology: true);
+                ordinary = TryRoundOrdinaryOpenSelection(prism, round, cancellationToken, out resolutionRefusal, shallowPrism: true);
+            }
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (resolutionRefusal.HasValue)
@@ -306,12 +344,13 @@ public static partial class BrepOperations
             return true;
         }
 
+        Brep? planarEndSource = null;
         if (rounds.Length == 1 && !body.Faces.IsDefault && !body.Vertices.IsDefault &&
             ((body.Faces.Length, body.Edges.Length, body.Vertices.Length) == (8, 18, 12) ||
                 (body.Faces.Length, body.Edges.Length, body.Vertices.Length) == (7, 15, 10) &&
                 body.Edges[rounds[0].Edge.Index].Curve is SegmentRecord) &&
             body.Faces.All(face => face is { Plane: not null, Loops: { IsDefault: false, Length: 1 } }) &&
-            TryRoundPlanarCreaseEndSelection(body, rounds[0], cancellationToken) is { } withCrease)
+            TryRoundPlanarCreaseEndSelection(body, rounds[0], cancellationToken, out planarEndSource) is { } withCrease)
         {
             rounded = withCrease.Body;
             roundFaces = withCrease.Faces;
@@ -414,7 +453,9 @@ public static partial class BrepOperations
         var runOutSource = ordinarySource ?? innerPrismSource ?? bossRootSource ?? roundSphereSource;
         if (rounds is [var sheetRound] && body.Faces is { IsDefault: false } && body.Edges is { IsDefault: false } &&
             body.Vertices is { IsDefault: false } && body.Loops is { IsDefault: false } &&
-            (body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length) is (2, 7, 6, 2) or (4, 12, 9, 4))
+            ((body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length) is (2, 7, 6, 2) or (4, 12, 9, 4) ||
+             body.Regions is [{ IsExterior: true }] &&
+             (body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length) is (4, 12, 8, 4) or (5, 15, 10, 5) or (3, 10, 8, 3)))
         {
             runOutSource ??= BrepConverter.ToKernel(body, validateTopology: true);
             if (TryRoundOpenSheetSelection(runOutSource, sheetRound, cancellationToken) is { } sheet)
@@ -425,15 +466,175 @@ public static partial class BrepOperations
             }
         }
 
-        return TryBlendRunOutCore(body, runOutSource, edges, BrepBlendRunOutKind.Round, radii,
-            out rounded, out roundFaces, cancellationToken);
+        if (TryBlendRunOutCore(body, runOutSource, edges, BrepBlendRunOutKind.Round, radii,
+                out rounded, out roundFaces, cancellationToken))
+            return true;
+
+        if (body.Faces is { IsDefault: false, Length: 12 } && body.Edges.Length == 24 &&
+            body.Vertices is { IsDefault: false, Length: 16 } && body.Loops is { IsDefault: false, Length: 12 } &&
+            body.Regions is { IsDefault: false, Length: 3 } && rounds.Length <= 4 && !radii.AsSpan().ContainsAnyExcept(radii[0]))
+        {
+            try
+            {
+                var stock = runOutSource ?? BrepConverter.ToKernel(body, validateTopology: true);
+                if (ExactRoundBuilder.TryRoundSealedCavityUprights(stock, edges, radii[0], 1e-8, cancellationToken,
+                        out var cavity, out var cavityFaces) &&
+                    TryValidatePostFootRoundRecord(cavity, cancellationToken, out rounded))
+                {
+                    roundFaces = [.. cavityFaces];
+                    return true;
+                }
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // Leave the ordinary selection unchanged if the cavity candidate cannot be exchanged strictly.
+            }
+        }
+
+        if (rounds is [var ended] &&
+            TryRoundEndSelection(body, planarEndSource, runOutSource, ended, cancellationToken) is { } withEnd)
+        {
+            rounded = withEnd.Body;
+            roundFaces = withEnd.Faces;
+            return true;
+        }
+        if (TryRoundPostFootSeparateEndSelection(body, rounds, cancellationToken) is { } separateEnds)
+        {
+            rounded = separateEnds.Body;
+            roundFaces = separateEnds.Faces;
+            return true;
+        }
+        if (rounds is [var arcRound] && TryRoundDPrismArcEndSelection(body, runOutSource, arcRound, cancellationToken) is { } withArcEnd)
+        {
+            rounded = withArcEnd.Body;
+            roundFaces = withArcEnd.Faces;
+            return true;
+        }
+        if (rounds.Length == 3 && body.Faces is { IsDefault: false, Length: 7 } && body.Edges.Length == 12 &&
+            body.Vertices is { IsDefault: false, Length: 8 } && body.Loops is { IsDefault: false, Length: 8 })
+        {
+            var joinedRib = runOutSource ?? BrepConverter.ToKernel(body, validateTopology: true);
+            if (ExactRoundBuilder.TryRoundShortRibMeeting(joinedRib, rounds, 1e-8, cancellationToken, out var meeting, out refusal) &&
+                TryValidatePostFootRoundRecord(meeting, cancellationToken, out rounded))
+            {
+                roundFaces = [.. ExactRoundBuilder.ShortRibMeetingFaces(rounds)];
+                return true;
+            }
+            if (refusal.HasValue)
+                return false;
+        }
+        if (rounds is [var ribRim] && ribRim.Edge.Index == 1 && body.Faces is { IsDefault: false, Length: 10 } &&
+            body.Edges.Length == 21 && body.Vertices is { IsDefault: false, Length: 14 } && body.Loops is { IsDefault: false, Length: 11 })
+        {
+            var ribWithEnds = runOutSource ?? BrepConverter.ToKernel(body, validateTopology: true);
+            if (ExactRoundBuilder.IsRestoredShortRibMeeting(ribWithEnds) &&
+                ExactRoundBuilder.TryInsertCircularRound(ribWithEnds, ribRim.Edge, ribRim.Radius, out var withRim, out var rimOfRib) &&
+                TryValidatePostFootRoundRecord(withRim, cancellationToken, out rounded))
+            {
+                roundFaces = [rimOfRib];
+                return true;
+            }
+        }
+        if (rounds is [var ribTop] && body.Faces is { IsDefault: false, Length: 8 } && body.Edges.Length == 15 &&
+            body.Vertices is { IsDefault: false, Length: 10 } && body.Loops is { IsDefault: false, Length: 9 })
+        {
+            try
+            {
+                var stock = runOutSource ?? BrepConverter.ToKernel(body, validateTopology: true);
+                if (ExactRoundBuilder.TryRoundShortRibTop(stock, ribTop, 1e-8, cancellationToken, out var top, out var ribTopFace) &&
+                    TryValidatePostFootRoundRecord(top, cancellationToken, out rounded))
+                {
+                    roundFaces = [ribTopFace];
+                    return true;
+                }
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // Other selected round paths may handle a different support configuration.
+            }
+        }
+        if (rounds is [var wedgeRound] &&
+            TryRoundRevolvedWedgeSelection(body, runOutSource, wedgeRound, cancellationToken) is { } withWedgeRound)
+        {
+            rounded = withWedgeRound.Body;
+            roundFaces = withWedgeRound.Faces;
+            return true;
+        }
+        if (TryRoundNotchSupportBallSelection(body, runOutSource, rounds, cancellationToken) is { } withNotchSupportBall)
+        {
+            rounded = withNotchSupportBall.Body;
+            roundFaces = withNotchSupportBall.Faces;
+            return true;
+        }
+        if (rounds is [var ridge] && ordinarySource is { } ridgeSource &&
+            TryRoundPlanarShortRidgeSelection(ridgeSource, ridge, cancellationToken) is { } withRidge)
+        {
+            rounded = withRidge.Body;
+            roundFaces = withRidge.Faces;
+            return true;
+        }
+        return false;
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundRectangularPocketSelection(BrepRecord body,
+        Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds.Length is not (4 or 5) || body.Faces is not { IsDefault: false, Length: 11 or 13 } ||
+            rounds.Length == 5 && body.Faces.Length != 13)
+            return null;
+        var straight = 0;
+        foreach (var round in rounds)
+            if (body.Edges[round.Edge.Index].Curve is SegmentRecord)
+                straight++;
+        if (straight != 4)
+            return null;
+
+        source ??= BrepConverter.ToKernel(body, validateTopology: true);
+        if (!(rounds.Length == 4
+                ? source.TryRoundRectangularPocketFloor(rounds, 1e-8, token, out var pocket, out var faces)
+                : source.TryRoundTouchingPocketRails(rounds, 1e-8, token, out pocket, out faces)))
+            return null;
+        try
+        {
+            return TryValidatePostFootRoundRecord(pocket, token, out var record) ? (record, [.. faces]) : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or
+                                          NotSupportedException or ArithmeticException)
+        {
+            return null;
+        }
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundPlanarShortRidgeSelection(
+        Brep source, BrepEdgeRound round, CancellationToken cancellationToken)
+    {
+        if (!ExactRoundBuilder.TryRoundPlanarShortRidge(source, round, 1e-8, cancellationToken, out var candidate, out var made))
+            return null;
+        try
+        {
+            var record = BrepConverter.ToRecordWithRadialUses(candidate);
+            record.ValidateTopology(requireMatchingTrimParameters: true);
+            var restored = BrepConverter.ToKernel(record, validateTopology: true);
+            if (restored.GetMaterialCensus() != (1, 0) ||
+                restored.GetFace(made).SurfaceLabel is not CylinderFaceLabel ||
+                !restored.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ||
+                !restored.CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
+                return null;
+            cancellationToken.ThrowIfCancellationRequested();
+            return (record, [made]);
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundOpenSheetSelection(Brep source,
         BrepEdgeRound round, CancellationToken cancellationToken)
     {
         if (!source.TryRoundOrthogonalOpenSheet(round.Edge, round.Radius, 1e-8, cancellationToken, out var result, out var made) &&
-            !source.TryRoundDegenerateSplineSheet(round.Edge, round.Radius, cancellationToken, out result, out made))
+            !source.TryRoundDegenerateSplineSheet(round.Edge, round.Radius, cancellationToken, out result, out made) &&
+            !source.TryRoundOpenSheetRuling(round.Edge, round.Radius, 1e-8, cancellationToken, out result, out made))
             return null;
         try
         {
@@ -473,10 +674,10 @@ public static partial class BrepOperations
     }
 
     private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundPlanarCreaseEndSelection(
-        BrepRecord stock, BrepEdgeRound round, CancellationToken cancellationToken)
+        BrepRecord stock, BrepEdgeRound round, CancellationToken cancellationToken, out Brep source)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var source = BrepConverter.ToKernel(stock, validateTopology: true);
+        source = BrepConverter.ToKernel(stock, validateTopology: true);
         if (!ExactRoundBuilder.TryRoundPlanarCreaseEnd(source, round, 1e-8, cancellationToken, out var result, out var made) &&
             !ExactRoundBuilder.TryRoundSteppedWallOverflow(source, round, 1e-8, cancellationToken, out result, out made))
             return null;
@@ -487,6 +688,47 @@ public static partial class BrepOperations
             return (portable, [made]);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundEndSelection(BrepRecord stock,
+        Brep? planarSource, Brep? cachedSource, BrepEdgeRound round, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var source = planarSource;
+            if (source is null)
+            {
+                if (stock.Faces.IsDefault || stock.Vertices.IsDefault || stock.Loops.IsDefault ||
+                    (stock.Faces.Length, stock.Edges.Length, stock.Vertices.Length, stock.Loops.Length) is not
+                        ((11, 26, 17, 11) or (10, 22, 14, 10) or (8, 18, 12, 8) or (7, 15, 10, 7)))
+                    return null;
+                source = cachedSource ?? BrepConverter.ToKernel(stock, validateTopology: true);
+            }
+            if (!ExactRoundBuilder.TryRoundConvexObliquePlanarEnd(source, round, 1e-8, cancellationToken,
+                    out var result, out var made) &&
+                !ExactRoundBuilder.TryRoundSelectedPlanarStepEnd(source, round.Edge, round.Radius, 1e-8,
+                    out result, out made, cancellationToken) &&
+                !ExactRoundBuilder.TryRoundPlanarPocketHoleEndOverflow(source, round.Edge, round.Radius, 1e-8,
+                    out result, out made, cancellationToken) &&
+                !ExactRoundBuilder.TryRoundPlanarNotchChordStock(source, round.Edge, round.Radius, 1e-8, cancellationToken,
+                    out result, out made) &&
+                !ExactRoundBuilder.TryRoundThreeEdgeStairFirst(source, round, 1e-8, cancellationToken, out result, out made) &&
+                !ExactRoundBuilder.TryInsertSelectedTangentCylinderRound(source, round, 1e-8, cancellationToken, out result, out made))
+                return null;
+            var portable = BrepConverter.ToRecordWithRadialUses(result);
+            portable.ValidateTopology(requireMatchingTrimParameters: true);
+            var read = BrepConverter.ToKernel(portable, validateTopology: true);
+            if (made.Index != source.Faces.Length || read.GetFace(made).SurfaceLabel is not CylinderFaceLabel ||
+                !read.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ||
+                !read.CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
+                return null;
+            cancellationToken.ThrowIfCancellationRequested();
+            return (portable, [made]);
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
         {
             return null;
         }
@@ -854,9 +1096,22 @@ public static partial class BrepOperations
         var hasCylinderLabel = body.Faces.Count(face => face is { SurfaceLabel: CylinderSurfaceRecord }) == 1;
         var hasConicalWallCandidate = simpleCappedWall && body.Faces.Count(face => face is { Plane: not null }) == 2 &&
             body.Faces.Count(face => face is { Plane: null, Surface: not null, SurfaceLabel: null or ConeSurfaceRecord }) == 1;
-        if (!hasConicalWallCandidate && (!hasCylinderLabel || !simpleCappedWall &&
-                !body.Faces.All(face => face is { Plane: not null } or { SurfaceLabel: CylinderSurfaceRecord })))
+        if (!hasConicalWallCandidate && !hasCylinderLabel)
             return null;
+        BrepFaceId? retainedFarCap = null;
+        if (!hasConicalWallCandidate && !simpleCappedWall)
+        {
+            for (var index = 0; index < body.Faces.Length; index++)
+            {
+                var candidate = body.Faces[index];
+                if (candidate is { Plane: not null } or { SurfaceLabel: CylinderSurfaceRecord })
+                    continue;
+                if (retainedFarCap.HasValue || candidate is not { Surface: SplineSurfaceRecord, SurfaceLabel: null } ||
+                    !HasSupportedCircularRimMetadata(candidate))
+                    return null;
+                retainedFarCap = new(index);
+            }
+        }
 
         var (edge, radius) = rounds[0];
         var source = BrepConverter.ToKernel(body, validateTopology: true);
@@ -882,6 +1137,9 @@ public static partial class BrepOperations
         if (wall.SurfaceLabel is CylinderFaceLabel cylinder)
         {
             if (!wall.Surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylinder.Frame, cylinder.Radius)))
+                return null;
+            if (retainedFarCap is { } far &&
+                !IsRetainedCylinderFarDisk(source, edge, wallId, far, cylinder))
                 return null;
         }
         else if (!hasConicalWallCandidate || !wall.NurbsForm.TryRecognizeAnalyticSupport(0, out var support, cancellationToken) ||
@@ -909,7 +1167,7 @@ public static partial class BrepOperations
             return (portable, [primitiveFace]);
         }
 
-        if (source.TryRoundConsumedThroughBore(edge, radius, CircularRimProofReach, cancellationToken,
+        if (!retainedFarCap.HasValue && source.TryRoundConsumedThroughBore(edge, radius, CircularRimProofReach, cancellationToken,
                 out var consumedFace) is { } consumedBore)
         {
             var consumedRecord = BrepConverter.ToRecordWithRadialUses(consumedBore);
@@ -919,6 +1177,7 @@ public static partial class BrepOperations
 
         if (!ExactRoundBuilder.TryInsertCircularRound(source, edge, radius, out var inserted, out var face) ||
             !ReferenceEquals(cap.NurbsForm, inserted.GetFace(capId).NurbsForm) ||
+            retainedFarCap.HasValue && !HasContinuedCylinderSeam(source, inserted, wallId) ||
             !TryRetainCircularRimMetadata(source, inserted, edge, anchor, wallId, capId, out var result) ||
             result.GetMaterialCensus() != (1, 0) ||
             !result.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
@@ -939,6 +1198,196 @@ public static partial class BrepOperations
         record.ValidateTopology(requireMatchingTrimParameters: true);
         cancellationToken.ThrowIfCancellationRequested();
         return (record, [face]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundThroughRectangularFeature(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        var size = (body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length);
+        var paired = size == (16, 36, 24, 18);
+        if (rounds is not [var round] || (!paired && size != (11, 24, 16, 12)) ||
+            !body.Faces.Any(f => f.Loops.Length == (paired ? 3 : 2)) || body.Faces.Any(f => f.SurfaceLabel is not null))
+            return null;
+        var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+        BrepFaceId band;
+        var result = paired ? stock.RoundThroughPocketAndBoss(round, token, out band) :
+            stock.RoundThroughRectangularFeature(round, token, out band);
+        if (result is null) return null;
+        var record = BrepConverter.ToRecordWithRadialUses(result);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var checkedBody = BrepConverter.ToKernel(record, validateTopology: true);
+        if (!checkedBody.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid ||
+            !checkedBody.CheckOutwardSolid(cancellationToken: token).IsOutward) return null;
+        return (record, [band]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundCrossBoreRim(BrepRecord source,
+        Brep? kernel, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds is not [var round] || source.Faces.Length != 4 || source.Edges.Length > 64 ||
+            source.Faces.Count(f => f.SurfaceLabel is CylinderSurfaceRecord) != 2 ||
+            !source.Faces.Any(f => f.Loops.Length == 3)) return null;
+        kernel ??= BrepConverter.ToKernel(source, validateTopology: true);
+        if (CrossBoreRimRound.TryCreate(kernel, round, token) is not { } result) return null;
+        var record = BrepConverter.ToRecordWithRadialUses(result);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        return (record, [new BrepFaceId(kernel.Faces.Length)]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundIndependentFeatureChains(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds.Length is < 1 or > 2 || body.Faces.Length is not (10 or 11) || body.Edges.Length > 256 ||
+            body.Vertices.Length > 256 || body.Faces.Count(f => f.Loops.Length == 2) != 2 ||
+            !body.Faces.Any(f => f.SurfaceLabel is CylinderSurfaceRecord)) return null;
+        var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+        if (stock.RoundIndependentFeatureChains(rounds, 1e-8, token, out var made) is not { } joined) return null;
+        var record = BrepConverter.ToRecordWithRadialUses(joined);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var restored = BrepConverter.ToKernel(record, validateTopology: true);
+        if (!restored.IsManifoldSolid || !restored.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid ||
+            !restored.CheckOutwardSolid(cancellationToken: token).IsOutward) return null;
+        return (record, [.. made]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundBoxWithKeptConicalBoss(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds is not [var round] || body.Faces.Length != 8 || body.Edges.Length > 256 ||
+            body.Edges[round.Edge.Index] is not { StartVertex: { } from, EndVertex: { } to } || from == to ||
+            !body.Faces.Any(f => f.SurfaceLabel is ConeSurfaceRecord) || !body.Faces.Any(f => f.Loops.Length == 2))
+            return null;
+        var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+        if (stock.RoundBoxWithKeptConicalBoss(round, 1e-8, token, out var band) is not { } result) return null;
+        var portable = BrepConverter.ToRecordWithRadialUses(result);
+        portable.ValidateTopology(requireMatchingTrimParameters: true);
+        var restored = BrepConverter.ToKernel(portable, validateTopology: true);
+        if (!restored.IsManifoldSolid || !restored.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid ||
+            !restored.CheckOutwardSolid(cancellationToken: token).IsOutward) return null;
+        return (portable, [band]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundThroughUprightCircularFeature(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds is not [var round] || body.Faces.Length != 8 || body.Edges.Length > 32 ||
+            body.Edges[round.Edge.Index] is not { StartVertex: { } from, EndVertex: { } to } || from == to ||
+            !body.Faces.Any(f => f.Loops.Length == 2) || !body.Faces.Any(f => f.SurfaceLabel is CylinderSurfaceRecord))
+            return null;
+        var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+        if (stock.RoundThroughUprightCircularFeature(round, token, out var band) is not { } built) return null;
+        var result = BrepConverter.ToRecordWithRadialUses(built);
+        result.ValidateTopology(requireMatchingTrimParameters: true);
+        var restored = BrepConverter.ToKernel(result, validateTopology: true);
+        if (!restored.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid ||
+            !restored.CheckOutwardSolid(cancellationToken: token).IsOutward) return null;
+        return (result, [band]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundEdgeWithClearCircularFeature(
+        BrepRecord body, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds is not [var round] || body.Faces.Length != 8 || body.Edges.Length > 256 ||
+            body.Edges[round.Edge.Index] is not { StartVertex: { } from, EndVertex: { } to } || from == to ||
+            !body.Faces.Any(f => f.Loops.Length == 2) || !body.Faces.Any(f => f.SurfaceLabel is CylinderSurfaceRecord))
+            return null;
+        return TryRoundEdgePiecewise(body, round, out var rounded, out var face, out _, cancellationToken: token)
+            ? (rounded, [face]) : null;
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundRimWithKeptBoss(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token, out BrepSelectedRoundRefusal? refusal)
+    {
+        refusal = null;
+        if (rounds is not [var round] || body.Faces.Length != 5 ||
+            body.Edges[round.Edge.Index] is not { StartVertex: { } start, EndVertex: { } end } || start != end ||
+            !body.Faces.Any(face => face.Loops.Length == 2) ||
+            !body.Faces.Any(face => face.SurfaceLabel is CylinderSurfaceRecord))
+            return null;
+        var stock = source ?? BrepConverter.ToKernel(body, validateTopology: true);
+        if (stock.RoundRimWithKeptBoss(round, token, out var band, out var material) is not { } result)
+        {
+            if (material is { } contact)
+                refusal = new BrepSelectedRoundRefusal.RoundIntoMaterial(round.Edge, contact.Support, contact.Wall);
+            return null;
+        }
+        var portable = BrepConverter.ToRecordWithRadialUses(result);
+        portable.ValidateTopology(requireMatchingTrimParameters: true);
+        var restored = BrepConverter.ToKernel(portable, validateTopology: true);
+        if (!restored.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid ||
+            !restored.CheckOutwardSolid(cancellationToken: token).IsOutward)
+            return null;
+        return (portable, [band]);
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundRetainedConicalRimSelection(
+        BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeRound> rounds, CancellationToken token)
+    {
+        if (rounds is not [var round] || body.Faces.IsDefault ||
+            body.Edges[round.Edge.Index] is not { StartVertex: int start, EndVertex: int end, MassAttribute: null,
+                NativeCarrier: null, CurveLabel: null or CircleRecord, IsRayTraversalReversed: false } ||
+            start != end || !body.Faces.Any(face => face is { SurfaceLabel: ConeSurfaceRecord, Loops.Length: 2 }))
+            return null;
+
+        source ??= BrepConverter.ToKernel(body, validateTopology: true);
+        token.ThrowIfCancellationRequested();
+        if (source.GetVertex(new(start)).MassAttribute.HasValue ||
+            source.GetRadialEdgeUses(round.Edge) is not [var first, var second] || first.Face == second.Face)
+            return null;
+        var (wallId, capId) = source.GetFace(first.Face).SurfaceLabel is ConeFaceLabel
+            ? (first.Face, second.Face) : (second.Face, first.Face);
+        var wall = source.GetFace(wallId);
+        var cap = source.GetFace(capId);
+        if (wall is not { SurfaceLabel: ConeFaceLabel, Loops: [_, var innerLoop] } ||
+            !AffineSurfaceChart.TryCreate(cap.Surface, out _) ||
+            !ExactRoundBuilder.TryInsertCircularRound(source, round.Edge, round.Radius, out var result, out var addedFace) ||
+            !ReferenceEquals(wall.NurbsForm, result.GetFace(wallId).NurbsForm) ||
+            !ReferenceEquals(source.GetLoop(innerLoop), result.GetLoop(innerLoop)))
+            return null;
+
+        try
+        {
+            return TryValidatePostFootRoundRecord(result, token, out var record) ? (record, [addedFace]) : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or
+                                          NotSupportedException or ArithmeticException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsRetainedCylinderFarDisk(Brep source, BrepEdgeId selected, BrepFaceId wallId, BrepFaceId farId,
+        CylinderFaceLabel cylinder)
+    {
+        var cap = source.GetFace(farId);
+        var wall = source.GetFace(wallId);
+        if (wall.ModeledDomain is not null || wall.Loops.Length != 1 || cap.Loops is not [var loop] ||
+            cap.Surface is not { DegreeU: 1, DegreeV: 1, ControlPointCountU: 2, ControlPointCountV: 2, Weights.IsEmpty: true } ||
+            !AffineSurfaceChart.TryCreate(cap.Surface, out var plane) ||
+            plane.Frame.ZAxis.Cross(cylinder.Frame.ZAxis).Length > 128 * (Math.BitIncrement(1d) - 1d))
+            return false;
+        var contour = source.GetLoop(loop);
+        if (contour.TrimCount != 1 || contour.GetTrim(0).Edge is not { } ring || ring == selected ||
+            source.GetEdge(ring) is not { StartVertex: { } start, EndVertex: { } end } || start != end ||
+            source.GetRadialEdgeUses(ring) is not [var a, var b])
+            return false;
+        return a.Face == farId && b.Face == wallId || a.Face == wallId && b.Face == farId;
+    }
+
+    private static bool HasContinuedCylinderSeam(Brep source, Brep result, BrepFaceId wall)
+    {
+        if (result.GetFace(wall).ModeledDomain is null)
+            return false;
+        foreach (var use in source.GetLoop(source.GetFace(wall).Loops[0]).Edges)
+        {
+            var old = source.GetEdge(use.Edge);
+            var continued = result.GetEdge(use.Edge);
+            if (old.Curve is LineSegment3d && ReferenceEquals(old.Curve, continued.Curve) &&
+                continued.Interval.Length < old.Interval.Length && continued.Interval.IsContainedBy(old.Interval) &&
+                source.GetRadialEdgeUses(use.Edge) is [var a, var b] && a.Face == wall && b.Face == wall && a.IsUpper != b.IsUpper)
+                return true;
+        }
+        return false;
     }
 
     private static bool HasSupportedCircularRimMetadata(FaceRecord face) =>
@@ -1159,7 +1608,7 @@ public static partial class BrepOperations
         refusal = null;
         source = null;
         // The exact rectangular builder requires this topology. Let other bodies go straight to run-out planning.
-        if (rounds.Length is > 4 and not 12 || body.Vertices.IsDefault || body.Faces.IsDefault ||
+        if (rounds.Length is > 4 and not (11 or 12) || body.Vertices.IsDefault || body.Faces.IsDefault ||
             body.Vertices.Length != 8 || body.Edges.Length != 12 || body.Faces.Length != 6)
             return null;
 
@@ -1168,6 +1617,9 @@ public static partial class BrepOperations
             return TryRoundOrdinaryWholeBox(body, rounds, tolerance, cancellationToken, out refusal);
 
         source = BrepConverter.ToKernel(body, validateTopology: true);
+        if (rounds.Length == 11)
+            return TryRoundMitredBoxSelection(body, source, rounds, tolerance, cancellationToken, out refusal);
+
         Span<int> faceForSelection = stackalloc int[rounds.Length];
         if (!TryBuildParallelBoxRounds(body, source, rounds, faceForSelection, out var result, tolerance,
                 out refusal, cancellationToken))
@@ -1185,7 +1637,9 @@ public static partial class BrepOperations
             }
 
             if (!ExactRoundBuilder.TryRoundFullBoxEnds(source, rounds, tolerance, cancellationToken, out var full))
-                return null;
+                return rounds.Length == 2
+                    ? TryRoundMitredBoxSelection(body, source, rounds, tolerance, cancellationToken, out refusal)
+                    : null;
             var fullRecord = BrepConverter.ToRecordWithRadialUses(full);
             fullRecord.ValidateTopology(requireMatchingTrimParameters: true);
             ImmutableArray<BrepFaceId> ends = [.. Enumerable.Range(0, fullRecord.Faces.Length)
@@ -1205,18 +1659,21 @@ public static partial class BrepOperations
     }
 
     private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundOrdinaryOpenSelection(Brep source, BrepEdgeRound round,
-        CancellationToken cancellationToken, out BrepRoundTooSmallRefusal? refusal)
+        CancellationToken cancellationToken, out BrepRoundTooSmallRefusal? refusal, bool shallowPrism = false)
     {
         const double tolerance = 1e-8;
-        var planar = ExactRoundBuilder.TryInsertSelectedPlanarEndedRound(source, round, tolerance, cancellationToken,
-            out var result, out var made, out refusal);
+        var planar = shallowPrism
+            ? ExactRoundBuilder.TryInsertShallowPlanarPrismRound(source, round, tolerance, cancellationToken,
+                out var result, out var made, out refusal)
+            : ExactRoundBuilder.TryInsertSelectedPlanarEndedRound(source, round, tolerance, cancellationToken,
+                out result, out made, out refusal);
         if (refusal.HasValue)
             return null;
 
         try
         {
-            if (!planar && !source.TryRoundSelectedCylinderRulingEdge(round, tolerance, cancellationToken, out result, out made) &&
-                !ExactRoundBuilder.TryRoundConsumedPlanarWall(source, round, tolerance, cancellationToken, out result, out made) ||
+            if (!planar && (shallowPrism || !source.TryRoundSelectedCylinderRulingEdge(round, tolerance, cancellationToken, out result, out made) &&
+                !ExactRoundBuilder.TryRoundConsumedPlanarWall(source, round, tolerance, cancellationToken, out result, out made)) ||
                 result is null || !result.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
                 return null;
 

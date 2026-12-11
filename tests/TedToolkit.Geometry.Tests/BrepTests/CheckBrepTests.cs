@@ -79,6 +79,69 @@ internal sealed class CheckBrepTests
             BrepValidationKind.SeparateFaceShells, BrepValidationSeverity.Warning, BrepTopologyEntity.Body, 0));
     }
 
+    /// <summary>Replays the native warning 147 witness and checks the opposite endpoint and ordinary controls.</summary>
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    [Arguments(true, true)]
+    [Arguments(false, false)]
+    public async Task Should_report_reversed_edge_ends_without_repairing_the_curve(bool startTurnsBack, bool endTurnsBack)
+    {
+        // SolidCore validation/assert_valid.rs::a_reversed_end_is_reported_not_repaired.
+        var box = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);
+        var edges = box.Edges.ToArray();
+        var edge = edges[0];
+        var (min, max) = (edge.Interval.Min, edge.Interval.Max);
+        var start = edge.Curve.Evaluate(min);
+        var end = edge.Curve.Evaluate(max);
+        var along = end.OffsetFrom(start);
+        var turnsBack = startTurnsBack || endTurnsBack;
+        Point3d[] controls = turnsBack
+            ? [start, start.Along(along, startTurnsBack ? -.001 : .15), start.Along(along, .3),
+                start.Along(along, endTurnsBack ? 1.001 : .7), end]
+            : [start, start.Along(along, 1d / 6), start.Along(along, .5), start.Along(along, 5d / 6), end];
+        var bent = new BSplineCurve(3, controls,
+            [min, min, min, min, double.Lerp(min, max, .5), max, max, max, max]);
+        edges[0] = edge with { Curve = bent };
+        var body = Copy(box, edges: edges);
+
+        var report = body.CheckBrep(BrepValidationLevel.Full);
+        var warnings = report.Findings.Where(finding => finding.Kind == BrepValidationKind.EdgeCurveTurnsBack).ToArray();
+        var edgeReport = body.CheckEdgeGeometry(new(0));
+        await Assert.That(edgeReport.StartTurnsBack).IsEqualTo(startTurnsBack);
+        await Assert.That(edgeReport.EndTurnsBack).IsEqualTo(endTurnsBack);
+        if (turnsBack)
+        {
+            await Assert.That(warnings.Single()).IsEqualTo(new BrepValidationFinding(BrepValidationKind.EdgeCurveTurnsBack,
+                BrepValidationSeverity.Warning, BrepTopologyEntity.Edge, 0));
+            await Assert.That(edgeReport.Issues.HasFlag(BrepEdgeGeometryIssues.LowSplineSpeed)).IsTrue();
+            await Assert.That(report.IsValid).IsFalse();
+        }
+        else
+        {
+            await Assert.That(warnings).IsEmpty();
+            await Assert.That(report.IsValid).IsTrue().Because(string.Join(", ", report.Findings));
+        }
+        await Assert.That(ReferenceEquals(body.GetEdge(new(0)).Curve, bent)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(5e-8, false)]
+    [Arguments(1e-7, false)]
+    [Arguments(2e-7, true)]
+    public async Task Should_require_the_return_leg_to_exceed_the_native_model_tolerance(double leg, bool turnsBack)
+    {
+        var end = new Point3d(1, 0, 0);
+        var curve = new BSplineCurve(3, [default, new(-leg, 0, 0), default, new(.7, 0, 0), end],
+            [0, 0, 0, 0, .5, 1, 1, 1, 1]);
+        var body = new Brep([new(default), new(end)], [new(curve, new(0, 1), new(0), new(1))],
+            [], [], [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+
+        var result = body.CheckEdgeGeometry(new(0));
+        await Assert.That(result.StartTurnsBack).IsEqualTo(turnsBack);
+        await Assert.That(result.EndTurnsBack).IsFalse();
+    }
+
     /// <summary>Checks that independent incident defects remain visible and the supplied snapshot is preserved.</summary>
     [Test]
     public async Task Should_keep_measured_findings_from_multiple_incident_edges()

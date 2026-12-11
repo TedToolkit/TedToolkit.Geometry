@@ -9,10 +9,11 @@ namespace TedToolkit.Geometry;
 public static partial class ExactRoundBuilder
 {
     private static bool TryContinueHemisphereChain(Brep body, HemisphereChainSection section, double tolerance,
-        [NotNullWhen(true)] out Brep? result, out bool firstBandStartsAtSeam)
+        [NotNullWhen(true)] out Brep? result, out bool firstBandStartsAtSeam, out RoundChainRailTrimRefusal? trimRefusal)
     {
         result = null;
         firstBandStartsAtSeam = false;
+        trimRefusal = null;
         var sourceDome = body.GetFace(section.Dome);
         var sourceCap = body.GetFace(section.Cap);
         var oldSeam = body.GetEdge(section.Seam);
@@ -80,7 +81,7 @@ public static partial class ExactRoundBuilder
         var capB = ProjectCrest(rimB);
         var capForm = capPlane.CreatePatch(capDomain);
         var capSizeRatio = rimRadius / section.CapCircle.Radius;
-        if (!CheckCapCrest(leftRail, rimA, capA) || !CheckCapCrest(rightRail, rimB, capB))
+        if (!CheckCapCrest(leftRail, rimA, capA, out trimRefusal) || !CheckCapCrest(rightRail, rimB, capB, out trimRefusal))
             return false;
 
         BrepVertexId crestVertex = new(0), oppositeVertex = new(1), poleVertex = new(2);
@@ -137,11 +138,16 @@ public static partial class ExactRoundBuilder
             return new(crest.Degree, uv, crest.Knots, crest.Weights);
         }
 
-        bool CheckCapCrest(HemisphereRailClock rail, BSplineCurve crest, BSplineCurve trim)
+        bool CheckCapCrest(HemisphereRailClock rail, BSplineCurve crest, BSplineCurve trim, out RoundChainRailTrimRefusal? refusal)
         {
+            refusal = null;
             var budget = Math.Min(tolerance, rail.Pair.Tolerance);
             if (!CertifyHemisphereCrestOnPlane(crest, trim.ControlPoints, capPlane, capBase, capForm, budget))
+            {
+                // SolidCore names this failed lift certificate RailTrimOutsideTolerance.
+                refusal = new(rail.Pair.Cap, rail.Pair.Dome, budget);
                 return false;
+            }
             var heldControls = new Point3d[rail.CapTrim.ControlPoints.Length];
             for (var i = 0; i < heldControls.Length; i++)
             {

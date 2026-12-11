@@ -77,14 +77,15 @@ public sealed partial class Brep
             var destination = GetFace(beyond.Face);
             var accuracy = tolerance + side.Tolerance;
             if (!double.IsFinite(accuracy) || destination.ProceduralBlend is not null ||
-                !TryMeasureCliffTangency(sideId, tangencyToleranceRadians, out var tangent, out var opposite) || !tangent ||
+                !TryGetRolloverCrossingTangency(sideId, seam.First.Point, tangencyToleranceRadians, out var judgement, out _) ||
+                !judgement.IsTangent ||
                 !TryGetEdgeUseBinormal(beyond, crossing.EdgeParameter, new(beyond.Face, false),
                     out var frame, projectWhenTrimMissing: true) ||
                 frame.Point.OffsetFrom(seam.First.Point).Length > accuracy)
                 return false;
 
             var oldOffset = firstChanges ? offsets.FirstOffset : offsets.SecondOffset;
-            var newOffset = opposite ? -oldOffset : oldOffset;
+            var newOffset = judgement.OppositeNormals ? -oldOffset : oldOffset;
             if (frame.Point.Along(frame.FaceNormal, newOffset).OffsetFrom(seam.OffsetCenter).Length > accuracy ||
                 destination.Surface.CheckOffsetRegularity(newOffset, cancellationToken: cancellationToken).Status != SurfaceOffsetRegularity.Regular)
                 return false;

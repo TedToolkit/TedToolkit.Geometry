@@ -82,6 +82,32 @@ public static partial class BrepOperations
         return true;
     }
 
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundMitredBoxSelection(BrepRecord body,
+        Brep source, ReadOnlySpan<BrepEdgeRound> rounds, double tolerance, CancellationToken token,
+        out BrepRoundTooSmallRefusal? refusal)
+    {
+        refusal = null;
+        Span<BoxRoundEdge> edges = stackalloc BoxRoundEdge[rounds.Length];
+        if (!TryReadBoxRoundEdges(body, source, rounds, edges) ||
+            rounds.Length == 2 && (rounds[0].Radius != rounds[1].Radius ||
+                !edges[1].HasEndpoint(edges[0].Start) && !edges[1].HasEndpoint(edges[0].End)))
+            return null;
+
+        Span<int> faceForSelection = stackalloc int[rounds.Length];
+        if (!ExactRoundBuilder.TryRoundSelectedBoxEdges(source, rounds, out var result, out refusal, tolerance, token) ||
+            !TryMatchBoxRoundCylinders(result, rounds, edges, faceForSelection, tolerance))
+            return null;
+
+        body.ValidateTopology(requireMatchingTrimParameters: true);
+        if (!TryValidatePostFootRoundRecord(result, token, out var record))
+            return null;
+        var made = ImmutableArray.CreateBuilder<BrepFaceId>();
+        for (var i = 0; i < record.Faces.Length; i++)
+            if (record.Faces[i].SurfaceLabel is CylinderSurfaceRecord or BallPatchSurfaceRecord)
+                made.Add(new(i));
+        return made.Count == rounds.Length + (rounds.Length == 11 ? 6 : 0) ? (record, made.ToImmutable()) : null;
+    }
+
     private static bool TryReadBoxRoundEdges(BrepRecord body, Brep source, ReadOnlySpan<BrepEdgeRound> rounds,
         Span<BoxRoundEdge> edges)
     {

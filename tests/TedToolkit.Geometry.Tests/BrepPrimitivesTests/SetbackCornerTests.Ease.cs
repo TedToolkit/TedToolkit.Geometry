@@ -87,11 +87,40 @@ internal sealed partial class SetbackCornerTests
             to = to.Reparameterize(new(6, 0, 17, 1));
         await Assert.That(native[name][0]).IsEqualTo(0d);
         if (name == "outside")
+        {
             await Assert.That(() => ExactRoundBuilder.CreateEasedRound(from, to, SurfaceParameterAxis.U, ramps))
                 .Throws<ArgumentOutOfRangeException>();
-        else
-            await Assert.That(() => ExactRoundBuilder.CreateEasedRound(from, to, SurfaceParameterAxis.U, ramps))
+            await Assert.That(() => ExactRoundBuilder.TryCreateEasedRoundWithRefusal(from, to, SurfaceParameterAxis.U,
+                    ramps, out _, out _))
+                .Throws<ArgumentOutOfRangeException>();
+            return;
+        }
+
+        await Assert.That(() => ExactRoundBuilder.CreateEasedRound(from, to, SurfaceParameterAxis.U, ramps))
+            .Throws<ArgumentException>();
+        if (name == "domain-mismatch")
+        {
+            await Assert.That(() => ExactRoundBuilder.TryCreateEasedRoundWithRefusal(from, to, SurfaceParameterAxis.U,
+                    ramps, out _, out _))
                 .Throws<ArgumentException>();
+            return;
+        }
+
+        // SolidCore's ease_law_on_span reports RampsOverlap for either source of conflicting weights.
+        var expected = name == "overlap"
+            ? new RoundEaseRampOverlap(new(9, 11), IncludesFullTargetWeight: false)
+            : new RoundEaseRampOverlap(new(12, 15), IncludesFullTargetWeight: true);
+        var accepted = ExactRoundBuilder.TryCreateEasedRoundWithRefusal(from, to, SurfaceParameterAxis.U, ramps,
+            out var eased, out var overlap);
+        await Assert.That(accepted).IsFalse();
+        await Assert.That(eased).IsNull();
+        await Assert.That(overlap).IsEqualTo(expected);
+
+        var swapped = ExactRoundBuilder.TryCreateEasedRoundWithRefusal(from.SwapUV(), to.SwapUV(), SurfaceParameterAxis.V,
+            ramps, out var swappedEase, out var swappedOverlap);
+        await Assert.That(swapped).IsFalse();
+        await Assert.That(swappedEase).IsNull();
+        await Assert.That(swappedOverlap).IsEqualTo(expected);
     }
 
     [Test]

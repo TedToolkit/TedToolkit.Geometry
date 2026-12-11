@@ -7,6 +7,27 @@
     <ProjectReference Include="../../src/TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <ProjectReference Include="../../src/TedToolkit.Geometry.Ops/TedToolkit.Geometry.Ops.csproj" />
     <ProjectReference Include="../../src/TedToolkit.Geometry.Tess/TedToolkit.Geometry.Tess.csproj" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/primitive.api_curve_ops/cases.json" Link="Reference/solidcore-primitive-curve-ops-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/primitive.api_curve_ops.jsonl" Link="Reference/solidcore-primitive-curve-ops-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/ladder/02-booleans/018-hole-tangent-to-side-face.json" Link="Reference/018-hole-tangent-to-side-face.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/fillets/4782-fillet-bar-edge-wider-than-both-faces.json" Link="Reference/4782-fillet-bar-edge-wider-than-both-faces.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/geom.geom_utility_p1/cases.json" Link="Reference/solidcore-geom-utility-p1-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/geom.geom_utility_p1.jsonl" Link="Reference/solidcore-geom-utility-p1-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/topology.topology/cases.json" Link="Reference/solidcore-topology-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/topology.topology.jsonl" Link="Reference/solidcore-topology-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/error/bare_scan.rs" Link="Reference/solidcore-error-scan/inputs/bare_scan.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/error/site_scan.rs" Link="Reference/solidcore-error-scan/inputs/site_scan.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/error/phrase_sites.rs" Link="Reference/solidcore-error-scan/inputs/phrase_sites.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/error/stage_sites.rs" Link="Reference/solidcore-error-scan/inputs/stage_sites.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/mass.rs" Link="Reference/solidcore-error-scan/production/mass.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/mass/enclosure.rs" Link="Reference/solidcore-error-scan/production/mass/enclosure.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/mass/integrator.rs" Link="Reference/solidcore-error-scan/production/mass/integrator.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/mass/integrator/properties.rs" Link="Reference/solidcore-error-scan/production/mass/integrator/properties.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/src/mass/loop_area.rs" Link="Reference/solidcore-error-scan/production/mass/loop_area.rs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/query.api_queries/face_closest_box_centres.json" Link="Reference/solidcore-query-face-centres-input.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/query.api_queries.jsonl" Link="Reference/solidcore-query-api-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/blend.fillet_custom_solver/cases.json" Link="Reference/solidcore-custom-fillet-input.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/blend.fillet_custom_solver.jsonl" Link="Reference/solidcore-custom-fillet-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../solidcore-pin.json" Link="Reference/solidcore-pin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/issue_2857_smb_writers/surface.srf_in_volume.json" Link="Reference/legacy_affine_volume_surfaces.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/fixtures/curve.crv_in_volume/upstream.json" Link="Reference/legacy_curve_in_volume.json" CopyToOutputDirectory="PreserveNewest" />
@@ -511,6 +532,31 @@
     <None Include="../Reference/hose_coupling_threads.solidcore.json" Link="Reference/hose_coupling_threads.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/pipe_thread_tap_drills.solidcore.json" Link="Reference/pipe_thread_tap_drills.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/thread_catalogue_metadata.solidcore.json" Link="Reference/thread_catalogue_metadata.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/catalogue/threads.csv" Link="Reference/solidcore-thread-catalogue.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-whitworth.csv" Link="Reference/solidcore-whitworth-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-hose.csv" Link="Reference/solidcore-hose-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-acme.csv" Link="Reference/solidcore-acme-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-sti.csv" Link="Reference/solidcore-sti-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-unj.csv" Link="Reference/solidcore-unj-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-buttress.csv" Link="Reference/solidcore-buttress-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-unified.csv" Link="Reference/solidcore-unified-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-metric.csv" Link="Reference/solidcore-metric-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/tables-all.csv" Link="Reference/solidcore-thread-tables-all.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-pipe-g.csv" Link="Reference/solidcore-pipe-g-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-pipe-r.csv" Link="Reference/solidcore-pipe-r-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-pipe-npt.csv" Link="Reference/solidcore-pipe-npt-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-pipe-straight.csv" Link="Reference/solidcore-pipe-straight-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/tap-drills-iso.csv" Link="Reference/solidcore-tap-drills-iso.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/tap-drills-unified.csv" Link="Reference/solidcore-tap-drills-unified.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/geom.assert_array/cases.json" Link="Reference/solidcore-assert-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/geom.context/cases.json" Link="Reference/solidcore-context-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/geom.object/cases.json" Link="Reference/solidcore-object-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/geom.context.jsonl" Link="Reference/solidcore-context-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/geom.object.jsonl" Link="Reference/solidcore-object-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/fixtures/geom.assert_array/fuzz_regressions.json" Link="Reference/solidcore-assert-fuzz.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/goldens/expected/geom.assert_array.jsonl" Link="Reference/solidcore-assert-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/threads/all/limits-trapezoidal.csv" Link="Reference/solidcore-trapezoidal-limits.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/issue_19724_cone_rib_round.bodies.json.gz" Link="Reference/issue_19724_cone_rib_round.bodies.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/thread_catalogue_listings.solidcore.json" Link="Reference/thread_catalogue_listings.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/thread_catalogue_numeric_lookup.solidcore.json" Link="Reference/thread_catalogue_numeric_lookup.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/thread_catalogue_designations.solidcore.json" Link="Reference/thread_catalogue_designations.solidcore.json" CopyToOutputDirectory="PreserveNewest" />

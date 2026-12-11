@@ -22,6 +22,25 @@ public static class CellGridConverter
         };
     }
 
+    /// <summary>Copies a sketched cell and its layout to their kernel representation.</summary>
+    /// <param name="cell">The stored profile and layout.</param>
+    /// <returns>The kernel cell, ready for validation and placement.</returns>
+    public static SketchCell ToKernel(SketchCellRecord cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        return ReadSketchCell(cell, PlanarProfileConverter.ToKernel(cell.Profile));
+    }
+
+    internal static SketchCell ToKernelSketchLayout(SketchCellRecord cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        return ReadSketchCell(cell, new([]));
+    }
+
+    private static SketchCell ReadSketchCell(SketchCellRecord cell, PlanarProfileLoop profile) =>
+        new(profile, cell.PitchX, cell.PitchY, cell.Origin is { } origin ? new Point2d(origin.X, origin.Y) : null,
+            cell.Stagger, cell.CellAngleRadians, cell.Flip);
+
     /// <summary>Copies a complete opening to a portable record.</summary>
     /// <param name="cell">The opening in sketch coordinates.</param>
     /// <returns>The portable index, center, analytic boundary and area.</returns>
