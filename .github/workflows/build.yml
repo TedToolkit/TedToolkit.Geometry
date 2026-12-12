@@ -9,19 +9,95 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Geometry and Sketch Release
+  build:
+    name: Build Release
     runs-on: ubuntu-latest
+    outputs:
+      sdk-version: ${{ steps.sdk.outputs.dotnet-version }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
       - uses: actions/setup-dotnet@v4
+        id: sdk
         with:
           dotnet-version: 10.0.x
       - name: Build Geometry and Sketch
-        run: dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
-      - name: Test Geometry with saved reference fixtures
-        run: dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build
-      - name: Test Sketch
-        run: dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release --no-build
+        env:
+          SDK_VERSION: ${{ steps.sdk.outputs.dotnet-version }}
+        run: |
+          dotnet new globaljson --sdk-version "$SDK_VERSION" --roll-forward disable
+          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+      - name: Archive Release binaries and fixtures
+        run: tar -czf "$RUNNER_TEMP/release-build.tar.gz" src/*/bin/Release tests/*/bin/Release
+      - name: Upload Release build
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build
+          path: ${{ runner.temp }}/release-build.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+  test:
+    name: Test ${{ matrix.suite }} Release
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: Geometry
+            project: TedToolkit.Geometry.Tests
+          - suite: Sketch
+            project: TedToolkit.Geometry.Sketch.Tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ needs.build.outputs.sdk-version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: ${{ runner.temp }}
+      - name: Run TUnit tests
+        env:
+          TEST_PROJECT: ${{ matrix.project }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
+          dotnet exec "tests/$TEST_PROJECT/bin/Release/net10.0/$TEST_PROJECT.dll" \
+            --results-directory "$GITHUB_WORKSPACE/output/test"
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.suite }}
+          path: output/test/
+          if-no-files-found: warn
+
+  pack:
+    name: Pack NuGet packages
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ needs.build.outputs.sdk-version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: ${{ runner.temp }}
+      - name: Pack the verified Release build
+        env:
+          SDK_VERSION: ${{ needs.build.outputs.sdk-version }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
+          dotnet new globaljson --sdk-version "$SDK_VERSION" --roll-forward disable
+          dotnet restore TedToolkit.Geometry.slnx
+          dotnet pack TedToolkit.Geometry.slnx -c Release --no-build --output output/nuget
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: output/nuget/*.nupkg
+          if-no-files-found: error
