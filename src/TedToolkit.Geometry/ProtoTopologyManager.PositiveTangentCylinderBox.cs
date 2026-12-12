@@ -666,15 +666,23 @@ internal sealed partial class ProtoTopologyManager
                     {
                         var piece = section.Pieces[slot];
                         var range = piece.Interval;
-                        if (!piece.Sources.IsSameAs(canonical.Sources) || range.Min != exactClock.Min || range.Max > exactClock.Max ||
+                        var overrun = range.Max - exactClock.Max;
+                        if (!piece.Sources.IsSameAs(canonical.Sources) || range.Min != exactClock.Min || overrun > uvReach ||
                             !Meets(rounded.Evaluate(range.Min), start, roundoff) ||
                             !Meets(rounded.Evaluate(range.Max, SplineKnotSide.Left), end, reach))
                             continue;
                         var endContact = section.Contacts[piece.End];
+                        var sharedClock = overrun > 0 ? new ParameterInterval(range.Min, exactClock.Max) : range;
                         if (CylinderSide(endContact.Sources).Witness is not { Edge: { } edge, EdgeParameter: { } u } ||
                             edge != originalRim || Math.Abs(range.Max - u) > uvReach ||
                             !IsRoundedCornerContact(endContact) || selected >= 0 ||
-                            !CurveGapQueries.TryProveSplineCorrespondence(rounded, exact, range, reach, cancellationToken, out var gap))
+                            !CurveGapQueries.TryProveSplineCorrespondence(rounded, exact, sharedClock, reach, cancellationToken, out var gap))
+                            return false;
+                        // Both sections can carry the same rim clock with a rounded last parameter.
+                        // Prove the overlap and any extra arc before keeping their endpoint witnesses.
+                        if (overrun > 0 &&
+                            (!rounded.TryProveLengthAtMost(new(exactClock.Max, range.Max), roundoff, out var isRoundoff,
+                                cancellationToken: cancellationToken) || !isRoundoff))
                             return false;
                         selected = i;
                         // When both descriptions already land on the held generator,
