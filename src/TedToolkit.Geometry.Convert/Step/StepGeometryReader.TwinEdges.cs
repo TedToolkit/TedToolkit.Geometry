@@ -69,24 +69,22 @@ public sealed partial class StepGeometryReader
         internal void CompactEdges(FaceBoundaryUse[][] loops, int[] counts, Dictionary<int, (int Edge, bool Reverse)> twins)
         {
             var indices = new int[Edges.Count];
+            Array.Fill(indices, -1);
             var next = 0;
-            // Pairs were collected in edge order, so the retained edge always comes first.
             for (var i = 0; i < indices.Length; i++)
             {
                 if (counts[i] == 0)
-                {
-                    indices[i] = -1;
                     continue;
-                }
-                if (twins.TryGetValue(i, out var kept))
+                var retained = twins.TryGetValue(i, out var twin) ? twin.Edge : i;
+                // The first occurrence gives the output slot. The retained curve can come from either side.
+                if (indices[retained] < 0)
                 {
-                    indices[i] = indices[kept.Edge];
-                    continue;
+                    indices[retained] = next;
+                    Edges[next] = Edges[retained];
+                    Modeled[next] = Modeled[retained];
+                    next++;
                 }
-                indices[i] = next;
-                Edges[next] = Edges[i];
-                Modeled[next] = Modeled[i];
-                next++;
+                indices[i] = indices[retained];
             }
             Edges.RemoveRange(next, Edges.Count - next);
             Modeled.RemoveRange(next, Modeled.Count - next);

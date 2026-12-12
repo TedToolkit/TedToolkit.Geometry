@@ -915,7 +915,7 @@
     "binary": "face_loop_containment",
     "observations": [
       "loops-0", "loops-1", "loops-12", "loops-19", "loops-2", "loops-20", "loops-3", "loops-4", "loops-5",
-      "loops-6", "loops-7", "loops-8", "loops-9"
+      "loops-6", "loops-7", "loops-8", "loops-9", "loops-mixed-clocks"
     ]
   },
   "face-loop-torus": {

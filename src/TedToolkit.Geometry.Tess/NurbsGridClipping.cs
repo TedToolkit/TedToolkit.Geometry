@@ -332,15 +332,14 @@ internal sealed class NurbsGridClipping(BSplineSurface surface, NurbsMeshGrid gr
     private bool IsDegenerate(int a, int b, int c)
     {
         var start = _vertices[a].Position;
-        var ab = _vertices[b].Position.OffsetFrom(start);
-        var ac = _vertices[c].Position.OffsetFrom(start);
-        var scale = Math.Max(ab.MaximumMagnitude, ac.MaximumMagnitude);
-        if (scale == 0 || !double.IsFinite(scale))
-            return true;
-        ab = ab.Divide(scale);
-        ac = ac.Divide(scale);
-        var longest = Math.Max(ab.LengthSquared, Math.Max(ac.LengthSquared, ac.Subtract(ab).LengthSquared));
-        return ab.Cross(ac).LengthSquared <= 1e-24 * longest * longest;
+        var endB = _vertices[b].Position;
+        var endC = _vertices[c].Position;
+        var ab = endB.OffsetFrom(start);
+        var ac = endC.OffsetFrom(start);
+        var bc = endC.OffsetFrom(endB);
+        // The pinned mesh keeps only triangles whose raw squared area clears this bound.
+        var longest = double.MaxNumber(double.MaxNumber(ab.LengthSquared, ac.LengthSquared), bc.LengthSquared);
+        return !(ab.Cross(ac).LengthSquared > 1e-24 * longest * longest);
     }
 
     private void AddTriangle(int a, int b, int c)

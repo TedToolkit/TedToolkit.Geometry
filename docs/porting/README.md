@@ -11,16 +11,21 @@ revision identified by their captured evidence. Deliver the port in five pure C#
 modules named Kernel, Record, Convert, Ops, and Tess. Host applications own
 viewers, rendering, and interaction.
 
-Use idiomatic C# APIs and preserve the upstream geometry and topology semantics.
-Seek a decision when the upstream contract leaves a behavior-changing API choice
-unresolved. For each capability, port the applicable Rust regressions to TUnit,
-compare against the pinned Rust implementation, and test independent invariants
-and boundary cases. Link the upstream source and tests to the C# entry points
-and TUnit cases in the [SolidCore port ledger](solidcore.md). Record the supported
+Preserve the pinned SolidCore algorithms and observable behavior. Keep the
+sequence of operations, branching, tolerances, numerical evaluation order,
+topology and acceptance or refusal conditions. Adapt C# names and types while
+retaining the same caller-visible contract. Record any reproducible discrepancy
+as an open parity gap.
+
+For each capability, port the applicable Rust regressions to TUnit, compare
+against the pinned Rust implementation, and test independent invariants and
+boundary cases. Link the upstream source and tests to the C# entry points and
+TUnit cases in the [SolidCore port ledger](solidcore.md). Record the supported
 inputs, verification results, and remaining gaps there as each batch lands.
 
-The migration is complete when every in-scope capability has verified coverage
-in the ledger and the full Release suite passes against the
+The migration is complete when the ledger verifies algorithm and behavior
+parity for every in-scope capability, all parity gaps are closed, and the
+full Release suite passes against the
 [pinned reference](../../solidcore-pin.json).
 
 ### Batch workflow
@@ -39,7 +44,7 @@ in the ledger and the full Release suite passes against the
    `TEDTOOLKIT_*_REFERENCE` override and otherwise read the bundled JSON.
    Keep capture and JSON output in UTF-8 to preserve text such as thread
    designations with a multiplication sign. Record the verified input range
-   and deliberate differences.
+   and any unresolved parity differences.
    [Core fixture loader](../../tests/TedToolkit.Geometry.Tests/SolidCoreReference.cs) ·
    [Core capture tool](../../build/Geometry.Reference/CurrentCapture.cs)
 3. **Verify in Release at the right scope.** Reuse the incremental build for
@@ -58,6 +63,10 @@ in the ledger and the full Release suite passes against the
    [Core progress script](../../build/report-solidcore-progress.ps1)
 
 #### Release batch receipts
+
+During a porting batch, reuse the frozen build and run the affected public
+regressions together with any pending rechecks. Run the full Release suite
+on the final integration candidate.
 
 Replay frozen runs in candidate order to write a receipt and pending rechecks
 in the newest run directory. The receipt script requires PowerShell 7.2 or later
@@ -103,7 +112,8 @@ in later managed comparisons.
 
 The regular [Release workflow](../../.github/workflows/build.yml) replays
 the saved fixtures on Ubuntu. The [reference workflow](../../.github/workflows/solidcore-reference.yml)
-recaptures the current Hermite case when the pin or tooling changes.
+recaptures the current fixtures listed in its capture table when the pin or
+tooling changes.
 The Hermite probe emits JSON directly. The reference tool also accepts
 tabular output from existing probes as they migrate to JSON. Use the manual
 historical input to regenerate the complete set previously run in regular CI.
@@ -114,7 +124,7 @@ historical input to regenerate the complete set previously run in regular CI.
 Capability and status — <what callers can use and whether it is verified, partial, or blocked>
 Source and prerequisites — <pin, upstream symbols and fixtures, dependency evidence>
 Implementation and proof — <C# entry point, capture, Release command, tested build and result or live run handle>
-Differences and gaps — <input limits, deliberate differences, or missing evidence>
+Differences and gaps — <input limits, reproduced discrepancies, or missing evidence>
 Next step — <first actionable task and owning module>
 ```
 
@@ -141,7 +151,7 @@ snapshot, and all 14 corresponding Release TUnit cases passed.
 
 An isolated switch of the native harness updated its paths and Cargo lock
 and compile-checked every binary with all features using Rust 1.99.1.
-Eighteen binary targets failed to compile. Those targets serve 79 of the
+The initial compile check failed for eighteen binary targets. Those targets served 79 of the
 143 live CI captures. The affected probes include the default driver,
 `geometric_queries`, `spline_chamfer`, and `planar_import`. Adapt the probes
 to new API and record contracts, such as the new support record and station
@@ -160,21 +170,98 @@ commit. Of the 956 files at the historical pin, 180 have the same path and blob,
 756 have changed at the same path, and 20 paths have disappeared. The target
 adds 392 paths in that set.
 
-Of the 594 bundled snapshots, 165 record the current mirror commit and 429
-record the historical commit. The current harness registers 165 probes.
-Regular CI runs the current Hermite capture. A manual workflow dispatch runs
-the 143 historical CI mappings. Keep those
-provenance records when updating the harness. Capture new evidence from the
-clean target checkout and verify each affected TUnit comparison before giving
-it target-commit credit. Track compatibility and recapture for all 143 live CI
-fixture mappings as they move to the shared tree. The prior standalone
+Of the 608 bundled snapshots, 406 record the current mirror commit and 202
+record the historical commit. The current harness registers 280 binaries,
+including a shared binary serving 103 fixture names.
+The manual workflow dispatch retains all 143 historical CI mappings for
+replay. Nineteen of those mappings now also run against the shared tree in regular
+reference CI. Capture new evidence from the clean target checkout and verify
+each affected TUnit comparison before giving it target-commit credit. The prior standalone
 worktree's local edits are preserved in the ignored
 `.reference/solidcore-retired-worktree` directory on the migration machine.
 
-The three-support intersection, cubic through-point edit, and classified curve
-contact probes were rebuilt against the clean target checkout. All 42 observation
-rows agree with the bundled snapshots. The corresponding 39 Release TUnit
-cases pass in a separate output directory using the newly captured rows.
+The current capture targets `step-exchange`, `classified-curve-contacts`,
+`intersection-through-point`, and `three-surface-intersections` reuse the
+historical observation definitions. The two upstream STEP files used by the
+exchange probe have identical Git blobs at both pins. Rust Release replays
+matched all 109 historical observation rows and 2,065 values exactly. The
+four current-pin snapshots were promoted in place. The [frozen Release receipt](../../.reference/port-verification/current-pin-step-and-intersections-20261211/batch-receipt.json)
+records 165 targeted C# tests, zero failures or skips, and 951 verified artifacts.
+
+The next current-pin replay covers assembly placement, unlisted STEP entities,
+STEP recovery, 3D vectors, polynomial roots, ordered point matching, planar and
+periodic extents, axis placement, plane height, and the hollow cylinder. Its 116
+observation rows and 1,031 values match the historical snapshots. The hollow
+cylinder snapshot additionally records the direct primitive's refusal chain.
+The [frozen Release receipt](../../.reference/port-verification/current-pin-hollow-step-numerics-20261211/batch-receipt.json)
+records 88 targeted C# tests with zero failures or skips and 951 verified artifacts.
+
+A broader candidate batch built 100 standalone historical probes against the
+current pinned crates and replayed every executable. Seventy-nine probes
+matched their historical observation schema and all 16,859 numbers across 981
+rows, including the sign of zero. Their shared probe sources now have current
+harness targets, and their bundled snapshots record the current pin.
+Twenty-one probes retain their historical provenance, with seven compile
+failures, two runtime failures, one changed schema, and eleven changed numeric
+captures recorded in the [standalone replay audit](../../.reference/current-pin-baseline/standalone-cargo-audit/captures.json).
+The [frozen Release receipt](../../.reference/port-verification/current-pin-standalone-replay-20261211/batch-receipt.json)
+records 958 targeted passes across the 92 managed test classes linked to the
+79 snapshots and 17,441 full-suite passes with no skips. Each bundled snapshot
+hash matched the frozen input. The receipt closed seven earlier full-suite
+failures and left no pending rechecks.
+
+Eight additional standalone captures use current Rust numbers where the prior
+values had drifted. Their existing managed comparisons passed under their
+original tolerances. The point-set and DXF import captures retain their
+historical numeric observations and add the current typed refusals. The
+floating-point expansion capture verifies the pin's zero elimination and
+accumulation order, including the exact terms in a nearly dependent
+determinant. Historical replay retains the earlier layout for provenance.
+The [frozen Release receipt](../../.reference/port-verification/current-pin-expansion-and-drift-20261211/batch-receipt.json)
+records 310 targeted C# passes using the current layouts and measures.
+
+For the historical shared driver, 122 numeric entry points were replayed
+independently against the current pin. Sixty-eight matched 918 observation
+rows and 37,041 values exactly, and their shared binary replays reproduced
+each of the independent outputs. The [shared replay audit](../../.reference/current-pin-baseline/shared-driver-audit/captures.json)
+records build, execution, schema, or numeric differences for the other 54
+entries. The [frozen Release receipt](../../.reference/port-verification/current-pin-shared-fixture-replay-20261211/batch-receipt.json)
+records 957 targeted passes for the managed comparisons. Regenerate one of
+the verified captures from a clean checkout by selecting its original case name.
+
+```sh
+dotnet run --project build/Geometry.Reference -c Release -- current --fixture shared-fixtures --case analytic-curve-forms --profile release --output .reference/analytic_curve_forms.solidcore.json
+```
+
+The next round added 26 captures with 400 numeric rows and five refusal
+records. Seventeen fixtures replayed small numeric changes through the existing
+managed tolerances. The near-collapsed periodic surface case now compares the
+managed reach with the zero reach reported by the pinned Rust evaluation.
+All three round-station fixtures reproduced their historical rows exactly
+with the current station defaults. Topology copy and closure, Hermite span
+accuracy, spline chamfer, blend section extension, and revolution inversion
+have separate current capture targets. The revolution capture preserves the
+distinction between a point outside the sweep and a point off the surface.
+[Native replay evidence](../../.reference/current-pin-baseline/native-adapter-promotion/promoted.json)
+
+The current STEP file import capture reproduces 55 numeric observations and
+two name records from the original fixture. The current WR-619 replay
+records the positive results and the typed refusals of the public native
+Boolean. In both the default and all-fixes configurations, the forward
+union produces one valid solid with ten faces, 24 edges and 16 vertices.
+Exchanging the inputs returns a merge failure with status 1001. The
+[ordered-merge Release receipt](../../.reference/port-verification/wr619-ordered-merge-v2-20261212/batch-receipt.json)
+records the managed public entry's matching outcomes.
+[STEP file import reference](../../tests/Reference/step_file_import.solidcore.json)
+[WR-619 reference](../../tests/Reference/coincident_line_preclassification.solidcore.json)
+
+Fourteen additional captures preserve 204 numeric observations and 112
+structured records. The pinned Rust replay changes the canonical B-rep
+record version from 4 to 5 and reproduces the rest of their measured data.
+The managed fixture reader accepts both versions, and all 400 comparisons in
+the frozen targeted run passed with the newly captured inputs. The shared
+capture tool reads these record keys from the original fixture catalog.
+[Frozen v5 comparison](../../.reference/port-verification/current-pin-v5-fixture-reader-20261211/batch-receipt.json)
 
 The spatial Sketch prerequisites cover `solidcore/src/eval/constraint.rs` and
 `solidcore-ops/src/constraint.rs`. Kernel's `ConstraintGeometry3d` shares the
@@ -367,6 +454,263 @@ face bounds, distance, and contact queries passed.
 
 Regenerate with
 `dotnet run --project build/Geometry.Reference -c Release -- current --fixture face-normal-angles --output tests/Reference/face_normal_angles.solidcore.json`.
+
+### Fixed-pin release assessment
+
+The checked pin is [SolidCraft 13a6beea2](../../solidcore-pin.json). The
+following comparisons exercise the managed public entry points. Each proof
+is limited to the recorded inputs and outputs.
+
+| Public entry point | Pinned behavior exercised |
+| --- | --- |
+| [Curve evaluation](../../tests/TedToolkit.Geometry.Tests/CurveEvaluationTests/EvaluateDerivativesTests.cs) | The stored perspective and rotation modes follow the native projection of derivative vectors. The perspective displacement uses the projected base point. |
+| [STEP line point search](../../tests/TedToolkit.Geometry.Tests/LineSegment3dTests/BoundedLineQueryTests.cs) | Endpoint selection, tolerance tie order, unit-vector and scale operation order, and infinite distance after squaring overflow. |
+| [NURBS grid](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshGridLineParityTests.cs), [seed](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsSurfaceSeedParityTests.cs), and [mesh](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshAreaParityTests.cs) | Native curvature and station formulas, window clipping at repeated boundary stations, first-minimum Greville seeding, and the raw spatial triangle-area threshold. |
+| [STEP poles](../../tests/TedToolkit.Geometry.Tests/StepTests/StepPoleReaderTests.cs) and [faceted topology](../../tests/TedToolkit.Geometry.Tests/StepTests/StepFacetedReaderTests.cs) | The 0.001 mm default, retained point loops at a tight explicit tolerance, and the merged tolerance of an authored corner. |
+| [Native intersection wire export](../../tests/TedToolkit.Geometry.Tests/BrepConverterTests/NativeIntersectionWireWriterTests.cs) | The current native v5 standalone plane/plane wire keeps the ordered support planes, polyline leader, interval, tolerance, and empty radial uses across write and readback. |
+
+[Independent grid, seed, triangle, and STEP observations](../../.reference/audit-native-public-parity-v3-20261211/results.log) ·
+[STEP cone vertex observations](../../.reference/audit-native-step-vertex-v2-20261211/results.log) ·
+[Line arithmetic observations](../../.reference/audit-native-line-grid-20261211/results.log) ·
+[Native wire capture](../../tests/Reference/native_intersection_wire_write.solidcore.json)
+
+Regenerate the wire capture with `Geometry.Reference current --fixture
+native-intersection-wire-write` using the [pinned build procedure](#rust-reference-build-lifecycle).
+The updated frozen candidate passed the [1,114-test targeted Release group](../../.reference/port-verification/pinned-public-parity-v5-20261211/batch-receipt.json).
+Its unfiltered runs passed 17,467 Geometry tests and 260 Sketch tests.
+The solution Release build completed with zero warnings and errors and
+reproduced the frozen Geometry assemblies. The [final Geometry receipt](../../.reference/port-verification/pinned-public-parity-v5-20261211/batch-receipt.json)
+closes both full-suite rechecks. The [Sketch report](../../.reference/port-verification/pinned-public-parity-v5-20261211/sketch/verification.json)
+records the shared kernel hash.
+
+The preceding full run exposed two rounded-box roundtrips that read a
+geometry-only STEP export with the 0.001 mm fallback. The roundtrip now writes
+a part and reads the representation's declared 1e-6 mm uncertainty. The
+[managed replay](../../.reference/audit-round-step-context-v2-20261211/managed-results.log)
+retains the existing area and volume bounds for both cases. The
+[fixed Rust replay](../../.reference/audit-round-step-context-v2-20261211/native-results.log)
+refuses these authored B-spline trims through the exact-only STEP reader.
+The [fixed provider replay](../../.reference/port-drafts/step-pcurve-oracle-20261212/observations.json)
+uses the SolidCraft application's `SmlibImportTrims`. It accepts both files as
+closed solids with clean native validation. The
+[managed replay of the same archived files](../../.reference/port-verification/wr619-equivalence-candidate-v2-20261212/step-provider-exact-files/probe.log)
+also accepts both and passes Full validation. The collar retains the working
+vertex tolerance after endpoint projection. The opposite mitres recover four
+single-span rational quartic pcurves through the WR-680 cylinder section before
+the generic fitted trim. The original files and the four native weight rows
+are identified in the [STEP comparison](../../.reference/port-drafts/step-round-pcurve-validation-20261212/verification.md).
+The reader publishes the effective working STEP tolerance on the body,
+edges and vertices while retaining larger measured allowances. The compact
+open sheet and finer-read regressions compare that rule against the fixed
+native output.
+[Compact sheet replay](../../.reference/port-drafts/step-compact-open-sheet-20261212/native.log) ·
+[Finer-read replay](../../.reference/port-drafts/step-initial-tolerance-20261212/finer-replay.log)
+
+The [WR-619 Release group](../../.reference/port-verification/wr619-ordered-merge-v2-20261212/batch-receipt.json)
+checks both operand orders. The forward order publishes one Full-valid solid.
+Swapping the operands produces retained common edges whose merged radial
+cycle fails validation, matching the [fixed Rust refusal](../../tests/Reference/coincident_line_preclassification.solidcore.json)
+and [native merge replay](../../.reference/wr619-native-merge-order-v2-20261211/result.log).
+
+The first unfiltered WR-619 batch passed 17,466 of 17,469 Geometry tests.
+Three plane-separation rows read an older baseline. The same rows passed
+on a later frozen candidate using [current-pin observations](../../tests/Reference/plane_gap_current.solidcore.json).
+The [1,207-case cumulative Release group](../../.reference/port-verification/wr619-equivalence-candidate-v4-20261212/batch-receipt.json)
+passed every targeted case and records zero pending rechecks. It covers
+the cold and warm disk comparison, torus hole refusal and cursor rotation,
+archived cylinder face sections, thin-sphere half-turn selection, planar
+area-loop bisector roles, and the affected STEP paths. The later
+[frozen cumulative Release](../../.reference/port-verification/wr619-equivalence-candidate-v5-20261212/batch-receipt.json)
+passed all 17,501 Geometry cases and closed the three earlier failures.
+[Sketch verification](../../.reference/port-verification/wr619-equivalence-candidate-v5-20261212/sketch/verification.json)
+records 260 passes using the same Geometry assembly.
+[Contact capture](../../tests/Reference/body_contact.solidcore.json) ·
+[Torus loop capture](../../tests/Reference/face_loop_torus.solidcore.json)
+
+The [1,220-case follow-up](../../.reference/port-verification/wr619-equivalence-candidate-v6-20261212/batch-receipt.json)
+also passes the canonical coaxial peg brackets, the mixed-clock planar
+bisector, typed UV and spatial curve classifications, and the Scale1
+authored STEP iso seam. The [1,237-case follow-up](../../.reference/port-verification/wr619-equivalence-candidate-v7-20261212/batch-receipt.json)
+also verifies the pinned triangular seam drop at tolerances `0.01` and
+`0.003` through the public spline API. The accepted pair retains its
+full interval, 13 cubic controls on each side and sampled normal metrics.
+
+The Scale1.002 authored seam keeps the first leaf's nine additional
+breaks and both 220-control cubic traces in the pinned edge clock. The
+same-input comparison agrees to `1.8e-15` in UV and `3e-15 mm` in
+allowance. The cumulative frozen run passed 17,503 Geometry cases and
+260 Sketch cases. The receipt resolves three previous failures and has
+zero pending rechecks.
+[Release receipt](../../.reference/port-verification/wr619-equivalence-candidate-v9-20261212/batch-receipt.json) ·
+[Sketch verification](../../.reference/port-verification/wr619-equivalence-candidate-v9-20261212/sketch/verification.json)
+
+The Scale0.998 public STEP reader retains the native 196-control longest
+clipped run on both seam uses. It aligns the two copies to opposite
+boundaries after measuring their allowance on the original edge clock.
+The native allowance is `0.003403080396102029 mm` and the managed
+allowance is `0.0034030803960857173 mm`.
+[Public STEP regression](../../tests/TedToolkit.Geometry.Tests/StepTests/StepTangentCoilWireTests.cs) ·
+[Pinned capture hashes](../../.reference/port-drafts/step-seam-edge-tolerance-20261212/authored-seam-capture-sha256.json) ·
+[Frozen Release group](../../.reference/port-verification/wr619-equivalence-candidate-v10-20261212/batch-receipt.json)
+
+The Scale0.998, Scale1 and Scale1.002 STEP comparisons produce rim traces
+with 49, 49, 79 and 130 controls, respectively, in their original edge
+clocks. The expanded knot vectors and modeled surface domains match
+the fixed Rust records. The long cut rim uses the native 101-point
+recovery and 17-station gap check before a directional Hermite retrack.
+The seam gauge uses the native 32-start projection and polynomial knot
+insertion. The temporary provider retains its weighted derivative order
+and the 35-iteration Minimize fallback.
+
+Scale1's `1.62e-6` terminal U span amplifies a one-ULP change in the
+starting V into a measured `1.24e-7` change in the first tangent handle.
+The regression uses `4e-7` for that one U coordinate and checks nine 3D
+sites within `1e-7 mm` of the fixed trim. The remaining tested control
+coordinates retain their own bounds. The final-record comparison measures
+the first-handle difference at `7.18e-8` UV units on the frozen Windows
+build.
+[Public rim regressions](../../tests/TedToolkit.Geometry.Tests/StepTests/StepNativeRawRimParityTests.cs) ·
+[Final record comparison](../../.reference/port-drafts/step-seam-edge-tolerance-20261212/compare-final-seams-v15.log) ·
+[Narrow-span sensitivity replay](../../.reference/port-drafts/step-seam-native-point-20261212/probe-rim3-first-handle-ulp-envelope.log)
+
+The [1,348-test frozen Release group](../../.reference/port-verification/wr619-equivalence-candidate-v16-20261212/batch-receipt.json)
+also verifies the current-pin healing decisions. The analysis keeps a
+short displaced curve in the statistics when its topology vertices lie
+outside its edge zone. The short-chain repair keeps the higher-tolerance
+vertex at the midpoint, re-ends its neighbors, and stops at the terminal
+refusal. The bare-line edge-limit case retains `0.010660000000000001 mm`
+on the edge and both endpoints. The wide-angle box-edge tangency case
+uses the native lower cross-product bound at a nonpositive dot product.
+[Healing tolerance tests](../../tests/TedToolkit.Geometry.Tests/BrepHealingToleranceTests.cs) ·
+[Short-chain repair tests](../../tests/TedToolkit.Geometry.Tests/BrepTests/RepairDegenerateEdgesTests.cs) ·
+[Edge tangency tests](../../tests/TedToolkit.Geometry.Tests/EdgeTangencyTests.cs)
+
+The [next frozen group](../../.reference/port-verification/wr619-equivalence-candidate-v17-20261212/batch-receipt.json)
+passed 1,407 of 1,409 cases. Its first-face and all-face ray tests pass.
+The first-face query retains the coplanar disk's boundary contact. The
+same canonical record is reopened in Rust and C# before comparing the
+box's edge and corner face order.
+[Pinned first-face replay](../../.reference/port-drafts/first-face-hit-current-20261212/probe-record-order.log)
+
+The [25-case frozen v20 Release group](../../.reference/port-verification/wr619-equivalence-candidate-v20-20261212/batch-receipt.json)
+passes both v17 clipped spline projection failures. The low Scale0.998
+chart reaches the native ordinary subdivision refusal. The high chart
+certifies all 64 ordinary spans. The public projection at both tolerances
+publishes four runs with `2, 2, 193, 97` controls. The fallback direction
+is adjusted along the natural seam and clipped again, preserving the
+native secondary endpoint and the measured gap and deviation.
+The same group rechecks the loose box continuity snapshot against its
+current-pin `Tangent` result.
+[Public clipped projection tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepNativeClippedProjectionParityTests.cs) ·
+[Public projection replay](../../.reference/port-drafts/step-seam-native-clipped-20261212/replay-public-compiled-projection-v20.log) ·
+[Current box continuity fixture](../../tests/Reference/seam_reports_current.solidcore.json)
+
+The v16 full run records 17,508 passes and the one historical continuity
+snapshot failure. The Sketch suite passes 260 cases. The chronological
+v16-to-v20 receipts close the same loose box case on the later frozen
+candidate, leaving zero pending rechecks from that run. The frozen v20
+candidate also passes all 17,511 Geometry and 260 Sketch tests.
+[v16 full receipt](../../.reference/port-verification/wr619-equivalence-candidate-v16-20261212/batch-receipt.json) ·
+[v16 Sketch report binding](../../.reference/port-verification/wr619-equivalence-candidate-v16-20261212/sketch/verification.json) ·
+[v20 rechecks](../../.reference/port-verification/wr619-equivalence-candidate-v20-20261212/batch-receipt.json)
+
+The [1,483-case v21 Release group](../../.reference/port-verification/wr619-equivalence-candidate-v21-20261212/batch-receipt.json)
+passes the fixed-portable loft and coaxial sphere–torus controls. The
+pinned planar-side branch accepts the two closed coplanar squares and
+publishes six planar faces, twelve edges, eight vertices and zero
+volume. The pinned sphere–torus generator pairing excludes both
+negative-radius candidates of the recorded spindle case.
+[Planar loft observations](../../tests/Reference/planar_loft_current.solidcore.json) ·
+[Fixed coaxial generator observations](../../tests/Reference/sphere_torus_coaxial_generators.solidcore.json)
+
+The [222-case v24 Release group](../../.reference/port-verification/wr619-equivalence-candidate-v24-20261212/batch-receipt.json)
+passes the pinned Bernstein degree limit of 128, the degree-129 refusal,
+and the scalar and vector consumers. The two quadratic surface factors
+in the ordered-product witness previously differed in five coefficients.
+The port accumulates binomial-scaled terms and then divides each result
+by its output-binomial product. The public regression compares every
+coefficient bit for bit.
+[Pinned Bernstein observations](../../tests/Reference/bernstein_surface.solidcore.json) ·
+[Managed product](../../src/TedToolkit.Geometry/BernsteinSurfacePolynomial.cs) ·
+[Predecessor calculation](../../.reference/port-drafts/current-pin-register-check-20261212/probe-managed-bernstein-order-v22.log)
+
+The through-box sweep now retains the two complete outer side faces. Its
+planar imprint keeps the lower-wall splits and upper-wall slits. The shared
+source vertices have sectors on the incident wall faces. The coincident
+full-height walls lack those sectors at the interior divider station. The
+public test checks the original face and edge incidence on both sides, and
+the strict replay uses the current 20-face, 46-edge, 26-vertex capture.
+[Sweep topology regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/WholeBodySweepSourceSectorTests.cs) ·
+[Pinned through-box observations](../../tests/Reference/whole_body_sweep_through_current.solidcore.json)
+
+Four refreshed native tessellation fixtures pass 109 managed comparisons
+on frozen v25, covering mesh sizing and refinement, partial tessellation,
+and refusal diagnostics. The bundled copies also pass on frozen v29.
+[Current tessellation replay](../../.reference/port-drafts/current-pin-register-check-20261212/managed-current-tessellation-v25.log)
+
+The `0.001°` planar path sweep now retains both joined rim edges, the
+lower split vertex, the two wall trims and their edge tolerances. The
+v29 public regressions verify the native six edges and four vertices,
+valid outward orientation and a volume of about `62.8318530717959` cubic
+model units. The same [543-case v29 Release group](../../.reference/port-verification/wr619-equivalence-candidate-v29-20261212/batch-receipt.json)
+passes the algebraic saddle length case and the import and rejection
+controls for the fixed mixed-corner B2 record.
+[Native planar sweep stages](../../.reference/port-drafts/planar-miter-shallow-topology-20261212/probe-stage.log) ·
+[Public shallow rim regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/PlanarMiterLimitsTests.NativeSharedRim.cs) ·
+[Mixed corner B2 import regressions](../../tests/TedToolkit.Geometry.Tests/BrepConverterTests/NativeMixedCornerRoundImportTests.cs)
+
+The v24 Geometry full suite ran 17,519 cases with one algebraic saddle
+length failure. The generated recheck filter selected eight cases on v31.
+All passed, including the original failed case, leaving zero pending
+rechecks. The v31 full Release run passed all 17,523 Geometry cases and
+all 260 Sketch cases. The same v31 artifacts passed 106 cases with hardware
+intrinsics disabled.
+[v24 full-run receipt](../../.reference/port-verification/wr619-equivalence-candidate-v24-20261212/batch-receipt.json) ·
+[v31 recheck receipt](../../.reference/port-verification/wr619-equivalence-candidate-v31-20261212/batch-receipt.json) ·
+[v31 scalar evidence](../../.reference/port-verification/wr619-equivalence-candidate-v31-20261212/scalar-parity/verification.json)
+
+The v38 grouped Release run passed all 235 cases. The three curved
+whole-body sweeps pass Full validation and strict portable replay with the
+native carrier spans, vertex zones, face order, and crowded edge copies.
+The eight measured curve intersections and the 48 published vertex
+positions match bitwise. The same frozen v38 candidate passed all 17,534
+Geometry cases and all 260 Sketch cases in the unfiltered Release run.
+The box and detached-wire cases reproduce the two native radial findings
+on their raw bodies and pass strict validation of the compact record.
+The v41 group passed all 237 cases. The through-box entry reproduces two
+radial findings and ten UV trim ownership findings on the raw body. Its
+strict compact record retains the pinned 20 faces, 71 edges and 26 vertices,
+including the radial order, bounded carriers, plane charts and UV trims.
+The v46 candidate passed 268 targeted Release cases and 143 targeted cases
+with hardware intrinsics disabled. The twenty mixed-cusp rollover cases
+through `TryRoundSelectedEdges` compare the pinned equal and unequal
+selections in both edge orders. They check ten faces, 22 edges, 14 vertices,
+Full and strict record validation, both transition edge tolerance zones,
+and volume. The frozen candidate passed all 17,556 Geometry cases and all
+260 Sketch cases in the unfiltered Release run. The batch receipt has zero
+pending rechecks.
+[v38 Release receipt](../../.reference/port-verification/wr619-equivalence-candidate-v38-20261212/batch-receipt.json) ·
+[v38 Sketch evidence](../../.reference/port-verification/wr619-equivalence-candidate-v38-20261212/sketch/verification.json) ·
+[v41 Release receipt](../../.reference/port-verification/wr619-equivalence-candidate-v41-20261212/batch-receipt.json) ·
+[v46 Release receipt](../../.reference/port-verification/wr619-equivalence-candidate-v46-20261212/batch-receipt.json) ·
+[v46 scalar evidence](../../.reference/port-verification/wr619-equivalence-candidate-v46-20261212/scalar-parity/verification.json) ·
+[v46 Sketch evidence](../../.reference/port-verification/wr619-equivalence-candidate-v46-20261212/sketch/verification.json) ·
+[Curved sweep regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/NativeCurvedWholeBodySweepPortableTests.cs) ·
+[Box and detached-wire regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/WholeBodySweepBoxPortableTests.cs) ·
+[Through-sheet trim ownership regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/WholeBodySweepUvTrimOwnershipTests.cs) ·
+[Through-box raw radial regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/WholeBodySweepThroughRadialTests.cs) ·
+[Through-box compact export regression](../../tests/TedToolkit.Geometry.Tests/BrepPrimitivesTests/WholeBodySweepThroughPortableTests.cs) ·
+[Mixed-cusp selected round regression](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/MixedCornerTangentSideRolloverTests.cs) ·
+[Current-pin fixture audit](../../.reference/port-drafts/current-pin-register-check-20261212/review-summary.md) ·
+[Native whole-body sweep records](../../.reference/port-drafts/whole-body-sweep-current-20261212/probe-native-sweep-topology.jsonl)
+
+The [118-case Release group](../../.reference/port-verification/wr619-seeded-plane-and-placed-native-v2-20261212/batch-receipt.json)
+includes the fixed [seeded plane-section observations](../../tests/Reference/seeded_plane_section.solidcore.json)
+and the [placed-revolution record](../../tests/Reference/native_placed_revolution_write.solidcore.json).
+The plane section preserves the terminal UV contact and the pinned refusal
+for the short cylinder route. The long route retains the measured curve.
+Native v5 write and reopen preserve the capped placed revolution's geometry,
+parameter domains and trims for the recorded input.
 
 ### Overall progress
 

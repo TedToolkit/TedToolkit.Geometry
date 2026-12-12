@@ -215,7 +215,14 @@ public sealed partial class Brep
     private static double BoundNormalAngle(RoundedVector3d first, RoundedVector3d second)
     {
         var dot = first.Dot(second);
-        return dot.Low > 0 ? AngleUpper(first.Cross(second).Length(), dot) : Math.PI;
+        var cross = first.Cross(second).Length();
+        if (dot.Low > 0)
+            return AngleUpper(cross, dot);
+
+        // query/tangent_edge.rs::obtuse_bound uses the cross product's lower
+        // bound on this side of π/2. An unproved cross product leaves folds open.
+        return cross.Low > 0 && double.IsFinite(cross.Low) && dot.Low <= 0 && double.IsFinite(dot.Low)
+            ? Math.Atan2(cross.Low, dot.Low) * TangencyTrigAllowance : Math.PI;
     }
 
     private static double AngleUpper(RoundedInterval cross, RoundedInterval dot)

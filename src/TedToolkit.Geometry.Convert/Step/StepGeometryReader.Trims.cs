@@ -141,7 +141,7 @@ public sealed partial class StepGeometryReader
             foreach (var selection in selections)
                 if (selection is StepTrimSelection.Cartesian cartesian)
                 {
-                    var tolerance = Math.Max(inParameterChart ? 1e-12 : Context.DistanceUncertaintyMillimeters ?? 1e-7,
+                    var tolerance = Math.Max(inParameterChart ? 1e-12 : DistanceToleranceMillimeters,
                         cartesian.Point.MaximumMagnitude * 4e-15);
                     if (ProjectTrimPoint(basis, cartesian.Point, tolerance) is double value)
                     {

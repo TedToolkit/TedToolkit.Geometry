@@ -44,7 +44,11 @@ public sealed partial class Brep
         var uses = GetRadialEdgeUses(edge);
         if (uses.Length < 2)
             return new(BrepEdgeRadialOrderStatus.NotApplicable);
-        var parameter = entity.Interval.Evaluate(.456);
+        var native = NativeSweepRadialStarts?[edge.Index];
+        var primary = native.HasValue ? uses.IndexOf(native.Value.Occurrence) : 0;
+        if (primary < 0)
+            return new(BrepEdgeRadialOrderStatus.Unmeasured);
+        var parameter = entity.Interval.Evaluate(native is { CarrierIncreasing: false } ? 1 - .456 : .456);
         if (!double.IsFinite(parameter))
             return new(BrepEdgeRadialOrderStatus.Unmeasured);
 
@@ -57,9 +61,9 @@ public sealed partial class Brep
             var use = uses[i];
             try
             {
-                if (!TryGetEdgeUseBinormal(use, parameter, new(use.Face, use.IsUpper), out frames[i]) ||
+                if (!TryGetEdgeUseBinormal(use, parameter, ReadSide(use, i), out frames[i], projectWhenTrimMissing: native.HasValue) ||
                     !frames[i].Binormal.TryNormalizeDirection(out directions[i]) ||
-                    (i == 0 && !frames[i].Tangent.TryNormalizeDirection(out tangent)))
+                    (i == primary && !frames[i].Tangent.TryNormalizeDirection(out tangent)))
                     return new(BrepEdgeRadialOrderStatus.Unmeasured, OccurrenceIndex: i);
             }
             catch (Exception error) when (error is ArithmeticException or NotSupportedException)
@@ -82,7 +86,7 @@ public sealed partial class Brep
                 var use = uses[i];
                 try
                 {
-                    if (!TryGetEdgeUseBinormalStepOff(use, parameter, new(use.Face, use.IsUpper), distance, out var point,
+                    if (!TryGetEdgeUseBinormalStepOff(use, parameter, ReadSide(use, i), distance, out var point,
                         cancellationToken: cancellationToken))
                         continue;
                     var offset = point.Point.OffsetFrom(frames[i].Point);
@@ -95,6 +99,9 @@ public sealed partial class Brep
                 }
             }
         }
+
+        if (native is { } source)
+            return CheckNativeSweepRadialAngles(directions, primary, source.CoedgeIncreasing, tangent, stepOff);
 
         const double angleZero = 1e-12 * Math.PI / 180;
         var previous = 0d;
@@ -111,5 +118,12 @@ public sealed partial class Brep
             previous = angle;
         }
         return new(BrepEdgeRadialOrderStatus.Ordered, stepOff);
+
+        BrepFaceUse ReadSide(BrepEdgeUseReference use, int index)
+        {
+            // Master and radial mate run in opposite directions on their shared carrier.
+            var increasing = native is not { } origin || origin.CoedgeIncreasing == (index == primary);
+            return new(use.Face, use.IsUpper ^ !increasing);
+        }
     }
 }

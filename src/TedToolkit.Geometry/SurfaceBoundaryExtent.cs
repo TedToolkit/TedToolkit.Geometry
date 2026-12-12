@@ -149,6 +149,7 @@ public static partial class SurfaceBoundaryExtent
         private SurfaceSingularDirections _pole;
         private SurfaceSingularDirections _passedDirections;
         private bool _startsAtPole;
+        private bool _hasHalfTurnPoleCrossing;
 
         public bool TryMeasure(IReadOnlyList<SurfaceBoundaryEdge> edges, out Bounds2dAccumulator bounds, out double backtracking,
             out Vector2d winding)
@@ -165,7 +166,10 @@ public static partial class SurfaceBoundaryExtent
             }
 
             var crossings = _shifts.Count - 1;
-            var followFaceSide = crossings + (_startsAtPole || _pole != SurfaceSingularDirections.None ? 1 : 0) >= 2 && IsSeamLoop(edges);
+            // A near-half-turn crossing leaves two possible branches. Like a seam, the loop uses
+            // the face side to choose its branch when its pole turns cannot be fixed by closure.
+            var followFaceSide = crossings + (_startsAtPole || _pole != SurfaceSingularDirections.None ? 1 : 0) >= 2
+                && (_hasHalfTurnPoleCrossing || IsSeamLoop(edges));
             for (var axis = 0; axis < 2; axis++)
             {
                 var period = chart.Period(axis);
@@ -236,6 +240,8 @@ public static partial class SurfaceBoundaryExtent
                 var hint = _pole == SurfaceSingularDirections.None ? _last : null;
                 if (!Project(edge, t, side, hint, out var uv))
                     return false;
+                if (_pole != SurfaceSingularDirections.None && _last is { } before)
+                    uv = chart.Unwrap(uv, before);
                 var pole = chart.PoleAt(uv, tolerance);
                 if (pole != SurfaceSingularDirections.None)
                 {
@@ -248,7 +254,7 @@ public static partial class SurfaceBoundaryExtent
                 {
                     if (_last is { } previous && _pole != SurfaceSingularDirections.None)
                     {
-                        uv = chart.Unwrap(uv, previous);
+                        _hasHalfTurnPoleCrossing |= IsHalfTurnAcrossPole(previous, uv);
                         var lastShift = _shifts[^1];
                         _shifts.Add(new(lastShift.X + PoleJump(previous, uv, 0), lastShift.Y + PoleJump(previous, uv, 1)));
                     }
@@ -265,7 +271,11 @@ public static partial class SurfaceBoundaryExtent
             RefineExtremes(edge, samples);
             return true;
 
-            double RegularStation(int index) => index == count ? end : start + (end - start) * ((double)index / count);
+            double RegularStation(int index)
+            {
+                var fraction = (double)index / count;
+                return start * (1 - fraction) + end * fraction;
+            }
         }
 
         private int ReadSampleCount(SurfaceBoundaryEdge edge)
@@ -348,6 +358,31 @@ public static partial class SurfaceBoundaryExtent
             var least = ConicSplineForm.TurnSlack * period;
             var turns = gap > least ? 1 - Math.Ceiling((gap - least) / period) : 1 + Math.Floor((least - gap) / period);
             return sign * turns * period;
+        }
+
+        // SolidCore eval/form.rs::half_turn uses the chord to the pole at the nearer station.
+        private bool IsHalfTurnAcrossPole(Point2d before, Point2d after)
+        {
+            if (!chart.TryEvaluatePoint(before, out var beforePoint) || !chart.TryEvaluatePoint(after, out var afterPoint)
+                || !chart.TryEvaluatePoint(_polePoint, out var polePoint))
+                return false;
+
+            var near = Math.Min(Math.Sqrt(beforePoint.OffsetFrom(polePoint).LengthSquared),
+                Math.Sqrt(afterPoint.OffsetFrom(polePoint).LengthSquared));
+            if (!(near > 0))
+                return false;
+
+            var angle = 2 * Math.Asin(Math.Min(Math.Max(tolerance, 0) / near, 1));
+            for (var axis = 0; axis < 2; axis++)
+            {
+                var period = chart.Period(axis);
+                if ((_pole & Direction(axis)) == 0 || !(period > 0 && double.IsFinite(period)))
+                    continue;
+                var gap = PeriodicParameterMath.PositiveRemainder(Coordinate(after, axis) - Coordinate(before, axis), period);
+                if (Math.Abs(gap - .5 * period) <= period * ConicSplineForm.TurnSlack + angle)
+                    return true;
+            }
+            return false;
         }
 
         private static bool IsSeamLoop(IReadOnlyList<SurfaceBoundaryEdge> edges)

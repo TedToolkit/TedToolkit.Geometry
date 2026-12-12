@@ -142,7 +142,7 @@ internal sealed class PortableProfileLoftTests
     public async Task Should_refuse_invalid_sections_degrees_and_capping_conditions()
     {
         var native = await Native("loft-refusals");
-        await Assert.That(native.All(value => value == 1)).IsTrue();
+        await Assert.That(native.Take(7).All(value => value == 1)).IsTrue();
         var merged = Profiles("merged");
         var uneven = Profiles("uneven");
         var gap = Profiles("uneven");
@@ -154,7 +154,18 @@ internal sealed class PortableProfileLoftTests
         await Assert.That(() => BrepOperations.LoftSheet([[], []], 1)).Throws<ArgumentException>();
         await Assert.That(() => BrepOperations.LoftSheet(gap, 2)).Throws<ArgumentException>();
         await Assert.That(() => BrepOperations.Loft(uneven, 2)).Throws<ArgumentException>();
-        await Assert.That(() => BrepOperations.Loft([Square(0, 0, 10, 0), Square(2, 2, 6, 0)], 1)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    [Arguments("square", 2.5, 5d, 10d)]
+    [Arguments("coplanar", 2d, 6d, 0d)]
+    public async Task Should_sew_planar_loft_sides_and_caps_by_the_native_closure(string name, double inset, double size, double z)
+    {
+        var native = await SolidCoreReference.ReadObservations("planar_loft_current", "TEDTOOLKIT_PLANAR_LOFT_REFERENCE");
+        var result = BrepOperations.Loft([Square(0, 0, 10, 0), Square(inset, inset, size, z)], 1);
+        await CompareBody(result, native[name], solid: true, checkMesh: false);
+        await Assert.That(result.Regions.Length).IsEqualTo(2);
+        await Assert.That(result.Faces.All(face => face.Plane is not null)).IsTrue();
     }
 
     [Test]

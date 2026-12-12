@@ -86,26 +86,34 @@ public sealed partial class Brep
                 return body is not null;
             }
             var sphericalMerge = merge && scene.HasClosedSphericalSweepBoundary();
+            var nativeCurvedStitch = false;
             BrepEdgeId[] outline;
             if (planarOnly)
                 outline = scene.GetSweepSilhouetteEdges(direction, cancellationToken);
-            else if (!scene.TryPrepareSweepSilhouettes(direction, out scene, out outline, cancellationToken))
+            else if (!scene.TryPrepareNativeCurvedSweepScene(displacement, direction, out scene, out outline,
+                         out nativeCurvedStitch, cancellationToken))
                 return false;
             if (outline.Length == 0 ||
                 !scene.TryPartitionSweepFaces(outline, direction, cancellationToken, out var back, out var front))
                 return false;
 
-            var pieces = new List<Brep>(outline.Length + 2)
-            {
-                scene.CopySweepFaceGroup(front),
-                scene.CopySweepFaceGroup(back).Translate(displacement)
-            };
-            foreach (var edge in outline)
+            var frontBody = scene.CopySweepFaceGroup(front, out var frontEdges, out var frontVertices);
+            var backBody = scene.CopySweepFaceGroup(back, out var backEdges, out var backVertices).Translate(displacement);
+            var pieces = new List<Brep>(outline.Length + 2) { frontBody, backBody };
+            var boxedWalls = !merge && outline.Length == 8 && scene.ReadBoxSweepSourceSeed() is not null &&
+                scene._faces.Any(face => face.Plane is { } plane && plane.Normal.Cross(direction) == default)
+                ? new BrepTranslatedEdgeSheet[outline.Length] : null;
+            var curvedWalls = nativeCurvedStitch && !merge && free is null ? new BrepTranslatedEdgeSheet[outline.Length] : null;
+            for (var i = 0; i < outline.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!scene.TryTranslateEdgeAsSheet(edge, displacement, out var wall, cancellationToken))
+                if (!scene.TryTranslateEdgeAsSheet(outline[i], displacement, out var wall, cancellationToken))
                     return false;
                 pieces.Add(wall.Sheet);
+                if (boxedWalls is not null)
+                    boxedWalls[i] = wall;
+                if (curvedWalls is not null)
+                    curvedWalls[i] = wall;
             }
             if (merge && !sphericalMerge)
             {
@@ -115,11 +123,37 @@ public sealed partial class Brep
                 body = free is null ? merged : MergeSweptFreeTopology(merged, free, direction, cancellationToken);
                 return true;
             }
-            var sewn = BrepStitcher.SewSweepOutline(pieces.ToArray(), Tolerance);
-            cancellationToken.ThrowIfCancellationRequested();
             var walls = Enumerable.Range(front.Count(keep => keep) + back.Count(keep => keep), outline.Length)
                 .Select(index => new BrepFaceId(index)).ToArray();
+            if (curvedWalls is not null && scene.ReadNativeCurvedSweepStitchSeed(outline,
+                    new(frontBody, frontEdges, frontVertices), new(backBody, backEdges, backVertices), curvedWalls,
+                    direction, cancellationToken) is { } curved)
+            {
+                var edges = curved.Assembly.GlueCurvedSweepEdges(curved.Boundary, curved.Choices, curved.Vertices,
+                    curved.Coedges, curved.CarrierForward, Tolerance, cancellationToken);
+                if (curved.Assembly.AssembleNativeCurvedSweep(curved, edges, out var starts, cancellationToken) is { } assembled &&
+                    assembled.ApplyNativeCurvedSweepPublication(curved.FaceOrder, starts, curvedWalls, cancellationToken) is { } published)
+                {
+                    body = published.RegularizeTranslatedSweep(walls, cancellationToken);
+                    return true;
+                }
+            }
+            var sewn = BrepStitcher.SewSweepOutline(pieces.ToArray(), Tolerance);
+            cancellationToken.ThrowIfCancellationRequested();
             var faces = sewn.RegularizeTranslatedSweep(walls, cancellationToken).MatchSewnTrimIntervals(0, cancellationToken);
+            var detached = boxedWalls is not null && free is not null ? ReadDetachedBoxSweepSheet(faces, free, cancellationToken) : null;
+            if (boxedWalls is not null && scene.ReadBoxSweepStageOrder(outline,
+                    new(frontBody, frontEdges, frontVertices), new(backBody, backEdges, backVertices), boxedWalls,
+                    front, back, direction, cancellationToken) is { } stage &&
+                faces.ApplyBoxSweepTopology(stage, cancellationToken, out var placedVertices, out var placedEdges) is { } traced &&
+                scene.ReadBoxSweepLoopHeads(traced, outline, front, back, displacement, cancellationToken) is { } heads &&
+                (traced.ReadBoxSweepLineCarriers(stage, placedVertices, placedEdges, cancellationToken) ?? traced)
+                    .ApplyBoxSweepChartOrder(stage.Faces, stage.InitialChartReversed, heads, cancellationToken) is { } oriented)
+            {
+                var ordered = oriented.PublishBoxSweepWithRadialStarts(stage, placedVertices, placedEdges, detached, cancellationToken);
+                body = free is not null && detached is null ? MergeSweptFreeTopology(ordered, free, direction, cancellationToken) : ordered;
+                return true;
+            }
             if (sphericalMerge)
             {
                 // The capsule caps and the ruled wall meet on the outline rims. Their piecewise
@@ -232,9 +266,10 @@ public sealed partial class Brep
         }
     }
 
-    private Brep CopySweepFaceGroup(bool[] keep)
+    private Brep CopySweepFaceGroup(bool[] keep, out Dictionary<BrepEdgeId, BrepEdgeId> edges,
+        out Dictionary<BrepVertexId, BrepVertexId> vertices)
     {
-        var group = BrepStitcher.KeepFaces(this, keep, out _, out _, keepWires: false);
+        var group = BrepStitcher.KeepFaces(this, keep, out edges, out vertices, keepWires: false);
         var (natural, reversed) = group.ReadExteriorSweepSides();
         var sides = new BrepFaceUse[group._faces.Length];
         for (var i = 0; i < sides.Length; i++)

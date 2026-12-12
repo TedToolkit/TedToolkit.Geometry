@@ -1,0 +1,38 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "plane-gap-asymmetric-over": [
+      1.0
+    ],
+    "plane-gap-asymmetric-within": [
+      1.0
+    ],
+    "plane-gap-rational-over": [
+      1.0
+    ],
+    "plane-gap-rational-within": [
+      1.0
+    ],
+    "plane-gap-rational-trimmed": [
+      1.0
+    ],
+    "plane-gap-angular-asymmetric-over": [
+      1.0
+    ],
+    "plane-gap-angular-asymmetric-within": [
+      0.0
+    ],
+    "plane-gap-angular-rational-over": [
+      1.0
+    ],
+    "plane-gap-angular-rational-within": [
+      0.0
+    ],
+    "plane-gap-angular-rational-trimmed": [
+      0.0
+    ]
+  }
+}

@@ -7,10 +7,15 @@ namespace TedToolkit.Geometry;
 public sealed partial class Brep
 {
     private bool TryPrepareSweepSilhouettes(Vector3d direction, out Brep scene, out BrepEdgeId[] outline,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        TryPrepareSweepSilhouettesCore(direction, out scene, out outline, cancellationToken);
+
+    private bool TryPrepareSweepSilhouettesCore(Vector3d direction, out Brep scene, out BrepEdgeId[] outline,
+        CancellationToken cancellationToken, bool orderNativeBoundaries = false)
     {
         scene = this;
         outline = [];
+        var orderedBoundaries = false;
         var discovered = new HashSet<BrepEdgeId>();
         var zone = Math.Clamp(Tolerance, 1e-9, .001);
         var view = PlaneProjection3d.Parallel(default, direction);
@@ -53,8 +58,15 @@ public sealed partial class Brep
             }
             if (cuts.Count == 0)
                 continue;
+            if (orderNativeBoundaries &&
+                scene.TryPrepareNativeCurvedSweepBoundarySites(id, cuts, zone, cancellationToken) is { } prepared)
+            {
+                scene = prepared;
+                orderedBoundaries = true;
+            }
             var firstNewEdge = scene._edges.Length;
-            if (scene.SplitFaceByTraces(id, cuts, zone, cancellationToken) is not { } split)
+            if (scene.SplitFaceByTraces(id, cuts, zone, cancellationToken, nativeSweepGuideOrder: orderedBoundaries)
+                is not { } split)
                 return false;
             scene = split.Body;
             var fragments = split.Regions.Select(region => region.Face).ToHashSet();
@@ -66,8 +78,11 @@ public sealed partial class Brep
                     discovered.Add(new(edge));
             }
         }
-        outline = [.. scene.GetSweepSilhouetteEdges(direction, cancellationToken).Concat(discovered)
-            .Distinct().OrderBy(edge => edge.Index)];
+        var qualifying = scene.GetSweepSilhouetteEdges(direction, cancellationToken).Concat(discovered).Distinct();
+        // HCR classifies the edited scene in edge-list order and exposes its outline newest first.
+        outline = orderedBoundaries
+            ? [.. qualifying.OrderByDescending(edge => edge.Index)]
+            : [.. qualifying.OrderBy(edge => edge.Index)];
         return true;
     }
 

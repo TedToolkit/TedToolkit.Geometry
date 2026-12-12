@@ -59,8 +59,7 @@ internal sealed class StepNearRimSeamTests
         {
             var displacement = inputPoint.OffsetFrom(low.Point).Length;
             await Assert.That(displacement).IsEqualTo(7e-8).Within(1e-13);
-            await Assert.That(low.Tolerance).IsGreaterThanOrEqualTo(1.5 * displacement);
-            await Assert.That(low.Tolerance).IsLessThan(1.1e-7);
+            await Assert.That(low.Tolerance).IsEqualTo(FileTolerance);
         }
         else
             await Assert.That(low.Point).IsEqualTo(inputPoint);
@@ -105,7 +104,7 @@ internal sealed class StepNearRimSeamTests
             var uses = body.GetRadialEdgeUses(id).ToArray();
             await Assert.That(uses.Length).IsEqualTo(2);
             await Assert.That(uses.Count(use => use.Face.Index == wall || use.Face.Index == capIndex)).IsEqualTo(2);
-            await Assert.That(edge.Tolerance).IsEqualTo(0);
+            await Assert.That(edge.Tolerance).IsEqualTo(FileTolerance);
             var wallTrim = wallTrims.Single(trim => trim.Edge == id.Index);
             var parameters = UvCurveConverter.ToKernel((UvCurveRecord)wallTrim.ParameterCurve);
             for (var i = 0; i <= 16; i++)

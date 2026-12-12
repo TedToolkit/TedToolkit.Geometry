@@ -36,6 +36,7 @@
     <None Include="../Reference/coarse_mesh.solidcore.json" Link="Reference/coarse_mesh.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/coincident_line_gap.solidcore.json" Link="Reference/coincident_line_gap.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/coincident_line_preclassification.solidcore.json" Link="Reference/coincident_line_preclassification.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/plane_gap_current.solidcore.json" Link="Reference/plane_gap_current.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/mirror_and_surface_projection.solidcore.json" Link="Reference/mirror_and_surface_projection.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/independent_geometry_transforms.solidcore.json" Link="Reference/independent_geometry_transforms.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/open_plane_cut.solidcore.json" Link="Reference/open_plane_cut.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -73,6 +74,7 @@
     <None Include="../Reference/mixed_corner_unequal_radii.solidcore.json" Link="Reference/mixed_corner_unequal_radii.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/mixed_corner_curved_cap.solidcore.json" Link="Reference/mixed_corner_curved_cap.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/mixed_corner_tangent_side.solidcore.json" Link="Reference/mixed_corner_tangent_side.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/mixed_corner_tangent_side_rollover.solidcore.json" Link="Reference/mixed_corner_tangent_side_rollover.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/seeded_plane_section.solidcore.json" Link="Reference/seeded_plane_section.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/selected_surface_sections.solidcore.json" Link="Reference/selected_surface_sections.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/round_rail_stations.solidcore.json" Link="Reference/round_rail_stations.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -94,12 +96,15 @@
     <None Include="../Reference/partial_tessellation.solidcore.json" Link="Reference/partial_tessellation.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_refinement_reports.solidcore.json" Link="Reference/face_refinement_reports.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/nurbs_mesh_refusals.solidcore.json" Link="Reference/nurbs_mesh_refusals.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/nurbs_mesh_extreme_weights.solidcore.json" Link="Reference/nurbs_mesh_extreme_weights.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/native_intersection_wire_write.solidcore.json" Link="Reference/native_intersection_wire_write.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/dense_nurbs_mesh.solidcore.json" Link="Reference/dense_nurbs_mesh.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/record_queries.solidcore.json" Link="Reference/record_queries.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/material_parts.solidcore.json" Link="Reference/material_parts.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/body_topology_order.solidcore.json" Link="Reference/body_topology_order.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/native_binary_brep.solidcore.json" Link="Reference/native_binary_brep.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/native_geometry_import.solidcore.json" Link="Reference/native_geometry_import.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/native_placed_revolution_write.solidcore.json" Link="Reference/native_placed_revolution_write.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/native_exact_analytic.solidcore.json" Link="Reference/native_exact_analytic.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/native_exact_canal.solidcore.json" Link="Reference/native_exact_canal.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/rational_round_sections.solidcore.json" Link="Reference/rational_round_sections.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -121,6 +126,7 @@
     <None Include="../Reference/planar_trim_extension.solidcore.json" Link="Reference/planar_trim_extension.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/sheet_extension.solidcore.json" Link="Reference/sheet_extension.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/section_blend.solidcore.json" Link="Reference/section_blend.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/planar_loft_current.solidcore.json" Link="Reference/planar_loft_current.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/step_edge_parameters.solidcore.json" Link="Reference/step_edge_parameters.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/rational_conic.solidcore.json" Link="Reference/rational_conic.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/surface_tangent_field.solidcore.json" Link="Reference/surface_tangent_field.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -218,6 +224,7 @@
     <None Include="../Reference/surface_projection.solidcore.json" Link="Reference/surface_projection.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/surface_distance_bounds.solidcore.json" Link="Reference/surface_distance_bounds.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/body_contact.solidcore.json" Link="Reference/body_contact.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/peg_contact_canonical.solidcore.json" Link="Reference/peg_contact_canonical.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/portable_stitch.solidcore.json" Link="Reference/portable_stitch.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/brep_provenance.solidcore.json" Link="Reference/brep_provenance.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/boolean_provenance.solidcore.json" Link="Reference/boolean_provenance.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -243,6 +250,7 @@
     <None Include="../Reference/placed_revolution_forms.solidcore.json" Link="Reference/placed_revolution_forms.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/surface_chart_alignment.solidcore.json" Link="Reference/surface_chart_alignment.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/surface_boundary_extent.solidcore.json" Link="Reference/surface_boundary_extent.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/thin_sphere_extent.solidcore.json" Link="Reference/thin_sphere_extent.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/pcurve_recovery.solidcore.json" Link="Reference/pcurve_recovery.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/pcurve_loops.solidcore.json" Link="Reference/pcurve_loops.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/wound_trims.solidcore.json" Link="Reference/wound_trims.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -336,6 +344,7 @@
     <None Include="../Reference/blend_section_extension.solidcore.json" Link="Reference/blend_section_extension.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/spline_chamfer.solidcore.json" Link="Reference/spline_chamfer.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/geometric_queries.solidcore.json" Link="Reference/geometric_queries.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/seam_reports_current.solidcore.json" Link="Reference/seam_reports_current.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/edge_turns.solidcore.json" Link="Reference/edge_turns.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/support_end_rules.solidcore.json" Link="Reference/support_end_rules.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_continuation.solidcore.json" Link="Reference/face_continuation.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -382,12 +391,14 @@
     <None Include="../Reference/ring_removal.solidcore.json" Link="Reference/ring_removal.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/ring_insertion.solidcore.json" Link="Reference/ring_insertion.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/surface_sections.solidcore.json" Link="Reference/surface_sections.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/sphere_torus_coaxial_generators.solidcore.json" Link="Reference/sphere_torus_coaxial_generators.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/open_edge_rounds.solidcore.json" Link="Reference/open_edge_rounds.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_bounds_without_edges.solidcore.json" Link="Reference/face_bounds_without_edges.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/edge_sag_queries.solidcore.json" Link="Reference/edge_sag_queries.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_point_contacts.solidcore.json" Link="Reference/face_point_contacts.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/first_face_hit.solidcore.json" Link="Reference/first_face_hit.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_loop_containment.solidcore.json" Link="Reference/face_loop_containment.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/face_curve_classes.solidcore.json" Link="Reference/face_curve_classes.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_loop_bands.solidcore.json" Link="Reference/face_loop_bands.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_loop_torus.solidcore.json" Link="Reference/face_loop_torus.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/uv_curve_evaluation.solidcore.json" Link="Reference/uv_curve_evaluation.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
@@ -626,6 +637,7 @@
     <None Include="../Reference/legacy_procedural_blends.solidcore.json" Link="Reference/legacy_procedural_blends.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/curved_strip_join_body.smb" Link="Reference/curved_strip_join_body.smb" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/fixtures/topology.brep_p4/wire_path.smb" Link="Reference/wire_path.smb" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/archived_cylinder_baseline.solidcore.json" Link="Reference/archived_cylinder_baseline.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/curved_strip_join_kept.smb" Link="Reference/curved_strip_join_kept.smb" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/issue_18166_g2_round_rounded.smb" Link="Reference/issue_18166_g2_round_rounded.smb" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/issue_18166_g2_round_carried.smb" Link="Reference/issue_18166_g2_round_carried.smb" CopyToOutputDirectory="PreserveNewest" />
@@ -650,6 +662,10 @@
     <None Include="../Reference/sweep_cleanup.solidcore.json" Link="Reference/sweep_cleanup.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/face_squeeze.solidcore.json" Link="Reference/face_squeeze.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/whole_body_sweep.solidcore.json" Link="Reference/whole_body_sweep.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/whole_body_sweep_through_current.solidcore.json" Link="Reference/whole_body_sweep_through_current.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/whole_body_sweep_box_portable.solidcore.json" Link="Reference/whole_body_sweep_box_portable.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/whole_body_sweep_curved_inputs.solidcore.json" Link="Reference/whole_body_sweep_curved_inputs.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/whole_body_sweep_mixed_box_portable.solidcore.json" Link="Reference/whole_body_sweep_mixed_box_portable.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/piecewise_merge.solidcore.json" Link="Reference/piecewise_merge.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/curved_end_round.solidcore.json" Link="Reference/curved_end_round.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/tangent_end_round.solidcore.json" Link="Reference/tangent_end_round.solidcore.json" CopyToOutputDirectory="PreserveNewest" />

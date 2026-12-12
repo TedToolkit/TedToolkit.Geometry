@@ -41,6 +41,14 @@ public sealed partial class Brep
     private static Brep BooleanCore(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
         CancellationToken cancellationToken, ShellLineage? lineage = null, BrepBooleanTrace? provenance = null)
     {
+        var result = MergeBooleanOperands(first, second, operation, tolerance, cancellationToken, lineage, provenance);
+        result.EnsureBooleanSolidResult(cancellationToken);
+        return result;
+    }
+
+    private static Brep MergeBooleanOperands(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
+        CancellationToken cancellationToken, ShellLineage? lineage, BrepBooleanTrace? provenance)
+    {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         if (operation is not (BrepBooleanOperation.Union or BrepBooleanOperation.Intersection or BrepBooleanOperation.Difference))
@@ -68,6 +76,17 @@ public sealed partial class Brep
         zone = tolerance ?? Math.Max(first.Tolerance, second.Tolerance);
         if (zone == 0)
             zone = DefaultTolerance;
+        var stripBand = tolerance ?? first.Tolerance + second.Tolerance;
+        if (operation is BrepBooleanOperation.Intersection or BrepBooleanOperation.Difference && lineage is null &&
+            IsShallowPlanarStripContact(first, second, stripBand, cancellationToken,
+                requireConvexOperands: operation == BrepBooleanOperation.Difference))
+        {
+            // Pinned point classification refuses an unresolved contact station before a Boolean can publish material.
+            var prepareZones = !tolerance.HasValue && HasUnzonedPlanarStripEntities(first) && HasUnzonedPlanarStripEntities(second);
+            ValidatePlanarStripEndpoints(prepareZones ? first.WithPlanarStripEntityZones() : first,
+                prepareZones ? second.WithPlanarStripEntityZones() : second, cancellationToken);
+            return operation == BrepBooleanOperation.Intersection ? CreateEmptyBody(zone) : ReadRetainedOperand(first);
+        }
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionSeparatedShells(first, second, zone, cancellationToken) is { } separated)
             return separated;
@@ -94,6 +113,18 @@ public sealed partial class Brep
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryStageRevolvedWedgeStock(first, second, zone, cancellationToken) is { } revolvedWedge)
             return revolvedWedge;
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null)
+        {
+            if (!tolerance.HasValue && HasUnzonedPlanarStripEntities(first) && HasUnzonedPlanarStripEntities(second) &&
+                IsShallowPlanarStripContact(first, second, stripBand, cancellationToken, requireConvexOperands: true,
+                    maximumDepth: zone))
+            {
+                first = first.WithPlanarStripEntityZones();
+                second = second.WithPlanarStripEntityZones();
+            }
+            if (TryUnionCollapsedPlanarStrip(first, second, stripBand, cancellationToken) is { } collapsed)
+                return collapsed;
+        }
         ProtoBodyFaceIntersections? intersections = null;
         if (operation == BrepBooleanOperation.Union && lineage is null &&
             ProtoTopologyManager.CanTryRoundedSlabContact(first, second))
@@ -171,7 +202,8 @@ public sealed partial class Brep
             throw;
         }
         var classified = ClassifyBooleanFaces(intersections, zone, cancellationToken,
-            trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true);
+            trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true,
+            planarStripBand: operation == BrepBooleanOperation.Union ? stripBand : null);
         if (operation == BrepBooleanOperation.Difference && !intersections.Edges.IsEmpty)
         {
             var selected = classified.SelectBoundary(operation);

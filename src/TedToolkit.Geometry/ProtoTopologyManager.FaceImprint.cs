@@ -59,9 +59,10 @@ internal sealed partial class ProtoTopologyManager
             cancellationToken, trackProvenance);
 
     internal (ProtoFaceSectionImprint First, ProtoFaceSectionImprint Second) ImprintFaceSections(Brep first, Brep second,
-        ReadOnlySpan<ProtoEdgeId> sections, CancellationToken cancellationToken = default, bool trackProvenance = false)
+        ReadOnlySpan<ProtoEdgeId> sections, CancellationToken cancellationToken = default, bool trackProvenance = false,
+        bool resolveLinearDefinitions = false)
     {
-        var preparation = new SectionImprintPreparation(this, cancellationToken);
+        var preparation = new SectionImprintPreparation(this, cancellationToken, resolveLinearDefinitions);
         preparation.Materialize(first, required: true);
         preparation.Materialize(second, required: true);
         return (ImprintFaceSections(first, sections, preparation, cancellationToken, trackProvenance),
@@ -118,6 +119,11 @@ internal sealed partial class ProtoTopologyManager
             }
             var originalCurve = section.Curve;
             var prepared = preparation.ReadSection(id, section, links);
+            // resolve_proto_edge removes a sub-tolerance loop before imprinting.
+            if (preparation.ResolveLinearDefinitions && IsLine(originalCurve) && section.Start == section.End &&
+                prepared.Start is { First: not null, Second: not null } && prepared.Start == prepared.End &&
+                originalCurve.ApproximateLength(5, section.Interval) < 2 * section.Tolerance)
+                continue;
             section = prepared.Edge;
             definition = section.Definition!.Value;
             ICurve3d? label = section.Curve is BSplineCurve spline ? definition.Conic?.ReadLabel(spline) : null;
@@ -199,6 +205,27 @@ internal sealed partial class ProtoTopologyManager
 
             if (contact.Witness.Face is not { } face || trim is not ICurve3d planar || !contact.IsOnFace)
                 throw new InvalidOperationException("A face section requires a face source and an authored UV trim.");
+            // The native face-edge proof walks the face boundary before making a new cut.
+            // Its analytic branch can retain an existing straight edge even when the UV midpoint is interior.
+            if (preparation.ResolveLinearDefinitions && IsLine(section.Curve) && start != end &&
+                body.GetFace(face).Plane is not null)
+            {
+                foreach (var edge in body.GetFaceEdgeIds(face))
+                {
+                    var boundaryEdge = body.GetEdge(edge);
+                    var backwards = boundaryEdge.StartVertex == end && boundaryEdge.EndVertex == start;
+                    if (!IsLine(boundaryEdge.Curve) ||
+                        !backwards && (boundaryEdge.StartVertex != start || boundaryEdge.EndVertex != end) ||
+                        body.GetRadialEdgeUses(edge).ToArray().Count(use => use.Face == face) > 1)
+                        continue;
+                    var limit = Math.Max(body.GetFace(face).Tolerance, tolerance) + Math.Min(body.Tolerance, boundaryEdge.Tolerance);
+                    if (!HaveCertifiedSameRun(section.Guide, new(boundaryEdge.Curve, boundaryEdge.Interval), backwards,
+                            limit, cancellationToken))
+                        continue;
+                    used.Add((id, isSecond), edge);
+                    return;
+                }
+            }
             var incomingRim = KeepDistinctBooleanRims && section.Definition?.Sources is { } sources
                 ? ReadBooleanCapRim(section.Guide, isSecond ? sources.First : sources.Second) : null;
             if (!descendants.TryGetValue(face, out var faces))
@@ -348,11 +375,13 @@ internal sealed partial class ProtoTopologyManager
 
     private readonly record struct PreparedSection(ProtoEdge Edge, SectionVertexPair Start, SectionVertexPair End);
 
-    private sealed class SectionImprintPreparation(ProtoTopologyManager owner, CancellationToken cancellationToken)
+    private sealed class SectionImprintPreparation(ProtoTopologyManager owner, CancellationToken cancellationToken,
+        bool resolveLinearDefinitions = false)
     {
         private readonly Dictionary<Brep, ProtoVertexImprint?> _bodies = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<ProtoEdgeId, PreparedSection> _sections = [];
         private Dictionary<ProtoEdgeId, SectionAliasEdges?>? _aliases;
+        internal bool ResolveLinearDefinitions => resolveLinearDefinitions;
 
         internal ProtoVertexImprint? Materialize(Brep body, bool required = false)
         {
@@ -360,7 +389,7 @@ internal sealed partial class ProtoTopologyManager
                 return prepared;
             try
             {
-                prepared = owner.ImprintBoundaryAndFaceVertices(body, cancellationToken);
+                prepared = owner.ImprintBoundaryAndFaceVertices(body, cancellationToken, ResolveLinearDefinitions);
             }
             catch (Exception error) when (!required && error is NotSupportedException or ArithmeticException or InvalidOperationException)
             {

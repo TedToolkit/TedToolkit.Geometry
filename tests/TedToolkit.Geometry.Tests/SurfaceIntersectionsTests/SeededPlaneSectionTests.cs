@@ -88,23 +88,27 @@ internal sealed class SeededPlaneSectionTests
         var start = cylinder.Evaluate(startAngle, 0);
         var end = cylinder.Evaluate(endAngle, 0);
         var direction = new Vector3d(-Math.Sin(startAngle), Math.Cos(startAngle), 0).Scale(longWay ? -1 : 1);
-        if (!SurfaceIntersections.TryTraceSurfacePlaneSection(cylinder, new(0, -1, Math.Tau, 1), Horizontal,
-                start, end, out var section, direction))
-            throw new InvalidOperationException("The directed cylinder section should reach the end.");
-        var curve = section.Curve;
-        if (longWay)
-            await CompareNative(section, native["cylinder-long"], 8e-7, compareSurfaceChart: false);
-        else
-            await Assert.That(native["cylinder-seam"][0]).IsEqualTo(0d);
+        var expected = native[longWay ? "cylinder-long" : "cylinder-seam"];
+        var success = SurfaceIntersections.TryTraceSurfacePlaneSection(cylinder, new(0, -1, Math.Tau, 1), Horizontal,
+            start, end, out var section, direction);
+        await Assert.That(success).IsEqualTo(expected[0] == 1);
+        if (!success)
+        {
+            await Assert.That(section).IsNull();
+            return;
+        }
+        var traced = section ?? throw new InvalidOperationException("A successful trace must contain its fitted curves.");
+        await CompareNative(traced, expected, 8e-7, compareSurfaceChart: false);
 
-        var expectedLength = 2 * (longWay ? startAngle - endAngle : Math.Tau - startAngle + endAngle);
+        var curve = traced.Curve;
+        var expectedLength = 2 * (startAngle - endAngle);
         await Assert.That(curve.GetArcLength()).IsEqualTo(expectedLength).Within(1e-5);
-        var lastU = section.SurfaceParameters.Evaluate(curve.DomainEnd).X;
-        await Assert.That(lastU).IsEqualTo(endAngle + (longWay ? 0 : Math.Tau)).Within(1e-9);
+        var lastU = traced.SurfaceParameters.Evaluate(curve.DomainEnd).X;
+        await Assert.That(lastU).IsEqualTo(endAngle).Within(1e-9);
         for (var i = 0; i <= 64; i++)
         {
             var t = curve.DomainEnd * i / 64;
-            var uv = section.SurfaceParameters.Evaluate(t);
+            var uv = traced.SurfaceParameters.Evaluate(t);
             var p = curve.Evaluate(t);
             await Assert.That(cylinder.Evaluate(uv.X, uv.Y).OffsetFrom(p).Length).IsLessThan(5e-7);
         }

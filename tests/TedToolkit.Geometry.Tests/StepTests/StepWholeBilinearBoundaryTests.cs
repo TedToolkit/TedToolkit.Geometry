@@ -86,7 +86,7 @@ internal sealed class StepWholeBilinearBoundaryTests
         var record = result.Bodies.Single().Record;
         await Assert.That(record.Loops.Single().Trims.Count(trim => trim.ParameterCurve is SplineCurve2dRecord { Degree: 2 }))
             .IsEqualTo(1);
-        await Assert.That(record.Edges.All(edge => edge.Tolerance == 0)).IsTrue();
+        await Assert.That(record.Edges.All(edge => edge.Tolerance == StatedTolerance)).IsTrue();
     }
 
     /// <summary>Covers each edge separately and keeps the larger incident tolerance at each vertex.</summary>
@@ -120,6 +120,8 @@ internal sealed class StepWholeBilinearBoundaryTests
         var result = StepGeometryReader.ReadSolids(PatchSheet(0, "whole", authoredPcurve: true));
         await Assert.That(result.Failures.IsEmpty).IsTrue().Because(string.Join(" | ", result.Failures.Select(failure => failure.Message)));
         var record = result.Bodies.Single().Record;
+        // The pinned STEP provider records the full working allowance on the sheet and every entity.
+        await Assert.That(record.Tolerance!.Value).IsEqualTo(StatedTolerance);
         record.ValidateTopology(requireMatchingTrimParameters: true);
         var shellUse = record.Regions.Single().Shells.Single();
         var front = record.Shells.Single().Faces.Single();
@@ -147,7 +149,7 @@ internal sealed class StepWholeBilinearBoundaryTests
             await Assert.That(use.Edge.Index).IsEqualTo(trim.Edge!.Value);
             await Assert.That(use.IsReversed).IsEqualTo(trim.IsReversed);
             await Assert.That(body.GetEdge(use.Edge).Interval).IsEqualTo(new ParameterInterval(edge.Start, edge.End));
-            await Assert.That(edge.Tolerance).IsEqualTo(0d);
+            await Assert.That(edge.Tolerance).IsEqualTo(StatedTolerance);
             var geometry = body.CheckEdgeGeometry(use.Edge);
             await Assert.That(geometry.Issues).IsEqualTo(BrepEdgeGeometryIssues.None);
             RecordGap(edge.StartVertex!.Value, geometry.StartGap!.Value);
@@ -165,7 +167,7 @@ internal sealed class StepWholeBilinearBoundaryTests
             await Assert.That(measuredVertexGaps[i]).IsEqualTo(inheritedGaps[i]);
             var margin = 1.5 * measuredVertexGaps[i];
             var cover = Math.Max(margin, Math.Min(StatedTolerance, 4 * margin));
-            await Assert.That(record.Vertices[i].Tolerance).IsEqualTo(cover);
+            await Assert.That(record.Vertices[i].Tolerance).IsEqualTo(Math.Max(StatedTolerance, cover));
         }
 
         void RecordGap(int vertex, double gap) =>

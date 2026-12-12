@@ -43,8 +43,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 type Case<'a> = (&'a str, [f64; 3], [f64; 3]);
 
 fn capture(name: &str, body: &Body, cases: &[Case<'_>]) -> Result<(), Box<dyn std::error::Error>> {
-    let (record, order) = body.to_record()?;
+    let (record, _) = body.to_record()?;
     println!("{name}\t{}", serde_json::to_string(&record)?);
+    // The managed entry point receives this record. Reopen it so face order and
+    // surface charts come from the same topology and geometry on both sides.
+    let (body, order) = Body::from_record(&record, true)?;
     for &(key, origin, direction) in cases {
         print!("{key}");
         if let Some(hit) = body.face_hit_by_ray(&order, origin, direction)? {

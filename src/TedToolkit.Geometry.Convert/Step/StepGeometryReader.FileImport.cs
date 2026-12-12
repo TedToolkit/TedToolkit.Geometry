@@ -3,6 +3,7 @@
 // Adapts the STEP file body reader in SolidCore's solidcore-step/src/topology.rs.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using TedToolkit.Geometry.Record;
 using TedToolkit.Geometry.Record.Step;
 using static TedToolkit.Geometry.Record.Step.StepParameter;
@@ -124,10 +125,10 @@ public sealed partial class StepGeometryReader
         {
             var notes = trace.RemovedSlivers.Select(id =>
                 FormattableString.Invariant($"Collapsed the narrow bounds of refused STEP face #{id}.")).ToImmutableArray();
-            return (record, stated, trace.WithLoopNotes(notes));
+            return (record, stated, trace.WithGeometryNotes(notes, stated));
         }
         if (FindFinerTolerance(record, stated, out var shortest) is not { } fine)
-            return (record, stated, trace.WithLoopNotes([]));
+            return (record, stated, trace.WithGeometryNotes([], stated));
 
         var retry = new StepImportTrace(initialBudget);
         try
@@ -138,14 +139,14 @@ public sealed partial class StepGeometryReader
             };
             var refined = read(finerReader, retry);
             if (GetFinerReadBlockingTolerance(refined, shortest) is { } widest)
-                return (record, stated, trace.WithLoopNotes([FormattableString.Invariant(
-                    $"Reading at {fine:G} mm left an edge tolerance of {widest:G} mm, at least the shortest edge length of {shortest:G} mm. The result at {stated:G} mm was retained.")]));
+                return (record, stated, trace.WithGeometryNotes([FormattableString.Invariant(
+                    $"Reading at {fine:G} mm left an edge tolerance of {widest:G} mm, at least the shortest edge length of {shortest:G} mm. The result at {stated:G} mm was retained.")], stated));
             trace = retry;
-            return (refined, fine, trace.WithLoopNotes([FormattableString.Invariant($"The file states {stated:G} mm. The body was read at {fine:G} mm to resolve its short edges.")]));
+            return (refined, fine, trace.WithGeometryNotes([FormattableString.Invariant($"The file states {stated:G} mm. The body was read at {fine:G} mm to resolve its short edges.")], fine));
         }
         catch (Exception exception) when (IsImportFailure(exception))
         {
-            return (record, stated, trace.WithLoopNotes([FormattableString.Invariant($"Reading at {fine:G} mm failed ({exception.Message}). The result at {stated:G} mm was retained.")]));
+            return (record, stated, trace.WithGeometryNotes([FormattableString.Invariant($"Reading at {fine:G} mm failed ({exception.Message}). The result at {stated:G} mm was retained.")], stated));
         }
     }
 
@@ -175,15 +176,10 @@ public sealed partial class StepGeometryReader
             if (source is not { } id || repairs.Any(repair => repair.EntityId == id) ||
                 !_exchange.Entities.TryGetValue(id, out var entity))
                 return null;
-            StepSliverRequest? request = entity.Name switch
-            {
-                "ADVANCED_FACE" or "FACE_SURFACE" or "FACE" => new(id, false, trace.FaceWithoutPlanarArea == id),
-                "EDGE_CURVE" => new(id, true, false),
-                _ => null,
-            };
-            if (request is not { } next)
+            // Sliver collapse runs after mapping each authored edge, including the LINE refusal.
+            if (entity.Name is not ("ADVANCED_FACE" or "FACE_SURFACE" or "FACE"))
                 return null;
-            repairs.Add(next);
+            repairs.Add(new(id, trace.FaceWithoutPlanarArea == id));
             trace = new(initialBudget) { SliverRepairs = [.. repairs] };
             try
             {
@@ -272,7 +268,7 @@ public sealed partial class StepGeometryReader
         (entity.Parameters.ElementAtOrDefault(slot) as Text)?.Value ?? "";
 
     private readonly record struct StepImportItem(ulong EntityId, ulong SourceId, ulong? ShellId);
-    private readonly record struct StepSliverRequest(ulong EntityId, bool IsPointLine, bool CanCollapseZeroAreaFace);
+    private readonly record struct StepSliverRequest(ulong EntityId, bool CanCollapseZeroAreaFace);
 
     private sealed class StepImportTrace(int remaining)
     {
@@ -283,6 +279,7 @@ public sealed partial class StepGeometryReader
         internal ImmutableArray<StepSliverRequest> SliverRepairs { get; init; } = [];
         internal List<ulong> RemovedSlivers { get; } = [];
         internal ImmutableArray<ulong>.Builder FaceOrigins { get; } = ImmutableArray.CreateBuilder<ulong>();
+        internal int FoldedWallCount { get; set; }
         internal int JoinedLoopCount { get; set; }
         private (ulong Face, Coordinate3 Witness)? _firstUnjoined;
         private int _facesWithUnjoinedLoops;
@@ -293,8 +290,16 @@ public sealed partial class StepGeometryReader
             _facesWithUnjoinedLoops++;
         }
 
-        internal ImmutableArray<string> WithLoopNotes(ImmutableArray<string> notes)
+        internal ImmutableArray<string> WithGeometryNotes(ImmutableArray<string> notes, double tolerance)
         {
+            if (FoldedWallCount > 0)
+            {
+                // Assembly::finish_as_given prints the selected working tolerance in decimal model units.
+                var workingTolerance = decimal.Parse(tolerance.ToString("R", CultureInfo.InvariantCulture),
+                    NumberStyles.Float, CultureInfo.InvariantCulture);
+                var note = FormattableString.Invariant($"{FoldedWallCount} walls no wider than {workingTolerance} mm left out (an outline running out and back along itself)");
+                notes = notes.Insert(RemovedSlivers.Count == 0 ? 0 : notes.Length, note);
+            }
             if (JoinedLoopCount > 0)
                 notes = notes.Add(FormattableString.Invariant($"{JoinedLoopCount} touching loops joined their neighboring face bounds."));
             if (_firstUnjoined is not { } first)

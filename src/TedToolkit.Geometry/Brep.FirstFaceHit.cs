@@ -17,7 +17,7 @@ public sealed partial class Brep
     /// <param name="origin">The finite start of the ray.</param>
     /// <param name="direction">A finite nonzero direction, normalized before the search.</param>
     /// <returns>The first face contact, or null when the ray misses.</returns>
-    /// <remarks>Sheets are two-sided. Coplanar overlap intervals are skipped. When contacts have
+    /// <remarks>Sheets are two-sided. A ray along a face's surface can hit its boundary. When contacts have
     /// equal distances, the first face in snapshot order is returned. Missing UV trims may be recovered for the query.</remarks>
     /// <exception cref="ArgumentException">The origin or direction is invalid.</exception>
     /// <exception cref="ArithmeticException">Required trim geometry cannot be recovered or the ray search exceeds available precision.</exception>
@@ -39,6 +39,7 @@ public sealed partial class Brep
             return null;
 
         BrepFaceRayHit? first = null;
+        List<BrepFace>? overlappingFaces = null;
         Span<double> stations = stackalloc double[3];
         for (var i = 0; i < _faces.Length; i++)
         {
@@ -58,12 +59,101 @@ public sealed partial class Brep
             }
 
             var hits = surface.IntersectCurve(ray, tolerance, new(0, end), surface.ActiveSurfaceBounds);
+            if (!hits.Overlaps.IsEmpty)
+                (overlappingFaces ??= []).Add(face);
             foreach (var hit in hits.Points)
             {
                 var station = ray.ClosestParameterTo(hit.SurfacePoint);
                 if (station >= 0 && station <= end + zero && (first is null || station < first.Value.Distance) &&
                     preparation.ReadRegion(id).Contains(hit.SurfaceParameters, Tolerance, hit.SurfacePoint))
                     first = new(id, hit.SurfaceParameters, hit.SurfacePoint, station);
+            }
+        }
+        return overlappingFaces is null ? first :
+            FindFirstOverlappingFaceBoundary(ray, end, tolerance, zero, overlappingFaces, first, preparation);
+    }
+
+    // TopologySolver::point_curve and its vertex solve contribute ray stations even when
+    // the supporting face only has an overlap. first_face_hit assigns each station to the
+    // faces of the lowest-dimensional entity there, then reads the winning surface's UV.
+    private BrepFaceRayHit? FindFirstOverlappingFaceBoundary(Line3d ray, double end, double tolerance, double zero,
+        List<BrepFace> faces, BrepFaceRayHit? first, PreparedBrepRayQueries preparation)
+    {
+        var edges = new HashSet<BrepEdgeId>();
+        var vertices = new HashSet<BrepVertexId>();
+        foreach (var face in faces)
+        foreach (var loopId in face.Loops)
+        {
+            var loop = GetLoop(loopId);
+            if (loop.Vertex is { } point)
+                vertices.Add(point);
+            for (var i = 0; i < loop.TrimCount; i++)
+            {
+                var trim = loop.GetTrim(i);
+                if (trim.SingularVertex is { } singular)
+                    vertices.Add(singular);
+                if (trim.Edge is not { } edge || !edges.Add(edge))
+                    continue;
+                var spatial = GetEdge(edge);
+                if (spatial.StartVertex is { } start)
+                    vertices.Add(start);
+                if (spatial.EndVertex is { } finish)
+                    vertices.Add(finish);
+            }
+        }
+
+        var contacts = new List<RayContact>();
+        var limit = first?.Distance ?? end;
+        foreach (var vertex in vertices)
+        {
+            var position = GetVertex(vertex).Point;
+            var projection = ray.ClosestPointTo(position);
+            if (projection.Parameter >= 0 && projection.Parameter <= limit && projection.Distance <= tolerance)
+                contacts.Add(new(new(BrepRayHitKind.Vertex, vertex.Index, position, projection.Parameter)));
+        }
+        var options = new SpatialDirectedPointSearchOptions(SpatialDirectedPointQuery.Ray, tolerance, MaximumDistance: limit);
+        foreach (var edge in edges)
+        {
+            var spatial = GetEdge(edge);
+            if (ClearanceSearch.TryGetCurveBounds(spatial.Curve, spatial.Interval, out var bound) &&
+                !MayMeetFaceRayBox(ray, limit, bound, tolerance))
+                continue;
+            var spline = BrepCurveGeometry.ToBoundedSpline(spatial, Math.Max(tolerance / 4, RayEffectiveZero));
+            CollectRayEdge(edge, ray, limit, spline, options, contacts);
+        }
+
+        foreach (var contact in contacts.OrderBy(contact => contact.Hit.Distance))
+        {
+            var station = contact.Hit.Distance;
+            if (first is { } prior && station > prior.Distance)
+                break;
+            var onRay = ray.Evaluate(station);
+            var boundary = FindPointBoundary(onRay, Tolerance, 0, preparation);
+            var vertex = boundary?.Vertex ?? (boundary is null ? contact.Hit.Vertex : null);
+            var edge = boundary?.Edge ?? (boundary is null ? contact.Hit.Edge : null);
+            if (vertex is { } atVertex)
+            {
+                foreach (var face in ReadRayVertexIncidence(atVertex).Faces)
+                    TryFace(face);
+            }
+            else if (edge is { } atEdge)
+            {
+                foreach (var use in GetRadialEdgeUses(atEdge))
+                    TryFace(use.Face);
+            }
+            else if (boundary?.Face is { } atFace)
+                TryFace(atFace);
+
+            void TryFace(BrepFaceId id)
+            {
+                if (first is { } best && station == best.Distance && id.Index >= best.Face.Index)
+                    return;
+                var face = GetFace(id);
+                var surface = face.Surface;
+                var witness = face.SurfaceLabel is SphereFaceLabel ? ReadSphereRayWitness(surface, onRay, zero) :
+                    surface.TryDropPoint(onRay, out var closest) ? closest : (SurfacePointDrop?)null;
+                if (witness is { } found)
+                    first = new(id, found.Parameters, found.Point, station);
             }
         }
         return first;

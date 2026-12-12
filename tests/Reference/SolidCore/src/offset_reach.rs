@@ -13,7 +13,7 @@ use solidcore::surface::{extend::Continuity, side::BoxSide, surface::Surface};
 use solidcore::topology::{brep::mirror::transform_matrix, face::p2 as face};
 use std::error::Error;
 
-fn main() -> Result<(), Box<dyn Error>> {
+pub(crate) fn main() -> Result<(), Box<dyn Error>> {
     let mut kernel = Kernel::default();
     let cube = create_box(&mut kernel, Vec3::ZERO, 1., 2., 3.)?;
     observe_reach(&mut kernel, cube, "box")?;

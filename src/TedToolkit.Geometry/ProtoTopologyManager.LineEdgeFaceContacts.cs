@@ -97,7 +97,7 @@ internal sealed partial class ProtoTopologyManager
         }
     }
 
-    private static (BrepFaceId Face, ICurve2d Trim, double Gap)? FindLineContactFace(Brep target, LineSegment3d guide,
+    internal static (BrepFaceId Face, ICurve2d Trim, double Gap)? FindLineContactFace(Brep target, LineSegment3d guide,
         BrepVertexId from, BrepVertexId to, double limit, CancellationToken cancellationToken)
     {
         if (!(limit > 0 && double.IsFinite(limit)))

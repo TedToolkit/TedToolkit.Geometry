@@ -1,78 +1,112 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "symmetric": [
-      1.0,
-      0.0,
-      0.0,
+      1,
+      0,
+      0,
       1.5
     ],
     "triangle": [
-      1.0,
-      2.0,
-      1.0,
+      1,
+      2,
+      1,
       3.062533575954547
     ],
     "translated": [
-      1.0,
-      1000000000000.0,
-      -1000000000000.0,
-      3.0
+      1,
+      1000000000000,
+      -1000000000000,
+      3
     ],
     "single": [
-      1.0,
-      -7.0,
-      11.0,
-      0.0
+      1,
+      -7,
+      11,
+      0
     ],
     "repeated": [
-      1.0,
-      -2.0,
-      3.0,
-      0.0
+      1,
+      -2,
+      3,
+      0
     ],
     "subnormal-distance": [
-      1.0,
-      0.0,
-      0.0,
-      0.0
+      1,
+      0,
+      0,
+      0
     ],
     "nan": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ],
     "nonfinite": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ],
     "centroid-overflow": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ],
     "order-overflow": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ],
     "distance-overflow": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ],
     "empty": [
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0
     ]
+  },
+  "records": {
+    "nan-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "non-finite point"
+    },
+    "nonfinite-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "non-finite point"
+    },
+    "centroid-overflow-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "point centroid overflows"
+    },
+    "order-overflow-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "point centroid overflows"
+    },
+    "distance-overflow-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "point distance overflows"
+    },
+    "empty-refusal": {
+      "kind": "InvalidInput",
+      "operation": "math::centroid_and_mean_radius",
+      "reason": "empty point set"
+    }
   }
 }

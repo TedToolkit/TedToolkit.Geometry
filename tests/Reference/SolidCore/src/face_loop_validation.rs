@@ -142,6 +142,31 @@ pub(super) fn make_face(case: usize) -> Brep {
     }
 }
 
+pub(super) fn make_short_face_with_mixed_clocks() -> Brep {
+    let mut record = make_face(12);
+    record.tolerance = 2e-7;
+    for vertex in &mut record.vertices {
+        vertex.point = vertex.point.map(|coordinate| coordinate / 10.0);
+        vertex.tolerance = 2e-7;
+    }
+    record.faces[0].domain = [[-0.2, 1.2], [-0.2, 1.2]];
+    let Loop::Edges { edges: edge_uses } = &mut record.faces[0].loops[0] else {
+        panic!("Planar control has no edge loop");
+    };
+    for (index, (edge, edge_use)) in record.edges.iter_mut().zip(edge_uses).enumerate() {
+        let start = index as f64 * 10.0;
+        let end = start + 1.0;
+        let knots = vec![start, start, end, end];
+        let points = edge.vertices.map(|vertex| record.vertices[vertex as usize].point);
+        edge.curve = Curve::Spline { knots: knots.clone(), points: points.to_vec() };
+        edge.interval = [start, end];
+        // The record's 0.12 mm band becomes a 0.06 mm kernel zone.
+        edge.tolerance = 0.12;
+        edge_use.pcurve = Curve2::Spline { knots, points: points.map(|[x, y, _]| [x, y]).to_vec() };
+    }
+    record
+}
+
 fn uses_vertex(uses: &[OrientedEdge], edges: &[Edge], vertices: &[Vertex], point: [f64; 3]) -> Option<usize> {
     uses.iter().flat_map(|use_| edges[use_.edge as usize].vertices)
         .map(|id| id as usize).find(|&id| vertices[id].point == point)

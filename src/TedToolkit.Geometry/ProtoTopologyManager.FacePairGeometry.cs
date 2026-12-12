@@ -4,10 +4,14 @@ internal sealed partial class ProtoTopologyManager
 {
     // Query the classified geometry before snapping stations or inserting working topology.
     internal static void CollectFacePairGeometry(Brep first, BrepFaceId firstFace, Brep second, BrepFaceId secondFace,
-        double tolerance, List<BrepBoundaryCurve> curves, List<BrepFacePairPoint> points, CancellationToken cancellationToken)
+        double tolerance, List<BrepBoundaryCurve> curves, List<BrepFacePairPoint> points, CancellationToken cancellationToken,
+        bool preferAuthoredCoincidentBoundaries = false)
     {
+        var a = (first, firstFace);
+        var b = (second, secondFace);
+        var pair = preferAuthoredCoincidentBoundaries ? null : TryPrepareSameCylinderBoundarySections(a, b, tolerance, cancellationToken);
         // Coincident faces supply their authored edge directions for the spatial query's directed duplicate rule.
-        var pair = PrepareFacePair((first, firstFace), (second, secondFace), tolerance, cancellationToken, useAuthoredEdgeTraversal: true);
+        pair ??= PrepareFacePair(a, b, tolerance, cancellationToken, useAuthoredEdgeTraversal: true);
         var pairPoints = new List<BrepFacePairPoint>();
         var sectionEnds = new List<Point3d>();
         foreach (var (section, coincident) in pair.Sections)

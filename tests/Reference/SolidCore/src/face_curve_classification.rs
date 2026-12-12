@@ -119,7 +119,32 @@ impl CurveOnClassifyObjects<Handle> for Geometry<'_> {
 
 pub(super) fn run() {
     let mut k = Kernel::default();
-    let (body, face, _, _) = fixture::holed_bowl(&mut k).unwrap();
+    classify_uv_curves(&mut k, class);
+    curve_lies_on_box_faces(&mut k);
+    curve_lies_on_bowl_face(&mut k, class);
+    trim_spatial_curves_on_bowl_face(&mut k);
+    extract_face_boundary_curves(&mut k);
+    edge_use_binormals::capture(&mut k);
+    face_pair_discovery(&mut k);
+    lamina_boundaries(&mut k);
+    split_boundary_edge(&mut k);
+    imprint_face_section(&mut k);
+    imprint_open_sections(&mut k);
+    closed_sections::capture(&mut k);
+    inner_sections::capture(&mut k);
+    spatial_orientation::capture(&mut k);
+    periodic_seams::capture(&mut k);
+}
+
+pub(super) fn run_typed_classes() {
+    let mut k = Kernel::default();
+    let code = |location: PointClassType| f64::from(location.code());
+    classify_uv_curves(&mut k, code);
+    curve_lies_on_bowl_face(&mut k, code);
+}
+
+fn classify_uv_curves(k: &mut Kernel, class: fn(PointClassType) -> f64) {
+    let (body, face, _, _) = fixture::holed_bowl(k).unwrap();
     for (name, points, knots, degree) in [
         ("crossing", &[(0., 0.75), (1., 0.25)][..], &[0., 0., 1., 1.][..], 1),
         ("along", &[(0., 0.4), (1., 0.4)], &[0., 0., 1., 1.], 1),
@@ -133,8 +158,8 @@ pub(super) fn run() {
         let source = Curve::from(BSplineCurve::from_nurb(net, 2, false));
         let domain = source.natural_interval();
         let geometry = Geometry { body: &body, source };
-        let mut cc = CurveClassification::with_curve_interval(&k, Handle::Source, domain, 1e-6);
-        curve_on_classify(&k, &body, face, &geometry, true, &mut cc, false, false, true)
+        let mut cc = CurveClassification::with_curve_interval(k, Handle::Source, domain, 1e-6);
+        curve_on_classify(k, &body, face, &geometry, true, &mut cc, false, false, true)
             .unwrap_or_else(|error| panic!("{name}: {error:?}"));
         let mut row = vec![cc.size() as f64];
         for i in 0..cc.size() {
@@ -145,20 +170,6 @@ pub(super) fn run() {
         }
         super::row(&format!("face-curve-classification-{name}"), row);
     }
-    curve_lies_on_box_faces(&mut k);
-    curve_lies_on_bowl_face(&mut k);
-    trim_spatial_curves_on_bowl_face(&mut k);
-    extract_face_boundary_curves(&mut k);
-    edge_use_binormals::capture(&mut k);
-    face_pair_discovery(&mut k);
-    lamina_boundaries(&mut k);
-    split_boundary_edge(&mut k);
-    imprint_face_section(&mut k);
-    imprint_open_sections(&mut k);
-    closed_sections::capture(&mut k);
-    inner_sections::capture(&mut k);
-    spatial_orientation::capture(&mut k);
-    periodic_seams::capture(&mut k);
 }
 
 fn curve_lies_on_box_faces(k: &mut Kernel) {
@@ -184,7 +195,7 @@ fn curve_lies_on_box_faces(k: &mut Kernel) {
     }
 }
 
-fn curve_lies_on_bowl_face(k: &mut Kernel) {
+fn curve_lies_on_bowl_face(k: &mut Kernel, class: fn(PointClassType) -> f64) {
     use solidcore::{geom::extent1d::Extent1d, topology::face::curve_on::curve_lies_on_face};
     let (mut body, face, _, _) = fixture::holed_bowl(k).unwrap();
     for (name, start, end, partial) in [

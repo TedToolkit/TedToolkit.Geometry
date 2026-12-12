@@ -8,6 +8,34 @@ on:
       - 'externals/solidcraft'
       - 'build/Geometry.Reference/**'
       - 'tests/Reference/SolidCraftCore/**'
+      - 'tests/Reference/SolidCore/src/step_exchange.rs'
+      - 'tests/Reference/SolidCore/src/step_analytic_records.rs'
+      - 'tests/Reference/SolidCore/src/classified_curve_contacts.rs'
+      - 'tests/Reference/SolidCore/src/intersection_through_point.rs'
+      - 'tests/Reference/SolidCore/src/three_surface_intersections.rs'
+      - 'tests/Reference/Step/step_analytic.stp'
+      - 'tests/Reference/Step/step_unit_context.stp'
+      - 'tests/Reference/SolidCore/src/hollow_cylinder.rs'
+      - 'tests/Reference/SolidCore/src/floating_expansion_fixture.rs'
+      - 'tests/Reference/SolidCore/src/point_set_summary_fixture.rs'
+      - 'tests/Reference/SolidCore/src/planar_import_fixture.rs'
+      - 'tests/Reference/SolidCore/src/step_assembly_placement.rs'
+      - 'tests/Reference/SolidCore/src/step_unlisted.rs'
+      - 'tests/Reference/SolidCore/src/step_recovery.rs'
+      - 'tests/Reference/SolidCore/src/vector3d.rs'
+      - 'tests/Reference/SolidCore/src/polynomial_roots.rs'
+      - 'tests/Reference/SolidCore/src/point_identity.rs'
+      - 'tests/Reference/SolidCore/src/extent2d.rs'
+      - 'tests/Reference/SolidCore/src/periodic_extent.rs'
+      - 'tests/Reference/SolidCore/src/axis2_placement.rs'
+      - 'tests/Reference/SolidCore/src/plane_height.rs'
+      - 'tests/Reference/Step/step_assembly.stp'
+      - 'tests/Reference/Step/step_voids.stp'
+      - 'tests/Reference/Step/step_unlisted_addendum.txt'
+      - 'tests/Reference/Step/step_recovery_addendum.txt'
+      - 'tests/Reference/SolidCore/src/coincident_line_preclassification.rs'
+      - 'tests/Reference/SolidCore/src/step_file_*.rs'
+      - 'tests/Reference/Step/step_file_*'
       - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
       - '.github/workflows/solidcore-reference.yml'
   pull_request:
@@ -17,6 +45,34 @@ on:
       - 'externals/solidcraft'
       - 'build/Geometry.Reference/**'
       - 'tests/Reference/SolidCraftCore/**'
+      - 'tests/Reference/SolidCore/src/step_exchange.rs'
+      - 'tests/Reference/SolidCore/src/step_analytic_records.rs'
+      - 'tests/Reference/SolidCore/src/classified_curve_contacts.rs'
+      - 'tests/Reference/SolidCore/src/intersection_through_point.rs'
+      - 'tests/Reference/SolidCore/src/three_surface_intersections.rs'
+      - 'tests/Reference/Step/step_analytic.stp'
+      - 'tests/Reference/Step/step_unit_context.stp'
+      - 'tests/Reference/SolidCore/src/hollow_cylinder.rs'
+      - 'tests/Reference/SolidCore/src/floating_expansion_fixture.rs'
+      - 'tests/Reference/SolidCore/src/point_set_summary_fixture.rs'
+      - 'tests/Reference/SolidCore/src/planar_import_fixture.rs'
+      - 'tests/Reference/SolidCore/src/step_assembly_placement.rs'
+      - 'tests/Reference/SolidCore/src/step_unlisted.rs'
+      - 'tests/Reference/SolidCore/src/step_recovery.rs'
+      - 'tests/Reference/SolidCore/src/vector3d.rs'
+      - 'tests/Reference/SolidCore/src/polynomial_roots.rs'
+      - 'tests/Reference/SolidCore/src/point_identity.rs'
+      - 'tests/Reference/SolidCore/src/extent2d.rs'
+      - 'tests/Reference/SolidCore/src/periodic_extent.rs'
+      - 'tests/Reference/SolidCore/src/axis2_placement.rs'
+      - 'tests/Reference/SolidCore/src/plane_height.rs'
+      - 'tests/Reference/Step/step_assembly.stp'
+      - 'tests/Reference/Step/step_voids.stp'
+      - 'tests/Reference/Step/step_unlisted_addendum.txt'
+      - 'tests/Reference/Step/step_recovery_addendum.txt'
+      - 'tests/Reference/SolidCore/src/coincident_line_preclassification.rs'
+      - 'tests/Reference/SolidCore/src/step_file_*.rs'
+      - 'tests/Reference/Step/step_file_*'
       - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
       - '.github/workflows/solidcore-reference.yml'
   workflow_dispatch:
@@ -31,7 +87,7 @@ permissions:
 
 jobs:
   current:
-    name: Current SolidCore Hermite parity
+    name: Current SolidCore parity
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,18 +100,63 @@ jobs:
         run: |
           dotnet build build/Geometry.Reference -c Release -warnaserror
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
-      - name: Capture and compare Hermite fit
+      - name: Capture and compare current SolidCore fixtures
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $pin = Get-Content solidcore-pin.json -Raw | ConvertFrom-Json
           rustup toolchain install $pin.rustToolchain --profile minimal
           $reference = 'build/Geometry.Reference/bin/Release/net10.0/Geometry.Reference.dll'
-          $file = '.reference/hermite_fit.solidcore.json'
           dotnet $reference inventory --check
-          dotnet $reference current --fixture hermite-fit --output $file
-          $env:TEDTOOLKIT_HERMITE_FIT_REFERENCE = (Resolve-Path $file).Path
-          dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter '/*/*/HermiteSpanAccuracyTests/Should_match_the_pinned_refinement_limit_for_the_requested_fit_domain'
+          $captures = [ordered]@{
+            'hermite-fit' = 'TEDTOOLKIT_HERMITE_FIT_REFERENCE'
+            'step-exchange' = 'TEDTOOLKIT_STEP_EXCHANGE_SOLIDCORE_REFERENCE'
+            'classified-curve-contacts' = 'TEDTOOLKIT_CLASSIFIED_CURVE_CONTACTS_REFERENCE'
+            'intersection-through-point' = 'TEDTOOLKIT_INTERSECTION_THROUGH_POINT_REFERENCE'
+            'three-surface-intersections' = 'TEDTOOLKIT_THREE_SURFACE_INTERSECTIONS_REFERENCE'
+            'hollow-cylinder' = 'TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE'
+            'step-assembly-placement' = 'TEDTOOLKIT_STEP_ASSEMBLY_PLACEMENT_REFERENCE'
+            'step-unlisted' = 'TEDTOOLKIT_STEP_UNLISTED_REFERENCE'
+            'step-recovery' = 'TEDTOOLKIT_STEP_RECOVERY_REFERENCE'
+            'vector3d' = 'TEDTOOLKIT_VECTOR3D_REFERENCE'
+            'polynomial-roots' = 'TEDTOOLKIT_POLYNOMIAL_ROOTS_REFERENCE'
+            'point-identity' = 'TEDTOOLKIT_POINT_IDENTITY_REFERENCE'
+            'extent2d' = 'TEDTOOLKIT_EXTENT2D_REFERENCE'
+            'periodic-extent' = 'TEDTOOLKIT_PERIODIC_EXTENT_REFERENCE'
+            'axis2-placement' = 'TEDTOOLKIT_AXIS2_PLACEMENT_REFERENCE'
+            'plane-height' = 'TEDTOOLKIT_PLANE_HEIGHT_REFERENCE'
+            'floating-expansion' = 'TEDTOOLKIT_FLOATING_EXPANSION_REFERENCE'
+            'point-set-summary' = 'TEDTOOLKIT_POINT_SET_SUMMARY_REFERENCE'
+            'planar-import' = 'TEDTOOLKIT_PLANAR_IMPORT_REFERENCE'
+            'coincident-line-preclassification' = 'TEDTOOLKIT_COINCIDENT_LINE_PRECLASSIFICATION_REFERENCE'
+            'step-file-import' = 'TEDTOOLKIT_STEP_FILE_IMPORT_REFERENCE'
+            'nurbs-mesh-extreme-weights' = 'TEDTOOLKIT_NURBS_MESH_EXTREME_WEIGHTS_REFERENCE'
+            'native-intersection-wire-write' = 'TEDTOOLKIT_NATIVE_INTERSECTION_WIRE_WRITE_REFERENCE'
+            'native-placed-revolution-write' = 'TEDTOOLKIT_NATIVE_PLACED_REVOLUTION_WRITE_REFERENCE'
+            'plane-gap-current' = 'TEDTOOLKIT_PLANE_GAP_CURRENT_REFERENCE'
+            'thin-sphere-extent' = 'TEDTOOLKIT_THIN_SPHERE_EXTENT_SOLIDCORE_REFERENCE'
+            'face-loop-containment' = 'TEDTOOLKIT_FACE_LOOP_CONTAINMENT_REFERENCE'
+            'peg-contact-canonical' = 'TEDTOOLKIT_PEG_CONTACT_CANONICAL_REFERENCE'
+            'face-curve-classes' = 'TEDTOOLKIT_FACE_CURVE_CLASSES_REFERENCE'
+          }
+          foreach ($fixture in $captures.Keys) {
+            $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
+            dotnet $reference current --fixture $fixture --output $file
+            Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
+          }
+          $cases = @(
+            'HermiteSpanAccuracyTests|StepExchangeTests|StepGeometryReaderTests|StepGeometryRecordReaderTests|StepGeometryWriterTests|StepPart21WriterTests|ClassifiedCurveContactTests|IntersectionThroughPointTests|ThreeSurfaceIntersectionTests'
+            'HollowCylinderTests|StepAssemblyReaderTests|StepUnlistedBodyTests|StepRecoveryTests|Vector3dTests|UnitDirectionDerivativesTests|SolidCorePolynomialTests|PointMatchingTests|SolidCoreExtent2dTests|PeriodicExtentTests|SolidCoreAxisPlacementTests|PlaneHeightTests'
+            'FloatingPointExpansionTests|PointSetSummaryTests|PlanarImportTests'
+            'BrepBooleanMaterialRetentionTests|CoincidentLineEdgeContactsTests|SolidCoreBoxPlaneTests|SplitLineEdgesAtVerticesTests'
+            'StepFileGeometryFallbackTests|StepFileMappedGeometryTests|StepFileImportTests|StepFileTopologyTests|StepFileUnitsAndParameterCurvesTests'
+            'NurbsMeshGridExtremeWeightsTests'
+            'NativeIntersectionWireWriterTests|NativePlacedRevolutionWriterTests'
+            'BrepPlaneSeparationTests|SurfaceBoundaryExtentTests|BrepFaceLoopContainmentTests|BodyContactTests'
+            'ClassifyFaceCurveTests|TryClassifyFaceCurveTests'
+          ) -join '|'
+          $filter = "/*/*/($cases)/*"
+          dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter $filter
 
   historical:
     name: Historical SolidCore parity
@@ -229,6 +330,8 @@ jobs:
           foreach ($fixture in $captures.Keys) {
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
             dotnet $reference legacy --fixture $fixture --output $file
+            # Keep the historical capture. Exact expansion terms are compared against the current pin's zero elimination.
+            if ($fixture -eq 'floating-expansion') { continue }
             Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
           }
           $env:TEDTOOLKIT_LEGACY_CURVE_PROBE = dotnet $reference legacy-probe

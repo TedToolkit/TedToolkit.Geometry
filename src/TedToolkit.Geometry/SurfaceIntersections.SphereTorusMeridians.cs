@@ -23,19 +23,34 @@ public static partial class SurfaceIntersections
         {
             if (!TryTube(Big, -1, false, out var first, out _) || !TryTube(Big, 1, false, out var second, out _))
                 return;
+
+            // surf_of_revolution/p3.rs::intersect_revolved_into pairs the two
+            // generators when the axes are parallel. The first coplanar circle
+            // solution is on the center-to-center vector crossed with the
+            // torus generator's normal (geom_utility/p1.rs).
+            var axesAngle = _frame.ZAxis.AngleTo(_sphere.Frame.ZAxis);
+            var pairedGenerators = Math.Min(axesAngle, Math.PI - axesAngle) < 1e-4 * (Math.PI / 180);
+            if (pairedGenerators)
+                (first, second) = (second, first);
+
             var tangent = SameTorusAngle(first, second);
-            AddRing(first, tangent);
+            AddRing(first, tangent, pairedGenerators);
             if (!tangent)
-                AddRing(second, false);
+                AddRing(second, false, pairedGenerators);
         }
 
-        private void AddRing(double angle, bool tangent)
+        private void AddRing(double angle, bool tangent, bool pairedGenerators)
         {
             var tube = NormalizeSectionAngle(angle);
             if (tube > _tube + AngularRoundoff)
                 return;
             var (s, c) = PlanarConic.SinCos(tube + _phase);
             var radius = Math.FusedMultiplyAdd(_minor, c, _major);
+            // The sphere's generator is its pole-to-pole meridian in this
+            // half-plane (sphere.rs::Sphere::new). A negative spindle radius
+            // lies beyond the axis and cannot meet that meridian.
+            if (pairedGenerators && radius < -_roundoff)
+                return;
             if (Math.Abs(radius) <= _roundoff)
             {
                 AddPoint(0, tube);

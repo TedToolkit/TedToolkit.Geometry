@@ -8,6 +8,8 @@ internal sealed partial class ProtoTopologyManager
 {
     private (Brep First, Brep Second, HashSet<(BrepEdgeId First, BrepEdgeId Second)> Edges)? _coincidentLines;
 
+    internal bool HasCoincidentLineEdges => _coincidentLines.HasValue;
+
     private void SetCoincidentLineEdges(Brep first, Brep second, HashSet<(BrepEdgeId First, BrepEdgeId Second)> pairs)
     {
         if (pairs.Count != 0)
@@ -25,7 +27,8 @@ internal sealed partial class ProtoTopologyManager
     }
 
     internal static HashSet<(BrepEdgeId First, BrepEdgeId Second)> FindCoincidentLineEdges(Brep first, Brep second,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, ProtoLineVertexSplits? firstSplits = null,
+        ProtoLineVertexSplits? secondSplits = null, bool refuseUnresolvedShortPairs = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var pairs = new HashSet<(BrepEdgeId, BrepEdgeId)>();
@@ -38,6 +41,10 @@ internal sealed partial class ProtoTopologyManager
         var widest = candidates.Max(line => line.Zone);
         if (widest == 0 && !lines.Any(line => line.Zone > 0))
             return pairs;
+
+        var fromFirst = secondSplits?.RelatedVertices.ToHashSet();
+        var firstSplitTargets = fromFirst?.Select(pair => pair.Split).ToHashSet();
+        var fromSecond = firstSplits?.RelatedVertices.ToHashSet();
 
         var bounds = Bounds3d.Empty;
         foreach (var line in candidates)
@@ -58,18 +65,40 @@ internal sealed partial class ProtoTopologyManager
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var zone = a.Zone + b.Zone;
-                if (!(a.Length > 2 * zone && b.Length > 2 * zone))
-                    continue;
                 // The separation is convex along affine interpolation from the paired ends.
-                if (RoundedDistance(a.Start, b.Start) < zone && RoundedDistance(a.End, b.End) < zone ||
-                    RoundedDistance(a.Start, b.End) < zone && RoundedDistance(a.End, b.Start) < zone)
+                var longEnough = a.Length > 2 * zone && b.Length > 2 * zone;
+                if (Fits(b.Start, b.End, b.StartVertex, b.EndVertex) || Fits(b.End, b.Start, b.EndVertex, b.StartVertex))
                     pairs.Add((a.Id, b.Id));
+
+                bool Fits(Point3d start, Point3d end, BrepVertexId? startVertex, BrepVertexId? endVertex)
+                {
+                    if (!(RoundedDistance(a.Start, start) < zone && RoundedDistance(a.End, end) < zone))
+                        return false;
+                    if (longEnough)
+                        return true;
+
+                    // Each short edge contains a split made by an original endpoint of the other
+                    // edge. Both crossed pairings must stay outside the zone, including roundoff.
+                    if (!(a.StartVertex is { } aStart && a.EndVertex is { } aEnd &&
+                        startVertex is { } bStart && endVertex is { } bEnd &&
+                        fromFirst is not null && fromSecond is not null && firstSplitTargets is not null &&
+                        (fromFirst.Contains((aStart, bStart)) && fromSecond.Contains((bEnd, aEnd)) && !firstSplitTargets.Contains(bEnd) ||
+                         fromFirst.Contains((aEnd, bEnd)) && fromSecond.Contains((bStart, aStart)) && !firstSplitTargets.Contains(bStart))))
+                        return false;
+                    var separated = LowerDistance(a.Start, end) > zone && LowerDistance(a.End, start) > zone;
+                    if (!separated && refuseUnresolvedShortPairs)
+                        throw new InvalidOperationException("The planar strip endpoints cannot be resolved independently within their tolerance.");
+                    return separated;
+                }
             }
         }
         return pairs;
 
         static double RoundedDistance(Point3d a, Point3d b) =>
             a.OffsetFrom(b).Length + CertifiedGeometry.Gamma(8) * (a.OffsetFrom(default).Length + b.OffsetFrom(default).Length);
+
+        static double LowerDistance(Point3d a, Point3d b) =>
+            (new RoundedVector3d(a) - new RoundedVector3d(b)).ScaledLength().Low;
 
         static List<LineSpan> ReadLines(Brep body, CancellationToken token)
         {
@@ -79,7 +108,7 @@ internal sealed partial class ProtoTopologyManager
                 token.ThrowIfCancellationRequested();
                 var edge = body.GetEdge(new(i));
                 if (TryReadLineSpan(edge, out var start, out var end))
-                    result.Add(new(new(i), start, end, RoundedDistance(start, end), edge.Tolerance, new(start, end)));
+                    result.Add(new(new(i), start, end, edge.StartVertex, edge.EndVertex, RoundedDistance(start, end), edge.Tolerance, new(start, end)));
             }
             return result;
         }
@@ -112,5 +141,6 @@ internal sealed partial class ProtoTopologyManager
         }
     }
 
-    private sealed record LineSpan(BrepEdgeId Id, Point3d Start, Point3d End, double Length, double Zone, Bounds3d Bounds);
+    private sealed record LineSpan(BrepEdgeId Id, Point3d Start, Point3d End, BrepVertexId? StartVertex, BrepVertexId? EndVertex,
+        double Length, double Zone, Bounds3d Bounds);
 }

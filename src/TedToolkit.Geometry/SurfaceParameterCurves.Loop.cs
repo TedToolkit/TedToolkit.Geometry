@@ -54,6 +54,10 @@ public static partial class SurfaceParameterCurves
         [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance = 1e-7, Bounds2d? faceDomain = null) =>
         TryRecoverLoop(surface, boundary, out curves, tolerance, faceDomain, fitMissing: true);
 
+    internal static bool TryRecoverFittedLoop(SurfaceSplineForm form, ReadOnlySpan<SurfaceParameterEdgeUse> boundary,
+        [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance) =>
+        TryRecoverLoop(form.Spline, boundary, out curves, tolerance, form.ModeledDomain, fitMissing: true, analyticForm: form);
+
     internal static bool TryRecoverFittedEdge(ISurface3d surface, SurfaceBoundaryEdge edge,
         [NotNullWhen(true)] out ICurve2d? curve, double tolerance, Bounds2d? faceDomain)
     {
@@ -65,7 +69,8 @@ public static partial class SurfaceParameterCurves
     }
 
     private static bool TryRecoverLoop(ISurface3d surface, ReadOnlySpan<SurfaceParameterEdgeUse> boundary,
-        [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance, Bounds2d? faceDomain, bool fitMissing)
+        [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance, Bounds2d? faceDomain, bool fitMissing,
+        SurfaceSplineForm? analyticForm = null)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ValidateRecoveryOptions(tolerance, faceDomain);
@@ -95,7 +100,9 @@ public static partial class SurfaceParameterCurves
             if (!cache.TryGetValue(key, out var curve))
             {
                 if (!TryRecoverExact(surface, chart, use.Edge, out curve, reach, faceDomain) &&
-                    (!fitMissing || !TryFit(surface, chart, use.Edge, out curve, reach, faceDomain)))
+                    (!fitMissing ||
+                        !(analyticForm is not null && TryRecoverCylinderSection(analyticForm, use.Edge, out curve)) &&
+                        !TryFit(surface, chart, use.Edge, out curve, reach, faceDomain)))
                     return false;
                 cache.Add(key, curve);
             }

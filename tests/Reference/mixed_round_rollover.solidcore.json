@@ -1,0 +1,332 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "measurement-settings": [
+      2.0,
+      1e-10
+    ]
+  },
+  "records": {
+    "input": {
+      "file": "issue_2368_solidcraft_together_r2.smb",
+      "fixes_all": true,
+      "picks": [
+        {
+          "body_edge_index": 10,
+          "closest": [
+            20.0,
+            0.87488663525924,
+            10.0
+          ],
+          "distance": 3.3647407599035617e-6,
+          "edge_parameter": 20.0,
+          "query": [
+            20.0,
+            0.87489,
+            10.0
+          ]
+        },
+        {
+          "body_edge_index": 14,
+          "closest": [
+            32.874886635259244,
+            8.0,
+            9.999999999997844
+          ],
+          "distance": 3.364740756240517e-6,
+          "edge_parameter": 0.5,
+          "query": [
+            32.87489,
+            8.0,
+            10.0
+          ]
+        }
+      ]
+    },
+    "public-rollover": [
+      {
+        "after": {
+          "topology": {
+            "edges": 22,
+            "faces": 10,
+            "loops": 10,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 14
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8277.10432266928
+          }
+        },
+        "before": {
+          "topology": {
+            "edges": 16,
+            "faces": 8,
+            "loops": 8,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 10
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8291.61219390463
+          }
+        },
+        "entry": "blend from SMB",
+        "native_edge_indices": [
+          10,
+          14
+        ],
+        "outcome": {
+          "dropped": [
+            false,
+            false
+          ],
+          "hole_count": 0,
+          "made": [
+            0,
+            5,
+            8,
+            9
+          ],
+          "success": true
+        },
+        "reversed": false
+      },
+      {
+        "after": {
+          "topology": {
+            "edges": 22,
+            "faces": 10,
+            "loops": 10,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 14
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8277.10432266928
+          }
+        },
+        "before": {
+          "topology": {
+            "edges": 16,
+            "faces": 8,
+            "loops": 8,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 10
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8291.61219390463
+          }
+        },
+        "entry": "blend from SMB",
+        "native_edge_indices": [
+          14,
+          10
+        ],
+        "outcome": {
+          "dropped": [
+            false,
+            false
+          ],
+          "hole_count": 0,
+          "made": [
+            0,
+            5,
+            8,
+            9
+          ],
+          "success": true
+        },
+        "reversed": true
+      },
+      {
+        "after": {
+          "topology": {
+            "edges": 22,
+            "faces": 10,
+            "loops": 10,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 14
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8277.104322669276
+          }
+        },
+        "before": {
+          "topology": {
+            "edges": 16,
+            "faces": 8,
+            "loops": 8,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 10
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8291.61219390463
+          }
+        },
+        "entry": "blend_ordered from SMB\u0027s portable record",
+        "outcome": {
+          "dropped": [
+            false,
+            false
+          ],
+          "hole_count": 0,
+          "made": [
+            0,
+            5,
+            8,
+            9
+          ],
+          "success": true
+        },
+        "picks": [
+          {
+            "body_edge_index": 10,
+            "closest": [
+              20.0,
+              0.87488663525924,
+              10.0
+            ],
+            "distance": 3.3647407599035617e-6,
+            "edge_parameter": 20.0,
+            "query": [
+              20.0,
+              0.87489,
+              10.0
+            ]
+          },
+          {
+            "body_edge_index": 14,
+            "closest": [
+              32.874886635259244,
+              8.0,
+              9.999999999997844
+            ],
+            "distance": 3.364740756240517e-6,
+            "edge_parameter": 0.5,
+            "query": [
+              32.87489,
+              8.0,
+              10.0
+            ]
+          }
+        ],
+        "record_edge_indices": [
+          10,
+          14
+        ],
+        "reversed": false
+      },
+      {
+        "after": {
+          "topology": {
+            "edges": 22,
+            "faces": 10,
+            "loops": 10,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 14
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8277.104322669276
+          }
+        },
+        "before": {
+          "topology": {
+            "edges": 16,
+            "faces": 8,
+            "loops": 8,
+            "regions": 2,
+            "shells": 1,
+            "vertices": 10
+          },
+          "validity": {
+            "valid": true
+          },
+          "volume": {
+            "value": 8291.61219390463
+          }
+        },
+        "entry": "blend_ordered from SMB\u0027s portable record",
+        "outcome": {
+          "dropped": [
+            false,
+            false
+          ],
+          "hole_count": 0,
+          "made": [
+            0,
+            5,
+            8,
+            9
+          ],
+          "success": true
+        },
+        "picks": [
+          {
+            "body_edge_index": 10,
+            "closest": [
+              20.0,
+              0.87488663525924,
+              10.0
+            ],
+            "distance": 3.3647407599035617e-6,
+            "edge_parameter": 20.0,
+            "query": [
+              20.0,
+              0.87489,
+              10.0
+            ]
+          },
+          {
+            "body_edge_index": 14,
+            "closest": [
+              32.874886635259244,
+              8.0,
+              9.999999999997844
+            ],
+            "distance": 3.364740756240517e-6,
+            "edge_parameter": 0.5,
+            "query": [
+              32.87489,
+              8.0,
+              10.0
+            ]
+          }
+        ],
+        "record_edge_indices": [
+          14,
+          10
+        ],
+        "reversed": true
+      }
+    ]
+  }
+}

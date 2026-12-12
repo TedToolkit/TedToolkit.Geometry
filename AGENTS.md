@@ -4,6 +4,7 @@
 
 - Use [the repository quick start](README.md#quick-start) for the consumer example and [the documentation guide](docs/README.md) for package boundaries and usage guides.
 - Resume a port from the [SolidCore ledger](docs/porting/solidcore.md) and checked-in [pin](solidcore-pin.json). Treat `.reference/port-drafts/` as local scratch until the coordinator reviews and promotes a draft into the managed projects.
+- Use the [repository-local porting skill](.agents/skills/port-solidcore-behavior/SKILL.md) to map caller-visible SolidCore behavior and verify its port in Release.
 
 ## SolidCore porting coordination
 

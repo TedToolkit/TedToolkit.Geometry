@@ -14,23 +14,33 @@ internal sealed partial class ProtoTopologyManager
     internal ProtoVertexImprint ImprintBoundaryVertices(Brep body, CancellationToken cancellationToken = default) =>
         ImprintVertices(body, includeFaceInteriors: false, cancellationToken);
 
-    internal ProtoVertexImprint ImprintBoundaryAndFaceVertices(Brep body, CancellationToken cancellationToken) =>
-        ImprintVertices(body, includeFaceInteriors: true, cancellationToken, preserveMatchedTrimParameters: true);
+    internal ProtoVertexImprint ImprintBoundaryAndFaceVertices(Brep body, CancellationToken cancellationToken,
+        bool resolveLinearDefinitions = false) =>
+        ImprintVertices(body, includeFaceInteriors: true, cancellationToken, preserveMatchedTrimParameters: true,
+            resolveLinearDefinitions: resolveLinearDefinitions);
 
     private ProtoVertexImprint ImprintVertices(Brep body, bool includeFaceInteriors, CancellationToken cancellationToken,
-        bool preserveMatchedTrimParameters = false)
+        bool preserveMatchedTrimParameters = false, bool resolveLinearDefinitions = false)
     {
         ArgumentNullException.ThrowIfNull(body);
         cancellationToken.ThrowIfCancellationRequested();
         var positions = new Dictionary<ProtoVertexContactId, BrepVertexId>();
         var contacts = new Dictionary<BrepEdgeId, List<BoundaryImprintContact>>();
         var onFaces = new List<(ProtoVertexContactId Key, BrepFaceId Face, Point2d Parameters, Point3d Position, double Tolerance)>();
+        var reused = new Dictionary<ProtoVertexContactId, ProtoVertexContactId>();
         foreach (var vertex in VertexIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var definitions = GetDefinitions(vertex);
+            var retained = resolveLinearDefinitions ? ResolveLinearVertexDefinitions(definitions) : null;
             for (var i = 0; i < definitions.Length; i++)
             {
+                if (retained is not null && retained[i] != i)
+                {
+                    reused.Add(new(vertex, i, false), new(vertex, retained[i], false));
+                    reused.Add(new(vertex, i, true), new(vertex, retained[i], true));
+                    continue;
+                }
                 var definition = definitions[i];
                 ReadContact(new(vertex, i, false), definition.First, definition.Position, definition.Tolerance);
                 ReadContact(new(vertex, i, true), definition.Second, definition.Position, definition.Tolerance);
@@ -124,6 +134,9 @@ internal sealed partial class ProtoTopologyManager
             positions.Add(contact.Key, vertex);
             placed.Add(site, vertex);
         }
+        foreach (var (discarded, kept) in reused)
+            if (positions.TryGetValue(kept, out var final))
+                positions.Add(discarded, final);
         return new(edited.WithFaceVertexLoops(faceVertices, cancellationToken), positions, applied.EdgePieces);
 
         void ReadContact(ProtoVertexContactId key, ProtoBoundaryContact? source, Point3d position, double tolerance)

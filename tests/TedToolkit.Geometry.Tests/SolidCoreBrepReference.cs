@@ -4,7 +4,7 @@ using TedToolkit.Geometry.Record;
 
 namespace TedToolkit.Geometry.Tests;
 
-// The pinned fixtures use SolidCore's canonical v4 ordering and UV charts.
+// The prepared fixtures use the canonical ordering and UV charts shared by SolidCore record versions 4 and 5.
 internal static class SolidCoreBrepReference
 {
     internal static BrepRecord Read(JsonElement source, int? circularBlendFace = null)
@@ -79,7 +79,7 @@ internal static class SolidCoreBrepReference
     private static (ImmutableArray<VertexRecord> Vertices, EdgeRecord[] Edges, List<LoopRecord> Loops, List<FaceRecord> Faces)
         ReadGeometry(JsonElement source, int? circularBlendFace)
     {
-        if (source.GetProperty("version").GetInt32() != 4)
+        if (source.GetProperty("version").GetInt32() is not (4 or 5))
             throw new InvalidDataException("Unexpected SolidCore B-rep fixture version.");
         var vertices = source.GetProperty("vertices").EnumerateArray().Select(v => new VertexRecord(Coordinate(v.GetProperty("point")), null)
         {

@@ -2,6 +2,7 @@ using System.Text.Json;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
 using TedToolkit.Geometry.Record;
+using TedToolkit.Geometry.Tests.BrepTests;
 
 namespace TedToolkit.Geometry.Tests;
 
@@ -47,23 +48,8 @@ internal sealed class BrepHealingToleranceTests
         await CompareSequence(update.Body.Faces.ToArray().Select(f => f.Tolerance).Order(), reference[$"{name}-face-zones"], "face zones");
         var edgeZones = update.Body.Edges.ToArray().Select(e => e.Tolerance).Order().ToArray();
         var vertexZones = update.Body.Vertices.ToArray().Select(v => v.Tolerance).Order().ToArray();
-        if (name == "edge-limit")
-        {
-            var nativeEdges = reference[$"{name}-edge-zones"];
-            var nativeVertices = reference[$"{name}-vertex-zones"];
-            await CompareSequence(edgeZones[..^1], nativeEdges[..^1], "other edge zones");
-            await CompareSequence(vertexZones[..^2], nativeVertices[..^2], "other vertex zones");
-            await Assert.That(nativeEdges[^1]).IsGreaterThan(.01);
-            await Assert.That(edgeZones[^1]).IsGreaterThanOrEqualTo(.0097);
-            await Assert.That(edgeZones[^1]).IsLessThan(.01);
-            await Assert.That(vertexZones[^1]).IsEqualTo(edgeZones[^1]);
-            await Assert.That(vertexZones[^2]).IsEqualTo(edgeZones[^1]);
-        }
-        else
-        {
-            await CompareSequence(edgeZones, reference[$"{name}-edge-zones"], "edge zones");
-            await CompareSequence(vertexZones, reference[$"{name}-vertex-zones"], "vertex zones");
-        }
+        await CompareSequence(edgeZones, reference[$"{name}-edge-zones"], "edge zones");
+        await CompareSequence(vertexZones, reference[$"{name}-vertex-zones"], "vertex zones");
         await Assert.That(update.Body.Faces.Length).IsEqualTo(body.Faces.Length);
         await Assert.That(update.Body.Edges.Length).IsEqualTo(body.Edges.Length);
         await Assert.That(update.Body.Vertices.Length).IsEqualTo(body.Vertices.Length);
@@ -72,6 +58,25 @@ internal sealed class BrepHealingToleranceTests
         await Assert.That(analysis.Vertices.Select(v => v.Tolerance).SequenceEqual(body.Vertices.ToArray().Select(v => v.Tolerance))).IsTrue();
 
         static double ToDouble(long value) => value;
+    }
+
+    /// <summary>Certifies the short curves from the current native healing fixture.</summary>
+    [Test]
+    [Arguments("short-chain", 2)]
+    [Arguments("single-terminal", 1)]
+    [Arguments("closed-wire", 1)]
+    public async Task Should_exclude_certified_short_edges_from_non_degenerate_length_statistics(string name, int candidates)
+    {
+        // Fixed-pin healing-topology captures list edges [0, 1], [0] and [0] before any edits.
+        var body = HealingTopologyCases.Create(name);
+        var source = BrepConverter.ToRecordWithRadialUses(body);
+        var normalized = BrepOperations.NormalizeHealingTolerances(source);
+        var analysis = normalized.Analysis;
+        var flagged = analysis.Edges.Where(edge => (edge.Findings & BrepHealingFindings.DegenerateEdge) != 0)
+            .Select(edge => edge.Edge.Index);
+        await Assert.That(flagged.SequenceEqual(Enumerable.Range(0, candidates))).IsTrue();
+        await Assert.That(analysis.MeasuredNondegenerateEdgeCount).IsEqualTo(body.Edges.Length - candidates);
+        await Assert.That(analysis.EdgeLengths.Sum()).IsEqualTo((long)body.Edges.Length);
     }
 
     /// <summary>Preserves an authored face zone in the portable operation and through a scaled snapshot.</summary>

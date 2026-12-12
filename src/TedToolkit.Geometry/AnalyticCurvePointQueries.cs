@@ -9,7 +9,7 @@ public enum CurvePointQuery
     /// <summary>Finds the nearest points on the closed search interval.</summary>
     Closest,
 
-    /// <summary>Finds the farthest points on the closed search interval.</summary>
+    /// <summary>Finds the farthest points on the closed interval. A regular line uses the native STEP endpoint selection.</summary>
     Farthest,
 
     /// <summary>Finds parameters where the displacement to the target is perpendicular to the tangent.</summary>
@@ -53,7 +53,7 @@ public static class AnalyticCurvePointQueries
     private const double Roundoff = 2.220446049250313e-16;
     private const double AngleRoundoff = 16 * Roundoff;
 
-    /// <summary>Finds point-query results in increasing curve-parameter order.</summary>
+    /// <summary>Finds point-query results in the input curve's parameterization.</summary>
     /// <param name="curve">A B-spline, line, segment, polyline, circle, circular arc, ellipse, elliptical arc, parabola, or hyperbola.
     /// A homogeneous spline is supported when its controls have one strict weight sign and finite Cartesian projections.
     /// Closest and normal queries also support a regular polynomial surface section with one clamped degree-one span
@@ -62,10 +62,12 @@ public static class AnalyticCurvePointQueries
     /// <param name="options">The query, distance tolerance, selection, and optional bound.</param>
     /// <param name="interval">A closed subinterval of the curve domain. Required for an infinite line.</param>
     /// <remarks>
-    /// Parameters use the input curve's parameterization. Endpoint extrema use the in-domain side.
+    /// Endpoint extrema use the in-domain side.
     /// A normal query includes stationary endpoints and both parameters of a periodic seam when applicable.
     /// An explicit circle or ellipse interval can start at any finite angle and cover up to one turn.
     /// Intersection finds local drops within tolerance. An equidistant interval is represented by one range.
+    /// For a regular <see cref="Line3d"/>, the native STEP maximum operation selects the nearer
+    /// endpoint and emits the other endpoint first when the distances agree within the specified tolerance.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
     /// <exception cref="ArgumentException">The target is nonfinite.</exception>
@@ -76,6 +78,8 @@ public static class AnalyticCurvePointQueries
         CurvePointSearchOptions options = default, ParameterInterval? interval = null)
     {
         var domain = ValidateSearch(curve, point, options, interval);
+        if (curve is Line3d line && options.Query == CurvePointQuery.Farthest && line.Direction != default)
+            return SolveStepLineMaximum(line, point, options, domain);
         if (curve is BSplineCurve spline)
             return spline.SolvePointInSpans(point, options, domain);
         if (curve is HomogeneousBSplineCurve homogeneous && homogeneous.TryToBSplineCurve(out var cartesian))
@@ -133,6 +137,34 @@ public static class AnalyticCurvePointQueries
             leftSlope = rightSlope;
         }
         return SelectResults(candidates, options);
+    }
+
+    private static CurvePointSolution[] SolveStepLineMaximum(Line3d line, Point3d point, CurvePointSearchOptions options,
+        ParameterInterval domain)
+    {
+        var scale = Math.Sqrt(line.Direction.LengthSquared);
+        var unit = line.Direction.Divide(scale);
+        var start = MeasureEndpoint(domain.Min);
+        var end = MeasureEndpoint(domain.Max);
+        // curve/line.rs::global_point_solve_step compares the measured endpoint distances before ordering the results.
+        var (selected, other) = start.Distance > end.Distance ? (end, start) : (start, end);
+        CurvePointSolution[] results = Math.Abs(start.Distance - end.Distance) <= options.DistanceTolerance
+            ? [other, selected] : [selected];
+        if (options.DistanceLimit is not null)
+            results = results.Where(solution => MeetsDistanceLimit(solution.Distance, options)).ToArray();
+        if (options.SingleResult && results.Length == 2)
+            return [start.Distance == end.Distance ? start : other];
+        return results;
+
+        CurvePointSolution MeasureEndpoint(double parameter)
+        {
+            // curve/line.rs::evaluate_step_point multiplies by the unit vector before applying the scale.
+            var location = line.Origin.Along(unit.Scale(parameter), scale);
+            if (!location.IsFinite)
+                throw new ArithmeticException("The STEP line endpoint exceeds the finite coordinate range.");
+            var distance = Math.Sqrt(point.OffsetFrom(location).LengthSquared);
+            return new(new(parameter), location, distance);
+        }
     }
 
     internal static ParameterInterval ValidateSearch(ICurve3d curve, Point3d point, CurvePointSearchOptions options,

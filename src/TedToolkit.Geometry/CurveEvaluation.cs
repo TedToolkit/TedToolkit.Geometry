@@ -28,8 +28,9 @@ public static class CurveEvaluation
     /// Curve-in-volume evaluation accepts Hermite and clamped Cartesian spline sources in their managed
     /// active intervals. It lifts requested derivatives through order three and pads later slots with zero.
     /// A spline derivative requires a terminal span retained by the native knot search.
-    /// Canonical and stored parallel projections forward the requested order to a supported source and
-    /// project each returned derivative as a displacement.
+    /// Parallel, perspective and rotation projections forward the requested order to a supported source
+    /// and project each returned derivative as a displacement. For perspective projection, the base of
+    /// each displacement is the projected position.
     /// The destination changes only on success.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
@@ -79,7 +80,7 @@ public static class CurveEvaluation
         if (curve is CurveInVolume3d embedded)
             return embedded.EvaluateBoundedDerivatives(parameter, derivatives, side);
         if (curve is ProjectedCurve3d projected)
-            return ReadParallelProjection(projected, parameter, derivatives, side);
+            return ReadProjection(projected, parameter, derivatives, side);
         if (derivatives.IsEmpty)
             return curve.Evaluate(parameter,
                 curve is BSplineCurve or HomogeneousBSplineCurve ? SplineKnotSide.Right : side);
@@ -95,19 +96,20 @@ public static class CurveEvaluation
         };
     }
 
-    private static Point3d ReadParallelProjection(ProjectedCurve3d curve, double parameter, Span<Vector3d> derivatives,
+    private static Point3d ReadProjection(ProjectedCurve3d curve, double parameter, Span<Vector3d> derivatives,
         SplineKnotSide side)
     {
         var projection = curve.Projection;
-        if (projection.Kind is not (PlaneProjection3d.ProjectionKind.Parallel or PlaneProjection3d.ProjectionKind.StoredParallel))
-            throw new NotSupportedException("Projected curve evaluation requires a native parallel projection.");
+        if (projection.Kind == PlaneProjection3d.ProjectionKind.Oblique)
+            throw new NotSupportedException("The native projected-curve evaluator does not support a distinct projection direction.");
 
-        // The native parallel formula uses the stored axis directly for both positions and derivatives.
-        var native = PlaneProjection3d.StoredParallel(projection.Origin, projection.Axis);
+        // ProjectedCurve::evaluate uses the stored parallel axis and the projected perspective base.
+        if (projection.Kind == PlaneProjection3d.ProjectionKind.Parallel)
+            projection = PlaneProjection3d.StoredParallel(projection.Origin, projection.Axis);
         var source = EvaluateDerivatives(curve.SourceCurve, parameter, derivatives, side);
-        var point = native.ProjectPointCore(source);
+        var point = projection.ProjectPointCore(source);
         for (var i = 0; i < derivatives.Length; i++)
-            derivatives[i] = native.ProjectVectorCore(default, derivatives[i]);
+            derivatives[i] = projection.ProjectVectorCore(point, derivatives[i]);
         return point;
     }
 

@@ -157,8 +157,11 @@ public static partial class ExactRoundBuilder
             if (!form.ActiveSurfaceBounds.Contains(contact.Parameters))
                 return null;
             support = form.RecognizeAnalyticSupport(torusClearance: 0);
+            if (contact.Kind == BlendSupportKind.Cone && support is CylinderSurface3d)
+                support = form.RecognizeNativeZeroTaperCone();
             if (support is null || (contact.Kind, support) is not ((BlendSupportKind.Cylinder, CylinderSurface3d) or
-                (BlendSupportKind.Cone, ConeSurface3d) or (BlendSupportKind.Sphere, SphereSurface3d) or
+                (BlendSupportKind.Cone, ConeSurface3d or CylinderSurface3d) or
+                (BlendSupportKind.Sphere, SphereSurface3d) or
                 (BlendSupportKind.Torus, TorusSurface3d)))
                 return null;
 

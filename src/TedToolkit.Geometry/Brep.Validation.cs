@@ -70,6 +70,8 @@ public enum BrepValidationKind
     ExteriorRegion,
     /// <summary>The stored spatial spline polygon turns back at one or both ends.</summary>
     EdgeCurveTurnsBack,
+    /// <summary>A stored UV curve has an owner identity other than its holding edge use.</summary>
+    EdgeTrimOwner,
 }
 
 /// <summary>Describes the effect of a finding on the validity decision.</summary>
@@ -460,6 +462,9 @@ public sealed partial class Brep
         foreach (var use in uses)
         {
             var issues = CheckEdgeTrim(use, cancellationToken).Issues & ~BrepEdgeTrimIssues.MissingTrim;
+            if ((issues & BrepEdgeTrimIssues.OwnerMismatch) != 0)
+                Add(BrepValidationKind.EdgeTrimOwner, true, use);
+            issues &= ~BrepEdgeTrimIssues.OwnerMismatch;
             if (issues != BrepEdgeTrimIssues.None)
                 Add(BrepValidationKind.EdgeTrim, (issues & ~BrepEdgeTrimIssues.Unmeasured) != 0, use);
         }

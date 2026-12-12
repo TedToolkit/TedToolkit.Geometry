@@ -6,8 +6,10 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
+    private readonly record struct GrazingBoundaryEdge(BrepEdgeId Edge, BrepEdge Spatial, BrepTrim Trim);
+
     private static BooleanFaceClassification RelateGrazingFragments(BooleanFragmentBody first, BooleanFragmentBody second,
-        ReadOnlySpan<ProtoEdgeId> sections, double tolerance, CancellationToken cancellationToken)
+        ReadOnlySpan<ProtoEdgeId> sections, double tolerance, bool isPlanarStrip, CancellationToken cancellationToken)
     {
         if (!first.Locations.Contains(BooleanFaceLocation.Undetermined) &&
             !second.Locations.Contains(BooleanFaceLocation.Undetermined))
@@ -26,6 +28,7 @@ public sealed partial class Brep
         var a = first.Locations.ToBuilder();
         var b = second.Locations.ToBuilder();
         var relatedPair = false;
+        var relatedPlanarStrip = false;
         for (var i = 0; i < a.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -38,39 +41,48 @@ public sealed partial class Brep
             foreach (var id in firstEdgeMates)
                 foreach (var use in second.Body.GetRadialEdgeUses(id))
                     matchingFaces.Add(use.Face);
-            (BrepFaceId Face, BooleanFaceLocation Location)? found = null;
+            (BrepFaceId Face, BooleanFaceLocation Location, bool IsPlanarStrip)? found = null;
             foreach (var id in matchingFaces)
             {
                 var location = b[id.Index];
                 if (IsCoincident(location) || a[i] != BooleanFaceLocation.Undetermined && location != BooleanFaceLocation.Undetermined ||
                     second.MaterialSides[id.Index] is not { } other ||
-                    ReadOpenBoundary(second.Body, id) is not { } boundary || ring.Length != boundary.Length ||
-                    !MatchesRing(ring, boundary, mates, tolerance / 4) ||
-                    CertifyGrazingCoverage(first.Body, own, second.Body, other, tolerance, cancellationToken) is not { } related)
+                    ReadOpenBoundary(second.Body, id) is not { } boundary || ring.Length != boundary.Length)
+                    continue;
+                var related = MatchesRing(ring, boundary, mates, tolerance / 4)
+                    ? CertifyGrazingCoverage(first.Body, own, second.Body, other, tolerance, cancellationToken) : null;
+                var planar = related is null && isPlanarStrip && a[i] == BooleanFaceLocation.Undetermined &&
+                    location == BooleanFaceLocation.Undetermined &&
+                    CertifyOpposedPlanarGrazingFaces(first.Body, own, second.Body, other, ring, boundary, mates, tolerance, cancellationToken);
+                if (planar)
+                    related = BooleanFaceLocation.OpposedBoundary;
+                if (related is not { } relation)
                     continue;
                 if (found.HasValue)
                 {
                     found = null;
                     break;
                 }
-                found = (id, related);
+                found = (id, relation, planar);
             }
             if (found is { } match)
             {
                 a[i] = b[match.Face.Index] = match.Location;
                 relatedPair = true;
+                relatedPlanarStrip |= match.IsPlanarStrip;
             }
         }
         return new(first with { Locations = a.ToImmutable() }, second with { Locations = b.ToImmutable() })
         {
             HasGrazingPair = relatedPair,
+            HasOpposedPlanarStrip = relatedPlanarStrip,
         };
     }
 
     private static bool IsCoincident(BooleanFaceLocation location) =>
         location is BooleanFaceLocation.SameBoundary or BooleanFaceLocation.OpposedBoundary;
 
-    private static (BrepEdgeId Edge, BrepEdge Spatial, bool Reversed)[]? ReadOpenBoundary(Brep body, BrepFaceId id)
+    private static GrazingBoundaryEdge[]? ReadOpenBoundary(Brep body, BrepFaceId id)
     {
         var face = body.GetFace(id);
         if (face.Loops.Length != 1)
@@ -78,7 +90,7 @@ public sealed partial class Brep
         var loop = body.GetLoop(face.Loops[0]);
         if (loop.TrimCount < 3)
             return null;
-        var edges = new (BrepEdgeId Edge, BrepEdge Spatial, bool Reversed)[loop.TrimCount];
+        var edges = new GrazingBoundaryEdge[loop.TrimCount];
         var vertices = new HashSet<BrepVertexId>();
         for (var i = 0; i < edges.Length; i++)
         {
@@ -89,14 +101,14 @@ public sealed partial class Brep
             if (spatial.StartVertex is not { } start || spatial.EndVertex is not { } end ||
                 start == end || !vertices.Add(trim.IsReversed ? end : start))
                 return null;
-            edges[i] = (edge, spatial, trim.IsReversed);
+            edges[i] = new(edge, spatial, trim);
         }
         return edges;
     }
 
-    private static bool MatchesRing((BrepEdgeId Edge, BrepEdge Spatial, bool Reversed)[] a,
-        (BrepEdgeId Edge, BrepEdge Spatial, bool Reversed)[] b, Dictionary<BrepEdgeId, HashSet<BrepEdgeId>> mates,
-        double tolerance)
+    private static bool MatchesRing(GrazingBoundaryEdge[] a, GrazingBoundaryEdge[] b,
+        Dictionary<BrepEdgeId, HashSet<BrepEdgeId>> mates, double tolerance,
+        (PlanarSurface3d First, PlanarSurface3d Second)? planes = null)
     {
         for (var offset = 0; offset < b.Length; offset++)
             if (Matches(offset, reverse: false) || Matches(offset, reverse: true))
@@ -113,12 +125,59 @@ public sealed partial class Brep
                     return false;
                 var first = BrepCurveGeometry.ReadExactAffineSpline(x.Spatial.Curve, x.Spatial.Interval);
                 var second = BrepCurveGeometry.ReadExactAffineSpline(y.Spatial.Curve, y.Spatial.Interval);
+                var reverseCurve = x.Trim.IsReversed ^ y.Trim.IsReversed ^ reverse;
                 if (first is null || second is null ||
-                    !first.FitsAlignedCurve(x.Reversed ^ y.Reversed ^ reverse ? second.Reverse() : second, tolerance))
+                    !first.FitsAlignedCurve(reverseCurve ? second.Reverse() : second, tolerance))
+                    return false;
+                if (planes is { } charts && (set.Count != 1 || !IsAffineBooleanEdge(first) || !IsAffineBooleanEdge(second) ||
+                    !MatchPlanarGrazingTrims(x, y, charts.First, charts.Second, reverseCurve, tolerance)))
                     return false;
             }
             return true;
         }
+    }
+
+    private static bool MatchPlanarGrazingTrims(GrazingBoundaryEdge a, GrazingBoundaryEdge b, PlanarSurface3d left,
+        PlanarSurface3d right, bool reversed, double tolerance)
+    {
+        if (BrepCurveGeometry.ReadExactAffineSpline(a.Trim.ParameterCurve, a.Spatial.Interval) is not { } first ||
+            BrepCurveGeometry.ReadExactAffineSpline(b.Trim.ParameterCurve, b.Spatial.Interval) is not { } second ||
+            !IsAffineBooleanEdge(first) || !IsAffineBooleanEdge(second))
+            return false;
+
+        // Affine lifts differ by an affine vector, so the two endpoint distances bound the entire paired trims.
+        var start = Lift(left, first.ControlPoints[0]) - Lift(right, reversed ? second.ControlPoints[^1] : second.ControlPoints[0]);
+        var end = Lift(left, first.ControlPoints[^1]) - Lift(right, reversed ? second.ControlPoints[0] : second.ControlPoints[^1]);
+        return start.ScaledLength().High <= tolerance && end.ScaledLength().High <= tolerance;
+
+        static RoundedVector3d Lift(PlanarSurface3d plane, Point3d uv) =>
+            new RoundedVector3d(plane.Origin) + new RoundedVector3d(plane.AxisU) * uv.X + new RoundedVector3d(plane.AxisV) * uv.Y;
+    }
+
+    private static bool CertifyOpposedPlanarGrazingFaces(Brep first, BrepFaceUse a, Brep second, BrepFaceUse b,
+        GrazingBoundaryEdge[] ring, GrazingBoundaryEdge[] boundary, Dictionary<BrepEdgeId, HashSet<BrepEdgeId>> mates,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        var left = first.GetFace(a.Face);
+        var right = second.GetFace(b.Face);
+        if (left.ProceduralBlend is not null || right.ProceduralBlend is not null ||
+            left.ProceduralSweep is not null || right.ProceduralSweep is not null ||
+            left.ScrewSweepDefinition is not null || right.ScrewSweepDefinition is not null ||
+            left.DraftedSurface is not null || right.DraftedSurface is not null ||
+            (left.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(left.Surface, relativeTolerance: 0)) is not { } planeA ||
+            (right.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(right.Surface, relativeTolerance: 0)) is not { } planeB ||
+            !planeA.TryGetCertifiedNormal(default, out var one, a.IsReversed) ||
+            !planeB.TryGetCertifiedNormal(default, out var two, b.IsReversed))
+            return false;
+        var alignment = CertifiedGeometry.DotUnitVectors(one.Direction, two.Direction, one.ErrorBound, two.ErrorBound);
+        if (!(alignment.Value + alignment.ErrorBound < -.5 && alignment.Value - alignment.ErrorBound > -1))
+            return false;
+
+        // The paired affine trims bound the distance from each patch to the other supporting plane.
+        // Signed distance to a plane is affine and reaches its extrema on the polygon boundary.
+        return MatchesRing(ring, boundary, mates, tolerance, (planeA, planeB)) &&
+            first.CertifyFaceTrimLifts(left, tolerance, cancellationToken, requireExact: true) &&
+            second.CertifyFaceTrimLifts(right, tolerance, cancellationToken, requireExact: true);
     }
 
     private static BooleanFaceLocation? CertifyGrazingCoverage(Brep first, BrepFaceUse a, Brep second, BrepFaceUse b,

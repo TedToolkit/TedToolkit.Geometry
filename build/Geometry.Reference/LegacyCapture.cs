@@ -15,11 +15,16 @@ internal static partial class Program
         "--bin", binary,
     ];
 
-    private static void CaptureLegacy(string fixture, string output, string cargo)
+    private static Dictionary<string, LegacyFixture> ReadLegacyFixtures()
     {
         var catalog = Path.Combine(AppContext.BaseDirectory, "LegacyFixtures.json");
-        var fixtures = JsonSerializer.Deserialize<Dictionary<string, LegacyFixture>>(
+        return JsonSerializer.Deserialize<Dictionary<string, LegacyFixture>>(
             File.ReadAllText(catalog), JsonSerializerOptions.Web)!;
+    }
+
+    private static void CaptureLegacy(string fixture, string output, string cargo)
+    {
+        var fixtures = ReadLegacyFixtures();
         if (!fixtures.TryGetValue(fixture, out var specification))
             throw new ArgumentException($"Unknown historical fixture '{fixture}'.");
 

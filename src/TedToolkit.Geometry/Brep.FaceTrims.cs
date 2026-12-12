@@ -75,7 +75,7 @@ public sealed partial class Brep
     }
 
     private (Brep Body, ImmutableArray<BrepTrimRegion> Regions)? SplitFaceByTraces(BrepFaceId id,
-        List<FaceCutGuide> pending, double tolerance, CancellationToken cancellationToken)
+        List<FaceCutGuide> pending, double tolerance, CancellationToken cancellationToken, bool nativeSweepGuideOrder = false)
     {
         var body = this;
         var fragments = new List<BrepFaceId> { id };
@@ -104,7 +104,7 @@ public sealed partial class Brep
                                 continue;
                             // SolidCore retains the traversal of an individual open cutter at isolated self-crossings.
                             if (body.InstallTrimSection(fragment, guide.Spatial, guide.Trace, part, tolerance, cancellationToken,
-                                    preserveOpenSelfCrossings: true) is not { } cut)
+                                    preserveOpenSelfCrossings: true, nativeSweepGuideOrder: nativeSweepGuideOrder) is not { } cut)
                             {
                                 unfinished = true;
                                 continue;

@@ -78,13 +78,18 @@ public sealed partial class StepGeometryReader
             indices.Add(outer);
         foreach (var boundary in edges)
         {
-            if (!BrepConverter.TryRecoverFittedParameterLoop(form.Spline, topology.Edges, boundary, out var loop,
-                tolerance, form.ModeledDomain))
+            if (!BrepConverter.TryRecoverFittedParameterLoop(form, topology.Edges, boundary, out var loop, tolerance))
                 throw new StepGeometryException(id, "A boundary cannot be lifted onto the analytic spline form within tolerance.");
             indices.Add(loops.Count);
             loops.Add(JoinPoleTrims(form.Spline, loop, topology.Edges));
         }
-        AppendVertexLoops(form.Spline, vertices, tolerance, topology, loops, indices);
+        if (vertices.Count != 0)
+        {
+            ISurface3d vertexSupport = form.Label is ConeFaceLabel cone
+                ? new ConeSurface3d(cone.Frame, cone.RadiusAtOrigin, cone.HalfAngleRadians)
+                : form.Spline;
+            AppendVertexLoops(vertexSupport, vertices, tolerance, topology, loops, indices);
+        }
         return BrepConverter.CreateAnalyticFace(form, indices.MoveToImmutable(), reversed);
     }
 

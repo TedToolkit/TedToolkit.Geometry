@@ -346,10 +346,40 @@ internal sealed class StepPoleReaderTests
         await Assert.That(errors[0]).IsEqualTo(1);
         Action invalid = () => reader.ReadSolid(32);
         await Assert.That(invalid).Throws<StepGeometryException>().WithMessageMatching("*outside both pole tolerances*");
-        // The two importers retain their default uncertainties when the file context is omitted.
-        await Assert.That(errors[1]).IsEqualTo(0);
-        Action outsideUncertainty = () => reader.ReadSolid(67);
-        await Assert.That(outsideUncertainty).Throws<StepGeometryException>();
+    }
+
+    [Test]
+    public async Task Should_use_native_uncertainty_for_a_rounded_cone_without_an_explicit_context()
+    {
+        var reader = Reader();
+        await Assert.That(reader.Context.DistanceUncertaintyMillimeters).IsNull();
+        await Assert.That((await Rust())["invalid"][1]).IsEqualTo(0d);
+        var record = reader.ReadSolid(67);
+        await CompareGeometry(record, "rounded", 25 * Math.PI * (1 + Math.Sqrt(5)), 250 * Math.PI / 3);
+    }
+
+    [Test]
+    public async Task Should_keep_the_authored_vertex_loop_when_the_apex_is_outside_its_declared_uncertainty()
+    {
+        var source = ReadFixture().Replace("#71=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.00001),",
+            "#71=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.0000001),", StringComparison.Ordinal);
+        var tight = new StepGeometryReader(StepPart21.Parse(source), 72);
+        await Assert.That(tight.Context.DistanceUncertaintyMillimeters).IsEqualTo(1e-7);
+
+        // The pinned pole_seam creates an exact apex and leaves the off-pole point bound in place.
+        var record = tight.ReadSolid(67);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That((record.Vertices.Length, record.Edges.Length, record.Faces.Length, record.Shells.Length,
+            record.Regions.Length)).IsEqualTo((3, 2, 2, 1, 2));
+        var cone = record.Faces.Single(face => face.SurfaceLabel is ConeSurfaceRecord);
+        var loops = cone.Loops.Select(index => record.Loops[index]).ToArray();
+        var point = record.Vertices[loops.Single(loop => loop.Vertex.HasValue).Vertex!.Value];
+        await Assert.That(point.Point).IsEqualTo(new Coordinate3(.0000006, .0000008, 10));
+        await Assert.That(point.Tolerance).IsEqualTo(1.3416407864998739e-6).Within(1e-12);
+        var apex = record.Vertices[loops.SelectMany(loop => loop.Trims).Single(trim => trim.SingularVertex.HasValue).SingularVertex!.Value];
+        await Assert.That(apex.Point.X).IsEqualTo(0);
+        await Assert.That(apex.Point.Y).IsEqualTo(0);
+        await Assert.That(apex.Point.Z).IsEqualTo(10).Within(1e-12);
     }
 
     private static async Task CompareGeometry(BrepRecord record, string key, double area, double volume, bool nativeInwardOrientation = false)
@@ -358,7 +388,10 @@ internal sealed class StepPoleReaderTests
         var json = JsonSerializer.Serialize(record);
         var body = BrepConverter.ToKernel(JsonSerializer.Deserialize<BrepRecord>(json)!, validateTopology: true);
         await Assert.That(body.IsManifoldSolid).IsTrue();
-        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecord(body))).IsEqualTo(json);
+        await Assert.That(body.Tolerance).IsEqualTo(record.Tolerance ?? Brep.DefaultTolerance);
+        // The portable writer omits an explicitly stored allowance equal to the kernel default.
+        var canonical = record.Tolerance == Brep.DefaultTolerance ? record with { Tolerance = null } : record;
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecord(body))).IsEqualTo(JsonSerializer.Serialize(canonical));
 
         var native = await Rust();
         var shape = native[key];
@@ -388,6 +421,8 @@ internal sealed class StepPoleReaderTests
     private static Task<IReadOnlyDictionary<string, double[]>> Rust() =>
         SolidCoreReference.ReadObservations("step_poles", "TEDTOOLKIT_STEP_POLES_SOLIDCORE_REFERENCE");
 
-    private static StepGeometryReader Reader(ulong? context = null) =>
-        new(StepPart21.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Reference", "step_poles.stp"))), context);
+    private static StepGeometryReader Reader(ulong? context = null) => new(StepPart21.Parse(ReadFixture()), context);
+
+    private static string ReadFixture() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Reference", "step_poles.stp"));
 }

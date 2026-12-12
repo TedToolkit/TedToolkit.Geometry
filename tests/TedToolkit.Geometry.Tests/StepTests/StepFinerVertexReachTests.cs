@@ -15,7 +15,7 @@ internal sealed class StepFinerVertexReachTests
 
     /// <summary>Retains the stated uncertainty as a cap on an endpoint allowance when the body is read finer.</summary>
     [Test]
-    [Arguments(0d, .001, 0d, true)]
+    [Arguments(0d, .001, .000075, true)]
     [Arguments(.0001, .001, .0006, true)]
     [Arguments(.00024, .001, .001, true)]
     [Arguments(.0001, .0005, .0005, true)]
@@ -29,6 +29,8 @@ internal sealed class StepFinerVertexReachTests
         var imported = result.Bodies.Single();
         var record = imported.Record;
         await Assert.That(imported.ToleranceMillimeters).IsEqualTo(StepHeight / 4).Within(1e-14);
+        await Assert.That(record.Tolerance!.Value).IsEqualTo(imported.ToleranceMillimeters);
+        await Assert.That(record.Edges.All(edge => edge.Tolerance >= imported.ToleranceMillimeters)).IsTrue();
         await Assert.That(imported.Notes.Any(note => note.Contains("resolve its short edges", StringComparison.Ordinal))).IsTrue();
         await Assert.That((record.Faces.Length, record.Edges.Length, record.Vertices.Length)).IsEqualTo((8, 18, 12));
 

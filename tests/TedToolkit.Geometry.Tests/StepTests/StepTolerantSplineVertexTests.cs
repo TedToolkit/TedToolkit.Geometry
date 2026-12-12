@@ -32,7 +32,7 @@ internal sealed class StepTolerantSplineVertexTests
         await Assert.That(record.Shells.Length).IsEqualTo(1);
         await Assert.That(record.Regions.Single().IsExterior).IsTrue();
         await Assert.That(imported.ToleranceMillimeters).IsEqualTo(StatedTolerance).Within(1e-14);
-        await Assert.That(record.Vertices.Max(vertex => vertex.Tolerance)).IsEqualTo(sharedEnd ? .0225 : 0).Within(1e-13);
+        await Assert.That(record.Vertices.Max(vertex => vertex.Tolerance)).IsEqualTo(sharedEnd ? .0225 : StatedTolerance).Within(1e-13);
         var support = record.Faces.Single().Surface;
         await Assert.That(support).IsNotNull();
         await Assert.That(support!.Controls.Max(point => point.Z)).IsEqualTo(bow);

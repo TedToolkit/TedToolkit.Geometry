@@ -6,7 +6,7 @@ internal static partial class Program
 {
     private const string Usage = """
         Geometry.Reference commands
-          current --fixture NAME --output PATH [--target-dir PATH]
+          current --fixture NAME --output PATH [--case NAME] [--profile NAME] [--target-dir PATH]
           sketch --probe NAME --output PATH [--target-dir PATH]
           prepare-legacy
           legacy --fixture NAME --output PATH [--cargo PATH]
@@ -41,9 +41,11 @@ internal static partial class Program
                 case "current":
                     var fixture = options.Require("--fixture");
                     var currentOutput = options.Require("--output");
+                    var currentCase = options.Take("--case");
+                    var currentProfile = options.Take("--profile");
                     var currentTarget = options.Take("--target-dir") ?? Path.Combine(ReferenceDirectory, "solidcraft-core-probes");
                     options.Complete();
-                    CaptureCurrent(fixture, currentOutput, Path.GetFullPath(currentTarget));
+                    CaptureCurrent(fixture, currentCase, currentProfile, currentOutput, Path.GetFullPath(currentTarget));
                     break;
                 case "sketch":
                     var probe = options.Take("--probe") ?? "point_constraints";

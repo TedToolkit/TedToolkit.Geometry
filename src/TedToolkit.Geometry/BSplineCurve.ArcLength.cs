@@ -17,8 +17,22 @@ public sealed partial class BSplineCurve
     /// <remarks>Integrates each knot span with its own derivative. Positional jumps at knots are excluded.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The interval or tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">The length could not be computed to the requested tolerance.</exception>
-    public double GetArcLength(ParameterInterval? interval = null, double relativeTolerance = 1e-8) =>
-        SplineArcLength.Measure(_knots, Degree, interval, relativeTolerance, MeasureArcLengthSpan);
+    public double GetArcLength(ParameterInterval? interval = null, double relativeTolerance = 1e-8)
+    {
+        var range = interval ?? new(DomainStart, DomainEnd);
+        return SplineArcLength.Measure(_knots, Degree, range, relativeTolerance, MeasureInteriorSpan);
+
+        double MeasureInteriorSpan(double start, double end, double accuracy)
+        {
+            // Curve::length integrates its cache spans in the original parameter clock.
+            // Keep the scalar integrator's no-step result for complete interior spans
+            // before the speed evaluator rescales them to a unit chart. Explicit end
+            // intervals still use the short-chord or scaled single-span calculation.
+            if (Degree > 1 && start > range.Min && end < range.Max && OdeIntegrator.ScalarIntervalReturnsZero(start, end))
+                return 0;
+            return MeasureArcLengthSpan(start, end, accuracy);
+        }
+    }
 
     internal double MeasureArcLengthAbsolute(ParameterInterval interval, double accuracy) =>
         SplineArcLength.MeasureAbsolute(_knots, Degree, interval, accuracy,

@@ -29,31 +29,39 @@ four-sided layouts with matching opposite sides and planar annuli with paired
 closed rims.
 
 The TUnit method `Should_round_trip_measure_and_tessellate_a_hollow_cylinder`
-compares the B-rep's topology, area, and volume against analytic values and both
-captured implementations. The mesh comparison checks edge incidence and winding,
+compares the B-rep's topology, area, and volume against analytic values and the
+current Rust capture. The mesh comparison checks edge incidence and winding,
 Euler characteristic, area, and signed volume. The meshes use independent sample
 layouts. B-rep measurements use a relative comparison tolerance of `4e-6`
 and tessellated measurements use `0.005`.
 
-The fixed SolidCore primitive call returns a linear-solve failure for the full
-turn. The Rust probe records that outcome and extrudes an annulus of the same
-dimensions through the pinned kernel. It then runs SolidCore's B-rep
-measurement, record conversion, and welded tessellation on that body.
+At the current pin, SolidCore's full-turn primitive returns `Degenerate` from
+the linear solve and records a singular LU pivot of `6.000769315822031e-15`.
+The Rust probe records the typed cause chain and uses a separate annulus
+extrusion of the same dimensions for B-rep measurement, record conversion, and
+welded tessellation. Its three original observation rows match the historical
+capture. C# constructs the full-turn body through its primitive entry point
+and matches the measured Rust annulus. The direct native and managed primitive
+outcomes differ on this fixture.
+
+A separate replay with SolidCraft's `UpstreamFixes::all()` setting returned the
+same refusal, topology, volume, and mesh. The annulus area differed from the
+default-kernel replay by `2.84e-14`. The default-kernel snapshot retains the
+historical probe's option profile. [All-fixes replay](../../.reference/current-pin-baseline/hollow-cylinder.all-fixes.raw.tsv)
 
 ## Regenerate
 
-Initialize SolidCraft and prepare the historical SolidCore reference. Use the Rust version in `solidcore-pin.json`.
+Initialize the pinned SolidCraft submodule. Use the Rust version in `solidcore-pin.json`.
 
 ```sh
 git submodule update --init -- externals/solidcraft
-dotnet run --project build/Geometry.Reference -c Release -- prepare-legacy
-dotnet run --project build/Geometry.Reference -c Release -- legacy --output .reference/hollow_cylinder.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- current --fixture hollow-cylinder --output .reference/hollow_cylinder.solidcore.json
 TEDTOOLKIT_HOLLOW_CYLINDER_SOLIDCORE_REFERENCE="$PWD/.reference/hollow_cylinder.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/HollowCylinderTests/*'
 ```
 
 In PowerShell, set the environment variable before running the test.
 
-[SolidCore conversion](https://github.com/tangency-labs/solidcore/tree/3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a/crates/solidcore-convert/src/brep)
-· [SolidCore shared-edge meshing](https://github.com/tangency-labs/solidcore/blob/3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a/crates/solidcore-tess/src/mesher/mod.rs)
+[SolidCore conversion](../../externals/solidcraft/solidcore/crates/solidcore-convert/src/brep)
+· [SolidCore shared-edge meshing](../../externals/solidcraft/solidcore/crates/solidcore-tess/src/mesher/mod.rs)
 · [Pinned Rust capture](../../tests/Reference/hollow_cylinder.solidcore.json)

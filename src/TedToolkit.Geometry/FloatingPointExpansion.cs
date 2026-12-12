@@ -37,14 +37,8 @@ internal static class FloatingPointExpansion
         result = null;
         var terms = new double[checked(2 * expansion.Length)];
         var count = 0;
-        foreach (var component in expansion)
-        {
-            if (!TryReadProduct(component, factor, out var rounded, out var residual, out var isZero))
-                return false;
-            if (!isZero)
-                Grow(terms, count++, residual);
-            Grow(terms, count++, rounded);
-        }
+        if (!TryAccumulateScale(terms, ref count, expansion, factor))
+            return false;
         result = count == terms.Length ? terms : terms[..count];
         return true;
     }
@@ -63,19 +57,29 @@ internal static class FloatingPointExpansion
     internal static bool TryDot(Vector3d a, Vector3d b, [NotNullWhen(true)] out double[]? dot)
     {
         dot = null;
-        if (!TryProduct(a.X, b.X, out var x) || !TryProduct(a.Y, b.Y, out var y) || !TryProduct(a.Z, b.Z, out var z))
+        Span<double> terms = stackalloc double[6];
+        var count = 0;
+        if (!TryAccumulateProduct(terms, ref count, a.X, b.X) ||
+            !TryAccumulateProduct(terms, ref count, a.Y, b.Y) ||
+            !TryAccumulateProduct(terms, ref count, a.Z, b.Z))
             return false;
-        dot = Add(Add(x, y), z);
+        dot = terms[..count].ToArray();
         return true;
     }
 
     internal static bool TryDeterminant(Vector3d a, Vector3d b, Vector3d c, [NotNullWhen(true)] out double[]? determinant)
     {
         determinant = null;
-        if (!TryCross(a, b, out var cross) || !TryScale(cross.X, c.X, out var x) ||
-            !TryScale(cross.Y, c.Y, out var y) || !TryScale(cross.Z, c.Z, out var z))
+        if (!TryCross(a, b, out var cross))
             return false;
-        determinant = Add(Add(x, y), z);
+        // Grow one expansion in X, Y, Z order, using at most two product terms per cross term.
+        Span<double> terms = stackalloc double[2 * (cross.X.Length + cross.Y.Length + cross.Z.Length)];
+        var count = 0;
+        if (!TryAccumulateScale(terms, ref count, cross.X, c.X) ||
+            !TryAccumulateScale(terms, ref count, cross.Y, c.Y) ||
+            !TryAccumulateScale(terms, ref count, cross.Z, c.Z))
+            return false;
+        determinant = terms[..count].ToArray();
         return true;
     }
 
@@ -106,10 +110,33 @@ internal static class FloatingPointExpansion
     private static bool TryProductDifference(double a, double b, double c, double d, [NotNullWhen(true)] out double[]? result)
     {
         result = null;
-        if (!TryProduct(a, b, out var first) || !TryProduct(c, d, out var second))
+        Span<double> terms = stackalloc double[4];
+        var count = 0;
+        if (!TryAccumulateProduct(terms, ref count, a, b) || !TryAccumulateProduct(terms, ref count, -c, d))
             return false;
-        result = Subtract(first, second);
+        result = terms[..count].ToArray();
         return true;
+    }
+
+    private static bool TryAccumulateScale(Span<double> terms, ref int count, ReadOnlySpan<double> expansion, double factor)
+    {
+        if (!double.IsFinite(factor))
+            return false;
+        foreach (var component in expansion)
+            if (!TryAccumulateProduct(terms, ref count, component, factor))
+                return false;
+        return true;
+    }
+
+    private static bool TryAccumulateProduct(Span<double> terms, ref int count, double a, double b)
+    {
+        if (!TryReadProduct(a, b, out var product, out var residual, out _))
+            return false;
+        count = Grow(terms, count, residual, requireFinite: true);
+        if (count < 0)
+            return false;
+        count = Grow(terms, count, product, requireFinite: true);
+        return count >= 0;
     }
 
     private static bool TryReadProduct(double a, double b, out double product, out double residual, out bool isZero)
@@ -128,21 +155,32 @@ internal static class FloatingPointExpansion
     private static double[] Combine(ReadOnlySpan<double> first, ReadOnlySpan<double> second, bool negate)
     {
         var result = new double[checked(first.Length + second.Length)];
-        first.CopyTo(result);
-        var count = first.Length;
+        var count = 0;
+        foreach (var component in first)
+            if (component != 0)
+                result[count++] = component;
         foreach (var component in second)
-            Grow(result, count++, negate ? -component : component);
-        return result;
+            count = Grow(result, count, negate ? -component : component, requireFinite: false);
+        return count == result.Length ? result : result[..count];
     }
 
-    private static void Grow(Span<double> expansion, int count, double term)
+    // Grow-expansion with zero elimination. The checked product paths discard a failed accumulator.
+    private static int Grow(Span<double> expansion, int count, double term, bool requireFinite)
     {
+        if (term == 0)
+            return count;
+        var write = 0;
         for (var i = 0; i < count; i++)
         {
             var (sum, residual) = AddWithResidual(term, expansion[i]);
-            expansion[i] = residual;
+            if (requireFinite && (!double.IsFinite(sum) || !double.IsFinite(residual)))
+                return -1;
+            if (residual != 0)
+                expansion[write++] = residual;
             term = sum;
         }
-        expansion[count] = term;
+        if (term != 0)
+            expansion[write++] = term;
+        return write;
     }
 }

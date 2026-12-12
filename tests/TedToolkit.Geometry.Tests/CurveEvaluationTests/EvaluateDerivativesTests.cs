@@ -331,11 +331,7 @@ internal sealed class EvaluateDerivativesTests
     public async Task Should_forward_both_sides_of_a_parallel_projected_spline_knot(SplineKnotSide side, double x, double y)
     {
         // parallel_eval_knot_right uses native Side::Right (managed Left); parallel_eval_t0.4_n3 uses native Side::Left.
-        var source = new BSplineCurve(3,
-            [new(-11, 2, -1), new(-11, 5, -.5), new(-10, 7, 0), new(-6, 4, .5),
-                new(-2, 7, 1), new(2, 6, 1.5), new(4, 6, 2), new(6, 7, 2.5)],
-            [0, 0, 0, 0, .2, .4, .6, .8, 1, 1, 1, 1]);
-        var curve = new ProjectedCurve3d(source, PlaneProjection3d.Parallel(new(0, 0, -3), new(0, 0, 1)));
+        var curve = new ProjectedCurve3d(PinnedProjectionSpline(), PlaneProjection3d.Parallel(new(0, 0, -3), new(0, 0, 1)));
         var derivatives = MakeBuffer(3);
 
         var point = CurveEvaluation.EvaluateDerivatives(curve, .4, derivatives, side);
@@ -384,26 +380,72 @@ internal sealed class EvaluateDerivativesTests
         await Assert.That(throughSecond.All(value => value == Sentinel)).IsTrue();
     }
 
-    /// <summary>Leaves oblique, rotation and perspective evaluation with their existing typed methods.</summary>
+    /// <summary>Replays both one-sided perspective evaluations at the pinned spline knot.</summary>
     [Test]
-    public async Task Should_refuse_nonparallel_projection_modes_in_the_finite_dispatcher()
+    [Arguments(SplineKnotSide.Left, 1294.871794871792, -6019.230769230771)]
+    [Arguments(SplineKnotSide.Right, -3.979039320256561e-13, -1250.0000000000002)]
+    public async Task Should_project_perspective_derivatives_as_finite_displacements(SplineKnotSide side,
+        double thirdX, double thirdY)
     {
-        PlaneProjection3d[] projections =
-        [
-            PlaneProjection3d.Parallel(default, new(0, 0, 1), new(1, 0, 1)),
-            PlaneProjection3d.Rotation(default, new(0, 0, 1), new(1, 0, 0)),
-            PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default),
-        ];
+        // Pinned curve.projected_curve goldens: perspective_eval_knot_right and perspective_eval_t0.4_n3.
+        var projection = PlaneProjection3d.Perspective(new(0, 0, -5), new(0, 0, 1), new(1, 2, 20));
+        var curve = new ProjectedCurve3d(PinnedProjectionSpline(), projection);
+        var derivatives = MakeBuffer(3);
+        var position = CurveEvaluation.EvaluateDerivatives(curve, .4, derivatives, side);
+
+        await Assert.That(position.OffsetFrom(new(-7.9743589743589745, 5.846153846153847, -5)).Length)
+            .IsEqualTo(0).Within(1e-12);
+        await Assert.That(derivatives[0].Subtract(new(21.225071225071225, .42735042735042716, 0)).Length)
+            .IsEqualTo(0).Within(1e-10);
+        await Assert.That(derivatives[1].Subtract(new(0, 149.99999999999997, 0)).Length).IsEqualTo(0).Within(1e-10);
+        await Assert.That(derivatives[2].Subtract(new(thirdX, thirdY, 0)).Length).IsEqualTo(0).Within(1e-9);
+    }
+
+    /// <summary>Replays the pinned projection onto the rotation axis and its in-plane direction.</summary>
+    [Test]
+    public async Task Should_project_rotation_derivatives_through_third_order()
+    {
+        // Pinned curve.projected_curve golden: rotation_eval_t0.13_n3.
+        var projection = PlaneProjection3d.Rotation(default, new(0, 1, 0), new(1, 0, 0));
+        var curve = new ProjectedCurve3d(PinnedProjectionSpline(), projection);
+        var derivatives = MakeBuffer(3);
+        var position = CurveEvaluation.EvaluateDerivatives(curve, .13, derivatives);
+
+        await Assert.That(position.OffsetFrom(new(-10.389135416666669, 5.589625000000001, 0)).Length)
+            .IsEqualTo(0).Within(1e-12);
+        await Assert.That(derivatives[0].Subtract(new(9.221874999999995, 12.337500000000002, 0)).Length)
+            .IsEqualTo(0).Within(1e-10);
+        await Assert.That(derivatives[1].Subtract(new(66.87500000000009, -202.50000000000006, 0)).Length)
+            .IsEqualTo(0).Within(1e-10);
+        await Assert.That(derivatives[2].Subtract(new(-62.50000000000091, 750.0000000000009, 0)).Length)
+            .IsEqualTo(0).Within(1e-9);
+    }
+
+    /// <summary>Leaves the destination intact if a projected perspective displacement reaches the eye plane.</summary>
+    [Test]
+    public async Task Should_preserve_the_destination_when_the_perspective_displacement_is_nonfinite()
+    {
+        var projection = PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default);
+        var source = new LineSegment3d(new(1, 2, 2), new(2, 1, 1));
+        var curve = new ProjectedCurve3d(source, projection);
+        var derivatives = MakeBuffer(1);
+        await Assert.That(CurveEvaluation.EvaluateDerivatives(curve, .5, [])).IsEqualTo(new Point3d(1, 1, 1));
+        await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives)).Throws<ArithmeticException>();
+        await Assert.That(derivatives[0]).IsEqualTo(Sentinel);
+    }
+
+    /// <summary>Leaves the managed oblique projection available through its typed evaluation.</summary>
+    [Test]
+    public async Task Should_refuse_oblique_projection_in_the_native_dispatcher()
+    {
+        var projection = PlaneProjection3d.Parallel(default, new(0, 0, 1), new(1, 0, 1));
         var source = new LineSegment3d(new(1, 2, 2), new(2, 1, 3));
-        foreach (var projection in projections)
-        {
-            var curve = new ProjectedCurve3d(source, projection);
-            await Assert.That(curve.Evaluate(.5).IsFinite).IsTrue();
-            await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, [])).Throws<NotSupportedException>();
-            var derivatives = MakeBuffer(1);
-            await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives)).Throws<NotSupportedException>();
-            await Assert.That(derivatives[0]).IsEqualTo(Sentinel);
-        }
+        var curve = new ProjectedCurve3d(source, projection);
+        await Assert.That(curve.Evaluate(.5).IsFinite).IsTrue();
+        await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, [])).Throws<NotSupportedException>();
+        var derivatives = MakeBuffer(1);
+        await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives)).Throws<NotSupportedException>();
+        await Assert.That(derivatives[0]).IsEqualTo(Sentinel);
     }
 
     private static async Task RefusesWithoutWriting(ICurve3d curve, int order)
@@ -414,6 +456,11 @@ internal sealed class EvaluateDerivativesTests
     }
 
     private static HermiteCurve3d PinnedHermite() => new(default, new(1, 2, 0), new(3, 1, 0), new(1, -1, 0));
+
+    private static BSplineCurve PinnedProjectionSpline() =>
+        new(3, [new(-11, 2, -1), new(-11, 5, -.5), new(-10, 7, 0), new(-6, 4, .5),
+                new(-2, 7, 1), new(2, 6, 1.5), new(4, 6, 2), new(6, 7, 2.5)],
+            [0, 0, 0, 0, .2, .4, .6, .8, 1, 1, 1, 1]);
 
     private static OffsetCurve3d PinnedOffset() => new(new LineSegment3d(default, new(1, 0, 0)), new(0, 0, 2), .5);
 

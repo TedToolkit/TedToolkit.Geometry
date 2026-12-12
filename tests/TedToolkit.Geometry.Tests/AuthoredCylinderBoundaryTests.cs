@@ -7,7 +7,60 @@ internal sealed class AuthoredCylinderBoundaryTests
     private const double Zone = 5e-6;
 
     [Test]
-    public async Task The_archived_axial_boundary_uses_its_spatial_clock_and_two_registered_cylinder_traces()
+    [Arguments(false, false)]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    [Arguments(true, true)]
+    public async Task The_archived_cylinder_face_pair_matches_the_pinned_natural_sections(bool reverse, bool nativeWithUv)
+    {
+        var body = await Load("body");
+        var kept = await Load("kept");
+        var (first, firstFace, second, secondFace) = reverse
+            ? (kept, new BrepFaceId(0), body, new BrepFaceId(4))
+            : (body, new BrepFaceId(4), kept, new BrepFaceId(0));
+        var expected = await SolidCoreReference.ReadObservations("archived_cylinder_baseline",
+            "TEDTOOLKIT_ARCHIVED_CYLINDER_BASELINE_SOLIDCORE_REFERENCE");
+        var key = "archived-cylinder-pair" + (reverse ? "-reversed" : "") + (nativeWithUv ? "-uv" : "");
+        var result = first.IntersectBoundary(firstFace, second, secondFace, Zone);
+        var curves = result.Curves.ToArray();
+        await Assert.That(curves.Length).IsEqualTo((int)expected[key][0]);
+        await Assert.That(result.Points.Length).IsEqualTo((int)expected[key][1]);
+        if (nativeWithUv)
+        {
+            await Assert.That(expected[$"{key}-body-uv-count"][0]).IsEqualTo(0);
+            await Assert.That(expected[$"{key}-kept-uv-count"][0]).IsEqualTo(0);
+        }
+
+        var a = first.GetFace(firstFace).Surface;
+        var b = second.GetFace(secondFace).Surface;
+        for (var i = 0; i < curves.Length; i++)
+        {
+            var section = curves[i];
+            var native = expected[$"{key}-curve-{i:00}-xyz"];
+            await Assert.That(section.FirstFace).IsEqualTo(firstFace);
+            await Assert.That(section.SecondFace).IsEqualTo(secondFace);
+            await Assert.That(section.IsCoincidentBoundary).IsTrue();
+            await Assert.That(Math.Abs(section.Interval.Min - native[0])).IsLessThan(1e-9);
+            await Assert.That(Math.Abs(section.Interval.Max - native[1])).IsLessThan(1e-9);
+            for (var station = 0; station < 9; station++)
+            {
+                var parameter = section.Interval.Evaluate(station / 8d);
+                var point = section.Curve.Evaluate(parameter);
+                var offset = 2 + 3 * station;
+                var expectedPoint = new Point3d(native[offset], native[offset + 1], native[offset + 2]);
+                await Assert.That(point.OffsetFrom(expectedPoint).Length).IsLessThan(Zone);
+
+                // The managed result always provides paired lifts. The native cone path omits them.
+                var uvA = section.FirstParameters.Evaluate(parameter);
+                var uvB = section.SecondParameters.Evaluate(parameter);
+                await Assert.That(point.OffsetFrom(a.Evaluate(uvA.X, uvA.Y)).Length).IsLessThan(Zone);
+                await Assert.That(point.OffsetFrom(b.Evaluate(uvB.X, uvB.Y)).Length).IsLessThan(Zone);
+            }
+        }
+    }
+
+    [Test]
+    public async Task The_forced_coincident_boundary_uses_the_authored_axial_clock_and_two_registered_cylinder_traces()
     {
         var body = await Load("body");
         var kept = await Load("kept");
@@ -18,8 +71,15 @@ internal sealed class AuthoredCylinderBoundaryTests
         var owner = kept.GetFace(new(0)).Surface;
         foreach (var swap in new[] { false, true })
         {
-            var hit = swap ? kept.IntersectBoundary(new(0), body, new(4), Zone) : body.IntersectBoundary(new(4), kept, new(0), Zone);
-            var axial = hit.Curves.ToArray().Where(c => SameSpatialEdge(c.Curve, source)).OrderBy(c => c.Interval.Min).ToArray();
+            var curves = new List<BrepBoundaryCurve>();
+            var points = new List<BrepFacePairPoint>();
+            if (swap)
+                ProtoTopologyManager.CollectFacePairGeometry(kept, new(0), body, new(4), Zone, curves, points, default,
+                    preferAuthoredCoincidentBoundaries: true);
+            else
+                ProtoTopologyManager.CollectFacePairGeometry(body, new(4), kept, new(0), Zone, curves, points, default,
+                    preferAuthoredCoincidentBoundaries: true);
+            var axial = curves.Where(c => SameSpatialEdge(c.Curve, source)).OrderBy(c => c.Interval.Min).ToArray();
             await Assert.That(axial.Select(c => c.Interval).SequenceEqual(
                 knots.Zip(knots.Skip(1), (a, b) => new ParameterInterval(a, b)))).IsTrue();
             foreach (var arc in axial)
@@ -38,7 +98,7 @@ internal sealed class AuthoredCylinderBoundaryTests
             var exit = swap ? axial[^1].SecondParameters : axial[^1].FirstParameters;
             await Assert.That(body.ClassifyFaceUv(new(4), entry.Evaluate(edge.Interval.Min), Zone).Edge).IsEqualTo(new BrepEdgeId(1));
             await Assert.That(body.ClassifyFaceUv(new(4), exit.Evaluate(edge.Interval.Max), Zone).Edge).IsEqualTo(new BrepEdgeId(16));
-            await Assert.That(hit.Points.Length).IsEqualTo(0);
+            await Assert.That(points.Count).IsEqualTo(0);
         }
     }
 

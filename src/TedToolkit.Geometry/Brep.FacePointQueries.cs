@@ -81,6 +81,7 @@ public sealed partial class Brep
                 return new(BrepFacePointLocation.Edge, edge: edge);
 
         var region = new FaceUvRegion(this, entity);
+        RecordNativeUvTrimPreparation(face, entity);
         var tolU = du.Length < 1e-12 ? domain.Width / 100 : tolerance / du.Length;
         var tolV = dv.Length < 1e-12 ? domain.Height / 100 : tolerance / dv.Length;
         if (region.FindBoundaryTrim(parameters, Math.Min(tolU, tolV)) is { } trim)

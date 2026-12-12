@@ -142,6 +142,54 @@ public static partial class SurfaceBoundaryExtent
             };
         }
 
+        public bool TryEvaluatePoint(Point2d uv, out Point3d point)
+        {
+            point = default;
+            try
+            {
+                if (_surface is { } surface)
+                {
+                    var wrapped = WrapForEvaluation(uv);
+                    point = surface.Evaluate(wrapped.X, wrapped.Y);
+                }
+                else
+                {
+                    point = ReadAnalyticPoint(uv);
+                }
+                return point.IsFinite;
+            }
+            catch (Exception error) when (error is ArithmeticException or ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+        }
+
+        // Match the analytic point expressions in SolidCore eval/surface.rs::SurfaceEval::derivs.
+        private Point3d ReadAnalyticPoint(Point2d uv)
+        {
+            var (sinU, cosU) = Math.SinCos(uv.X);
+            var radial = _frame.XAxis.Scale(cosU).Add(_frame.YAxis.Scale(sinU));
+            var axis = _frame.XAxis.Cross(_frame.YAxis);
+            var origin = _frame.Origin;
+            switch (_label)
+            {
+                case CylinderFaceLabel cylinder:
+                    return origin.Along(axis, uv.Y).Along(radial, cylinder.Radius);
+                case ConeFaceLabel cone:
+                    var radius = cone.RadiusAtOrigin + uv.Y * Math.Tan(cone.HalfAngleRadians);
+                    return origin.Along(axis, uv.Y).Along(radial, radius);
+                case SphereFaceLabel sphere:
+                    var (sinLatitude, cosLatitude) = Math.SinCos(uv.Y);
+                    return origin.Along(radial.Scale(cosLatitude).Add(axis.Scale(sinLatitude)), sphere.Radius);
+                case TorusFaceLabel torus:
+                    var (sinTube, cosTube) = Math.SinCos(uv.Y + torus.TubeStartRadians);
+                    var ring = torus.MajorRadius + torus.MinorRadius * cosTube;
+                    return origin.Along(radial, ring).Along(axis, torus.MinorRadius * sinTube);
+                default:
+                    throw new InvalidOperationException("The analytic chart has no surface label.");
+            }
+        }
+
         private SurfaceSingularDirections ClassifySplinePoles(CertifiedSplinePartials.Net net, Point2d uv, double reach) =>
             CertifiedSplinePartials.TryClassifyNear(net, WrapForEvaluation(uv), reach, out var directions)
                 ? directions

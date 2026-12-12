@@ -115,9 +115,8 @@ public sealed partial class StepGeometryReader
             repairs = [];
             foreach (var request in import.SliverRepairs)
             {
-                var target = request.IsPointLine ? PreparePointLineSliver(request.EntityId, shells, topology) : request.EntityId;
-                if (!repairs.TryAdd(target, request.CanCollapseZeroAreaFace))
-                    throw new StepGeometryException(target, "The same sliver is named by more than one repair request.");
+                if (!repairs.TryAdd(request.EntityId, request.CanCollapseZeroAreaFace))
+                    throw new StepGeometryException(request.EntityId, "The same sliver is named by more than one repair request.");
             }
         }
         var authored = shells.Select(shell => ReadShellFaces(shell, topology, faceIds, import, recovery)).ToArray();
@@ -129,7 +128,9 @@ public sealed partial class StepGeometryReader
         if (import is not null)
             import.WasReadAsSheets = readAsSheets;
         topology.ApplyVertexJoins(authored.SelectMany(shell => shell).Select(face => face.Bounds));
-        DropHairpinFaces(authored, topology);
+        var foldedWalls = DropHairpinFaces(authored, topology);
+        if (import is not null)
+            import.FoldedWallCount = foldedWalls;
         if (repairs is not null && import is not null)
             foreach (var (sliver, canCollapseZeroAreaFace) in repairs)
             {

@@ -1,5 +1,7 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "parallel": [
@@ -56,10 +58,6 @@
       20.0,
       4.0
     ],
-    "wr619-union-swapped": [
-      0.0,
-      128.00000000000003
-    ],
     "wr619-ordinary": [
       1.0,
       11.0,
@@ -89,5 +87,102 @@
     "wr619-notch-second": [
       1.0
     ]
+  },
+  "records": {
+    "kernel-profile": {
+      "profile": "default"
+    },
+    "wr619-union": {
+      "accepted": true
+    },
+    "wr619-union-swapped": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "StageFailed",
+        "operation": "boolean::api_brep::boolean",
+        "reason": "Boolean(Defect { stage: Merge, why: \u0022the result of two solids has an edge where more than two faces meet whose faces do not read in order round it: the merge put a face in the wrong sector there\u0022 })",
+        "status": 1001
+      }
+    },
+    "wr619-ordinary": {
+      "accepted": true
+    },
+    "wr619-zero-zones": {
+      "accepted": false,
+      "refusal": {
+        "cause": {
+          "cause": null,
+          "kind": "Failed",
+          "operation": "topology::edge",
+          "reason": "Topology(NoRadialCandidate)",
+          "status": 1001
+        },
+        "kind": "Failed",
+        "operation": "boolean::merge::p2::make_faceuse",
+        "reason": "Boolean(NoRadialEdgeUse)",
+        "status": 1001
+      }
+    },
+    "wr619-pocket-none": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(12) })",
+        "status": 1001
+      }
+    },
+    "wr619-pocket-first": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(18) })",
+        "status": 1001
+      }
+    },
+    "wr619-pocket-second": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(12) })",
+        "status": 1001
+      }
+    },
+    "wr619-notch-none": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(12) })",
+        "status": 1001
+      }
+    },
+    "wr619-notch-first": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(18) })",
+        "status": 1001
+      }
+    },
+    "wr619-notch-second": {
+      "accepted": false,
+      "refusal": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "boolean::merge::p4::manifold_boolean",
+        "reason": "Boolean(SolidLeaks { face: FaceId(12) })",
+        "status": 1001
+      }
+    }
   }
 }

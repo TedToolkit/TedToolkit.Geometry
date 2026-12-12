@@ -14,12 +14,17 @@ use solidcore::{
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
 #[allow(dead_code)]
+#[path = "high_order_rounds.rs"]
 mod high_order_rounds;
 
 const BOUND: f64 = 0.001;
 const SHIFT: f64 = 0.00025;
 
 fn main() -> Result<()> {
+    run()
+}
+
+pub(crate) fn run() -> Result<()> {
     std::thread::Builder::new()
         .stack_size(32 * 1024 * 1024)
         .spawn(cases)

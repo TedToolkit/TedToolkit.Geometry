@@ -17,6 +17,11 @@ public sealed partial class Brep
             new BrepShell(shell.Region, shell.Faces.ToArray(), shell.WireEdges.ToArray(), shell.Vertex, shell.AuthoredFaces.Length));
         var regions = Array.ConvertAll(_regions, region => new BrepRegion(region.IsExterior, region.Shells.ToArray(), region.IsVoid));
         return new((BrepVertex[])_vertices.Clone(), (BrepEdge[])_edges.Clone(), loops, faces, shells, regions, _authoredRadialUses,
-            tolerance: Tolerance);
+            tolerance: Tolerance)
+        {
+            SweepRecordFaceOrder = SweepRecordFaceOrder,
+            SweepRecordScalePlaneCharts = SweepRecordScalePlaneCharts,
+            NativeSweepRadialStarts = NativeSweepRadialStarts,
+        };
     }
 }

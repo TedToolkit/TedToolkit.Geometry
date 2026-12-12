@@ -28,7 +28,7 @@ public enum BrepFaceLoopRole
 /// <param name="Role">The loop's containment class.</param>
 /// <param name="Orientation">The observed winding, independent of the containment role. For a periodic boundary,
 /// counterclockwise places the positive transverse side to the left of the traversal.</param>
-/// <param name="Parent">The immediate containing area loop or the lower boundary of the containing band.</param>
+/// <param name="Parent">The containing loop in the final bisector tree or the lower boundary of the containing band.</param>
 public readonly record struct BrepFaceLoopClassification(
     BrepLoopId Loop, BrepFaceLoopRole Role, BrepLoopOrientation Orientation, BrepLoopId? Parent)
 {
@@ -46,10 +46,13 @@ public sealed partial class Brep
     /// <param name="loops">The classifications in face-loop order on success, or an empty array on refusal.</param>
     /// <param name="cancellationToken">Cancels loop and trim-pair processing.</param>
     /// <returns>True when the containment forest can be determined from connected trim curves.</returns>
-    /// <remarks>Supply simple area loops. Multiple top-level contours and isolated vertices are allowed.
+    /// <remarks>Multiple top-level contours and isolated vertices are allowed. For planar loops with a transverse bisector,
+    /// roles use the first classified crossing and parent links use the final crossing tree.
+    /// Geometry validation checks whether the actual loop boundaries touch or intersect.
     /// Winding boundaries can be ordered by seam contacts or by separate transverse ranges on a singly periodic chart.
     /// A doubly periodic chart starts at an entering seam contact and pairs loops in cyclic order.
-    /// Touching loops, intersecting loops, and unresolved contacts cause refusal.</remarks>
+    /// On an incompletely seamed chart, a cyclic bisector can require an entering winding contact.
+    /// Unresolved crossings can prevent a classification.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid.</exception>
     /// <exception cref="OperationCanceledException">The classification was canceled.</exception>
     public bool TryClassifyFaceLoops(BrepFaceId face, out BrepFaceLoopClassification[] loops,
@@ -61,6 +64,13 @@ public sealed partial class Brep
         var ids = entity.Loops;
         if (ids.IsEmpty)
             return false;
+
+        if (entity.Plane is { } plane &&
+            ClassifyPlanarLoopBisectors(entity, plane, out var planar, cancellationToken) is { } classified)
+        {
+            loops = planar;
+            return classified;
+        }
 
         var samples = new Point2d?[ids.Length];
         var bounds = new Bounds2d[ids.Length];
@@ -97,6 +107,9 @@ public sealed partial class Brep
             if (area.Count + periodic.Count == 0 ||
                 area.Count + periodic.Count > 1 && FindLoopIntersection(entity, cancellationToken, requireResolved: true) is not null ||
                 !ClassifyPeriodicLoopBoundaries(entity, periodic, resolution, classifications, out transversePeriod))
+                return false;
+            if (transversePeriod > 0 && area is [var hole] &&
+                !CheckCyclicBandBisector(entity, hole, periodic, resolution, cancellationToken))
                 return false;
         }
         catch (Exception error) when (error is ArithmeticException or NotSupportedException)

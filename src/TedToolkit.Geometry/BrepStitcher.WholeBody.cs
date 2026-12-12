@@ -31,6 +31,9 @@ public static partial class BrepStitcher
     public static Brep StitchAndOrient(ReadOnlySpan<Brep> sources, double modelTolerance = 1e-5) =>
         StitchAndOrientCore(sources, modelTolerance, null, default);
 
+    internal static Brep StitchAndOrient(ReadOnlySpan<Brep> sources, double modelTolerance,
+        CancellationToken cancellationToken) => StitchAndOrientCore(sources, modelTolerance, null, cancellationToken);
+
     private static Brep StitchAndOrientCore(ReadOnlySpan<Brep> sources, double modelTolerance,
         List<BrepStitchClosure>? closures, CancellationToken cancellationToken)
     {

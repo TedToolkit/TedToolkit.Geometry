@@ -69,7 +69,7 @@ public sealed partial class StepGeometryReader
 
             var kept = _vertices[a];
             var removed = _vertices[b];
-            var uncertainty = reader.Context.DistanceUncertaintyMillimeters ?? 1e-7;
+            var uncertainty = reader.DistanceToleranceMillimeters;
             var firstReach = Math.Max(uncertainty, kept.Tolerance);
             var lastReach = Math.Max(uncertainty, removed.Tolerance);
             if (!Read(kept.Point).TryGetMergedTolerance(Read(removed.Point), firstReach, lastReach, out var mergedTolerance) ||
@@ -107,15 +107,15 @@ public sealed partial class StepGeometryReader
             CompactVertices(bounds.SelectMany(bound => bound.Vertices));
         }
 
-        private void RaiseEndpointReach(int vertex, double reach, bool useUncertaintyFloor = true)
+        private void RaiseEndpointReach(int vertex, double reach)
         {
             if (reach == 0)
                 return;
             var root = VertexRoot(vertex);
             var kept = _vertices[root];
             var displacement = Read(kept.Point).OffsetFrom(Read(_vertices[vertex].Point)).Length;
-            var uncertainty = reader.Context.DistanceUncertaintyMillimeters ?? 1e-7;
-            var required = useUncertaintyFloor ? Math.Max(uncertainty, displacement + reach) : displacement + reach;
+            var uncertainty = reader.DistanceToleranceMillimeters;
+            var required = Math.Max(uncertainty, displacement + reach);
             _vertices[root] = kept with { Tolerance = Math.Max(kept.Tolerance, required) };
         }
 

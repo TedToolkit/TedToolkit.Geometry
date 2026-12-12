@@ -486,7 +486,18 @@ public static partial class BrepConverter
     {
         ValidateConicForm(edge.Curve, edge.CurveLabel);
         var geometry = edge.Curve is CircularArc3d arc ? (ICurve3d)arc.Circle : edge.Curve;
-        if (geometry is Line3d lineCarrier)
+        if (geometry is LineSegment3d { } segment && edge.IsNativeBareLine is true && edge.Interval != new ParameterInterval(0, 1))
+        {
+            // SolidCore exports the original line at zero and one. Match the native
+            // record reader's bounded form without changing that kernel carrier.
+            var segmentBasis = new SegmentRecord(Write(segment.Start), Write(segment.End));
+            var low = edge.Interval.Min;
+            var high = edge.Interval.Max;
+            var a = Read(NativeEdgeCarrierRecord.EvaluateBasis(segmentBasis, low));
+            var b = Read(NativeEdgeCarrierRecord.EvaluateBasis(segmentBasis, high));
+            geometry = new BSplineCurve(1, [a, b], [low, low, high, high]);
+        }
+        else if (geometry is Line3d lineCarrier)
         {
             var bounded = lineCarrier.GetSplinePart(edge.Interval);
             // Degree-one basis derivatives take the reciprocal of the knot span.

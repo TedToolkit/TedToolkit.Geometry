@@ -8,6 +8,11 @@ internal sealed class BrepPlaneSeparationTests
     [Arguments("rational-over", true, 1.005, 1d)]
     [Arguments("rational-within", true, .99, 1d)]
     [Arguments("rational-trimmed", true, 1.005, .25)]
+    [Arguments("angular-asymmetric-over", false, .5025, 1d)]
+    [Arguments("angular-asymmetric-within", false, .495, 1d)]
+    [Arguments("angular-rational-over", true, .5025, 1d)]
+    [Arguments("angular-rational-within", true, .495, 1d)]
+    [Arguments("angular-rational-trimmed", true, .5025, .25)]
     public async Task Should_certify_separation_over_the_modeled_curve_spans(string name, bool rational, double ratio, double intervalEnd)
     {
         const double band = 2e-5;
@@ -26,16 +31,18 @@ internal sealed class BrepPlaneSeparationTests
                 [0, 0, 0, 0, 1, 1, 1, 1]);
         var range = new ParameterInterval(0, intervalEnd);
         var body = WithEdge(bottom.Body, edge, range);
-        var recorded = (await CurvatureSampleReference.Read())[$"plane-gap-{name}"][0] == 1;
+        var native = await SolidCoreReference.ReadObservations("plane_gap_current", "TEDTOOLKIT_PLANE_GAP_CURRENT_REFERENCE");
+        var recorded = native[$"plane-gap-{name}"][0] == 1;
 
         await Assert.That(body.FacePlanesSeparate(new(0), bottom.Plane, top.Body, new(0), top.Plane)).IsEqualTo(recorded);
         await Assert.That(top.Body.FacePlanesSeparate(new(0), top.Plane, body, new(0), bottom.Plane)).IsEqualTo(recorded);
 
-        if (name == "asymmetric-over")
+        if (name == "angular-asymmetric-over")
         {
-            // The old start, middle, and end check missed this point of certified separation.
-            await Assert.That(Math.Abs(edge.Evaluate(.5).OffsetFrom(origin).Dot(top.Plane.Normal))).IsLessThan(band);
-            await Assert.That(Math.Abs(edge.Evaluate(2d / 3).OffsetFrom(origin).Dot(top.Plane.Normal))).IsGreaterThan(band);
+            const double coincidence = 1e-5;
+            // The midpoint is within the angular coincidence band. The interior maximum is outside it.
+            await Assert.That(Math.Abs(edge.Evaluate(.5).OffsetFrom(origin).Dot(top.Plane.Normal))).IsLessThan(coincidence);
+            await Assert.That(Math.Abs(edge.Evaluate(2d / 3).OffsetFrom(origin).Dot(top.Plane.Normal))).IsGreaterThan(coincidence);
         }
         if (!rational || intervalEnd != 1)
             return;

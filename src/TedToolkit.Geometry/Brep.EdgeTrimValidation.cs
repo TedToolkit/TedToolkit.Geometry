@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts edge-use tests 7, 11, 25 and 26 in topology/brep/validation/assert_valid/edge.rs
+// Adapts edge-use tests 6, 7, 11, 25 and 26 in topology/brep/validation/assert_valid/edge.rs
 // and the control-polygon test in nurbs/b_spline_curve/p3.rs.
 
 namespace TedToolkit.Geometry;
@@ -33,6 +33,8 @@ public enum BrepEdgeTrimIssues
     SmallCurvatureRadius = 512,
     /// <summary>A trim span has coincident controls in its support's metric.</summary>
     CoincidentSplineControls = 1024,
+    /// <summary>The UV curve's owner identity differs from the edge use that stores it.</summary>
+    OwnerMismatch = 2048,
 }
 
 /// <summary>Represents the findings and available spatial length of an edge trim.</summary>
@@ -54,7 +56,7 @@ public readonly record struct BrepEdgeTrimCheck(BrepEdgeTrimIssues Issues, doubl
 
 public sealed partial class Brep
 {
-    /// <summary>Checks an authored UV trim's range, periodic jumps, turns near a pole and spatial lift length.</summary>
+    /// <summary>Checks an authored UV trim's owner, range, periodic jumps, turns near a pole and spatial lift length.</summary>
     /// <param name="edgeUse">The spatial edge occurrence in natural face-loop order.</param>
     /// <param name="cancellationToken">Cancels the control and length scans.</param>
     /// <returns>The findings and the spatial lift length if measured.</returns>
@@ -70,13 +72,14 @@ public sealed partial class Brep
         var (face, trim, edge) = RequireFaceEdgeUse(edgeUse, new(edgeUse.Face, false), 0);
         if (trim.ParameterCurve is not { } curve)
             return new(BrepEdgeTrimIssues.MissingTrim);
+        var ownerMatches = trim.UvOwnerNamespace == BrepUvTrimOwnerNamespace.Body;
+        var issues = ownerMatches ? BrepEdgeTrimIssues.None : BrepEdgeTrimIssues.OwnerMismatch;
         if (edge.Curve is null)
-            return new(BrepEdgeTrimIssues.Unmeasured);
+            return new(issues | BrepEdgeTrimIssues.Unmeasured);
         var domain = new ParameterInterval(curve.DomainStart, curve.DomainEnd);
         if (!double.IsFinite(domain.Length))
-            return new(BrepEdgeTrimIssues.Unmeasured);
+            return new(issues | BrepEdgeTrimIssues.Unmeasured);
 
-        var issues = BrepEdgeTrimIssues.None;
         var lower = edge.Curve.DomainStart;
         var upper = edge.Curve.DomainEnd;
         var lowerSlack = TrimEndpointSlack(lower);
@@ -125,15 +128,18 @@ public sealed partial class Brep
         }
 
         double? length = null;
-        try
+        if (ownerMatches)
         {
-            length = MeasureEdgeValidationLength(domain, Lift, cancellationToken);
-            if (length < edge.Tolerance)
-                issues |= BrepEdgeTrimIssues.ShorterThanTolerance;
-        }
-        catch (Exception error) when (error is ArithmeticException or NotSupportedException or ArgumentOutOfRangeException)
-        {
-            issues |= BrepEdgeTrimIssues.Unmeasured;
+            try
+            {
+                length = MeasureEdgeValidationLength(domain, Lift, cancellationToken);
+                if (length < edge.Tolerance)
+                    issues |= BrepEdgeTrimIssues.ShorterThanTolerance;
+            }
+            catch (Exception error) when (error is ArithmeticException or NotSupportedException or ArgumentOutOfRangeException)
+            {
+                issues |= BrepEdgeTrimIssues.Unmeasured;
+            }
         }
         BSplineKnotIssue? knotIssue = null;
         BSplineLowSpeedIssue? lowSpeed = null;

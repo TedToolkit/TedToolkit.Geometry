@@ -8,8 +8,9 @@ namespace TedToolkit.Geometry;
 public sealed partial class BernsteinSurfacePolynomial
 {
     /// <summary>The maximum supported degree along either parameter axis.</summary>
-    public const int MaximumDegree = 96;
+    public const int MaximumDegree = 128;
 
+    private static readonly double[][] BinomialRows = CreateBinomialRows();
     private readonly double[] _coefficients;
 
     /// <summary>Creates a polynomial from its Bernstein coefficients in U rows with V varying fastest.</summary>
@@ -102,27 +103,49 @@ public sealed partial class BernsteinSurfacePolynomial
         if (degreeU > MaximumDegree || degreeV > MaximumDegree)
             throw new ArgumentOutOfRangeException(nameof(other), "A product degree exceeds the supported maximum.");
 
-        var result = new double[(degreeU + 1) * (degreeV + 1)];
-        Span<double> weightsU = stackalloc double[Math.Min(DegreeU, other.DegreeU) + 1];
-        Span<double> weightsV = stackalloc double[Math.Min(DegreeV, other.DegreeV) + 1];
-        for (var i = 0; i <= degreeU; i++)
+        var width = degreeV + 1;
+        var result = new double[(degreeU + 1) * width];
+        var leftU = BinomialRows[DegreeU];
+        var leftV = BinomialRows[DegreeV];
+        var rightU = BinomialRows[other.DegreeU];
+        var rightV = BinomialRows[other.DegreeV];
+        // Bernstein2::mul accumulates binomial-scaled coefficients before dividing by the output weights.
+        for (var i = 0; i < leftU.Length; i++)
+        for (var j = 0; j < leftV.Length; j++)
         {
-            var (firstU, countU) = Bezier.WriteProductWeights(DegreeU, other.DegreeU, i, weightsU);
-            for (var j = 0; j <= degreeV; j++)
+            var x = this[i, j] * leftU[i] * leftV[j];
+            for (var k = 0; k < rightU.Length; k++)
             {
-                var (firstV, countV) = Bezier.WriteProductWeights(DegreeV, other.DegreeV, j, weightsV);
-                var value = 0d;
-                for (var k = 0; k < countU; k++)
-                for (var l = 0; l < countV; l++)
+                var row = (i + k) * width;
+                for (var l = 0; l < rightV.Length; l++)
                 {
-                    var u = firstU + k;
-                    var v = firstV + l;
-                    value += weightsU[k] * weightsV[l] * this[u, v] * other[i - u, j - v];
+                    var y = other[k, l] * rightU[k] * rightV[l];
+                    result[row + j + l] += x * y;
                 }
-                result[i * (degreeV + 1) + j] = value;
             }
         }
+        var outputU = BinomialRows[degreeU];
+        var outputV = BinomialRows[degreeV];
+        for (var i = 0; i < outputU.Length; i++)
+        for (var j = 0; j < outputV.Length; j++)
+            result[i * width + j] /= outputU[i] * outputV[j];
         return new(degreeU, degreeV, result);
+    }
+
+    private static double[][] CreateBinomialRows()
+    {
+        var rows = new double[MaximumDegree + 1][];
+        rows[0] = [1d];
+        for (var n = 1; n < rows.Length; n++)
+        {
+            var previous = rows[n - 1];
+            var row = new double[n + 1];
+            row[0] = row[n] = 1;
+            for (var k = 1; k < n; k++)
+                row[k] = previous[k - 1] + previous[k];
+            rows[n] = row;
+        }
+        return rows;
     }
 
     /// <summary>Represents the same polynomial at greater or equal degrees.</summary>
@@ -278,8 +301,9 @@ public sealed partial class BernsteinSurfacePolynomial
 
     private static void ReduceLine(Span<double> line, double parameter)
     {
+        var complement = 1 - parameter;
         for (var i = 0; i + 1 < line.Length; i++)
-            line[i] = double.Lerp(line[i], line[i + 1], parameter);
+            line[i] = complement * line[i] + parameter * line[i + 1];
     }
 
     private static bool ReadAxis(SurfaceParameterAxis axis) => axis switch

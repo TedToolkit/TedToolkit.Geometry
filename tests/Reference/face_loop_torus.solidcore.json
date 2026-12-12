@@ -1,5 +1,7 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "u-band": [
@@ -245,7 +247,7 @@
   },
   "records": {
     "u-band-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -1104,7 +1106,7 @@
       ]
     },
     "u-wrap-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -1963,7 +1965,7 @@
       ]
     },
     "u-reordered-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -2822,7 +2824,7 @@
       ]
     },
     "u-all-forward-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -3681,7 +3683,7 @@
       ]
     },
     "u-all-backward-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -4540,7 +4542,7 @@
       ]
     },
     "u-single-forward-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -5271,7 +5273,7 @@
       ]
     },
     "u-single-backward-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -6002,7 +6004,7 @@
       ]
     },
     "u-many-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -7117,7 +7119,7 @@
       ]
     },
     "u-conflicting-entries-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -8232,7 +8234,7 @@
       ]
     },
     "u-band-hole-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -9420,7 +9422,7 @@
       ]
     },
     "u-wrap-hole-low-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -10608,7 +10610,7 @@
       ]
     },
     "u-wrap-hole-high-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -11796,7 +11798,7 @@
       ]
     },
     "u-backtracking-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -13261,7 +13263,7 @@
       ]
     },
     "v-band-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -14120,7 +14122,7 @@
       ]
     },
     "v-wrap-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -14979,7 +14981,7 @@
       ]
     },
     "v-reordered-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -15838,7 +15840,7 @@
       ]
     },
     "mixed-winding-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -16697,7 +16699,7 @@
       ]
     },
     "seam-boundary-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -17556,7 +17558,7 @@
       ]
     },
     "coincident-seam-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -18415,7 +18417,7 @@
       ]
     },
     "u-swap-record": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {

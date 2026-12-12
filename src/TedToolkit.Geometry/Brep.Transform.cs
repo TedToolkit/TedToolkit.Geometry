@@ -55,7 +55,22 @@ public sealed partial class Brep
             .WithTolerance(Transform3d.ScaleTolerance(face.Tolerance, stretch)));
         var shells = reverse ? Array.ConvertAll(_shells, ReverseFaceUses) : _shells;
         return new(vertices, edges, _loops, faces, shells, _regions, _authoredRadialUses, reverse,
-            Transform3d.ScaleTolerance(Tolerance, stretch));
+            Transform3d.ScaleTolerance(Tolerance, stretch))
+        {
+            SweepRecordFaceOrder = SweepRecordFaceOrder,
+            SweepRecordScalePlaneCharts = SweepRecordScalePlaneCharts,
+            NativeSweepRadialStarts = reverse ? ReflectNativeSweepRadialStarts() : NativeSweepRadialStarts,
+        };
+    }
+
+    private NativeSweepRadialStart?[]? ReflectNativeSweepRadialStarts()
+    {
+        if (NativeSweepRadialStarts is not { } starts)
+            return null;
+        // topology/brep/p1.rs::reverse_reflection_edgeuses swaps each pair in place.
+        // Its mate retains the same physical trim and reverses the primary coedge's direction.
+        return Array.ConvertAll(starts, static start => start is { } primary
+            ? (NativeSweepRadialStart?)(primary with { CoedgeIncreasing = !primary.CoedgeIncreasing }) : null);
     }
 
     private static LineSegment3d? MapNativeLineBasis(LineSegment3d? basis, Transform3d transform)

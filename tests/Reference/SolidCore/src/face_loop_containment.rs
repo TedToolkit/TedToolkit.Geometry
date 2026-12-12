@@ -25,7 +25,11 @@ fn row(key: &str, values: Vec<f64>) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    match std::env::args().nth(1).as_deref() {
+    run(std::env::args().nth(1).as_deref())
+}
+
+pub(crate) fn run(case: Option<&str>) -> Result<(), Box<dyn std::error::Error>> {
+    match case {
         Some("periodic-surface-parameters") => return periodic_surface_parameters::run(),
         Some("face-loop-bands") => return face_loop_bands::run(),
         Some("face-loop-torus") => return face_loop_torus::run(),
@@ -45,6 +49,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let values = observe(&mut k, &record, false, false)?;
         row(&format!("loops-{case}"), values);
     }
+    let mixed_clocks = face_loop_validation::make_short_face_with_mixed_clocks();
+    row("loops-mixed-clocks", observe(&mut k, &mixed_clocks, false, false)?);
     Ok(())
 }
 

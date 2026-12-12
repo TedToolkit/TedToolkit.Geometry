@@ -38,7 +38,9 @@ internal sealed partial class ProtoTopologyManager
             first = firstSplits.Body;
         }
 
-        var linePairs = applyBooleanStripRules ? FindCoincidentLineEdges(first, second, cancellationToken) : null;
+        var linePairs = applyBooleanStripRules
+            ? FindCoincidentLineEdges(first, second, cancellationToken, firstSplits, secondSplits)
+            : null;
         var left = ReadBoxes(first);
         var right = ReadBoxes(second);
         var withoutBounds = right.Where(face => !face.Box.HasValue).ToArray();

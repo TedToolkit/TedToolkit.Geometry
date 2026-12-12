@@ -18,7 +18,6 @@ internal sealed class IntersectSphereTorusTests
     [Arguments("offset-tube-loop", 2)]
     [Arguments("offset-larger-loop", 1)]
     [Arguments("offset-trimmed-window", 1)]
-    [Arguments("spindle-inner-rings", 2)]
     public async Task Should_match_native_sphere_torus_sections(string fixture, int components)
     {
         var (major, minor, center, radius, tilted) = fixture switch
@@ -29,7 +28,6 @@ internal sealed class IntersectSphereTorusTests
             "offset-tube-loop" => (4d, 1d, new Point3d(4, 0, 0), 1.5, false),
             "offset-larger-loop" => (4d, 1d, new Point3d(5.8, 0, .3), 2.2, true),
             "offset-trimmed-window" => (4d, 1d, new Point3d(4, 0, 0), 1.5, true),
-            "spindle-inner-rings" => (1d, 2d, default(Point3d), 1.5, false),
             _ => (4d, 1d, default(Point3d), 4d, false),
         };
         var frame = Frame3d.Identity.Translate(center.OffsetFrom(default));
@@ -59,6 +57,47 @@ internal sealed class IntersectSphereTorusTests
         if (center.X != 0)
             await CheckIndependentSweepRoots(hit, sphere, WholeSphere, torus, domain);
         await CheckLifts(hit);
+    }
+
+    [Test]
+    [Arguments("central-two-rings", 4d, 1d, 4d, false)]
+    [Arguments("central-two-rings", 4d, 1d, 4d, true)]
+    [Arguments("outer-tangent-ring", 4d, 1d, 5d, false)]
+    [Arguments("coaxial-gap", 4d, 1d, 2.2, false)]
+    [Arguments("spindle-inner-rings", 1d, 2d, 1.5, false)]
+    [Arguments("spindle-inner-rings", 1d, 2d, 1.5, true)]
+    public async Task Should_intersect_the_paired_native_coaxial_generators(string name, double major, double minor,
+        double radius, bool placed)
+    {
+        const double tolerance = 1e-5;
+        var frame = Frame3d.Identity;
+        if (placed)
+            await Assert.That(Frame3d.TryCreateFromStep(new(13, -7, 2), new(.48, -.36, .8), new(.6, .8, 0),
+                out frame)).IsTrue();
+
+        var sphere = new SphereSurface3d(frame, radius);
+        var torus = new TorusFaceLabel(frame, major, minor, 0);
+        var hit = SurfaceIntersections.IntersectSphereTorus(sphere, WholeSphere, torus, WholeTorus, tolerance);
+        var native = await SolidCoreReference.ReadObservations("sphere_torus_coaxial_generators",
+            "TEDTOOLKIT_SPHERE_TORUS_COAXIAL_GENERATORS_REFERENCE");
+        var key = $"sphere-torus-{name}";
+        var curves = hit.Curves.ToArray();
+        await Assert.That(CountComponents(curves)).IsEqualTo((int)native[key][0]);
+        await Assert.That(hit.Points.Length).IsEqualTo((int)native[key][1]);
+        await Assert.That(curves.Count(piece => piece.IsTangent)).IsEqualTo((int)native[key][2]);
+
+        var lastIndex = -1;
+        for (var i = 0; i < (int)native[key][0]; i++)
+        {
+            var row = native[$"{key}-{i}"];
+            var sample = frame.ToWorld(new Point3d(row[1], row[2], row[3]));
+            var index = Array.FindIndex(curves, piece => ClosestGap([piece], sample) <= tolerance);
+            await Assert.That(index).IsGreaterThan(lastIndex);
+            lastIndex = index;
+            for (var j = 1; j < row.Length; j += 3)
+                await Close(ClosestGap(curves, frame.ToWorld(new Point3d(row[j], row[j + 1], row[j + 2]))), 0, tolerance);
+        }
+        await CheckLifts(hit, tolerance);
     }
 
     /// <summary>Preserves the exact tangent circle clipped by both angular domains.</summary>

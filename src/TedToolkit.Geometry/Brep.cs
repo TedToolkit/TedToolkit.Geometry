@@ -66,7 +66,12 @@ public sealed partial class Brep
         if (!(tolerance >= 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         return tolerance == Tolerance ? this :
-            new(_vertices, _edges, _loops, _faces, _shells, _regions, _authoredRadialUses, tolerance: tolerance);
+            new(_vertices, _edges, _loops, _faces, _shells, _regions, _authoredRadialUses, tolerance: tolerance)
+            {
+                SweepRecordFaceOrder = SweepRecordFaceOrder,
+                SweepRecordScalePlaneCharts = SweepRecordScalePlaneCharts,
+                NativeSweepRadialStarts = NativeSweepRadialStarts,
+            };
     }
 
     /// <summary>Counts the material regions and enclosed voids in this snapshot.</summary>

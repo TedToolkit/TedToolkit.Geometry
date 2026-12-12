@@ -11,7 +11,7 @@ use solidcore_convert::brep::{Order, to_kernel, to_record};
 use solidcore_record::brep as r;
 use std::error::Error;
 
-fn main() -> Result<(), Box<dyn Error>> {
+pub(crate) fn main() -> Result<(), Box<dyn Error>> {
     let mut k = Kernel::default();
     let mut rounded = create_box(&mut k, Vec3::ZERO, 20., 20., 20.)?;
     let edge = rounded.edge_list().iter().copied().find(|&id| {

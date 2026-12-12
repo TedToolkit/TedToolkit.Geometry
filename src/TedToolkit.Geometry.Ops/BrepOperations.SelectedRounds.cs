@@ -15,7 +15,8 @@ public static partial class BrepOperations
     /// <param name="body">The input B-rep record, which the operation leaves intact.</param>
     /// <param name="rounds">Distinct input edge IDs in application order, each with a finite radius greater than 1e-12 model units.</param>
     /// <param name="rounded">The result with explicit radial uses on success, or <see langword="null"/> on refusal.</param>
-    /// <param name="roundFaces">The new round and corner face IDs in result record order, or an empty array on refusal.</param>
+    /// <param name="roundFaces">The round and corner face IDs in result record order, including replacement boundary faces
+    /// from a mixed cusp rollover, or an empty array on refusal.</param>
     /// <param name="cancellationToken">Checks for cancellation before construction, during run-out construction, and before returning a result.</param>
     /// <returns>True when the entire selection was rounded. An empty, repeated, or unsupported selection returns false.</returns>
     /// <remarks>Ordinary construction on a sharp rectangular solid covers one bare line edge, two to four parallel bare line edges,
@@ -54,7 +55,8 @@ public static partial class BrepOperations
     /// complete two-arc rim at one radius while retaining the sphere meridian. An exterior roof edge over a rectangular
     /// through-opening can take a convex round past the opposite rim if the remaining bridge clears the opening.
     /// The operation also tries independent
-    /// convex run-outs on the original body. A sheet with two orthogonal axis-aligned planar walls can round their shared
+    /// convex run-outs on the original body. A qualifying tangential mixed cusp rounds the convex edge first and then the
+    /// remaining concave chain, using the radius assigned to each original edge. A sheet with two orthogonal axis-aligned planar walls can round their shared
     /// ruling where both rails fit. A sharp edge between supported mirrored spline faces can round from a tangential run-out to its neighboring spline faces.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID or radius is outside its documented range.</exception>
@@ -71,7 +73,7 @@ public static partial class BrepOperations
     /// <param name="body">The input B-rep record, which the operation leaves intact.</param>
     /// <param name="rounds">Distinct input edge IDs and their finite radii greater than 1e-12 model units, in application order.</param>
     /// <param name="rounded">The result with explicit radial uses on success, or <see langword="null"/> on refusal.</param>
-    /// <param name="roundFaces">The new round and corner face IDs in result record order, or an empty array on refusal.</param>
+    /// <inheritdoc cref="TryRoundSelectedEdges(BrepRecord, ReadOnlySpan{BrepEdgeRound}, out BrepRecord, out ImmutableArray{BrepFaceId}, CancellationToken)" path="/param[@name='roundFaces']"/>
     /// <param name="refusal">The first proved too-small round in selection order. This is <see langword="null"/> on success or another refusal.</param>
     /// <param name="cancellationToken">Checks for cancellation before processing, during supported proof work, and before returning a result or certified refusal.</param>
     /// <returns>True when the entire selection was rounded.</returns>
@@ -91,7 +93,7 @@ public static partial class BrepOperations
     /// <param name="body">The input B-rep record, which the operation leaves intact.</param>
     /// <param name="rounds">Distinct input edge IDs in application order, each with a finite radius greater than 1e-12 model units.</param>
     /// <param name="rounded">The result with explicit radial uses on success, or <see langword="null"/> on refusal.</param>
-    /// <param name="roundFaces">The new round and corner face IDs in result record order, or an empty array on refusal.</param>
+    /// <inheritdoc cref="TryRoundSelectedEdges(BrepRecord, ReadOnlySpan{BrepEdgeRound}, out BrepRecord, out ImmutableArray{BrepFaceId}, CancellationToken)" path="/param[@name='roundFaces']"/>
     /// <param name="refusal">The first proved resolution refusal in selection order or a proved smooth-seam or lamina refusal
     /// for a single edge, overlap of equal-radius bands, a box corner taking the whole of an edge, a pocket wall limit,
     /// a round that lies past an end of an edge shared by a cylinder and a spherical pocket, breakthrough into a rectangular hollow,
@@ -464,6 +466,14 @@ public static partial class BrepOperations
                 roundFaces = sheet.Faces;
                 return true;
             }
+        }
+
+        if (rounds is [var cuspFirst, var cuspSecond] &&
+            TryRoundNativeCuspRolloverSelection(body, runOutSource, cuspFirst, cuspSecond, cancellationToken) is { } cusp)
+        {
+            rounded = cusp.Body;
+            roundFaces = cusp.Faces;
+            return true;
         }
 
         if (TryBlendRunOutCore(body, runOutSource, edges, BrepBlendRunOutKind.Round, radii,

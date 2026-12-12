@@ -6,9 +6,10 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineSurface
 {
-    /// <summary>Returns the Greville parameters of the Cartesian control point nearest a target.</summary>
+    /// <summary>Returns the Greville parameters of the Cartesian control point with the least squared distance to a target.</summary>
     /// <param name="target">The finite model-space target.</param>
     /// <returns>One starting parameter pair for a local surface projection.</returns>
+    /// <remarks>Ties use the first point in control grid order.</remarks>
     /// <exception cref="ArgumentException">The target is nonfinite.</exception>
     public Point2d GetNearestControlPointSeed(Point3d target)
     {
@@ -18,14 +19,24 @@ public sealed partial class BSplineSurface
         var distance = double.PositiveInfinity;
         for (var i = 0; i < _controlPoints.Length; i++)
         {
-            var next = target.OffsetFrom(_controlPoints[i]).Length;
-            if (next <= distance)
+            var next = _controlPoints[i].OffsetFrom(target).LengthSquared;
+            if (next < distance)
             {
                 distance = next;
                 nearest = i;
             }
         }
-        return GetGrevilleCoordinates(nearest / _countV, nearest % _countV);
+        return new(Greville(_knotsU.AsSpan(nearest / _countV + 1, DegreeU)),
+            Greville(_knotsV.AsSpan(nearest % _countV + 1, DegreeV)));
+
+        // The fixed Rust seed sums its knot window in order before dividing by the degree.
+        static double Greville(ReadOnlySpan<double> knots)
+        {
+            var sum = -0d;
+            foreach (var knot in knots)
+                sum += knot;
+            return sum / knots.Length;
+        }
     }
 
     /// <summary>Searches for a local foot on the active surface starting from the supplied parameters.</summary>

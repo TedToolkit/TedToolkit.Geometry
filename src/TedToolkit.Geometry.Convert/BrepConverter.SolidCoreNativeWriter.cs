@@ -4,7 +4,7 @@ namespace TedToolkit.Geometry.Convert;
 
 public static partial class BrepConverter
 {
-    /// <summary>Creates an SCBREP05 file for an isolated point, a line, polyline, circular or elliptical wire, a rectangular spline sheet, supported closed planar solids, a capped cylinder or cone, a half-disk prism, an annular sector, a whole sphere, or a whole ring torus.</summary>
+    /// <summary>Creates an SCBREP05 file for supported points, wires, spline sheets, or closed solids.</summary>
     /// <param name="record">The portable geometry. An isolated point has one vertex shell in the exterior region.
     /// A line wire has one directed segment, a connected nonbranching open path, or a noncollinear triangle in one exterior shell.
     /// Each segment uses [0, 1].
@@ -13,6 +13,7 @@ public static partial class BrepConverter
     /// A circular wire keeps its complete held quadratic rational form and circle label.
     /// A polyline or circular wire belongs to one exterior shell and has two distinct endpoint vertices or one circular seam vertex.
     /// An elliptical wire has one open edge in one exterior shell, with its ellipse label and complete held quadratic rational span.
+    /// A plane/plane intersection wire has one open edge in one exterior shell, with ordered affine supports and an authored polyline leader.
     /// A sheet shell lists both face sides or the single natural side.
     /// A closed planar body has one rectangular shell shared with the exterior. A second rectangular shell
     /// may bound one strictly enclosed void in the same material region.
@@ -23,6 +24,7 @@ public static partial class BrepConverter
     /// A planar compound has two rectangular solids, each with its own material region. Their model-space
     /// bounds must be strictly separated along a world axis beyond the combined boundary allowance.
     /// A full cylinder has an unshifted circumference chart and two single-rim caps.
+    /// A capped line-profile placed revolution retains its independent wall chart, its planar cap charts, and their authored trims.
     /// A D-prism has one half-turn cylindrical wall, two semicircular caps, and one planar diameter face.
     /// A hollow cylinder has coaxial full outer and bore charts, two straight seams,
     /// and two planar annular caps with an outer and an inner rim.
@@ -46,7 +48,7 @@ public static partial class BrepConverter
     public static SolidCoreNativeBrepFile ToSolidCoreNative(BrepRecord record) => ToSolidCoreNative(record, preserveBoundaries: false);
 
     /// <summary>Creates an SCBREP05 file with the requested native boundary-preservation flag.</summary>
-    /// <param name="record">The portable point, line, polyline, circular or elliptical wire, sheet, closed planar body, capped cylinder or cone, half-disk prism, annular sector, whole sphere, or whole ring torus.</param>
+    /// <param name="record">The portable geometry. The supported forms are the same as for <see cref="ToSolidCoreNative(BrepRecord)"/>.</param>
     /// <param name="preserveBoundaries">Whether the native file requests preservation of authored boundaries.</param>
     /// <returns>The native geometry file.</returns>
     /// <inheritdoc cref="ToSolidCoreNative(BrepRecord)" path="/exception"/>
@@ -62,9 +64,13 @@ public static partial class BrepConverter
             return SolidCoreGeometryWriter.WriteClosedApexCone(record, preserveBoundaries);
         if (!record.Regions.IsDefault && record.Regions.Length == 2 &&
             !record.Faces.IsDefault && record.Faces.Length == 3)
+        {
+            if (record.Faces.Any(face => face.SurfaceLabel is PlacedRevolutionSurfaceRecord))
+                return SolidCoreGeometryWriter.WriteClosedPlacedRevolution(record, preserveBoundaries);
             return record.Faces.Any(face => face is { SurfaceLabel: ConeSurfaceRecord })
                 ? SolidCoreGeometryWriter.WriteClosedFrustum(record, preserveBoundaries)
                 : SolidCoreGeometryWriter.WriteClosedCylinder(record, preserveBoundaries);
+        }
         if (!record.Regions.IsDefault && record.Regions.Length == 2 &&
             !record.Faces.IsDefault && record.Faces.Length == 4 &&
             record.Faces.Count(face => face is { SurfaceLabel: CylinderSurfaceRecord }) == 2)

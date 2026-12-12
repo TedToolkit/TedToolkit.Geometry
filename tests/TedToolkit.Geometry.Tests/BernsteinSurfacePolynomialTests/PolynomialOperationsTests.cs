@@ -60,6 +60,26 @@ internal sealed class PolynomialOperationsTests
         await Assert.That(tall.Differentiate(SurfaceParameterAxis.V).Evaluate(.5, .5)).IsEqualTo(0d);
     }
 
+    [Test]
+    public async Task Should_use_the_native_product_and_de_Casteljau_operation_order()
+    {
+        var native = await ReadReference();
+        var a = new BernsteinSurfacePolynomial(2, 2, [.25, -.5, 1.75, -.75, .625, 4, 1.25, .875, -1.5]);
+        var b = new BernsteinSurfacePolynomial(2, 2, [1.625, .375, .75, -.25, 1.875, -1.25, -2.5, .75, 1.375]);
+        var product = a.Multiply(b);
+        await MatchBits(product.Coefficients.ToArray(), native["ordered-product"]);
+        await MatchBits([a.Evaluate(.3, .4), b.Evaluate(.6, .8), product.Evaluate(.2, .65)], native["ordered-evaluation"]);
+        await MatchBits(a.Split(SurfaceParameterAxis.V, .3).After.Coefficients.ToArray(), native["ordered-split"]);
+
+        static async Task MatchBits(double[] actual, double[] expected)
+        {
+            await Assert.That(actual.Length).IsEqualTo(expected.Length);
+            for (var i = 0; i < actual.Length; i++)
+                await Assert.That(BitConverter.DoubleToInt64Bits(actual[i])).IsEqualTo(BitConverter.DoubleToInt64Bits(expected[i]))
+                    .Because($"coefficient or sample {i}");
+        }
+    }
+
     internal static Task<IReadOnlyDictionary<string, double[]>> ReadReference() =>
         SolidCoreReference.ReadObservations("bernstein_surface", "TEDTOOLKIT_BERNSTEIN_SURFACE_REFERENCE");
 

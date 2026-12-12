@@ -12,6 +12,52 @@ namespace TedToolkit.Geometry.Tests.StepTests;
 
 internal sealed class StepCoilWireNoSeamTests
 {
+    [Test]
+    [Arguments(1e-5, false)]
+    [Arguments(.007, false)]
+    [Arguments(.008, false)]
+    [Arguments(.008, true)]
+    public async Task Should_keep_the_original_two_rim_vertices_when_a_crossing_is_within_tolerance(
+        double tolerance, bool sameDirection)
+    {
+        // The pinned STEP importer keeps both original rim clocks at these uncertainties.
+        // Changing the upper wall use to the lower use's winding is refused.
+        var path = Path.Combine(AppContext.BaseDirectory, "Reference", "step_coil_wire_two_bounds_scale1_002.stp");
+        var source = (await File.ReadAllTextAsync(path)).Replace("LENGTH_MEASURE(1.E-5)",
+            FormattableString.Invariant($"LENGTH_MEASURE({tolerance:E17})"), StringComparison.Ordinal);
+        if (sameDirection)
+            source = source.Replace("#341=ORIENTED_EDGE('',*,*,#337,.F.);", "#341=ORIENTED_EDGE('',*,*,#337,.T.);",
+                StringComparison.Ordinal);
+
+        var imported = StepGeometryReader.ReadSolids(StepPart21.Parse(source));
+        if (sameDirection)
+        {
+            await Assert.That(imported.Bodies.IsEmpty).IsTrue();
+            await Assert.That(imported.Failures.Single().Message).Contains("STEP instance #344");
+            return;
+        }
+
+        await Assert.That(imported.Failures.IsEmpty).IsTrue()
+            .Because(string.Join(" | ", imported.Failures.Select(issue => issue.Message)));
+        var body = imported.Bodies.Single();
+        var record = body.Record;
+        await Assert.That(body.ToleranceMillimeters).IsEqualTo(tolerance);
+        await Assert.That((record.Vertices.Length, record.Edges.Length, record.Faces.Length)).IsEqualTo((2, 3, 3));
+        if (tolerance > 1e-5)
+        {
+            await Assert.That(record.Edges.All(edge => edge.Tolerance == tolerance)).IsTrue();
+            await Assert.That(record.Vertices.All(vertex => vertex.Tolerance == tolerance)).IsTrue();
+        }
+        var rims = record.Edges.Where(edge => edge.StartVertex == edge.EndVertex).OrderBy(edge => edge.End).ToArray();
+        await Assert.That(rims.Select(edge => new ParameterInterval(edge.Start, edge.End))
+            .SequenceEqual([new(0, 4), new(0, 96)])).IsTrue();
+        var wall = record.Faces[body.FaceOrigins.IndexOf(344UL)];
+        var loop = record.Loops[wall.Loops.Single()];
+        var seam = loop.Trims.GroupBy(trim => trim.Edge).Single(group => group.Count() == 2).ToArray();
+        await Assert.That(seam[0].IsReversed).IsNotEqualTo(seam[1].IsReversed);
+        await Assert.That(BrepConverter.ToKernel(record, validateTopology: true).IsManifoldSolid).IsTrue();
+    }
+
     /// <summary>Closes the wall between two authored orbits with one shared seam in their original chart.</summary>
     [Test]
     // Sampled source-wall residuals plus the pinned .001 mm fit allowance, rounded up.
@@ -58,6 +104,7 @@ internal sealed class StepCoilWireNoSeamTests
         var seamEdge = kernel.GetEdge(seamId);
         await Assert.That(seamEdge.StartVertex).IsNotEqualTo(seamEdge.EndVertex);
         await Assert.That(seam[0].IsReversed).IsNotEqualTo(seam[1].IsReversed);
+        await Assert.That(record.Edges[seamId.Index].Tolerance).IsEqualTo(1e-5);
         var seamUses = kernel.GetRadialEdgeUses(seamId).ToArray();
         await Assert.That(seamUses.Length).IsEqualTo(2);
         await Assert.That(seamUses.All(use => use.Face.Index == wallIndex)).IsTrue();
@@ -80,6 +127,16 @@ internal sealed class StepCoilWireNoSeamTests
 
         var reader = new StepGeometryReader(exchange, body.RepresentationContextId);
         await Assert.That(reader.Context.DistanceUncertaintyMillimeters).IsEqualTo((double?)1e-5);
+        // Pinned STEP allowances sampled in the two original edge charts.
+        var (nativeStartTolerance, nativeCutTolerance) = fixture switch
+        {
+            "scale1_002" => (0.0034302299116658356, 0.0056613083916430915),
+            "pitch3_spans16_scale1" => (0.006716796319027635, 0.022296035998093343),
+            "pitch3_spans16_scale0_998" => (0.010003362726389759, 0.025582188068052993),
+            "pitch3_spans22_scale0_998" => (0.010003362726389759, 0.01582819483419553),
+            "pitch1_125_spans22_scale0_996" => (0.013289929133751748, 0.015524620773480264),
+            _ => throw new InvalidOperationException($"No pinned rim allowances for {fixture}.")
+        };
         foreach (var (sourceId, faceOrigin, maximumWallGap) in new (ulong Edge, ulong Cap, double Gap)[]
                  {
                      (ringSource, startOrigin, startWallLimit), (cutSource, endOrigin, cutWallLimit),
@@ -99,6 +156,9 @@ internal sealed class StepCoilWireNoSeamTests
             await Assert.That(radial.Count(use => use.Face.Index == capIndex)).IsEqualTo(1);
             await Assert.That(rim.StartVertex).IsEqualTo(rim.EndVertex);
             await Assert.That(kernel.GetVertex(rim.StartVertex!.Value).Point).IsEqualTo(authored.Start.Point);
+            var expectedTolerance = sourceId == ringSource ? nativeStartTolerance : nativeCutTolerance;
+            await Assert.That(record.Edges[rimId.Index].Tolerance).IsEqualTo(expectedTolerance).Within(1e-12);
+            await Assert.That(record.Vertices[rim.StartVertex!.Value.Index].Tolerance).IsEqualTo(expectedTolerance).Within(1e-12);
             await Assert.That(rim.Tolerance).IsGreaterThan(1e-5);
             await Assert.That(rim.Tolerance).IsLessThan(Math.Max(.02, 3 * maximumWallGap));
 

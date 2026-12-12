@@ -12,7 +12,7 @@ public sealed partial class BSplineSurface
         private const double DropKnotSmoothCosine = 0.9998476951563913;
         private const double DropKnotDerivativeJump = 1e-6;
 
-        private readonly DropKnotLine[] _dropKnotLines = ReadDropKnotLines(surface, bounds);
+        private DropKnotLine[] _dropKnotLines = ReadDropKnotLines(surface, bounds);
 
         private readonly record struct DropKnotLine(bool AlongU, double Coordinate, double Roundoff)
         {

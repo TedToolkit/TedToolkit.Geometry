@@ -3,7 +3,7 @@ using System.Text.Json;
 
 internal static partial class Program
 {
-    private static void CaptureCurrent(string fixture, string output, string target)
+    private static void CaptureCurrent(string fixture, string? caseName, string? profile, string output, string target)
     {
         ValidateCurrent(requireClean: true);
         var environment = new Dictionary<string, string> { ["RUSTUP_TOOLCHAIN"] = Pin.RustToolchain };
@@ -14,9 +14,13 @@ internal static partial class Program
             throw new InvalidOperationException($"Expected Rust {Pin.RustToolchain}, got {version}.");
 
         var manifest = Path.Combine(Root, "tests", "Reference", "SolidCraftCore", "Cargo.toml");
-        // Cargo's manifest registers the probes and validates the fixture name.
-        var result = Run(cargo, Root, environment, "run", "--locked", "--quiet", "--manifest-path", manifest,
-            "--target-dir", Path.GetFullPath(target), "--bin", fixture);
+        string[] command = ["run", "--locked", "--quiet", "--manifest-path", manifest,
+            "--target-dir", Path.GetFullPath(target), "--bin", fixture];
+        if (profile is not null)
+            command = [.. command, "--profile", profile];
+        if (caseName is not null)
+            command = [.. command, "--", caseName];
+        var result = Run(cargo, Root, environment, command);
         var snapshot = new Dictionary<string, object>
         {
             ["solidCraftCommit"] = Pin.SolidCraftCommit,
@@ -30,7 +34,12 @@ internal static partial class Program
         else if (fixture == "spatial-constraints")
             AddSpatialConstraints(snapshot, result);
         else
-            AddTabularObservations(snapshot, result);
+        {
+            var specification = fixture == "shared-fixtures" && caseName is not null
+                ? ReadLegacyFixtures().GetValueOrDefault(caseName)
+                : null;
+            AddTabularObservations(snapshot, result, specification);
+        }
 
         WriteSnapshot(output, snapshot);
     }
@@ -46,10 +55,11 @@ internal static partial class Program
                 ?? throw new InvalidDataException("The probe's records must be an object."));
     }
 
-    private static void AddTabularObservations(Dictionary<string, object> snapshot, string result)
+    private static void AddTabularObservations(Dictionary<string, object> snapshot, string result, LegacyFixture? specification)
     {
         var observations = new Dictionary<string, double[]>(StringComparer.Ordinal);
         var records = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var declaredRecords = specification?.Records?.ToHashSet(StringComparer.Ordinal);
         foreach (var line in ProbeLines(result))
         {
             if (line.StartsWith("record\t", StringComparison.Ordinal))
@@ -57,21 +67,35 @@ internal static partial class Program
                 var fields = line.Split('\t', 3);
                 if (fields.Length != 3)
                     throw new InvalidDataException("A record row must include its key and JSON value.");
-                if (!records.TryAdd(fields[1], JsonSerializer.Deserialize<JsonElement>(fields[2])))
-                    throw new InvalidDataException($"Duplicate record {fields[1]}.");
+                AddRecord(fields[1], fields[2]);
                 continue;
             }
 
-            var values = line.Split('\t');
+            var values = line.Split('\t', 2);
             var key = values[0];
+            if (declaredRecords?.Contains(key) == true)
+            {
+                if (values.Length != 2)
+                    throw new InvalidDataException($"Missing JSON value for record '{key}'.");
+                AddRecord(key, values[1]);
+                continue;
+            }
+
             if (key.Length == 0 || !observations.TryAdd(key,
-                    Array.ConvertAll(values[1..], value => double.Parse(value, CultureInfo.InvariantCulture))))
+                    values.Length == 1 ? [] : Array.ConvertAll(values[1].Split('\t'),
+                        value => double.Parse(value, CultureInfo.InvariantCulture))))
                 throw new InvalidDataException($"Invalid observation key '{key}'.");
         }
 
         snapshot.Add("observations", observations);
         if (records.Count > 0)
             snapshot.Add("records", records);
+
+        void AddRecord(string key, string value)
+        {
+            if (key.Length == 0 || !records.TryAdd(key, JsonSerializer.Deserialize<JsonElement>(value)))
+                throw new InvalidDataException($"Invalid or duplicate record key '{key}'.");
+        }
     }
 
     private static void AddSpatialConstraints(Dictionary<string, object> snapshot, string result)

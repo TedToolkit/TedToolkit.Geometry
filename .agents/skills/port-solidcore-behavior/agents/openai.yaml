@@ -1,0 +1,4 @@
+interface:
+  display_name: "Port SolidCore Behavior"
+  short_description: "Trace SolidCore behavior to verified C# results"
+  default_prompt: "Use $port-solidcore-behavior to trace this capability to the pinned Rust code and verify the corresponding C# behavior in Release."

@@ -10,8 +10,8 @@ namespace TedToolkit.Geometry;
 /// <param name="Curve">The spatial section from the first contact to the second.</param>
 /// <param name="SurfaceParameters">The section in the surface's UV chart.</param>
 /// <param name="PlaneParameters">The section in the cutting plane's affine UV chart.</param>
-/// <remarks>All curves use the same accumulated chord-length parameter. The UV coordinates of a section
-/// crossing a closed seam stay continuous and can extend beyond the working rectangle by a whole period.</remarks>
+/// <remarks>All curves use the same accumulated chord-length parameter. The final UV station comes from
+/// the end contact's chart. A trace can fail if its UV curve cannot be fitted through that station.</remarks>
 public sealed record SurfacePlaneSectionTrace(BSplineCurve Curve, BSplineCurve SurfaceParameters, BSplineCurve PlaneParameters);
 
 public static partial class SurfaceIntersections
@@ -132,7 +132,7 @@ public static partial class SurfaceIntersections
         {
             section = null;
             return TryContact(start, out var first) && TryContact(end, out var last) &&
-                TryMarch(first, last, direction, chord, out section);
+                TryMarch(first, last, end, direction, chord, out section);
         }
 
         internal bool TryTraceFixedVEnds(Point3d start, Point2d first, Point3d end, Point2d last, Vector3d direction,
@@ -140,7 +140,7 @@ public static partial class SurfaceIntersections
         {
             section = null;
             return TryFixedVContact(start, ref first) && TryFixedVContact(end, ref last) &&
-                TryMarch(first, last, direction, chord, out section);
+                TryMarch(first, last, end, direction, chord, out section);
         }
 
         private bool TryFixedVContact(Point3d target, ref Point2d uv)
@@ -155,29 +155,24 @@ public static partial class SurfaceIntersections
             return _surface.Evaluate(uv.X, uv.Y).OffsetFrom(target).Length <= _tolerance;
         }
 
-        private bool TryMarch(Point2d first, Point2d last, Vector3d direction, double chord,
+        private bool TryMarch(Point2d first, Point2d last, Point3d end, Vector3d direction, double chord,
             [NotNullWhen(true)] out SurfacePlaneSectionTrace? section)
         {
             section = null;
             if (!TryStation(first, direction, out var current))
                 return false;
-            var endPoint = _surface.Evaluate(last.X, last.Y);
             var step = chord / 16;
             var stations = new List<Station> { current };
             for (var attempt = 0; attempt < MaximumStations; attempt++)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                var remaining = endPoint.OffsetFrom(current.Position);
-                if (remaining.Length <= 1.5 * step && remaining.Dot(current.Tangent) >= -_tolerance)
+                var remaining = end.OffsetFrom(current.Position).Length;
+                if (remaining <= 1.5 * step)
                 {
-                    var aligned = Near(last, current.Uv);
-                    if (!TryStation(aligned, current.Tangent, out var finish))
+                    if (!TryStation(last, current.Tangent, out var finish))
                         return false;
-                    if (remaining.Length > 1e-12 * _scale)
-                        stations.Add(finish);
-                    else if (stations.Count > 1)
-                        stations[^1] = finish;
-                    return stations.Count > 1 && TryFit(stations, out section);
+                    stations.Add(finish);
+                    return TryFit(stations, out section);
                 }
                 var predicted = Step(current.Uv, current.Rate, step);
                 if (!TryMap(predicted, out _))
@@ -280,12 +275,6 @@ public static partial class SurfaceIntersections
             station = new(uv, point, tangent.Scale(sign), new(sign * gv / speed, -sign * gu / speed));
             return true;
         }
-
-        private Point2d Near(Point2d uv, Point2d reference) =>
-            new(Near(uv.X, reference.X, _periodU), Near(uv.Y, reference.Y, _periodV));
-
-        private static double Near(double value, double reference, ParameterInterval? period) =>
-            period is { } p ? value + p.Length * Math.Round((reference - value) / p.Length) : value;
 
         private bool TryMap(Point2d uv, out Point2d mapped)
         {

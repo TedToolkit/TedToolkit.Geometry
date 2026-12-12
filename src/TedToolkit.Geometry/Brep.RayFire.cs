@@ -171,26 +171,30 @@ public sealed partial class Brep
     {
         var options = new SpatialDirectedPointSearchOptions(SpatialDirectedPointQuery.Ray, tolerance, MaximumDistance: end);
         for (var i = 0; i < _edges.Length; i++)
+            CollectRayEdge(new(i), ray, end, splines[i], options, contacts);
+    }
+
+    private void CollectRayEdge(BrepEdgeId id, Line3d ray, double end, BSplineCurve spline,
+        SpatialDirectedPointSearchOptions options, List<RayContact> contacts)
+    {
+        var edge = GetEdge(id);
+        foreach (var hit in spline.SolveTopologyRay(ray.Origin, ray.Direction, options, edge.RayTraversalIsReversed))
         {
-            var edge = _edges[i];
-            foreach (var hit in splines[i].SolveTopologyRay(ray.Origin, ray.Direction, options, edge.RayTraversalIsReversed))
+            var parameter = hit.Parameters.Min;
+            var point = hit.Point;
+            var side = hit.Side;
+            if (edge.Curve is not BSplineCurve)
             {
-                var parameter = hit.Parameters.Min;
-                var point = hit.Point;
-                var side = hit.Side;
-                if (edge.Curve is not BSplineCurve)
-                {
-                    var projected = edge.Curve.DropPoint(point, interval: edge.Interval).Solution;
-                    if (projected is not { } original)
-                        continue;
-                    parameter = original.Parameters.Min;
-                    point = original.Point;
-                    side = parameter == edge.Interval.Max ? SplineKnotSide.Left : SplineKnotSide.Right;
-                }
-                var projection = ray.ClosestPointTo(point);
-                if (projection.Parameter >= 0 && projection.Parameter <= end && projection.Distance <= tolerance)
-                    contacts.Add(new(new(BrepRayHitKind.Edge, i, point, projection.Parameter), EdgeParameter: parameter, EdgeSide: side));
+                var projected = edge.Curve.DropPoint(point, interval: edge.Interval).Solution;
+                if (projected is not { } original)
+                    continue;
+                parameter = original.Parameters.Min;
+                point = original.Point;
+                side = parameter == edge.Interval.Max ? SplineKnotSide.Left : SplineKnotSide.Right;
             }
+            var projection = ray.ClosestPointTo(point);
+            if (projection.Parameter >= 0 && projection.Parameter <= end && projection.Distance <= options.DistanceTolerance)
+                contacts.Add(new(new(BrepRayHitKind.Edge, id.Index, point, projection.Parameter), EdgeParameter: parameter, EdgeSide: side));
         }
     }
 

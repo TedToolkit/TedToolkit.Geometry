@@ -54,6 +54,8 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
     // Preserves insertion order for coincident ray candidates when the stored edge curve uses the opposite direction.
     internal bool RayTraversalIsReversed { get; init; }
 
+    internal BrepHeldEdgeOrder? HeldEdgeOrder { get; init; }
+
     /// <summary>Gets the tolerance of the edge in model units. Exact edges have a zero tolerance.</summary>
     public double Tolerance { get; internal init; }
 
@@ -69,7 +71,7 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
 
     private NativeCarrierBinding? NativeCarrier { get; init; }
 
-    // Only conversion or an explicit affine mapping can bind the source kind to the current form.
+    // Binds the native kind to the current geometry and active interval.
     private NativeCarrierBinding? CurrentNativeCarrier => NativeCarrier is { } source && CurveLabel is null &&
         ReferenceEquals(source.Curve, Curve) && source.Interval == Interval ? source : null;
 
@@ -79,12 +81,13 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
 
     internal BrepEdge WithNativeCarrier(bool? bareLine, LineSegment3d? basis = null) => this with
     {
-        NativeCarrier = bareLine is { } known && CurveLabel is null && HasDistinctCarrierControls(Curve)
+        NativeCarrier = bareLine is { } known && CurveLabel is null && HasDistinctCarrierControls(Curve, known)
             ? new NativeCarrierBinding(Curve, Interval, known, known ? basis : null) : null,
     };
 
-    private static bool HasDistinctCarrierControls(ICurve3d curve) => curve switch
+    private static bool HasDistinctCarrierControls(ICurve3d curve, bool bareLine) => curve switch
     {
+        LineSegment3d line => bareLine && line.Start != line.End,
         BSplineCurve { ControlPoints: [var first, var last] } => first != last,
         HomogeneousBSplineCurve { ControlPoints: [var first, var last] } => first != last,
         _ => false,
@@ -97,6 +100,8 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Curve, Interval, StartVertex, EndVertex);
 }
+
+internal readonly record struct BrepHeldEdgeOrder(int OriginalOrder, BrepFaceId PrimaryFace, bool PrimaryIncreasing);
 
 /// <summary>A directed use of an edge in a face boundary.</summary>
 /// <param name="Edge">The shared spatial edge.</param>
@@ -116,6 +121,8 @@ public readonly record struct BrepEdgeUse(BrepEdgeId Edge, bool IsReversed, ICur
 /// <remarks>A trim from a face loop identifies either an edge or a singular vertex.</remarks>
 public readonly record struct BrepTrim(BrepEdgeId? Edge, BrepVertexId? SingularVertex, bool IsReversed, ICurve3d ParameterCurve)
 {
+    internal BrepUvTrimOwnerNamespace UvOwnerNamespace { get; init; }
+
     /// <summary>Gets the typed UV curve over the trim's modeled interval when it has a planar representation.</summary>
     public ICurve2d? UvCurve => ParameterCurve as ICurve2d;
 
@@ -123,6 +130,12 @@ public readonly record struct BrepTrim(BrepEdgeId? Edge, BrepVertexId? SingularV
     public ICurve2d? AuthoredUvCurve => ParameterCurve is BoundedUvCurve bounded ? bounded.Source as ICurve2d : UvCurve;
 
     internal BrepTrim(BrepEdgeUse use) : this(use.Edge, null, use.IsReversed, use.ParameterCurve) { }
+}
+
+internal enum BrepUvTrimOwnerNamespace : byte
+{
+    Body,
+    SweepMergePrimary,
 }
 
 /// <summary>A face and the side from which a shell uses it.</summary>
