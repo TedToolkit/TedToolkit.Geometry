@@ -2,13 +2,15 @@
   <PropertyGroup>
     <Version>0.1.0-alpha.1</Version>
     <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Sketch.Tests" />
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../COPYING" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
     <None Update="NOTICE" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

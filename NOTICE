@@ -1,5 +1,9 @@
 TedToolkit.Geometry
 
+This distribution as a whole is licensed under LGPL-3.0-only. See LICENSE
+and COPYING. Apache-licensed material retains its original grants and
+notices. See LICENSES/Apache-2.0.txt.
+
 The Kernel, Record, Convert, Ops, and Tess roles and the shared-edge UV
 meshing path follow SolidCore's architecture. SolidCore is Copyright (c)
 2026 The solidcore contributors and is distributed under Apache-2.0.

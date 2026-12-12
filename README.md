@@ -71,4 +71,12 @@ require a Rust build.
 
 ## License
 
-[Apache-2.0](LICENSE). See [NOTICE](NOTICE) for source and test attribution.
+TedToolkit.Geometry releases from this revision onward are licensed as a whole
+under the [GNU Lesser General Public License, version 3 only](LICENSE)
+(`LGPL-3.0-only`), which incorporates the [GNU General Public License,
+version 3](COPYING).
+
+Existing grants and third-party terms remain in effect for the material they
+cover. See the [Apache License, version 2.0](LICENSES/Apache-2.0.txt) and
+[NOTICE](NOTICE) for the Apache-licensed source and test material and its
+attribution. Earlier releases remain available under their published terms.
