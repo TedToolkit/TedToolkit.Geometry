@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Replays the four geom.geom_utility_p1 circle_center_3_points goldens.
 
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -13,8 +12,8 @@ internal sealed class PlanarCircleFailureTests
     [Test]
     public async Task Should_replay_all_native_three_point_circle_statuses_and_centers()
     {
-        var inputs = await Read("solidcore-geom-utility-p1-cases.json", "06EEDE5555BC394D11C0A2D9C37EA6A126DBA42B9B0C77A7335FC810499421D7");
-        var answers = await Read("solidcore-geom-utility-p1-goldens.jsonl", "A9EC8468752DABC876AA0E37D7E94ECE84E210E1C09BA3C6E365C2F83028F756");
+        var inputs = await Read("solidcore-geom-utility-p1-cases.json", "7D48BB4ABF48FC3F2918481F5B5933601CBDDB02F4C6F590B1AFD1C0EB962C21");
+        var answers = await Read("solidcore-geom-utility-p1-goldens.jsonl", "F41408066F2322666076A763AAD20052931F657F4C76CC45160FC7FEBDA795DC");
         using var fixtures = JsonDocument.Parse(inputs);
         var expected = new Dictionary<string, JsonElement>();
         foreach (var line in Encoding.UTF8.GetString(answers).Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -64,7 +63,7 @@ internal sealed class PlanarCircleFailureTests
         static async Task<byte[]> Read(string name, string sha)
         {
             var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", name));
-            await Assert.That(System.Convert.ToHexString(SHA256.HashData(bytes))).IsEqualTo(sha);
+            await Assert.That(TextFixture.ComputeSha256(bytes)).IsEqualTo(sha);
             return bytes;
         }
     }

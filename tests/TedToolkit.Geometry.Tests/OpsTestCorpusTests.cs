@@ -15,7 +15,7 @@ internal sealed class OpsTestCorpusTests
     public async Task Should_replay_the_record_selected_axial_round_and_measure_its_result()
     {
         var corpus = OpsTestCorpus.Open("237-fillet-concave-edge-between-two-cylinders",
-            "169FC1A30FFC8190215453D9B30DC60F27FAB7F0BA455C9F92920D6D3788CEAF",
+            "17A89A5D9C2B28E32DF0C82D7E3C792469763AF8694336CB99FFB8C85A6E10A6",
             "70B5A7FF90C7961707AA1E6C18CDC478CBE94DB830AD03D8435E437AE672098B");
         var calls = corpus.Entry.GetProperty("calls");
         var (body, order) = corpus.Operand(calls[0].GetProperty("inputs")[0].GetString()!);
@@ -45,16 +45,16 @@ internal sealed class OpsTestCorpusTests
     public async Task Should_read_the_original_raw_and_healed_counts_and_refuse_a_failed_measurement()
     {
         var tangent = OpsTestCorpus.ReadEntry("018-hole-tangent-to-side-face",
-            "20D6B81B1CDF257AC30A7AE340B85CA34517143220CE77EEDB536C6A49822E8F");
+            "FDEBE9E52FEDDD12918F811D06C86F1AB10229FC392E35CDE3A7582EE77D2299");
         await Assert.That(OpsTestCorpus.RawCounts(tangent)).IsEqualTo((9, 21, 12));
         await Assert.That(OpsTestCorpus.Rig(tangent).Counts).IsEqualTo((7, 17, 10));
         var failed = OpsTestCorpus.ReadEntry("4782-fillet-bar-edge-wider-than-both-faces",
-            "18F199A80DE503C4E4B884677C0F9B3111EC5A90EA6BFE46B7D509F2FDD0581E");
+            "EA7D919BEA7B9DCEFE1848F982B25C21DDE240D9DF545439011E135B9191FF43");
         await Assert.That(failed.GetProperty("rig").GetProperty("measured").GetProperty("faces").GetInt32()).IsEqualTo(5);
         var error = await Assert.That(() => OpsTestCorpus.Rig(failed)).Throws<InvalidDataException>();
         await Assert.That(error!.Message).IsEqualTo("The kernel rig did not pass this case.");
         var refused = OpsTestCorpus.ReadEntry("477-fillet-cube-corner-rounds-as-wide-as-faces-refused",
-            "30E8E744D65E0DD08F4D8DCF6B0AA9AF8F4C7FF38D181D3078E90CA54F520AB5");
+            "DA1F11A7D100474891D22EDC70B4A2EC53C2ABF2FE3686EA9218C17069F2D4D7");
         var absent = await Assert.That(() => OpsTestCorpus.Rig(refused)).Throws<InvalidDataException>();
         await Assert.That(absent!.Message).IsEqualTo("The kernel rig did not record a measurement for this case.");
     }

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // Replays the teardrop prism in SolidCore's issue_2349_closed_angle.rs.
 
-using System.Security.Cryptography;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
 
@@ -15,9 +14,9 @@ internal sealed class NativeClosedTeardropRoundTests
     {
         const double radius = 0.5;
         const double endpointTolerance = 1e-12;
-        const string hash = "7C321D88854D3AFCF29A8C1FD9C465889FD7968A51168DF64F8608B1C33F4011";
+        const string hash = "98B7F7E9AC2B9427738630ABC757E6D2F4A6EEB8D42044AA925B48391F3792C8";
         var fixture = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", "issue_2349_teardrop.smb"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(fixture))).IsEqualTo(hash);
+        await Assert.That(TextFixture.ComputeSha256(fixture)).IsEqualTo(hash);
 
         var stock = BrepConverter.ToRecordWithRadialUses(LegacyBrepFileReader.Read(fixture, LegacyDatabaseEncoding.Ascii));
         stock.ValidateTopology(requireMatchingTrimParameters: true);

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using TedToolkit.Geometry.Convert;
 
@@ -35,9 +34,9 @@ internal sealed class LegacyBrepFileWriterTests
     [Arguments(LegacyDatabaseEncoding.Ascii, 6)]
     public async Task Should_write_all_members_of_an_archived_wire_shell(LegacyDatabaseEncoding encoding, int firstEdge)
     {
-        const string archiveSha = "F6E9847163D08D0B6C82E95C48E41F5289EFCBE50BD05DD235CA80F90E8F550A";
+        const string archiveSha = "670F8C2CEBEF4923DAF47B270631D7CABD0A05144E75750C052126E59732D545";
         var archive = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", "wire_path.smb"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(archive))).IsEqualTo(archiveSha);
+        await Assert.That(TextFixture.ComputeSha256(archive)).IsEqualTo(archiveSha);
 
         // The archive has an empty bounded region. Keep only its exterior and the original component rows.
         const string regions = "2 Regions In Brep\n0 - Start Region\n//Index, Number Of Shells, First Shell, Is void Region\n0 3 0 1\n1 0 3 0\n";

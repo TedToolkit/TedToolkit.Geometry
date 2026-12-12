@@ -14,12 +14,12 @@ internal sealed class SweptBossRootRoundTests
     public async Task Should_round_the_complete_rectangular_boss_root_with_swept_turns()
     {
         const string stem = "cov-fillet-turn-swept-boss-base-r1";
-        const string nativeHash = "D5CC5176E0EF4A0AA76EDE43DB5A28CC41E1074023AD9E47A4F1B1EFE97C8895";
+        const string nativeHash = "BA3F4959D30885055911FA0B3FD1F781FA1CD6848A7DB05877E97AE50A34D73A";
         const string archiveHash = "C7B73CC5BBBF7A2979397A61D9F2246B013D5C1632642CAB1C79781FF5D68013";
         var reference = Path.Combine(AppContext.BaseDirectory, "Reference");
         var native = await File.ReadAllBytesAsync(Path.Combine(reference, stem + ".json"));
         var archive = await File.ReadAllBytesAsync(Path.Combine(reference, stem + ".bodies.json.gz"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(native))).IsEqualTo(nativeHash);
+        await Assert.That(TextFixture.ComputeSha256(native)).IsEqualTo(nativeHash);
         await Assert.That(System.Convert.ToHexString(SHA256.HashData(archive))).IsEqualTo(archiveHash);
         using var fixture = JsonDocument.Parse(native);
         using var gzip = new GZipStream(new MemoryStream(archive), CompressionMode.Decompress);

@@ -14,12 +14,12 @@ internal sealed class ShellWallsTouchTests
     {
         const string stem = "4711-shell-block-with-hole-clipped-by-notch";
         const string bodiesHash = "6FEC6B93D7D78ECAB7C9D99E9CB3F4C8CBE31DC3C30BE9D2C2FBF4DF3435517E";
-        const string caseHash = "38727B9C4FB00C948F1768D63691782781B6803365670BC1F91CB6E0495B6A40";
+        const string caseHash = "54CAACF2DBD84291B83CEB726E008103D6A0E5CDDFD077D6AD001DD4BC972DC1";
         var folder = Path.Combine(AppContext.BaseDirectory, "Reference");
         var bodiesBytes = await File.ReadAllBytesAsync(Path.Combine(folder, stem + ".bodies.json.gz"));
         var caseBytes = await File.ReadAllBytesAsync(Path.Combine(folder, stem + ".json"));
         await Assert.That(System.Convert.ToHexString(SHA256.HashData(bodiesBytes))).IsEqualTo(bodiesHash);
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(caseBytes))).IsEqualTo(caseHash);
+        await Assert.That(TextFixture.ComputeSha256(caseBytes)).IsEqualTo(caseHash);
 
         using var archive = new MemoryStream(bodiesBytes);
         using var gzip = new GZipStream(archive, CompressionMode.Decompress);

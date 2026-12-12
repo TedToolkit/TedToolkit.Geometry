@@ -32,16 +32,17 @@ internal sealed class OpsTestCorpus
 
     internal static JsonElement ReadEntry(string name, string sha)
     {
-        using var entry = JsonDocument.Parse(Read(name + ".json", sha));
+        using var entry = JsonDocument.Parse(Read(name + ".json", sha, isText: true));
         if (entry.RootElement.GetProperty("case").GetString() != name)
             throw new InvalidDataException($"Unexpected corpus manifest for {name}.");
         return entry.RootElement.Clone();
     }
 
-    private static byte[] Read(string file, string sha)
+    private static byte[] Read(string file, string sha, bool isText = false)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Reference", file));
-        if (System.Convert.ToHexString(SHA256.HashData(bytes)) != sha)
+        var actualHash = isText ? TextFixture.ComputeSha256(bytes) : System.Convert.ToHexString(SHA256.HashData(bytes));
+        if (actualHash != sha)
             throw new InvalidDataException($"Incorrect SHA-256 for {file}.");
         return bytes;
     }
