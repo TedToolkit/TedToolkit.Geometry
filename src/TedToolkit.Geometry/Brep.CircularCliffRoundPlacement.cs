@@ -79,7 +79,8 @@ public sealed partial class Brep
                 !ReferenceEquals(joined.GetFace(new(Faces.Length)).Surface, round.Surface) ||
                 joined.CheckTopology(cancellationToken).Length != 0)
                 return false;
-            result = joined;
+            // Joining the cliff rulings retimes the remaining trims at their common vertices.
+            result = mergedRoots ? joined.FitEndpointRoundoff(cancellationToken) : joined;
             return true;
 
             bool JoinRuling(Point3d corner)

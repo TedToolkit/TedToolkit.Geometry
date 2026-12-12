@@ -218,7 +218,7 @@ public sealed partial class Brep
                 new RoundedVector3d(plane.Origin)).Dot(direction);
     }
 
-    private Brep FitBooleanEndpointRoundoff(CancellationToken cancellationToken)
+    private Brep FitEndpointRoundoff(CancellationToken cancellationToken)
     {
         var gaps = RunToleranceGapPass(update: false, BrepToleranceScope.Body, cancellationToken, exactEntityZone: Tolerance).Report;
         BrepVertex[]? vertices = null;

@@ -89,7 +89,7 @@ public sealed partial class Brep
                     result = result.CoverTangentBoxEndpointZones(first, second, perimeterMates!, held.Endpoints, cancellationToken);
                 var placed = result.PlaceBooleanFaceCorners(cancellationToken);
                 if (classified.HasGrazingPair)
-                    placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
+                    placed = placed.FitEndpointRoundoff(cancellationToken);
                 var finished = operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
                 if (operation == BrepBooleanOperation.Union && finished._faces.Any(f => f.ProceduralBlend is not null))
                     finished = BooleanBoundaryReturns.Repair(finished, cancellationToken);
