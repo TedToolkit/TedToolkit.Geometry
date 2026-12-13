@@ -8,27 +8,49 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'geometry-main-release' || format('geometry-verification-{0}', github.run_id) }}
+  queue: max
+
 jobs:
   build:
     name: Build Release
     runs-on: ubuntu-latest
     outputs:
       sdk-version: ${{ steps.sdk.outputs.dotnet-version }}
+      release-version: ${{ steps.version.outputs.value }}
       geometry-shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
       - uses: actions/setup-dotnet@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          dotnet-version: 11.0.x
+      - name: Resolve release version
+        if: github.ref == 'refs/heads/main'
+        id: version
+        uses: TedToolkit/TedToolkit/.github/actions/run-build@b45c29c681eecdec42d23c3324e474a78f1902d9
+        env:
+          BUILD_STAGE: version
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-dotnet@v4
         id: sdk
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/geometry-dotnet10
         with:
           dotnet-version: 10.0.x
       - name: Build Geometry and Sketch
         env:
-          SDK_VERSION: ${{ steps.sdk.outputs.dotnet-version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
-          dotnet new globaljson --sdk-version "$SDK_VERSION" --roll-forward disable
-          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+          version_args=()
+          if [[ "$GITHUB_REF" == 'refs/heads/main' ]]; then
+            : "${RELEASE_VERSION:?The shared release version is required}"
+            version_args=(-p:Version="$RELEASE_VERSION" -p:PackageVersion="$RELEASE_VERSION")
+          fi
+          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror "${version_args[@]}"
       - name: Discover and schedule Geometry tests
         id: plan
         run: |
@@ -147,6 +169,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/geometry-dotnet10
         with:
           dotnet-version: ${{ needs.build.outputs.sdk-version }}
       - uses: actions/download-artifact@v4
@@ -155,18 +179,62 @@ jobs:
           path: ${{ runner.temp }}
       - name: Pack the verified Release build
         env:
-          SDK_VERSION: ${{ needs.build.outputs.sdk-version }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release-version }}
         run: |
+          version_args=()
+          if [[ "$GITHUB_REF" == 'refs/heads/main' ]]; then
+            : "${RELEASE_VERSION:?The shared release version is required}"
+            version_args=(-p:Version="$RELEASE_VERSION" -p:PackageVersion="$RELEASE_VERSION")
+          fi
           tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
-          dotnet new globaljson --sdk-version "$SDK_VERSION" --roll-forward disable
-          dotnet restore TedToolkit.Geometry.slnx
-          dotnet pack TedToolkit.Geometry.slnx -c Release --no-build --output output/nuget
+          dotnet restore TedToolkit.Geometry.slnx "${version_args[@]}"
+          dotnet pack TedToolkit.Geometry.slnx -c Release --no-build --output output/nuget "${version_args[@]}"
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
           name: nuget-packages
           path: output/nuget/*.nupkg
           if-no-files-found: error
+
+  publish:
+    name: Publish verified NuGet packages
+    needs: [build, pack]
+    if: github.repository == 'TedToolkit/TedToolkit.Geometry' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: output/nuget/
+
+      - name: Sign in to NuGet.org
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ArchiTed
+
+      - name: Publish verified packages
+        uses: TedToolkit/TedToolkit/.github/actions/run-build@b45c29c681eecdec42d23c3324e474a78f1902d9
+        env:
+          BUILD_STAGE: publish
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+          NUGET_SOURCE: https://api.nuget.org/v3/index.json
+
+      - name: Create GitHub release
+        uses: TedToolkit/TedToolkit/.github/actions/run-build@b45c29c681eecdec42d23c3324e474a78f1902d9
+        env:
+          BUILD_STAGE: release
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release-version }}
 
   release-pr:
     needs: pack
