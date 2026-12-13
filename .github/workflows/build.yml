@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sdk-version: ${{ steps.sdk.outputs.dotnet-version }}
+      geometry-shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +29,23 @@ jobs:
         run: |
           dotnet new globaljson --sdk-version "$SDK_VERSION" --roll-forward disable
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+      - name: Discover and schedule Geometry tests
+        id: plan
+        run: |
+          assembly=tests/TedToolkit.Geometry.Tests/bin/Release/net10.0
+          discovery="$RUNNER_TEMP/geometry-tests.json"
+          plan="$RUNNER_TEMP/geometry-test-plan"
+          dotnet exec "$assembly/TedToolkit.Geometry.Tests.dll" --disable-logo --list-tests json \
+            --results-directory "$RUNNER_TEMP/discovery" > "$discovery"
+          shards=$(node build/geometry-test-shards.mjs plan "$discovery" "$plan" 6)
+          printf 'shards=%s\n' "$shards" >> "$GITHUB_OUTPUT"
+          (cd "$assembly" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$plan/candidate.sha256"
+      - name: Upload Geometry test plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: geometry-test-plan
+          path: ${{ runner.temp }}/geometry-test-plan/
+          if-no-files-found: error
       - name: Archive Release binaries and fixtures
         run: tar -czf "$RUNNER_TEMP/release-build.tar.gz" src/*/bin/Release tests/*/bin/Release
       - name: Upload Release build
@@ -38,20 +56,70 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  test:
-    name: Test ${{ matrix.suite }} Release
+  test-geometry:
+    name: Test Geometry Release (${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - suite: Geometry
-            project: TedToolkit.Geometry.Tests
-          - suite: Sketch
-            project: TedToolkit.Geometry.Sketch.Tests
+        shard: ${{ fromJSON(needs.build.outputs.geometry-shards) }}
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ needs.build.outputs.sdk-version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: geometry-test-plan
+          path: ${{ runner.temp }}/geometry-test-plan
+      - name: Run TUnit tests
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
+          plan="$RUNNER_TEMP/geometry-test-plan"
+          cd tests/TedToolkit.Geometry.Tests/bin/Release/net10.0
+          sha256sum --check --quiet "$plan/candidate.sha256"
+          filter=$(cat "$plan/shard-$TEST_SHARD.filter.txt")
+          status=0
+          dotnet exec TedToolkit.Geometry.Tests.dll --treenode-filter "$filter" \
+            --maximum-parallel-tests "$(nproc)" --results-directory "$GITHUB_WORKSPACE/output/test" || status=$?
+          sha256sum --check --quiet "$plan/candidate.sha256"
+          exit "$status"
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-Geometry-${{ matrix.shard }}
+          path: output/test/
+          if-no-files-found: warn
+
+  verify-geometry:
+    name: Test Geometry Release
+    needs: test-geometry
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: geometry-test-plan
+          path: output/test-plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-Geometry-*
+          path: output/test-reports
+      - name: Verify complete Geometry test coverage
+        run: node build/geometry-test-shards.mjs verify output/test-plan output/test-reports
+
+  test-sketch:
+    name: Test Sketch Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ needs.build.outputs.sdk-version }}
@@ -60,23 +128,21 @@ jobs:
           name: release-build
           path: ${{ runner.temp }}
       - name: Run TUnit tests
-        env:
-          TEST_PROJECT: ${{ matrix.project }}
         run: |
           tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
-          dotnet exec "tests/$TEST_PROJECT/bin/Release/net10.0/$TEST_PROJECT.dll" \
+          dotnet exec tests/TedToolkit.Geometry.Sketch.Tests/bin/Release/net10.0/TedToolkit.Geometry.Sketch.Tests.dll \
             --results-directory "$GITHUB_WORKSPACE/output/test"
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ matrix.suite }}
+          name: test-results-Sketch
           path: output/test/
           if-no-files-found: warn
 
   pack:
     name: Pack NuGet packages
-    needs: [build, test]
+    needs: [build, verify-geometry, test-sketch]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
