@@ -167,3 +167,27 @@ jobs:
           name: nuget-packages
           path: output/nuget/*.nupkg
           if-no-files-found: error
+
+  release-pr:
+    needs: pack
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: geometry-release-pr
+    steps:
+      - name: Verify the release candidate is current
+        id: candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.ahead_by')
+          verified_head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/development" --jq '.object.sha')
+          if [[ "$verified_head" == "$GITHUB_SHA" && "$ahead" -gt 0 ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: TedToolkit/TedToolkit/.github/actions/maintain-release-pr@b45c29c681eecdec42d23c3324e474a78f1902d9
+        if: steps.candidate.outputs.eligible == 'true'
