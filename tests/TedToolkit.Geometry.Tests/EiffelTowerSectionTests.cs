@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace TedToolkit.Geometry.Tests;
@@ -11,8 +10,8 @@ internal sealed class EiffelTowerSectionTests
     [Test]
     public async Task Should_replay_the_pinned_linear_rails_and_native_control_nets()
     {
-        var inputs = ReadAsset("solidcore-custom-fillet-input.json", "4D50C7FEC6A035D7503FFF261FDF7586B0E24413CD72934FE499646674B68CA1");
-        var goldens = ReadAsset("solidcore-custom-fillet-goldens.jsonl", "DCC5F8388BA87C75B02C1EB546C0A46453D6D0724E61324007130B06C62470DB");
+        var inputs = ReadAsset("solidcore-custom-fillet-input.json", "096AD39F1CE1D8484BEC50684850C6C05B960194FA94C5FE44E516E4F000C709");
+        var goldens = ReadAsset("solidcore-custom-fillet-goldens.jsonl", "9CCCE60A6472B8C13017CF3975301F82319A86D5DF5E2FB977D303316069DD41");
         using var cases = JsonDocument.Parse(File.ReadAllBytes(inputs));
         var rows = new Dictionary<string, JsonElement>();
         foreach (var line in File.ReadLines(goldens))
@@ -94,7 +93,7 @@ internal sealed class EiffelTowerSectionTests
     private static string ReadAsset(string file, string digest)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Reference", file);
-        if (System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) != digest)
+        if (TextFixture.ComputeSha256(File.ReadAllBytes(path)) != digest)
             throw new InvalidDataException($"Changed SolidCore fixture {file}.");
         return path;
     }

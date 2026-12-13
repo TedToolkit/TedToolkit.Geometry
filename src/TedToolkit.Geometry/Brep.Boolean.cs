@@ -41,10 +41,34 @@ public sealed partial class Brep
     private static Brep BooleanCore(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
         CancellationToken cancellationToken, ShellLineage? lineage = null, BrepBooleanTrace? provenance = null)
     {
-        var result = MergeBooleanOperands(first, second, operation, tolerance, cancellationToken, lineage, provenance);
+        Brep result;
+        try
+        {
+            result = MergeBooleanOperands(first, second, operation, tolerance, cancellationToken, lineage, provenance);
+        }
+        catch (BoxFirstTangentBoundaryException) when (operation == BrepBooleanOperation.Union && lineage is null && provenance is null)
+        {
+            // This proved contact is independent of operand order. The retry keeps
+            // the cylinder guides first and requires a fully checked outward result.
+            Brep? retry = null;
+            try
+            {
+                retry = MergeBooleanOperands(second, first, operation, tolerance, cancellationToken, lineage, provenance);
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // Preserve the original refusal when the alternate assembly fails.
+            }
+            if (retry is null || retry.GetMaterialCensus() != (1, 0) || !CertifiesPositiveTangentBoundary(retry, cancellationToken))
+                throw;
+            result = retry;
+        }
         result.EnsureBooleanSolidResult(cancellationToken);
         return result;
     }
+
+    private sealed class BoxFirstTangentBoundaryException() :
+        InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
 
     private static Brep MergeBooleanOperands(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
         CancellationToken cancellationToken, ShellLineage? lineage, BrepBooleanTrace? provenance)

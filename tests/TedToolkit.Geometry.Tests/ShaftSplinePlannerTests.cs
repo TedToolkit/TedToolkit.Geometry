@@ -36,7 +36,7 @@ internal sealed class ShaftSplinePlannerTests
     {
         var input = Input(key);
         var plan = ShaftSplinePlanner.CreatePlan(input);
-        await Match(key, Describe(plan));
+        await MatchPlan(key, plan);
         await Assert.That(plan.Parameters).IsEqualTo(input);
         await Assert.That(plan.Pair.First.MaterialSide).IsEqualTo(ToothMaterialSide.Inside);
         await Assert.That(plan.Pair.Second.MaterialSide).IsEqualTo(ToothMaterialSide.Outside);
@@ -210,6 +210,42 @@ internal sealed class ShaftSplinePlannerTests
         await Assert.That(error!.Reason).IsEqualTo(reason);
         await Assert.That(error.ParameterName).IsEqualTo(parameter);
         return error;
+    }
+
+    private static async Task MatchPlan(string key, ShaftSplinePlan plan)
+    {
+        var observations = await SolidCoreReference.ReadObservations("shaft_spline_plans", "TEDTOOLKIT_SHAFT_SPLINE_PLANS_REFERENCE");
+        var actual = Describe(plan);
+        var expected = observations[key];
+        if (key == "serration-keyed")
+        {
+            // The native radius comparison can select either end of the same concentric root arc.
+            // Both choices must produce the same merged boundary and a replacement of one pitch.
+            const int radius = 47, start = 48, end = 49;
+            const double angleTolerance = 1e-12;
+            var unkeyed = ShaftSplinePlanner.CreatePlan(plan.Parameters with { Master = null, MasterAngleDegrees = null });
+            var root = unkeyed.Pair.Second.Outline.ToothPieces.OfType<ToothOutlinePiece.Arc>()
+                .Single(arc => arc.Center == default && arc.Role == ToothOutlineRole.Root);
+            var merged = plan.Pair.Second.Outline.ToothPieces.OfType<ToothOutlinePiece.Arc>()
+                .Single(arc => arc.Center == default && arc.Role == ToothOutlineRole.Root && arc.Sweep > plan.ToothPitchRadians);
+            var phase = plan.Pair.SecondStartAngle;
+            var placement = plan.Master!.Placement;
+            var center = placement.RotationRadians + plan.ToothPitchRadians * placement.ToothIndex + phase;
+            var shift = Math.CopySign(root.Sweep, center - expected[start]);
+            var mergedStart = merged.StartAngle + phase;
+            await Assert.That(Math.Abs(expected[start] - center)).IsEqualTo(root.Sweep / 2).Within(angleTolerance);
+            await Assert.That(merged.Radius).IsEqualTo(expected[radius]).Within(angleTolerance);
+            await Assert.That(mergedStart).IsEqualTo(expected[start] + Math.Min(0, shift)).Within(angleTolerance);
+            await Assert.That(mergedStart + merged.Sweep).IsEqualTo(expected[end] + Math.Max(0, shift)).Within(angleTolerance);
+            await Assert.That(actual[end] - actual[start]).IsEqualTo(plan.ToothPitchRadians).Within(angleTolerance);
+            if ((actual[start] < center) != (expected[start] < center))
+            {
+                expected = (double[])expected.Clone();
+                expected[start] += shift;
+                expected[end] += shift;
+            }
+        }
+        await SplineSpaceTests.Match(actual, expected, key);
     }
 
     private static async Task Match(string key, double[] actual)

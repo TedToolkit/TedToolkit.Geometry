@@ -15,10 +15,10 @@ internal sealed class SelectedBoxCornerFitRefusalTests
     [Test]
     public async Task Should_round_the_complete_corner_at_the_native_retry_radius()
     {
-        const string nativeHash = "4BF74A7931C565572BF8E45C43BC0FBE779706DA46286535DB20660AF7BF1564";
+        const string nativeHash = "44400CCBEE4DFCB969A7A5F134DA10C1F22EF46C2B95F8195C9AD6E9B50E82E7";
         var reference = Path.Combine(AppContext.BaseDirectory, "Reference");
         var native = await File.ReadAllBytesAsync(Path.Combine(reference, Stem + "reduce-fit.json"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(native))).IsEqualTo(nativeHash);
+        await Assert.That(TextFixture.ComputeSha256(native)).IsEqualTo(nativeHash);
         using var fixture = JsonDocument.Parse(native);
         var calls = fixture.RootElement.GetProperty("calls");
         var parameters = calls[calls.GetArrayLength() - 1].GetProperty("params");
@@ -67,10 +67,10 @@ internal sealed class SelectedBoxCornerFitRefusalTests
     [Arguments(20d, true, true)]
     public async Task Should_distinguish_the_round_that_takes_the_whole_box_corner_edge(double radius, bool exhausted, bool translated)
     {
-        const string refusalHash = "30E8E744D65E0DD08F4D8DCF6B0AA9AF8F4C7FF38D181D3078E90CA54F520AB5";
+        const string refusalHash = "DA1F11A7D100474891D22EDC70B4A2EC53C2ABF2FE3686EA9218C17069F2D4D7";
         var reference = Path.Combine(AppContext.BaseDirectory, "Reference");
         var native = await File.ReadAllBytesAsync(Path.Combine(reference, Stem + "refused.json"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(native))).IsEqualTo(refusalHash);
+        await Assert.That(TextFixture.ComputeSha256(native)).IsEqualTo(refusalHash);
         var body = await ReadArchivedStockAsync(reference);
         if (translated)
             body = BrepConverter.ToRecordWithRadialUses(BrepConverter.ToKernel(body, validateTopology: true).Translate(new(100, 200, 300)));

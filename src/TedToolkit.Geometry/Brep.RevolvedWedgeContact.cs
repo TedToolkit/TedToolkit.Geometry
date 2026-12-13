@@ -136,11 +136,10 @@ public sealed partial class Brep
         double proof, double tolerance, CancellationToken cancellationToken)
     {
         var cone = ReadRevolvedWedgeBand(wedge, ringCone, wedgeCone, proof, cancellationToken);
-        var round = ReadRevolvedWedgeBand(wedge, ringRound, wedgeRound, proof, cancellationToken);
+        var round = ReadRevolvedWedgeBand(wedge, ringRound, wedgeRound, proof, cancellationToken, requireFullMeridian: true);
         if (cone is null || round is null ||
             cone.Map.TargetDomain.Max.Y != _faces[ringCone.Index].Surface.ActiveSurfaceBounds.Max.Y ||
             cone.Map.TargetDomain.Min.Y <= _faces[ringCone.Index].Surface.ActiveSurfaceBounds.Min.Y ||
-            round.Map.TargetDomain.V != _faces[ringRound.Index].Surface.ActiveSurfaceBounds.V ||
             ReadRevolvedWedgeClock(ringConeBounds.MaxV, ringCone, ringRound, closed: true, tolerance, cancellationToken) is not { } ringT ||
             ReadRevolvedWedgeClock(ringRoundBounds.MaxV, ringRound, ringCylinder, closed: true, tolerance, cancellationToken) is not { } ringE ||
             wedge.ReadRevolvedWedgeClock(wedgeConeBounds.MinV, wedgeCone, wedgeRound, closed: false, tolerance, cancellationToken) is not { } wedgeT ||
@@ -190,7 +189,7 @@ public sealed partial class Brep
     }
 
     private RevolvedWedgeBand? ReadRevolvedWedgeBand(Brep wedge, BrepFaceId ringId, BrepFaceId wedgeId, double proof,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool requireFullMeridian = false)
     {
         var ring = _faces[ringId.Index].Surface;
         var source = wedge._faces[wedgeId.Index].Surface;
@@ -205,6 +204,25 @@ public sealed partial class Brep
             !(rate > 0 && rate != 1 && double.IsFinite(rate)) ||
             !(ring.ActiveSurfaceBounds.Min.X < map.TargetDomain.Min.X && map.TargetDomain.Max.X < ring.ActiveSurfaceBounds.Max.X))
             return null;
+
+        var meridian = ring.ActiveSurfaceBounds.V;
+        if (requireFullMeridian && map.TargetDomain.V != meridian)
+        {
+            // A projected endpoint can land a few ulps inside its boundary. Verify the
+            // full meridian with the same model-space proof before using its exact rim.
+            var roundoff = CertifiedGeometry.Gamma(256) * Math.Max(meridian.Length, meridian.MaximumMagnitude);
+            if (!(Math.Abs(map.TargetDomain.Min.Y - meridian.Min) <= roundoff &&
+                Math.Abs(map.TargetDomain.Max.Y - meridian.Max) <= roundoff))
+                return null;
+
+            map = map with { TargetDomain = new(map.TargetDomain.U, meridian) };
+            var checkedCover = ring.CheckCoincidentCoverMap(source, map, proof, cancellationToken);
+            if (checkedCover.Status != CoincidentSurfaceCoverStatus.Covered ||
+                !ReferenceEquals(checkedCover.Surface, ring) || checkedCover.OtherMap != map ||
+                checkedCover.MaximumGap is not { } fullGap)
+                return null;
+            gap = fullGap;
+        }
 
         var ringUse = ReadOutwardFaceUse(ringId);
         var wedgeUse = wedge.ReadOutwardFaceUse(wedgeId);

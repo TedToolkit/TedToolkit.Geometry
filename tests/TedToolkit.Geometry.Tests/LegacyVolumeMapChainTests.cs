@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using TedToolkit.Geometry.Convert;
@@ -134,8 +133,8 @@ internal sealed class LegacyVolumeMapChainTests
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Reference", "legacy_affine_volume_surfaces.json");
         var input = await File.ReadAllBytesAsync(path);
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(input)))
-            .IsEqualTo("0AF026817605E0DE0FD1839EE34EAA08A64094F40D0F610CDF8817FCF69C53DD");
+        await Assert.That(TextFixture.ComputeSha256(input))
+            .IsEqualTo("361C5AE90BE60A6EB6E4B041D61B8E3A04F9F063D3B1FC5076A64954329397E9");
         return JsonDocument.Parse(input);
     }
 

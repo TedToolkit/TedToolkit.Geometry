@@ -2,7 +2,6 @@
 // Replays the trimmed offset sheet from SolidCore's issue_2111_offset_patch_sheet_gaps.rs.
 
 using System.Collections.Immutable;
-using System.Security.Cryptography;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
 
@@ -21,10 +20,10 @@ internal sealed class NativeTrimmedSplineOffsetTests
     [Arguments(.5, true)]
     public async Task Should_preserve_trimmed_lamina_corners_when_offsetting_a_spline_sheet(double distance, bool variedZones)
     {
-        const string hash = "100C8D860F9B43D313DCDF6E8D0A3A45A652C3365E920CA471977D2C695C9184";
+        const string hash = "9470F27FE8014BDF793F3A76684A8798DC5426572D5DCCA535FEBFE26D4D77AB";
         var path = Path.Combine(AppContext.BaseDirectory, "Reference", "issue2111_patch_sheet.smb");
         var bytes = await File.ReadAllBytesAsync(path);
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(bytes))).IsEqualTo(hash);
+        await Assert.That(TextFixture.ComputeSha256(bytes)).IsEqualTo(hash);
         var record = BrepConverter.ToRecordWithRadialUses(LegacyBrepFileReader.Read(bytes, LegacyDatabaseEncoding.Ascii));
         if (variedZones)
         {

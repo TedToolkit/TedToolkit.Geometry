@@ -20,9 +20,10 @@ internal sealed class LegacyBrepTypedSurfaceWriterTests
         const LegacyDatabaseEncoding ascii = LegacyDatabaseEncoding.Ascii;
         var fixture = plate ? await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", "issue1528_plate.smb"))
             : await ReadCylinderCapture();
-        var hash = plate ? "78A643FF67222EC571E08C94E30E7983C9DCFCC489BD617EB790F58D141EE276"
+        var hash = plate ? "A0231D3154438AE20BC12D909EF0A79B4C4B065C1519EAB899D7E8F1FEA5B6B9"
             : "437855759A5BA944F1C771001F709A98953A43D021C168965E0CFA797C10AFD6";
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(fixture))).IsEqualTo(hash);
+        var fixtureHash = plate ? TextFixture.ComputeSha256(fixture) : System.Convert.ToHexString(SHA256.HashData(fixture));
+        await Assert.That(fixtureHash).IsEqualTo(hash);
         var id = new BrepFaceId(plate ? 6 : 0);
         var original = ReadRevolution(fixture, FindAsciiSurface(fixture, id), ascii, LegacyRevolutionKind.Cylinder);
 
@@ -64,10 +65,10 @@ internal sealed class LegacyBrepTypedSurfaceWriterTests
     {
         const LegacyDatabaseEncoding ascii = LegacyDatabaseEncoding.Ascii;
         var name = sphere ? "issue2174_cap_two_rim_edges.smb" : "issue_2905_revolved_vase.smb";
-        var hash = sphere ? "50F93D07A62EA4E6153F591C2854794FAEF879B85DC27575DE3151227E1B466A"
-            : "2C5D144CCB07AD81CBF102332996A96280D187AAE1C8EAF3092BDA3FE5515752";
+        var hash = sphere ? "3E3AB4188CA4E41D11730A42AA6D1720B4C1BE2965BB40ABA2082795E0FBB428"
+            : "1D0021FC94C41D1C39361C4B44A578C97875F03965C9B84DBA7EB944732CAF65";
         var fixture = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", name));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(fixture))).IsEqualTo(hash);
+        await Assert.That(TextFixture.ComputeSha256(fixture)).IsEqualTo(hash);
 
         var kind = sphere ? LegacyRevolutionKind.Sphere : LegacyRevolutionKind.Cone;
         var type = sphere ? 15014L : 15012L;
@@ -106,9 +107,9 @@ internal sealed class LegacyBrepTypedSurfaceWriterTests
     public async Task Should_preserve_a_standalone_version_42_extrusion(LegacyDatabaseEncoding encoding)
     {
         const LegacyDatabaseEncoding ascii = LegacyDatabaseEncoding.Ascii;
-        const string hash = "78A643FF67222EC571E08C94E30E7983C9DCFCC489BD617EB790F58D141EE276";
+        const string hash = "A0231D3154438AE20BC12D909EF0A79B4C4B065C1519EAB899D7E8F1FEA5B6B9";
         var fixture = await ReadPlate();
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(fixture))).IsEqualTo(hash);
+        await Assert.That(TextFixture.ComputeSha256(fixture)).IsEqualTo(hash);
         var id = new BrepFaceId(3);
         var original = ReadExtrusion(fixture, FindAsciiSurface(fixture, id), ascii);
         var body = LegacyBrepFileReader.Read(fixture, ascii);
@@ -169,9 +170,9 @@ internal sealed class LegacyBrepTypedSurfaceWriterTests
     {
         const LegacyDatabaseEncoding ascii = LegacyDatabaseEncoding.Ascii;
         const LegacyDatabaseEncoding bigEndian = LegacyDatabaseEncoding.BinaryBigEndian;
-        const string hash = "7C321D88854D3AFCF29A8C1FD9C465889FD7968A51168DF64F8608B1C33F4011";
+        const string hash = "98B7F7E9AC2B9427738630ABC757E6D2F4A6EEB8D42044AA925B48391F3792C8";
         var fixture = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Reference", "issue_2349_teardrop.smb"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(fixture))).IsEqualTo(hash);
+        await Assert.That(TextFixture.ComputeSha256(fixture)).IsEqualTo(hash);
         var id = new BrepFaceId(0);
         var original = ReadExtrusion(fixture, FindAsciiSurface(fixture, id), ascii);
         await Assert.That(original.SwapsSplineAxes).IsTrue();

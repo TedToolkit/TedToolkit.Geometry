@@ -89,12 +89,16 @@ public sealed partial class Brep
                     result = result.CoverTangentBoxEndpointZones(first, second, perimeterMates!, held.Endpoints, cancellationToken);
                 var placed = result.PlaceBooleanFaceCorners(cancellationToken);
                 if (classified.HasGrazingPair)
-                    placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
+                    placed = placed.FitEndpointRoundoff(cancellationToken);
                 var finished = operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
                 if (operation == BrepBooleanOperation.Union && finished._faces.Any(f => f.ProceduralBlend is not null))
                     finished = BooleanBoundaryReturns.Repair(finished, cancellationToken);
                 if (usedStation && !CertifiesPositiveTangentBoundary(finished, cancellationToken))
+                {
+                    if (tangentPerimeter?.Endpoints.CylinderFirst == false)
+                        throw new BoxFirstTangentBoundaryException();
                     throw new InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
+                }
                 if (classified.HasOpposedPlanarStrip &&
                     (!finished.IsManifoldSolid || !finished.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid))
                     throw new InvalidOperationException("The opposed planar strip did not produce a valid solid.");

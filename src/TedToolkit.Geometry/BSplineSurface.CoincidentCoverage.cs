@@ -214,6 +214,10 @@ public sealed partial class BSplineSurface
             yield return projective;
     }
 
+    internal CoincidentSurfaceCover CheckCoincidentCoverMap(BSplineSurface other, SurfaceCoverMap map, double maximumDistance,
+        CancellationToken cancellationToken) =>
+        CheckCover(other, map, maximumDistance, 0, GetCoverPeriodicity(), allowWrappedSeams: false, cancellationToken);
+
     private CoincidentSurfaceCover CheckCover(BSplineSurface other, SurfaceCoverMap map, double tolerance, double cropGap,
         SurfaceSeamDirections periodicity, bool allowWrappedSeams, CancellationToken cancellationToken)
     {

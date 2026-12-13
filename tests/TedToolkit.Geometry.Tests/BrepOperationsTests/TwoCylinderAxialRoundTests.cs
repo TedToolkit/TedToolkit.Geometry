@@ -17,8 +17,8 @@ internal sealed class TwoCylinderAxialRoundTests
         var reference = Path.Combine(AppContext.BaseDirectory, "Reference");
         var native = await File.ReadAllBytesAsync(Path.Combine(reference, stem + ".json"));
         var archive = await File.ReadAllBytesAsync(Path.Combine(reference, stem + ".bodies.json.gz"));
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(native)))
-            .IsEqualTo("169FC1A30FFC8190215453D9B30DC60F27FAB7F0BA455C9F92920D6D3788CEAF");
+        await Assert.That(TextFixture.ComputeSha256(native))
+            .IsEqualTo("17A89A5D9C2B28E32DF0C82D7E3C792469763AF8694336CB99FFB8C85A6E10A6");
         await Assert.That(System.Convert.ToHexString(SHA256.HashData(archive)))
             .IsEqualTo("70B5A7FF90C7961707AA1E6C18CDC478CBE94DB830AD03D8435E437AE672098B");
         using var fixture = JsonDocument.Parse(native);

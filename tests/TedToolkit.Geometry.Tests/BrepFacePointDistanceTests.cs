@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Replays query.api_queries box face point solves and the named query failures.
 
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace TedToolkit.Geometry.Tests;
@@ -14,10 +13,10 @@ internal sealed class BrepFacePointDistanceTests
     {
         var inputPath = Path.Combine(AppContext.BaseDirectory, "Reference", "solidcore-query-face-centres-input.json");
         var goldenPath = Path.Combine(AppContext.BaseDirectory, "Reference", "solidcore-query-api-goldens.jsonl");
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(inputPath))))
-            .IsEqualTo("D3FEFDA9B7208211FF58F9F42A40E615BA3E2311CB9CBFC195057826B02E46B8");
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(goldenPath))))
-            .IsEqualTo("E61DC2884FD15B1D180B35E5C19CDBEE2A7988654E4E79E4A5CF185A1B691C12");
+        await Assert.That(TextFixture.ComputeSha256(File.ReadAllBytes(inputPath)))
+            .IsEqualTo("2FD5661050DD4A8F36153C643AC049F71184C3B517289E19435DA5FD197D8374");
+        await Assert.That(TextFixture.ComputeSha256(File.ReadAllBytes(goldenPath)))
+            .IsEqualTo("DCAAC6693AB05F36B4EB6599819A1DCCE0CD08C958C4C1A6EB8AE4B2E5AACBA5");
         using var inputs = JsonDocument.Parse(File.ReadAllBytes(inputPath));
         var cases = inputs.RootElement.GetProperty("cases").EnumerateArray().ToDictionary(
             c => c.GetProperty("name").GetString()!,

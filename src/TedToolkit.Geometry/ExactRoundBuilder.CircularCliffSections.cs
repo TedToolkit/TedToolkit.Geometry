@@ -43,10 +43,12 @@ public static partial class ExactRoundBuilder
             (wall, cap) = (cap, wall);
         if (body.GetFace(wall).SurfaceLabel is not CylinderFaceLabel cylinder ||
             ReadCliffPlane(body.GetFace(cap)) is not { } capPlane ||
-            Math.Abs(cylinder.Radius - circle.Radius) > tolerance / 8 ||
-            cylinder.Frame.ZAxis.Cross(circle.Frame.ZAxis).Length > AngularRoundoff ||
-            capPlane.AxisU.Cross(capPlane.AxisV).Cross(circle.Frame.ZAxis).Length >
-                AngularRoundoff * capPlane.AxisU.Cross(capPlane.AxisV).Length)
+            Math.Abs(cylinder.Radius - circle.Radius) > tolerance / 8)
+            return false;
+        var capNormal = capPlane.AxisU.Cross(capPlane.AxisV);
+        if ((cylinder.Frame.ZAxis.Cross(circle.Frame.ZAxis).Length > AngularRoundoff ||
+                capNormal.Cross(circle.Frame.ZAxis).Length > AngularRoundoff * capNormal.Length) &&
+            !TryReadCliffCircleOnSupports(edge, cylinder, capPlane, capNormal, circle, out circle, out sweep))
             return false;
         var cylinderCenter = cylinder.Frame.ToLocal(circle.Center);
         if (double.Hypot(cylinderCenter.X, cylinderCenter.Y) > tolerance / 8 ||
@@ -114,6 +116,33 @@ public static partial class ExactRoundBuilder
             var curve = (end.Side ?? end.Root).Trace.FirstParameters;
             return curve.Evaluate(curve.DomainEnd, SplineKnotSide.Left);
         }
+    }
+
+    private static bool TryReadCliffCircleOnSupports(BrepEdge edge, CylinderFaceLabel cylinder, PlanarSurface3d cap,
+        Vector3d normal, Circle3d estimate, out Circle3d circle, out double sweep)
+    {
+        circle = default;
+        sweep = 0;
+        var axis = cylinder.Frame.ZAxis;
+        if (normal.Cross(axis).Length > AngularRoundoff * normal.Length || edge.Curve is CircularArc3d)
+            return false;
+        if (axis.Dot(estimate.Frame.ZAxis) < 0)
+            axis = axis.Scale(-1);
+
+        // A short spline guide can amplify roundoff when its circle is reconstructed.
+        // Use the cap/cylinder intersection only after proving the entire guide on it.
+        var origin = cylinder.Frame.Origin;
+        var center = origin.Along(axis, cap.Origin.OffsetFrom(origin).Dot(normal) / axis.Dot(normal));
+        var first = edge.Curve.Evaluate(edge.Interval.Min);
+        var guide = edge.Curve as BSplineCurve;
+        if (guide is null && edge.Curve is HomogeneousBSplineCurve homogeneous)
+            homogeneous.TryToBSplineCurve(out guide);
+        if (guide is null || !Frame3d.TryCreateFromStep(center, axis, first.OffsetFrom(center), out var frame) ||
+            !HomogeneousBSplineCurve.TryMeasureConicSweep(guide.Extract(edge.Interval), frame, cylinder.Radius,
+                cylinder.Radius, out sweep) || !(sweep < Math.Tau))
+            return false;
+        circle = new(frame, cylinder.Radius);
+        return true;
     }
 
     private static bool TryMakeCircularCliffTorus(Brep body, BrepFaceId wall, BrepEdgeId guide, TorusFaceLabel label,
