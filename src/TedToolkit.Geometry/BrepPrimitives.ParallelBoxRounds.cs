@@ -1,8 +1,11 @@
+// Adapts the four touching long-edge rounds in SolidCore's wr697_end_and_join.rs.
+
 namespace TedToolkit.Geometry;
 
 public static partial class BrepPrimitives
 {
-    internal static Brep CreateParallelBoxRounds(Frame3d frame, Vector3d size, ReadOnlySpan<double> radii, double tolerance)
+    internal static Brep CreateParallelBoxRounds(Frame3d frame, Vector3d size, ReadOnlySpan<double> radii, double tolerance,
+        bool holdExactContacts = false)
     {
         ReadOnlySpan<int> order = [0, 1, 3, 2];
         Span<Point3d> corners = stackalloc Point3d[4];
@@ -39,13 +42,42 @@ public static partial class BrepPrimitives
         {
             if (radii[order[i]] > 0)
             {
-                var label = rounds[arcIndex++].Label;
+                var (start, end, label) = rounds[arcIndex++];
                 var section = new CircularArc3d(new(label.Frame, label.Radius), 0, Math.PI / 2).ToBSplineCurve();
-                curves.Add(section);
+                curves.Add(holdExactContacts ? HoldQuarterContacts(section, start, end, label) : section);
             }
-            curves.Add(ProfileLine(leave[i], enter[(i + 1) % 4]));
+            var next = enter[(i + 1) % 4];
+            if (holdExactContacts)
+            {
+                if (leave[i] != next)
+                    throw new ArithmeticException("The touching quarter rounds do not share their exact contact.");
+            }
+            else
+                curves.Add(ProfileLine(leave[i], next));
         }
         return CreateLinearSweepCore(curves.ToArray(), frame.ZAxis, size.Z, 1, true, tolerance, LabelRound);
+
+        BSplineCurve HoldQuarterContacts(BSplineCurve section, Point3d start, Point3d end, CylinderFaceLabel label)
+        {
+            var controls = section.ControlPoints.ToArray();
+            var scale = Math.Max(label.Radius, Math.Max(start.MaximumMagnitude, end.MaximumMagnitude));
+            var allowance = Math.Min(tolerance / 16, CertifiedGeometry.Gamma(64) * scale);
+            if (start == end || !FitsRoundoff(controls[0], start) || !FitsRoundoff(controls[^1], end))
+                throw new ArithmeticException("The quarter round endpoints do not certify against their exact contacts.");
+
+            // Hold the two shared stations before the profile builder chooses its welded vertices.
+            controls[0] = start;
+            controls[^1] = end;
+            var anchored = new BSplineCurve(section.Degree, controls, section.Knots, section.Weights);
+            var wall = BSplineSurface.CreateExtrusion(anchored, frame.ZAxis.Scale(size.Z), SurfaceParameterAxis.U);
+            if (!wall.LiesOnAnalyticSupport(new CylinderSurface3d(label.Frame, label.Radius)))
+                throw new ArithmeticException("The anchored quarter round is outside its cylindrical support.");
+            return anchored;
+
+            bool FitsRoundoff(Point3d observed, Point3d expected) =>
+                observed == expected ||
+                (new RoundedVector3d(observed) - new RoundedVector3d(expected)).ScaledLength().High <= allowance;
+        }
 
         IBrepFaceLabel? LabelRound(BSplineCurve curve)
         {

@@ -31,6 +31,8 @@ public static partial class BrepStitcher
         private readonly bool _fastEdgeCompare;
         private readonly bool _closeAtSharedEdges;
         private readonly HashSet<BrepFaceId>? _selectedFaces;
+        private readonly bool[]? _retainedOutwardSenses;
+        private readonly CancellationToken _preparedCancellationToken;
         private readonly List<BrepEdge> _edges;
         private readonly List<int[]>? _edgeOrigins;
         private readonly List<BrepProvenanceEdit>? _provenanceEdits;
@@ -50,7 +52,8 @@ public static partial class BrepStitcher
 
         public StitchState(Brep source, bool solid, bool wellFormed, BrepAdvancedStitchOptions? advanced = null,
             bool fastEdgeCompare = false, HashSet<BrepFaceId>? selectedFaces = null, bool closeAtSharedEdges = false,
-            bool trackOrigins = false, bool trackProvenance = false, ClosureTracking? closureTracking = null)
+            bool trackOrigins = false, bool trackProvenance = false, ClosureTracking? closureTracking = null,
+            bool[]? retainedOutwardSenses = null, CancellationToken preparedCancellationToken = default)
         {
             _source = source;
             _solid = solid;
@@ -60,6 +63,8 @@ public static partial class BrepStitcher
             _fastEdgeCompare = fastEdgeCompare;
             _closeAtSharedEdges = closeAtSharedEdges;
             _selectedFaces = selectedFaces;
+            _retainedOutwardSenses = retainedOutwardSenses;
+            _preparedCancellationToken = preparedCancellationToken;
             _edges = [.. source.Edges];
             _closureTracking = closureTracking;
             if (closureTracking is not null)

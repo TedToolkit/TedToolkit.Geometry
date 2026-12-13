@@ -60,10 +60,23 @@ public static partial class BrepPrimitives
             if (loopTolerance > 0 && loopTolerance < tolerance)
                 profile = BuildSweepProfile(profilePieces, loopTolerance, _ => profileNormal);
         }
-        var local = Array.ConvertAll(profile.Edges, edge =>
-            MapProfile(edge.Curve, point => localFrame.ToWorld(point.OffsetFrom(anchor).AsPoint())));
-        var localVertices = Array.ConvertAll(profile.Vertices, point => localFrame.ToWorld(point.OffsetFrom(anchor).AsPoint()));
+        var local = Array.ConvertAll(profile.Edges, edge => MapProfile(edge.Curve, ToLocalProfilePoint));
+        var localVertices = Array.ConvertAll(profile.Vertices, ToLocalProfilePoint);
         var solidIntent = profile.CapFrame.HasValue && (closed || caps == SweepEndCaps.Both);
+        if (!closed && solidIntent && profilePieces is [var ring] && profile.Edges.Length == 1 && profile.Vertices.Length == 1 &&
+            spans is [var incoming, var outgoing] && incoming.IsLine && outgoing.IsLine &&
+            joints[1] is { Incoming: not null, Angle: < PlanarMiterParallelAngle } joint &&
+            ring.TryReadOffsetCircle(tolerance / 1000, out _, out var sweepAngle) && sweepAngle == Math.Tau)
+        {
+            // position_profile_curves_legacy copies and places the authored curve before any cap loop ordering.
+            var positionedRing = MapProfile(ring, ToLocalProfilePoint);
+            var almostStraight = TryBuildNativeUntrimmedRing(profile, positionedRing, pathNormal, incoming, outgoing, joint.Point);
+            if (almostStraight is not null)
+                return almostStraight;
+        }
+
+        Point3d ToLocalProfilePoint(Point3d point) => localFrame.ToWorld(point.OffsetFrom(anchor).AsPoint());
+
         double? miterReach = null;
         BSplineCurve[]? extendedPath = null;
         HashSet<BrepEdgeId>? arcRailsWithEndpointRoundoff = null;

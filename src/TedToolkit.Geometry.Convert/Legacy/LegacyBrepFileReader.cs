@@ -30,7 +30,7 @@ public static partial class LegacyBrepFileReader
         var reader = new LegacyDatabaseReader(data[header.BodyOffset..], encoding);
         try
         {
-            return Build(ReadTables(ref reader, header.Version, out _));
+            return Build(ReadTables(ref reader, header.Version, out _), retainStoredTypedGeometry: header.Version == LegacyBrepFileHeader.CurrentVersion);
         }
         catch (Exception error) when (error is ArithmeticException or ArgumentException)
         {

@@ -21,11 +21,12 @@ public sealed record BrepDegenerateEdgeRepair(Brep Body, ImmutableArray<BrepDege
 
 public sealed partial class Brep
 {
-    /// <summary>Squeezes edges flagged as geometrically degenerate onto their start vertex and deletes supported closed edges.</summary>
+    /// <summary>Contracts certified degenerate open edges and deletes supported degenerate closed edges.</summary>
     /// <param name="cancellationToken">Cancels the scan or construction of an edited body.</param>
     /// <returns>An edited snapshot and decisions referring to the input IDs.</returns>
-    /// <remarks>The pass walks the initial candidates in reverse order and keeps neighboring spatial curves and trims.
-    /// It deletes closed wire edges and closed lamina edges with one occurrence. The pass stops at the first refused edit.</remarks>
+    /// <remarks>The pass rechecks the initial candidates in reverse order. An open contraction moves the higher-tolerance
+    /// vertex to the endpoint midpoint, then re-ends its neighboring curves and trims. The start survives a tolerance tie.
+    /// An uncertified contraction leaves its edge in place. A terminal topology refusal ends the pass.</remarks>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public BrepDegenerateEdgeRepair RepairDegenerateEdges(CancellationToken cancellationToken = default)
     {
@@ -41,22 +42,38 @@ public sealed partial class Brep
                 continue;
             var id = analysis.Edges[i].Edge;
             var edge = body.GetEdge(id);
-            if (edge.StartVertex is not { } start || edge.EndVertex is not { } end ||
-                (start == end && body.GetRadialEdgeUses(id).Length > 1))
+            if (!body.TryReadCertifiedHealingDegenerateEdge(edge, cancellationToken, out var point, out var bound))
+                continue;
+
+            var start = edge.StartVertex!.Value;
+            var end = edge.EndVertex!.Value;
+            if (start != end)
+            {
+                if (body.TryCollapseShortEdge(id, point, out var contracted, out var collapse, out var refusal, cancellationToken, bound))
+                {
+                    edits.Add(new(id, sourceVertices[collapse!.Survivor.Index], sourceVertices[collapse.Removed.Index]));
+                    sourceVertices.RemoveAt(collapse.Removed.Index);
+                    body = contracted;
+                    continue;
+                }
+                if (refusal.Kind != BrepShortEdgeRefusalKind.Topology)
+                    continue;
+                refused.Add(id);
+                break;
+            }
+
+            if (body.GetRadialEdgeUses(id).Length > 1)
             {
                 refused.Add(id);
                 break;
             }
-            BrepVertexId? removed = start == end ? null : end;
-            var candidate = body.BuildLocalHealingTopology(id, start, removed, body.GetVertex(start), body._edges, null, cancellationToken);
+            var candidate = body.BuildLocalHealingTopology(id, start, null, body.GetVertex(start), body._edges, null, cancellationToken);
             if (candidate is null || candidate.CheckTopology(cancellationToken).Length != 0)
             {
                 refused.Add(id);
                 break;
             }
-            edits.Add(new(id, sourceVertices[start.Index], removed is { } vertex ? sourceVertices[vertex.Index] : null));
-            if (removed is { } drop)
-                sourceVertices.RemoveAt(drop.Index);
+            edits.Add(new(id, sourceVertices[start.Index], null));
             body = candidate;
         }
         return new(body, edits.ToImmutable(), refused.ToImmutable());

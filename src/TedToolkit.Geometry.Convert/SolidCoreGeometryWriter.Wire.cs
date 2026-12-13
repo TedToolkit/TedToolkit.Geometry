@@ -95,13 +95,7 @@ internal static partial class SolidCoreGeometryWriter
             json.WriteEndArray();
             json.WriteStartArray("edges");
             for (var i = 0; i < record.Edges.Length; i++)
-            {
-                var edge = record.Edges[i];
-                if (edge.Curve is PolylineRecord polyline)
-                    WritePolylineWireEdge(json, polyline, edge, edgeZones[i]);
-                else
-                    WriteEdge(json, edge, edgeZones[i], conic);
-            }
+                WriteEdge(json, record.Edges[i], edgeZones[i], conic);
             json.WriteEndArray();
             json.WriteStartArray("vertices");
             for (var i = 0; i < vertexZones.Length; i++)
@@ -145,7 +139,9 @@ internal static partial class SolidCoreGeometryWriter
         }
 
         if (edge.CurveLabel is not null || last != 1 || record.Vertices.Length != 2 ||
-            record.Vertices[0].Point == record.Vertices[1].Point || edge.Curve is not (SegmentRecord or PolylineRecord))
+            record.Vertices[0].Point == record.Vertices[1].Point ||
+            edge.Curve is not (SegmentRecord or PolylineRecord or SurfaceIntersectionCurveRecord
+                { FirstSurface: PlaneSurfaceRecord, SecondSurface: PlaneSurfaceRecord, Leader: PolylineRecord }))
             throw UnsupportedWire();
         if (edge.Curve is SegmentRecord line)
         {
@@ -249,30 +245,8 @@ internal static partial class SolidCoreGeometryWriter
         restored.StartVertex == authored.StartVertex && restored.EndVertex == authored.EndVertex &&
         source.Degree == read.Degree && source.Knots.SequenceEqual(read.Knots) && source.Controls.SequenceEqual(read.Controls);
 
-    private static void WritePolylineWireEdge(Utf8JsonWriter json, PolylineRecord polyline, EdgeRecord edge, double zone)
-    {
-        json.WriteStartObject();
-        json.WriteStartObject("curve");
-        json.WriteString("kind", "polyline");
-        json.WriteStartArray("points");
-        foreach (var point in polyline.Points)
-            Point(json, point);
-        json.WriteEndArray();
-        json.WriteEndObject();
-        json.WritePropertyName("interval");
-        Pair(json, edge.Start, edge.End);
-        json.WriteStartArray("vertices");
-        json.WriteNumberValue(0);
-        json.WriteNumberValue(1);
-        json.WriteEndArray();
-        FloatProperty(json, "tolerance", Band(zone));
-        json.WriteStartArray("uses");
-        json.WriteEndArray();
-        json.WriteEndObject();
-    }
-
     private static NotSupportedException UnsupportedWire() =>
-        new("Native wire output requires one exact straight segment or marked open polyline, one certified circular or open elliptical edge, or a supported line path in a single exterior wire shell.");
+        new("Native wire output requires one exact straight segment or marked open polyline, one certified circular or open elliptical edge, one supported plane/plane intersection, or a supported line path in a single exterior wire shell.");
 
     private static NotSupportedException UnsupportedLineWirePath() =>
         new("Native wire path output requires a connected open path or a noncollinear triangle of exact directed unit-clock lines in one exterior shell.");

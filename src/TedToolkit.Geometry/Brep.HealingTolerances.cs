@@ -154,7 +154,11 @@ public sealed partial class Brep
     {
         bound = 0;
         var spatial = GetEdge(edge);
-        var curve = spatial.Curve is LineSegment3d segment ? segment.ToBSplineCurve() : spatial.Curve;
+        // SolidCore edge::create_trimmed_nurbs_curve slices the edge's existing NURB.
+        // A bare Line has no stored NURB to certify over a positive interval.
+        if (spatial.IsNativeBareLine == true || spatial.Curve is LineSegment3d or Line3d)
+            return false;
+        var curve = spatial.Curve;
         foreach (var face in faces)
         {
             if (!TryBoundCurveToFaceGap(face, curve, out var distance, spatial.Interval, resolution: limit / 100,

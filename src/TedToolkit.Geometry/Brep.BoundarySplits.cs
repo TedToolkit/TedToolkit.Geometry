@@ -5,23 +5,28 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    // Each cut references a vertex in the proposed snapshot. Retain the first child at the original edge ID.
+    // Each cut references a vertex in the proposed snapshot. The default keeps the lower child at the original ID.
     internal (Brep Body, Dictionary<BrepEdgeId, BrepEdgeId[]> EdgePieces) ApplyBoundarySplits(BrepVertex[] vertices,
         Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>> cuts, CancellationToken cancellationToken,
-        bool preserveMatchedTrimParameters = false, double? trimContactTolerance = null, bool cleanPoleTrimEnds = false)
+        bool preserveMatchedTrimParameters = false, double? trimContactTolerance = null, bool cleanPoleTrimEnds = false,
+        IReadOnlyList<BrepEdgeId>? orderedSweepSites = null)
     {
         var pieces = new Dictionary<BrepEdgeId, BrepEdgeId[]>();
         if (cuts.Count == 0)
             return (this, pieces);
         var edges = new List<BrepEdge>(_edges);
-        foreach (var (edgeId, sites) in cuts.OrderBy(entry => entry.Key.Index))
+        IEnumerable<BrepEdgeId> sequence = orderedSweepSites is not null
+            ? orderedSweepSites : cuts.Keys.OrderBy(edge => edge.Index);
+        foreach (var edgeId in sequence)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var original = GetEdge(edgeId);
             if (original.EndVertex is not { } final)
                 throw new ArgumentException("A split edge must have a final vertex.", nameof(cuts));
+            var sites = cuts[edgeId];
             var children = new BrepEdgeId[sites.Count + 1];
-            children[0] = edgeId;
+            var retained = orderedSweepSites is null || IsNativeSweepBoundaryPrimaryIncreasing(edgeId) ? 0 : sites.Count;
+            children[retained] = edgeId;
             var parameter = original.Interval.Min;
             var from = original.StartVertex;
             for (var i = 0; i <= sites.Count; i++)
@@ -31,7 +36,11 @@ public sealed partial class Brep
                     (uint)end.Vertex.Index >= (uint)vertices.Length)
                     throw new ArgumentException("Each boundary split must identify a vertex and an increasing interior parameter.", nameof(cuts));
                 var child = original with { Interval = new(parameter, end.Parameter), StartVertex = from, EndVertex = end.Vertex };
-                if (i == 0)
+                // make_vertex_split_edge_with_curve_identity_state keeps the child
+                // first along the primary use at the preceding position in edge order.
+                if (original.HeldEdgeOrder is { } order && i != (order.PrimaryIncreasing ? 0 : sites.Count))
+                    child = child with { HeldEdgeOrder = order with { OriginalOrder = -1 } };
+                if (i == retained)
                     edges[edgeId.Index] = child;
                 else
                 {

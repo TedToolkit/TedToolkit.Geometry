@@ -5,7 +5,7 @@ namespace TedToolkit.Geometry.Tests.BrepTests;
 
 internal sealed class RepairDegenerateEdgesTests
 {
-    /// <summary>Checks reverse-order topology repair, wire head transfer, closed deletion, and terminal refusal.</summary>
+    /// <summary>Checks certified reverse-order midpoint contraction, closed deletion, and terminal refusal.</summary>
     [Test]
     [Arguments("short-chain")]
     [Arguments("single-terminal")]
@@ -26,8 +26,13 @@ internal sealed class RepairDegenerateEdgesTests
         await HealingTopologyCases.CompareTopology(result.Body, vertexSources, edgeSources, expected, name);
         if (name == "short-chain")
         {
-            await Assert.That(result.Edits.Select(edit => edit.Edge.Index).SequenceEqual([1, 0])).IsTrue();
-            await Assert.That(ReferenceEquals(result.Body.Edges[0].Curve, source.Edges[2].Curve)).IsTrue();
+            await Assert.That(result.Edits.Single()).IsEqualTo(new BrepDegenerateEdgeEdit(new(1), new(2), new(1)));
+            await Assert.That(result.RefusedEdges.Single()).IsEqualTo(new BrepEdgeId(0));
+            var point = result.Body.GetVertex(new(1)).Point;
+            var first = result.Body.GetEdge(new(0));
+            var second = result.Body.GetEdge(new(1));
+            await Assert.That(first.Curve.Evaluate(first.Interval.Max).OffsetFrom(point).Length).IsLessThan(1e-14);
+            await Assert.That(second.Curve.Evaluate(second.Interval.Min).OffsetFrom(point).Length).IsLessThan(1e-14);
         }
         if (name == "closed-wire")
             await Assert.That(result.Body.Shells[0].Vertex).IsEqualTo(new BrepVertexId(0));

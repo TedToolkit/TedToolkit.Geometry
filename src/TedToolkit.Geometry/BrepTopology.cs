@@ -54,6 +54,8 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
     // Preserves insertion order for coincident ray candidates when the stored edge curve uses the opposite direction.
     internal bool RayTraversalIsReversed { get; init; }
 
+    internal BrepHeldEdgeOrder? HeldEdgeOrder { get; init; }
+
     /// <summary>Gets the tolerance of the edge in model units. Exact edges have a zero tolerance.</summary>
     public double Tolerance { get; internal init; }
 
@@ -69,7 +71,7 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
 
     private NativeCarrierBinding? NativeCarrier { get; init; }
 
-    // Only conversion or an explicit affine mapping can bind the source kind to the current form.
+    // Binds the native kind to the current geometry and active interval.
     private NativeCarrierBinding? CurrentNativeCarrier => NativeCarrier is { } source && CurveLabel is null &&
         ReferenceEquals(source.Curve, Curve) && source.Interval == Interval ? source : null;
 
@@ -79,12 +81,13 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
 
     internal BrepEdge WithNativeCarrier(bool? bareLine, LineSegment3d? basis = null) => this with
     {
-        NativeCarrier = bareLine is { } known && CurveLabel is null && HasDistinctCarrierControls(Curve)
+        NativeCarrier = bareLine is { } known && CurveLabel is null && HasDistinctCarrierControls(Curve, known)
             ? new NativeCarrierBinding(Curve, Interval, known, known ? basis : null) : null,
     };
 
-    private static bool HasDistinctCarrierControls(ICurve3d curve) => curve switch
+    private static bool HasDistinctCarrierControls(ICurve3d curve, bool bareLine) => curve switch
     {
+        LineSegment3d line => bareLine && line.Start != line.End,
         BSplineCurve { ControlPoints: [var first, var last] } => first != last,
         HomogeneousBSplineCurve { ControlPoints: [var first, var last] } => first != last,
         _ => false,
@@ -97,6 +100,8 @@ public readonly record struct BrepEdge(ICurve3d Curve, ParameterInterval Interva
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Curve, Interval, StartVertex, EndVertex);
 }
+
+internal readonly record struct BrepHeldEdgeOrder(int OriginalOrder, BrepFaceId PrimaryFace, bool PrimaryIncreasing);
 
 /// <summary>A directed use of an edge in a face boundary.</summary>
 /// <param name="Edge">The shared spatial edge.</param>
@@ -116,6 +121,8 @@ public readonly record struct BrepEdgeUse(BrepEdgeId Edge, bool IsReversed, ICur
 /// <remarks>A trim from a face loop identifies either an edge or a singular vertex.</remarks>
 public readonly record struct BrepTrim(BrepEdgeId? Edge, BrepVertexId? SingularVertex, bool IsReversed, ICurve3d ParameterCurve)
 {
+    internal BrepUvTrimOwnerNamespace UvOwnerNamespace { get; init; }
+
     /// <summary>Gets the typed UV curve over the trim's modeled interval when it has a planar representation.</summary>
     public ICurve2d? UvCurve => ParameterCurve as ICurve2d;
 
@@ -123,6 +130,12 @@ public readonly record struct BrepTrim(BrepEdgeId? Edge, BrepVertexId? SingularV
     public ICurve2d? AuthoredUvCurve => ParameterCurve is BoundedUvCurve bounded ? bounded.Source as ICurve2d : UvCurve;
 
     internal BrepTrim(BrepEdgeUse use) : this(use.Edge, null, use.IsReversed, use.ParameterCurve) { }
+}
+
+internal enum BrepUvTrimOwnerNamespace : byte
+{
+    Body,
+    SweepMergePrimary,
 }
 
 /// <summary>A face and the side from which a shell uses it.</summary>
@@ -321,12 +334,20 @@ public sealed class BrepFace
     }
 
     internal BrepFace WithProceduralBlend(ProceduralBlendDefinition3d definition, double bound, ProceduralBlendParameterMap? map,
-        bool sectionContinuation = false)
+        bool sectionContinuation = false) =>
+        SetProceduralBlend(ProceduralBlendSurface3d.CreateCertified(definition, Surface, bound, map, sectionContinuation));
+
+    internal BrepFace WithPreparedProceduralBlend(ProceduralBlendSurface3d blend)
     {
-        var blend = ProceduralBlendSurface3d.CreateCertified(definition, Surface, bound, map, sectionContinuation);
-        return new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane, blend,
-            tolerance: Tolerance);
+        if (!ReferenceEquals(blend.NurbsForm, Surface))
+            throw new ArgumentException("The prepared blend applies to a different spline form.", nameof(blend));
+        return blend.HasVerifiedSplineForm ? SetProceduralBlend(blend) :
+            WithProceduralBlend(blend.Definition, blend.FormDeviationBound, blend.ParameterMap, blend.HasSectionContinuation);
     }
+
+    private BrepFace SetProceduralBlend(ProceduralBlendSurface3d blend) =>
+        new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane, blend,
+            tolerance: Tolerance);
 
     internal BrepFace SwapParameterAxes(bool preservePrimarySide = true)
     {
@@ -334,10 +355,18 @@ public sealed class BrepFace
         var plane = Plane?.SwapParameterAxes();
         var form = NurbsForm.SwapUV();
         var support = ReferenceEquals(Surface, NurbsForm) ? form : Surface.SwapUV();
-        var label = SurfaceLabel is ExactRoundFaceLabel round
-            ? round with { LeaderMap = round.LeaderMap with { Axis = round.LeaderMap.Axis == SurfaceParameterAxis.U ?
-                SurfaceParameterAxis.V : SurfaceParameterAxis.U } }
-            : SurfaceLabel;
+        var label = SurfaceLabel switch
+        {
+            ExactRoundFaceLabel round => SwapLeaderAxis(round),
+            CylinderFaceLabel { RoundDefinition: { } round } cylinder => cylinder with { RoundDefinition = SwapLeaderAxis(round) },
+            _ => SurfaceLabel,
+        };
+
+        static ExactRoundFaceLabel SwapLeaderAxis(ExactRoundFaceLabel round) => round with
+        {
+            LeaderMap = round.LeaderMap with { Axis = round.LeaderMap.Axis == SurfaceParameterAxis.U ?
+                SurfaceParameterAxis.V : SurfaceParameterAxis.U },
+        };
         if (OffsetDefinition is { } offset)
             label = new OffsetFaceDefinition(offset.Basis, offset.Distance, offset.FormDeviationBound,
                 offset.ParameterMap with { SwapAxes = !offset.ParameterMap.SwapAxes });

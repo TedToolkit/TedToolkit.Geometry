@@ -66,6 +66,10 @@ public sealed partial class Brep
         }
     }
 
+    internal static bool IsNaturalCylinderSectionChart(BSplineSurface form, CylinderFaceLabel label, double tolerance) =>
+        ReadCylinderChart(form) is { Swapped: false } chart &&
+        TryReadSectionCylinder(chart.Surface, chart.Domain.V, label, tolerance, out _, out _);
+
     private static bool TryReadSectionCylinder(BSplineSurface chart, ParameterInterval axial, CylinderFaceLabel label, double zone,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CylinderSurface3d? cylinder, out ParameterInterval heights)
     {

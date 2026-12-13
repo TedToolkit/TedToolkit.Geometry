@@ -82,6 +82,92 @@ bilinear twist and a cropped parameter window. Independent tests measure
 every midpoint on the prepared grids and check the directional estimate on
 the bicubic patch.
 
+### Source mapping and SIMD verification
+
+The current reference is selected by [solidcore-pin.json](../../solidcore-pin.json).
+The mappings below cover the row sampler and its grid and mesh callers.
+
+| Rust file and entry point | C# file and entry point | Behavioral comparison |
+| --- | --- | --- |
+| [`grid.rs::grid_lines`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/grid.rs) and [`trim.rs::{refine,eval_grid}`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/trim.rs) | [NurbsMeshGrid.cs](../../src/TedToolkit.Geometry.Tess/NurbsMeshGrid.cs), `EstimateLines` and `Create` | [NurbsMeshGridTests](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshGridTests.cs) compare knot-span lines, span caps, grid counts, and edge and diagonal midpoint errors. |
+| [`surface.rs::{NurbsSurface::new,basis}`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/surface.rs) and [`trim.rs::eval_rows`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/trim.rs) | [SplineGridRows.cs](../../src/TedToolkit.Geometry.Tess/SplineGridRows.cs), shared by [NurbsMeshGrid.cs](../../src/TedToolkit.Geometry.Tess/NurbsMeshGrid.cs) and [NurbsGridClipping.cs](../../src/TedToolkit.Geometry.Tess/NurbsGridClipping.cs) | [NurbsMeshGridExtremeWeightsTests](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshGridExtremeWeightsTests.cs) compare public mesh grid sizes, refinement, triangle counts, and sampled coordinate bits or nonfinite classes. |
+| [`trim.rs::mesh_trimmed`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/trim.rs) and [`error.rs::MeshError`](../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh/src/error.rs) | [NurbsSurfaceTessellator.cs](../../src/TedToolkit.Geometry.Tess/NurbsSurfaceTessellator.cs), `TryTessellate`, and [NurbsMeshingFailure.cs](../../src/TedToolkit.Geometry.Tess/NurbsMeshingFailure.cs) | [NurbsTrimmedMeshTests](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsTrimmedMeshTests.cs) check winding, edge incidence, mesh measures, sampled deviation, refusal kind, and the reported open cell. |
+
+Public [grid-line regression cases](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshGridLineParityTests.cs)
+cover the native raw curvature norm, multiply-before-divide parameter
+placement, and coincident rounded stations. The preparation window takes
+the last station at its lower boundary and the first at its upper boundary.
+The [tiny mesh regression](../../tests/TedToolkit.Geometry.Tests/TessTests/NurbsMeshAreaParityTests.cs)
+exercises the native raw squared-area predicate. On the pinned square with
+side length 1e-100 it drops all 32 triangles.
+
+The row sampler forms `[x*w, y*w, z*w, w]` before contracting the U
+and V basis values in that order, followed by separate XYZ division by W.
+The scalar and Vector256 paths retain the same multiplication and addition
+order, including zero basis factors and IEEE underflow and overflow.
+The refinement measurement preserves the Rust `lerp`, Euclidean norm, and
+`f64::max` treatment of NaN. These choices can affect grid subdivision
+and which triangles survive when a weighted sample is nonfinite.
+
+The [extreme-weight Rust probe](../../tests/Reference/SolidCraftCore/src/nurbs_mesh_extreme_weights.rs)
+calls `mesh_trimmed` on six surfaces with subnormal, large, and mixed
+weights, including weighted overflow and denominator underflow. Regenerate
+its [bundled observations](../../tests/Reference/nurbs_mesh_extreme_weights.solidcore.json)
+with `Geometry.Reference current --fixture nurbs-mesh-extreme-weights`
+using the [pinned reference build procedure](README.md#rust-reference-build-lifecycle).
+The managed regression calls `NurbsSurfaceTessellator.Tessellate` with the
+same authored trim and compares nine evaluated interior positions per case.
+Finite values and infinities are compared bit for bit. NaNs are compared by
+class because payloads can vary across runtimes.
+
+The frozen homogeneous arithmetic candidate passed all 80 targeted Release
+tests in each mode against the pinned fixtures. The hardware probe confirmed
+Vector256 acceleration for the SIMD run and disabled intrinsics for the scalar
+run.
+[SIMD verification](../../.reference/port-verification/homogeneous-grid-v3-20261211/native-simd/verification.json) ·
+[Scalar verification](../../.reference/port-verification/homogeneous-grid-v3-20261211/native-scalar/verification.json)
+
+The same candidate passed all 17,447 Geometry tests in the unfiltered
+Release run. The solution Release build reproduced the frozen Geometry
+assemblies with no warnings or errors. Sketch passed its 260 unfiltered
+tests using the same Geometry kernel assembly.
+[Geometry Release receipt](../../.reference/port-verification/homogeneous-grid-v3-20261211/batch-receipt.json) ·
+[Sketch verification](../../.reference/port-verification/homogeneous-grid-v3-20261211/sketch/verification.json)
+
+The NURBS grid, trimmed mesh, dense mesh, and refusal probes reuse the inputs
+in `tests/Reference/SolidCore/src/nurbs_mesh_grids.rs`,
+`nurbs_trimmed_mesh.rs`, and `nurbs_mesh_refusals.rs`. The replay from the
+current pin produced the same 352 values in 28 rows as the corresponding
+historical rows, including the recorded mesh and refusal dispositions.
+[Pinned replay and capture metadata](../../.reference/simd-overlap/native/)
+
+Before the homogeneous arithmetic port, the scalar Release profile showed
+620 of 2,491 samples in the dense rational
+grid workload included `SplineGridRows.Evaluate`. On .NET 10.0.16 with
+Vector256 acceleration, two alternating-process comparisons reduced median
+public grid time by 13–23% for the dense patch and 14–30% for the small patch.
+The last comparison used the frozen Release candidate. Its medians were
+9.52 ms to 7.37 ms for the dense patch and 346.50 µs to 244.19 µs for the
+small patch.
+[Profile](../../.reference/simd-overlap/mesh-scalar-profile.json) ·
+[Final timing samples](../../.reference/simd-overlap/final-timings/summary.json)
+
+For that earlier candidate, the scalar baseline, SIMD candidate, and hardware-disabled fallback
+each passed 74 Release tests using the current Rust captures. The coordinate
+probe compared all output bits at 257 U positions for masked and unmasked
+rows, including signed zero and extreme rational weights. The results
+agreed on all three paths. The same frozen candidate passed all 710 tests
+in the broader tessellation Release group using the bundled fixtures.
+[Fallback verification](../../.reference/simd-overlap/fallback-native-tests/verification.json) ·
+[Tessellation Release results](../../.reference/simd-overlap/tess-release-tests/summary.json)
+
+The unfiltered Release run of that frozen Geometry candidate passed
+all 17,441 tests. The solution Release build completed with zero warnings
+and errors and reproduced the frozen Geometry assemblies. Sketch passed
+all 260 unfiltered Release tests using the same Geometry kernel assembly.
+[Geometry Release receipt](../../.reference/port-verification/simd-spline-grid-20261211/batch-receipt.json) ·
+[Sketch verification](../../.reference/port-verification/simd-spline-grid-20261211/sketch/verification.json)
+
 ## Structured B-rep face grids
 
 Set `BrepTessellationOptions.UseStructuredFaceGrids` to request a structured

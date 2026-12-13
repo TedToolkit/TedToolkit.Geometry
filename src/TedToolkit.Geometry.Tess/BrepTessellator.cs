@@ -73,7 +73,7 @@ public static partial class BrepTessellator
     /// <returns>A mesh with per-face triangle indices, per-edge samples, and topological vertex indices.</returns>
     /// <remarks>Material boundaries are wound outward. Remaining faces use their natural UV orientation.
     /// Planar boundaries retain their sampled constraints. A vertex loop contributes a point and has no area.
-    /// Straight edges use their endpoints.</remarks>
+    /// Straight edges use their endpoints. Standalone polylines also retain their authored interior vertices.</remarks>
     /// <exception cref="ArgumentException">The B-rep cannot be reconstructed.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The segment count is below three.</exception>
     /// <exception cref="NotSupportedException">A face has a chart this tessellator cannot fill.</exception>
@@ -275,7 +275,8 @@ public static partial class BrepTessellator
                         var tryFolded = foldedBoundaryRounds < MaxBoundarySplitRounds;
                         if (!maySplitSharedBoundary || !tryFolded && triedResidualBoundary ||
                             HasSamplingRefusals() || _snapPositions.Count != 0 || _coincident.Count != 0 ||
-                            !_faceLimits.Any(limit => HasFixedChordResidual(limit)))
+                            !(tryFolded ? _faceLimits.Any(HasFixedBoundaryLimit) :
+                                _faceLimits.Any(limit => HasFixedChordResidual(limit) || HasFixedIntrinsicChordResidual(limit))))
                             break;
                         if (!separatedDiagonals)
                             SeparateSharedDiagonals(_triangleParameters!);
@@ -286,7 +287,7 @@ public static partial class BrepTessellator
                         priorSeamCuts = _seamCuts.Keys.ToArray();
                         _splitSamples = staged.Stations;
                         pendingResidualBoundary = staged.Residual;
-                        if (pendingResidualBoundary is null)
+                        if (pendingResidualBoundary is null or { IsFold: true })
                             foldedBoundaryRounds++;
                         else
                             triedResidualBoundary = true;
@@ -332,7 +333,7 @@ public static partial class BrepTessellator
                         throw Unsupported(index, "inconsistent material sides");
                     try
                     {
-                        Fill(new(index), orientations[index] < 0);
+                        Fill(new(index), orientations);
                     }
                     catch (Exception error) when (refusals is not null && IsGeometryRefusal(error))
                     {
@@ -527,10 +528,18 @@ public static partial class BrepTessellator
             return index;
         }
 
-        private void Fill(BrepFaceId id, bool reverse)
+        private void Fill(BrepFaceId id, int[] orientations)
         {
+            var reverse = orientations[id.Index] < 0;
             var face = body.GetFace(id);
             var loops = face.Loops.ToArray().Where(loop => body.GetLoop(loop).Vertex is null).ToArray();
+            if (loops.Length == 1 && ReadNearPolePolyline(id, face, loops[0]) is { } nearPole)
+            {
+                if (nearPole.OutsideVertexZone)
+                    throw Unsupported(id.Index, "the boundary loop winds around the surface because its near-pole side exceeds the held vertex tolerance or chord limit");
+                if (options is null && TryFillFixedNearPolePolyline(id, nearPole, reverse))
+                    return;
+            }
             if (options is { UseQualityMeshSizing: true } quality && loops.Length > 1 && face.Plane is null)
                 loops = OmitEmptyPoleLoops(id, face.Surface, loops, quality.ChordTolerance);
             if (SurfaceMeshSizing.IsPlanar(face))
@@ -552,6 +561,11 @@ public static partial class BrepTessellator
                 FillConstrained(id, loops, reverse, planar: false, refine: true);
                 return;
             }
+            if (options is null && loops.Length == 1 && ReadSphericalCap(id, face, loops[0]) is { } hemisphere)
+            {
+                FillConstrained(id, loops, reverse, planar: false, refine: false, fixedSphericalCap: hemisphere);
+                return;
+            }
             if (loops.Length == 1 && options is not { UseStructuredFaceGrids: true })
             {
                 var loop = body.GetLoop(loops[0]);
@@ -564,17 +578,38 @@ public static partial class BrepTessellator
                         throw Unsupported(id.Index, "opposite sides or corner samples do not agree");
                 }
             }
+            if (TryFillCrossHoleCylinder(id, face, loops, orientations, reverse))
+                return;
+            if (loops.Length == 1 && ReadPocketSphere(id, face, loops[0], orientations) is { } pocket)
+            {
+                FillConstrained(id, loops, reverse, planar: false, refine: false, pocketSphere: pocket);
+                return;
+            }
             if (options is not null)
             {
                 FillConstrained(id, loops, reverse, planar: false, refine: false);
                 return;
             }
+            if (loops.Length == 1 && TryFillFixedConeApex(id, face, loops[0], reverse))
+                return;
+            if (loops.Length == 1 && TryFillFixedCylindricalPatch(id, face, loops[0], reverse))
+                return;
+            if (loops.Length == 1 && ReadFixedSphereSettings(id, face, loops[0], orientations) is { } sphereSettings)
+            {
+                FillConstrained(id, loops, reverse, planar: false, refine: false,
+                    fixedSphereSettings: sphereSettings.Options, fixedVoidSphereCenter: sphereSettings.VoidCenter);
+                return;
+            }
             throw Unsupported(id.Index, "the UV boundary is outside the supported face layouts");
         }
 
-        private void FillConstrained(BrepFaceId face, BrepLoopId[] loops, bool reverse, bool planar, bool refine)
+        private void FillConstrained(BrepFaceId face, BrepLoopId[] loops, bool reverse, bool planar, bool refine,
+            BrepTessellationOptions? fixedSphereSettings = null, PocketSphere? pocketSphere = null,
+            Point3d? fixedVoidSphereCenter = null, SphericalCapChart? fixedSphericalCap = null)
         {
             var surfaceFace = body.GetFace(face);
+            var heldBoundarySettings = fixedSphereSettings ?? pocketSphere?.Settings ?? fixedSphericalCap?.Options;
+            var settings = options ?? heldBoundarySettings;
             if (refusals is { } available && available.CrossingFaces.TryGetValue(face.Index, out var crossing))
             {
                 if (!TryFillLenientFace(face, surfaceFace, reverse, available.CrossingBoundaries[face.Index]!))
@@ -582,7 +617,7 @@ public static partial class BrepTessellator
                 return;
             }
             var periodic = planar ? default : PeriodicFaceChart.FromSurface(surfaceFace.Surface);
-            var poleChart = options is not null && !planar
+            var poleChart = settings is not null && !planar
                 ? new SurfaceChartPoles(surfaceFace.Surface, periodic, SurfaceChartPoles.BoundaryTolerance(body, surfaceFace),
                     allowRoundoff: true)
                 : null;
@@ -596,10 +631,12 @@ public static partial class BrepTessellator
             Dictionary<PlanarTriangulation.Side, ChartSpan>? splitEdges = _requestBoundarySplits ? [] : null;
             var boundary = new Node[loops.Length][];
             var ends = new Point2d[loops.Length];
-            var spans = options is not null ? new ChartSpan?[loops.Length][] : null;
+            var spans = settings is not null ? new ChartSpan?[loops.Length][] : null;
             List<(Point2d Parameters, double Tolerance)>? poleCandidates =
                 poleChart is not null && UsesVertexToleranceForBoundaryPoles(surfaceFace) ? [] : null;
             Func<Point2d, SurfaceParameterAxis, bool>? collapsedAlong = null;
+            var seamCornerRepair = options is not null && poleChart is not null && !_readAuthoredGuideTrimParameters && loops.Length == 1
+                ? ReadSeamCornerRoundoff(face, loops[0], periodic) : null;
             for (var i = 0; i < loops.Length; i++)
             {
                 var nodes = new List<Node>();
@@ -614,8 +651,9 @@ public static partial class BrepTessellator
                 for (var j = 0; j < count; j++)
                 {
                     var trim = body.GetLoopTrim(new(face, false), loops[i], j);
-                    var samples = ReadBoundary(face, trim, allowCollapsed: true);
-                    if (poleChart is not null && TryReadAuthoredSeamEnd(face, trim, periodic, out var alongU, out var seamEnd))
+                    var samples = ReadBoundary(face, trim, allowCollapsed: true, useSharedEdgeClock: heldBoundarySettings is not null);
+                    var corrected = seamCornerRepair is { } correction && ApplySeamCornerRoundoff(correction, j, trim, samples);
+                    if (!corrected && poleChart is not null && TryReadAuthoredSeamEnd(face, trim, periodic, out var alongU, out var seamEnd))
                         for (var k = 0; k < samples.Length; k++)
                         {
                             var uv = samples[k].Uv;
@@ -689,7 +727,7 @@ public static partial class BrepTessellator
                 if (nodes.Count < 3 && !isSlit)
                 {
                     const string problem = "the chart boundary has fewer than three samples";
-                    if (loopSpans is null || !loopSpans.Any(span => span.HasValue))
+                    if (heldBoundarySettings is not null || loopSpans is null || !loopSpans.Any(span => span.HasValue))
                         throw Unsupported(face.Index, problem);
                     foreach (var use in loopSpans)
                         if (use is { } span)
@@ -714,16 +752,19 @@ public static partial class BrepTessellator
             if (_snapPositions.Count != 0)
                 AlignSnappedNodes(boundary, periodic.UPeriod, periodic.VPeriod);
             if (spans is not null && periodic != default && poleChart is not null)
-                OpenRetracedPoles(poleChart, periodic, boundary, spans, ends, poleCandidates);
+                OpenRetracedPoles(poleChart, periodic, boundary, spans, ends, poleCandidates, settings!.ChordTolerance);
             CheckPoleRefusal();
-            // Test the authored boundary in its periodic chart before introducing a synthetic cut.
-            if (spans is not null && periodic != default && RepairBoundary(spans, unwrapEnds: true))
-                return;
-            if (spans is not null && !PreparePeriodicSeam(face.Index, surfaceFace.Surface, periodic, ends, ref boundary, ref spans))
-                return;
-            if (spans is not null && (periodic == default || _seamCuts.ContainsKey(face.Index)) &&
-                RepairBoundary(spans, unwrapEnds: false))
-                return;
+            // The spherical chart proofs use the original samples and their authored seam.
+            if (spans is not null && heldBoundarySettings is null)
+            {
+                // Test the authored boundary in its periodic chart before introducing a synthetic cut.
+                if (periodic != default && RepairBoundary(spans, unwrapEnds: true))
+                    return;
+                if (!PreparePeriodicSeam(face.Index, surfaceFace.Surface, periodic, ends, ref boundary, ref spans))
+                    return;
+                if ((periodic == default || _seamCuts.ContainsKey(face.Index)) && RepairBoundary(spans, unwrapEnds: false))
+                    return;
+            }
 
             var rings = new int[boundary.Length][];
             for (var i = 0; i < boundary.Length; i++)
@@ -768,6 +809,50 @@ public static partial class BrepTessellator
                 triangles = structured;
                 reducedFacets = reducedStructured;
             }
+            else if (!planar && options is { UseStructuredFaceGrids: false } && loops.Length == 1 && spans is not null &&
+                poleChart is not null && !_readAuthoredGuideTrimParameters && !_seamCuts.ContainsKey(face.Index) &&
+                TryFillPeriodicSplineBand(surfaceFace, face, loops[0], periodic, points, vertices, rings, spans, poleCandidates,
+                    poleChart, reverse, out var periodicBand, out var periodicReduction))
+            {
+                triangles = periodicBand;
+                reducedFacets = periodicReduction;
+            }
+            else if (settings is { UseStructuredFaceGrids: false } && rings.Length == 1 && spans is not null &&
+                !_seamCuts.ContainsKey(face.Index) &&
+                TryReadWholeSphereSeam(surfaceFace, face, loops[0], periodic, points, vertices, rings[0], spans[0],
+                    poleCandidates, settings.ChordTolerance, out var spherePoles, out var weldedSphere))
+            {
+                // The meridian alone has no area in its spatial quotient. Keep its samples and fill the opened chart.
+                if (settings.MaximumInteriorPointsPerFace == 0 ||
+                    !TryCommitPeriodicGrid(surfaceFace, face.Index, points, vertices, rings, spans, poleCandidates, spherePoles,
+                        weldedSphere, out triangles, out reducedFacets, requireInterior: true, fixedSphereSettings: fixedSphereSettings))
+                    throw Unsupported(face.Index, "the whole spherical chart needs interior samples within the face budget");
+                if (fixedVoidSphereCenter is { } center && !HasSphericalFacetOrientation(center, vertices, triangles, reverse, outward: false))
+                    throw Unsupported(face.Index, "the spherical void chart cannot certify inward-facing facets");
+            }
+            else if (pocketSphere is { } pocket && rings.Length == 1 && spans is not null && poleChart is not null)
+            {
+                // A boundary-only diagonal between the two chart copies can weld onto an existing seam span.
+                if (pocket.Settings.MaximumInteriorPointsPerFace == 0 ||
+                    !TryReadPocketSphereRing(surfaceFace, pocket, poleChart, points, vertices, rings[0], spans[0], out var welded) ||
+                    !TryCommitPeriodicGrid(surfaceFace, face.Index, points, vertices, rings, spans, poleCandidates, poleChart,
+                        welded, out triangles, out reducedFacets, requireInterior: true, fixedSphereSettings: pocket.Settings) ||
+                    !HasSphericalFacetOrientation(pocket.Center, vertices, triangles, reverse, outward: true))
+                    throw Unsupported(face.Index, "the pocketed spherical chart cannot certify its held boundary and interior");
+            }
+            else if (fixedSphericalCap is { } hemisphere && rings.Length == 1 && spans is not null && poleChart is not null)
+            {
+                if (!TryReadSphericalCapRing(surfaceFace, hemisphere, poleChart, periodic, points, vertices, rings[0], spans[0],
+                        poleCandidates, out var welded) ||
+                    !(TryCommitCoarseFixedSphericalCap(surfaceFace, face.Index, hemisphere, points, vertices, rings, spans,
+                          poleCandidates, welded, reverse, out triangles, out reducedFacets) ||
+                      TryCommitPeriodicGrid(surfaceFace, face.Index, points, vertices, rings, spans, poleCandidates, poleChart,
+                          welded, out triangles, out reducedFacets, requireInterior: true, fixedSphereSettings: hemisphere.Options)) ||
+                    !HasSphericalFacetOrientation(hemisphere.Center, vertices, triangles, reverse, outward: true))
+                    throw Unsupported(face.Index, "the spherical cap chart cannot certify its held boundary and interior");
+            }
+            else if (heldBoundarySettings is not null)
+                throw Unsupported(face.Index, "the UV boundary is outside the supported face layouts");
             else if (!planar && options is { UseFaceSizing: true, UseStructuredFaceGrids: false } &&
                 !_seamCuts.ContainsKey(face.Index) && spans is not null &&
                 TryFillSizedConeBoundary(surfaceFace, periodic, points, vertices, rings, spans) is { } coneFan)
@@ -776,8 +861,17 @@ public static partial class BrepTessellator
                 reducedFacets = true;
             }
             else
+            {
                 triangles = PlanarTriangulation.Triangulate(points, rings)
                     ?? throw Unsupported(face.Index, "the planar boundary constraints cannot be triangulated");
+                if (!planar && rings.Length == 1 && spans is not null && periodic != default &&
+                    TryImproveAdaptiveSphericalCap(face, surfaceFace, loops[0], periodic, points, vertices, rings, spans,
+                        poleCandidates, reverse, triangles, out var improved, out var reducedCap))
+                {
+                    triangles = improved;
+                    reducedFacets = reducedCap;
+                }
+            }
 
             CheckPoleRefusal();
             if (periodic != default && spans is not null)
@@ -812,7 +906,7 @@ public static partial class BrepTessellator
                         collisions = FindPeriodicBoundarySideCollisions(rings, spans, vertices, triangles);
                     }
                     else if (surfaceFace.SurfaceLabel is ConeFaceLabel && !_readAuthoredGuideTrimParameters &&
-                        options is { MaximumEdgeLength: not null, MaximumInteriorPointsPerFace: > 0 })
+                        options is { MaximumInteriorPointsPerFace: > 0 })
                     {
                         if (TryRecoverClippedConeSeam(surfaceFace, face.Index, periodic, points, vertices, rings, spans, triangles,
                             collisions, poleCandidates, out var clipped, out var clippedReduction, out var openQuotient))
@@ -825,8 +919,20 @@ public static partial class BrepTessellator
                             throw Unsupported(face.Index, "the clipped conical chart cannot retain a connected welded boundary");
                     }
                 }
+                if (!refine && collisions is { } splineCollisions && loops.Length == 1 && rings.Length == 1 &&
+                    options is { UseStructuredFaceGrids: false } && !_readAuthoredGuideTrimParameters &&
+                    !_seamCuts.ContainsKey(face.Index) &&
+                    TryRecoverSplineApexSeam(surfaceFace, face, loops[0], periodic, points, vertices, rings, spans,
+                        splineCollisions, poleCandidates, reverse, out var splineApex, out var splineReduction))
+                {
+                    triangles = splineApex;
+                    reducedFacets = splineReduction;
+                    collisions = null;
+                }
                 if (collisions is not null)
                 {
+                    if (heldBoundarySettings is not null)
+                        throw Unsupported(face.Index, "a periodic chart diagonal coincides with a sampled boundary side");
                     foreach (var span in collisions)
                         _requiredBoundarySplits.Add(new(span, .5));
                     _requiredBoundary ??= (face.Index, "a periodic chart diagonal coincides with a sampled boundary side");
@@ -956,7 +1062,7 @@ public static partial class BrepTessellator
                 var period = axis == SurfaceParameterAxis.U ? periodic.UPeriod : periodic.VPeriod;
                 if (period == 0 || Math.Abs(Along(from, axis) - Along(to, axis)) <= 1e-11 * period)
                     return false;
-                collapsedAlong ??= poleChart!.BindReach(options!.ChordTolerance, null);
+                collapsedAlong ??= poleChart!.BindReach(settings!.ChordTolerance, null);
                 return collapsedAlong(from, axis) && collapsedAlong(to, axis);
             }
 
@@ -979,15 +1085,24 @@ public static partial class BrepTessellator
         private PlanarTriangulation.ChartTriangle[]? TryFillStructured(BrepFace support, int face,
             List<Point2d> points, List<int> vertices, int[][] rings, ChartSpan?[][] spans, bool planar,
             IReadOnlyList<(Point2d Parameters, double Tolerance)>? poleCandidates, SurfaceChartPoles? poleChart,
-            out bool reducedFacets)
+            out bool reducedFacets, BrepTessellationOptions? fixedSphereSettings = null)
         {
             reducedFacets = false;
             var surface = support.Surface;
             var evaluator = TessellationSurfaceChart.AuthoredEvaluator(support);
             var active = surface.ActiveSurfaceBounds;
+            var originalPoints = points;
             if (points.Any(p => !active.Contains(p)))
-                return null;
-            var settings = options!;
+            {
+                if (support.SurfaceLabel is not CylinderFaceLabel)
+                    return null;
+                // STEP trim conversion can leave a held seam sample a few ULPs outside its cylindrical patch.
+                // Keep the sample's spatial vertex and reject changes that merge distinct chart nodes.
+                points = points.ConvertAll(p => SurfaceChartPoles.ClampEndpointRoundoff(p, active));
+                if (points.Any(p => !active.Contains(p)) || points.Distinct().Count() != points.Count)
+                    return null;
+            }
+            var settings = options ?? fixedSphereSettings!;
             var tolerance = new MeshTolerance(settings.ChordTolerance, settings.FacetAngleRadians);
             var length = Math.Min(settings.MaximumEdgeLength ?? double.PositiveInfinity,
                 _sizes?.Faces[face].MaximumLength ?? double.PositiveInfinity);
@@ -1103,7 +1218,10 @@ public static partial class BrepTessellator
                 interior[i] = point;
             }
 
-            points.AddRange(result.Interior);
+            if (!ReferenceEquals(originalPoints, points))
+                for (var i = 0; i < firstInterior; i++)
+                    originalPoints[i] = points[i];
+            originalPoints.AddRange(result.Interior);
             foreach (var point in interior)
                 vertices.Add(Add(point));
             if (sagLimit is { } diagnostic)
@@ -1396,6 +1514,11 @@ public static partial class BrepTessellator
             if (options is not null && HasDistinctSamplesAtSamePosition(sides))
                 return false;
 
+            var torusSettings = ReadWholeTorusGridSettings(face, sides);
+            var seedInterior = (long)(west.Length - 2) * (south.Length - 2);
+            if (torusSettings is not null && seedInterior > torusSettings.MaximumInteriorPointsPerFace)
+                throw Unsupported(id.Index, "the whole toroidal chart needs interior samples within the face budget");
+
             var grid = new Node[west.Length, south.Length];
             for (var y = 0; y < west.Length; y++)
             {
@@ -1408,6 +1531,8 @@ public static partial class BrepTessellator
                         : PlaceInterior(s, t, south[x].Uv, north[x].Uv, west[y].Uv, east[y].Uv);
                 }
             }
+            if (torusSettings is not null && TryRefineWholeTorusGrid(id, face, grid, reverse, torusSettings, (int)seedInterior))
+                return true;
             for (var y = 1; y < west.Length; y++)
                 for (var x = 1; x < south.Length; x++)
                 {
@@ -1432,7 +1557,7 @@ public static partial class BrepTessellator
         private Node[] ReadBoundary(BrepFaceId face, BrepLoopId loop, int index, bool allowCollapsed = false)
             => ReadBoundary(face, body.GetLoopTrim(new(face, false), loop, index), allowCollapsed);
 
-        private Node[] ReadBoundary(BrepFaceId face, BrepTrim trim, bool allowCollapsed)
+        private Node[] ReadBoundary(BrepFaceId face, BrepTrim trim, bool allowCollapsed, bool useSharedEdgeClock = false)
         {
             if (allowCollapsed && trim.SingularVertex is { } pole)
             {
@@ -1443,6 +1568,7 @@ public static partial class BrepTessellator
                 throw Unsupported(face.Index, "the boundary trim is outside the supported face layouts");
             var sampled = SampleEdge(edge);
             var (samples, fractions) = sampled;
+            var fixedParameters = options is null ? sampled.Parameters : null;
             _splitSamples.TryGetValue(edge.Index, out var extra);
             var result = new Node[samples.Length];
             var intrinsic = trim with { IsReversed = false };
@@ -1451,8 +1577,11 @@ public static partial class BrepTessellator
                 var source = trim.IsReversed ? samples.Length - 1 - i : i;
                 var point = _readAuthoredGuideTrimParameters
                     ? ReadGuidedBoundaryUv(face, intrinsic, sampled.Parameters![source], samples[source])
+                    : fixedParameters is not null
+                        ? ReadAuthoredGuideUv(intrinsic.ParameterCurve, fixedParameters[source])
                     : fractions is null
-                        ? body.EvaluateParameterTrim(trim, (double)i / (result.Length - 1))
+                        ? body.EvaluateParameterTrim(useSharedEdgeClock ? intrinsic : trim,
+                            (double)(useSharedEdgeClock ? source : i) / (result.Length - 1))
                         : body.EvaluateParameterTrim(intrinsic, fractions[source]);
                 var snapped = extra is not null && extra.TryGetValue(fractions![source], out var sample) && sample.IsSnapped;
                 result[i] = new(point, samples[source], snapped);
@@ -1465,7 +1594,11 @@ public static partial class BrepTessellator
             if (!_edges[id.Index].Vertices.IsDefault)
                 return _edges[id.Index];
             var edge = body.GetEdge(id);
-            return _edges[id.Index] = options is null ? SampleUniform(edge) : SampleAdaptive(id, edge, options);
+            if (options is not null)
+                return _edges[id.Index] = SampleAdaptive(id, edge, options);
+            if (edge.Curve is Polyline3d polyline && SampleUniformPolyline(id, edge, polyline) is { } corners)
+                return _edges[id.Index] = corners;
+            return _edges[id.Index] = SampleUniform(edge);
         }
 
         private SampledEdge SampleUniform(BrepEdge edge)
@@ -1480,6 +1613,45 @@ public static partial class BrepTessellator
                     Add(edge.Curve.Evaluate(parameter, i == count ? SplineKnotSide.Left : SplineKnotSide.Right)));
             }
             return new(indices.MoveToImmutable(), null);
+        }
+
+        private SampledEdge? SampleUniformPolyline(BrepEdgeId id, BrepEdge edge, Polyline3d polyline)
+        {
+            var interval = edge.Interval;
+            if (interval.Min < polyline.DomainStart || interval.Max > polyline.DomainEnd)
+                return null;
+            var nextCorner = Math.Floor(interval.Min) + 1;
+            if (!(nextCorner < interval.Max))
+                return null;
+
+            var uniformCount = checked(curvedEdgeSegments + 1);
+            var stations = ReadFixedPolylineStations(edge, nextCorner);
+            var uses = body.GetRadialEdgeUses(id);
+            double[]? parameters = null;
+            if (!uses.IsEmpty)
+            {
+                var merged = stations.ToArray();
+                if (!HasFixedPlanarPolylineTrims(id, edge, polyline, uses, merged))
+                    return null;
+                stations = merged;
+                parameters = new double[merged.Length];
+            }
+
+            return AppendFixedPolylineSamples(polyline, stations, parameters?.Length ?? uniformCount, parameters);
+        }
+
+        private SampledEdge AppendFixedPolylineSamples(Polyline3d polyline, IEnumerable<FixedPolylineStation> stations,
+            int capacity, double[]? parameters)
+        {
+            var indices = ImmutableArray.CreateBuilder<int>(capacity);
+            foreach (var station in stations)
+            {
+                if (parameters is not null)
+                    parameters[indices.Count] = station.Parameter;
+                indices.Add(station.Vertex is { } endpoint ? TopologicalVertex(endpoint) :
+                    Add(ReadFixedPolylinePosition(polyline, station)));
+            }
+            return new(indices.ToImmutable(), null) { Parameters = parameters };
         }
 
         private SampledEdge SampleAdaptive(BrepEdgeId id, BrepEdge edge, BrepTessellationOptions settings)

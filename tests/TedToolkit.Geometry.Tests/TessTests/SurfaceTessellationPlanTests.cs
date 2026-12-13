@@ -180,7 +180,7 @@ internal sealed class SurfaceTessellationPlanTests
             (BitConverter.DoubleToInt64Bits(x), BitConverter.DoubleToInt64Bits(y), BitConverter.DoubleToInt64Bits(z));
     }
 
-    /// <summary>Retains a face with valid spatial nodes when only its pole normal cannot be constructed.</summary>
+    /// <summary>Reports failures in authored face order and retains welded geometry when only a pole normal fails.</summary>
     [Test]
     public async Task Should_weld_through_a_pole_rule_refusal_but_keep_regular_node_failures()
     {
@@ -190,7 +190,8 @@ internal sealed class SurfaceTessellationPlanTests
             [new([new(9, 8, 7)], [7])]);
 
         var shaded = plan.Evaluate();
-        await Assert.That(shaded.UnmeshedFaces.Select(face => face.Face).SequenceEqual([1, 2, 7])).IsTrue();
+        await Assert.That(shaded.UnmeshedFaces.Select(face => face.Face).SequenceEqual([7, 2, 1])).IsTrue();
+        await Assert.That(plan.EvaluateParallel(3).UnmeshedFaces.SequenceEqual(shaded.UnmeshedFaces)).IsTrue();
         var mesh = plan.EvaluateWelded();
         await Assert.That(mesh.UnmeshedFaces.Select(face => face.Face).SequenceEqual([7, 1])).IsTrue();
         await Assert.That(mesh.Triangles.Single()).IsEqualTo(new MeshTriangle(1, 2, 3, 2));

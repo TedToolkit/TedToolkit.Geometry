@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the paired-edge sliver collapse in solidcore-step/src/assembly/slivers.rs.
 
-using TedToolkit.Geometry.Record.Step;
 using static TedToolkit.Geometry.Convert.CoordinateConversion;
 
 namespace TedToolkit.Geometry.Convert.Step;
@@ -10,58 +9,6 @@ namespace TedToolkit.Geometry.Convert.Step;
 public sealed partial class StepGeometryReader
 {
     private const int ShortSliverEdgeSubdivisions = 64;
-
-    // A zero-length LINE is invalid as a normal EDGE_CURVE. During a repair only, use a
-    // temporary constant spline for each collapsed end of the unique candidate strip.
-    private ulong PreparePointLineSliver(ulong id, IReadOnlyList<StepShellDefinition> shells, StepFaceTopology topology)
-    {
-        if (ReadPointLine(id) is not { } firstLine)
-            throw new StepGeometryException(id, "The refused edge is not a collapsed straight end of a sliver.");
-
-        (ulong Face, StepEdgeCurve Other)? candidate = null;
-        foreach (var shell in shells)
-        {
-            if (!shell.IsClosed || shell.FaceIds.Length > MaximumFacesPerImportedBody)
-                continue;
-            foreach (var faceId in shell.FaceIds)
-            {
-                var face = ReadData(() => _geometryRecords.ReadTopologyFace(faceId));
-                if (face.Bounds is not [{ Loop: StepTopologyLoop.Edges { Uses: [_, _, _, _] } boundary }])
-                    continue;
-                var edges = boundary.Uses.Select(use => use.EdgeId).ToArray();
-                var first = Array.IndexOf(edges, id);
-                if (first < 0 || edges.Distinct().Count() != edges.Length)
-                    continue;
-                var opposite = edges[(first + 2) % edges.Length];
-                if (ReadPointLine(opposite) is not { } other)
-                    continue;
-                if (candidate.HasValue)
-                    throw new StepGeometryException(id, "The collapsed line belongs to more than one candidate sliver.");
-                candidate = (face.BasisId, other);
-            }
-        }
-
-        if (candidate is not { } strip)
-            throw new StepGeometryException(id, "The collapsed line does not bound a four-edge sliver.");
-        topology.PointLines ??= [];
-        if (!topology.PointLines.TryAdd(id, firstLine) || !topology.PointLines.TryAdd(strip.Other.Id, strip.Other))
-            throw new StepGeometryException(id, "The collapsed line is already assigned to a sliver.");
-        return strip.Face;
-    }
-
-    private StepEdgeCurve? ReadPointLine(ulong id)
-    {
-        var edge = ReadData(() => _geometryRecords.ReadTopologyEdge(id));
-        if (edge.StartVertexId == edge.EndVertexId || RequireEntity(edge.CurveId).Name != "LINE")
-            return null;
-        var start = ReadEdgeVertex(edge.StartVertexId);
-        var end = ReadEdgeVertex(edge.EndVertexId);
-        if (start.Point != end.Point || ReadAnalyticCurve(edge.CurveId) is not Line3d line ||
-            !(line.ClosestPointTo(start.Point).Distance <= GetFaceTolerance(id)))
-            return null;
-        return new(id, new BSplineCurve(1, [start.Point, start.Point], [0, 0, 1, 1]),
-            new(0, 1), start, end, false, false);
-    }
 
     private bool TryCollapseStepSliver(ulong id, IReadOnlyList<StepShellDefinition> definitions,
         StepFaceDefinition[][] shells, StepFaceTopology topology, bool canCollapseZeroAreaFace)
@@ -127,12 +74,13 @@ public sealed partial class StepGeometryReader
                 if (group.Key.First == group.Key.Last || group.Take(3).ToArray() is not [var first, var second] ||
                     first.Edge == second.Edge || FirstVertex(first) == FirstVertex(second))
                     return false;
-                var keep = Math.Min(first.Edge, second.Edge);
-                var drop = Math.Max(first.Edge, second.Edge);
+                // The first long side in the refused loop supplies the surviving curve.
+                var keep = first.Edge;
+                var drop = second.Edge;
                 var reverse = Root(topology.Edges[keep].StartVertex!.Value) != Root(topology.Edges[drop].StartVertex!.Value);
-                if (!TryCertifySliverSides(topology.Modeled[keep], topology.Modeled[drop], reverse, tolerance, out var distance))
+                if (!CertifySliverSides(topology.Modeled[keep], topology.Modeled[drop], reverse, tolerance))
                     return false;
-                pairs.Add(new(keep, drop, reverse, distance));
+                pairs.Add(new(keep, drop, reverse));
                 sharedSides.Add(keep);
                 sharedSides.Add(drop);
             }
@@ -203,40 +151,31 @@ public sealed partial class StepGeometryReader
         }
     }
 
-    private readonly record struct SliverSidePair(int Keep, int Drop, bool Reverse, double Distance);
+    private readonly record struct SliverSidePair(int Keep, int Drop, bool Reverse);
 
-    private static bool TryCertifySliverSides(SurfaceBoundaryEdge first, SurfaceBoundaryEdge second,
-        bool reverse, double tolerance, out double distance)
+    private static bool CertifySliverSides(SurfaceBoundaryEdge first, SurfaceBoundaryEdge second,
+        bool reverse, double tolerance)
     {
-        if (first.Curve.TryBoundCorrespondenceGap(first.Interval, second.Curve, second.Interval, out distance, reverse) &&
+        if (first.Curve.TryBoundCorrespondenceGap(first.Interval, second.Curve, second.Interval, out var distance, reverse) &&
             distance <= tolerance)
             return true;
         var firstTraversal = (first.Interval.Min, first.Interval.Max);
         var secondTraversal = reverse ? (second.Interval.Max, second.Interval.Min) : (second.Interval.Min, second.Interval.Max);
-        distance = tolerance;
         return first.Curve.CanCertifyPairedPath(firstTraversal, second.Curve, secondTraversal, tolerance);
     }
 
     private sealed partial class StepFaceTopology
     {
-        internal Dictionary<ulong, StepEdgeCurve>? PointLines { get; set; }
-
-        internal StepEdgeUse ReadBoundaryEdge(ulong id)
-        {
-            if (PointLines is null)
-                return reader.ReadEdgeUse(id);
-            var use = ReadData(() => reader._geometryRecords.ReadTopologyEdgeUse(id, MaxEdgeDepth));
-            return PointLines.TryGetValue(use.EdgeId, out var edge) ? new(edge, !use.IsForward) : reader.ReadEdgeUse(id);
-        }
-
         internal void CollapseSliverAdjacencies(IEnumerable<StepFaceBounds> boundaries, Dictionary<int, int> merged,
             IReadOnlyList<SliverSidePair> pairs)
         {
+            var workingTolerance = Math.Clamp(reader.DistanceToleranceMillimeters, MinimumImportTolerance, MaximumImportTolerance);
             foreach (var (from, to) in merged)
             {
                 var source = _vertices[from];
                 var target = _vertices[to];
-                var required = Read(source.Point).OffsetFrom(Read(target.Point)).Length + source.Tolerance;
+                // The native source vertex starts at the working tolerance before the collapse adds its displacement.
+                var required = Math.Max(workingTolerance, source.Tolerance) + Read(source.Point).OffsetFrom(Read(target.Point)).Length;
                 _vertices[to] = target with { Tolerance = Math.Max(target.Tolerance, required) };
             }
             for (var i = 0; i < Edges.Count; i++)
@@ -260,7 +199,9 @@ public sealed partial class StepGeometryReader
             foreach (var sides in pairs)
             {
                 var retained = Edges[sides.Keep];
-                Edges[sides.Keep] = retained with { Tolerance = Math.Max(retained.Tolerance, Edges[sides.Drop].Tolerance + sides.Distance) };
+                // The whole-side certificate contributes its working bound as an independent allowance.
+                var tolerance = Math.Max(retained.Tolerance, Math.Max(Edges[sides.Drop].Tolerance, workingTolerance));
+                Edges[sides.Keep] = retained with { Tolerance = tolerance };
                 twins.Add(sides.Drop, (sides.Keep, sides.Reverse));
             }
             var bounds = boundaries.ToArray();

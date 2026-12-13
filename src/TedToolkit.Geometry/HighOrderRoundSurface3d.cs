@@ -17,9 +17,12 @@ public sealed class HighOrderRoundSurface3d : ProceduralBlendDefinition3d
         Thumbweight = thumbweight;
         PlanarRound = PlanarRoundChart.CreateHighOrder(first, second, leader, order, thumbweight) ??
             CylindricalRoundSpine.Create(first, second, leader, firstSeed, secondSeed, order, thumbweight);
+        if (PlanarRound is null)
+            CoaxialRound = CoaxialHighOrderRoundChart.Create(this);
     }
 
     internal override PlanarRoundChart? PlanarRound { get; }
+    internal CoaxialHighOrderRoundChart? CoaxialRound { get; }
 
     /// <summary>Gets the section contact order.</summary>
     public int Order { get; }
@@ -147,6 +150,12 @@ public static partial class ExactRoundBuilder
             if (outside && !BlendSectionContinuation.HasPositiveWeights(v, planar.Thumbweight!.Value))
                 throw new ArithmeticException("The continued section has a vanishing weight.");
             return planar.Evaluate(u, v, includeAlong);
+        }
+        if (definition.CoaxialRound is { } coaxial)
+        {
+            if (!coaxial.TryEvaluate(u, v, side, includeAlong ? 1 : 0, out var jet))
+                throw new ArithmeticException("The coaxial high-order section exceeds its finite or positive-weight range.");
+            return (jet.Position, jet.DerivativeU, jet.DerivativeV);
         }
         var leader = definition.Leader.EvaluateJet(u, side);
         if (!leader.Position.IsFinite || !leader.FirstDerivative.TryNormalizeDirection(out var tangent))

@@ -51,7 +51,7 @@ internal sealed class LegacyAffineVolumeSurfaceTests
 
         var text = Encoding.ASCII.GetString(bytes);
         byte[] Replace(string from, string to) => Encoding.ASCII.GetBytes(text.Replace(from, to, StringComparison.Ordinal));
-        var additionalMap = Replace("0 : 1 = with NextMap, 0 = without", "1 : 1 = with NextMap\nObject Type 22011");
+        var additionalMap = Replace("0 : 1 = with NextMap, 0 = without", "1 : 1 = with NextMap\nObject Type 22999");
         var oriented = Replace("0 : 1 = with OrientMap", "1 : 1 = with OrientMap\nObject Type 22011");
         var perspective = Replace(" 0 Transform X row", " 1 Transform X row");
         var truncated = Encoding.ASCII.GetBytes(text[..text.IndexOf("0 : 1 = with OrientMap", StringComparison.Ordinal)]);
@@ -191,7 +191,7 @@ internal sealed class LegacyAffineVolumeSurfaceTests
 
         var clipped = Encoding.ASCII.GetBytes(text.Replace("-1234567 -1234567 1234567 1234567 SmPlane AnalUVDomain",
             "-10 -10 10 10 SmPlane AnalUVDomain", StringComparison.Ordinal));
-        var chained = Encoding.ASCII.GetBytes(text.Replace("0 : 1 = with NextMap", "1 : 1 = with NextMap",
+        var chained = Encoding.ASCII.GetBytes(text.Replace("0 : 1 = with NextMap", "1 : 1 = with NextMap\nObject Type 22999",
             StringComparison.Ordinal));
         await Assert.That(() => LegacySurfaceReader.Read(clipped, version, LegacyDatabaseEncoding.Ascii))
             .Throws<NotSupportedException>();

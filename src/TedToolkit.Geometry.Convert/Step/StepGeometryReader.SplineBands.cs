@@ -57,8 +57,27 @@ public sealed partial class StepGeometryReader
         if (a is null || b is null)
             return PrepareFittedSplineBand(supportId, spline, support, bounds, topology, tolerance) ??
                 throw new StepGeometryException(faceId, "Each winding spline rim must meet the support seam at a unique point.");
+        // solidcore-step/src/assembly/seams.rs::seam_start keeps an existing vertex
+        // before looking for a crossing. A crossing within tolerance of an end cannot
+        // become a split. The anchored fit certifies both original closed rim ends.
+        if (IsShortInteriorSplit(a.Value) && IsShortInteriorSplit(b.Value) &&
+            PrepareFittedSplineBand(supportId, spline, support, bounds, topology, tolerance) is { } anchored)
+            return anchored;
+
         return (turnA > 0) == support.IsPeriodicU ? new StepBandSeam(0, 1, a.Value, b.Value, axis) :
             new StepBandSeam(1, 0, b.Value, a.Value, axis);
+
+        bool IsShortInteriorSplit(StepBandHit hit)
+        {
+            var edge = topology.Modeled[hit.Edge];
+            var interval = edge.Interval;
+            if (!(interval.Min < hit.Parameter && hit.Parameter < interval.Max))
+                return false;
+
+            var point = At(hit, topology);
+            return point.OffsetFrom(edge.Curve.Evaluate(interval.Min)).Length <= tolerance ||
+                point.OffsetFrom(edge.Curve.Evaluate(interval.Max)).Length <= tolerance;
+        }
     }
 
     private StepBandSeam? PrepareDoublyClosedSplineBand(ulong faceId, ulong supportId, BSplineSurface spline,
@@ -420,8 +439,8 @@ public sealed partial class StepGeometryReader
             tolerance, topology, loops);
         if (fitted is not null)
         {
-            topology.CoverFittedSplineRim(band.Lower.Edge, lowerVertex, fitted.Lower.Reach, tolerance);
-            topology.CoverFittedSplineRim(band.Upper.Edge, upperVertex, fitted.Upper.Reach, tolerance);
+            topology.CoverFittedSplineRim(face.Id, spline, band.Lower.Edge, fitted.Lower, tolerance);
+            topology.CoverFittedSplineRim(face.Id, spline, band.Upper.Edge, fitted.Upper, tolerance);
         }
         return new(SurfaceConverter.WriteSpline(spline), [loop], face.Reversed, null);
 
@@ -445,13 +464,15 @@ public sealed partial class StepGeometryReader
 
     private sealed partial class StepFaceTopology
     {
-        internal void CoverFittedSplineRim(int edge, int vertex, double reach, double tolerance)
+        internal void CoverFittedSplineRim(ulong face, BSplineSurface spline, int edge, StepFittedSplineRim rim, double tolerance)
         {
-            var original = Edges[edge];
-            if (!(reach > tolerance && reach > original.Tolerance))
+            if (!(rim.Reach > tolerance))
                 return;
-            Edges[edge] = original with { Tolerance = reach };
-            RaiseEndpointReach(vertex, reach);
+
+            var reach = MeasureFittedSplineEdgeTolerance(spline, rim.Loop.Trims[0], edge, tolerance);
+            if (!(reach <= MaximumImportTolerance))
+                throw new StepGeometryException(face, "A fitted rim lies off the face beyond the allowed edge tolerance.");
+            CoverSplineGap(edge, reach);
         }
     }
 }

@@ -12,13 +12,16 @@ public static partial class BrepOperations
     /// <summary>Thickens a supported portable sheet into one solid.</summary>
     /// <param name="sheet">The source sheet record.</param>
     /// <param name="thickness">The signed distance in model units along the natural normal of a single face
-    /// or along the first oriented sheet sides of an orthogonal pair.</param>
-    /// <param name="symmetric">Whether the two caps lie half the distance on either side.</param>
+    /// or along the first oriented sheet sides of a supported multi-face sheet.</param>
+    /// <param name="symmetric">Whether the two skins lie half the distance on either side.</param>
     /// <param name="tolerance">The positive model-space tolerance, or the sheet's tolerance when positive.</param>
     /// <param name="cancellationToken">Cancels offset fitting and wall construction.</param>
     /// <returns>The solid's portable record.</returns>
     /// <remarks>A pair of perpendicular rectangular faces sharing one complete side can be thickened
-    /// one-sided into their inside corner when the thickness fits both rectangles.</remarks>
+    /// one-sided into their inside corner when the thickness fits both rectangles. A sheet with two
+    /// rectangular legs tangent to a quarter-cylinder supports one-sided and symmetric thickening
+    /// within the bend's available radius.</remarks>
+    /// <exception cref="BrepOffsetRadiusCollapseException">An inward solid-forming offset collapses the supported bend.</exception>
     /// <seealso cref="Brep.ThickenSheet"/>
     public static BrepRecord ThickenSheet(BrepRecord sheet, double thickness, bool symmetric = false, double? tolerance = null,
         CancellationToken cancellationToken = default) =>

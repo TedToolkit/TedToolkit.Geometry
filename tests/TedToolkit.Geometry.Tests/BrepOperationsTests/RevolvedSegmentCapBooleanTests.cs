@@ -29,8 +29,8 @@ internal sealed class RevolvedSegmentCapBooleanTests
         var casePath = Path.Combine(AppContext.BaseDirectory, "Reference",
             "23492-revolved-segment-joined-to-a-cylinder-on-its-end-disc.json");
         var caseBytes = await File.ReadAllBytesAsync(casePath);
-        await Assert.That(System.Convert.ToHexString(SHA256.HashData(caseBytes)))
-            .IsEqualTo("FFBA4966BE4F05AE2097542B814D36888BC62C230D965978C5E2C88F33A37083");
+        await Assert.That(TextFixture.ComputeSha256(caseBytes))
+            .IsEqualTo("EC96CF2DF1C14006AC64930A11C0DDA73D2546312F79DF742849C411D951C817");
         using var nativeCase = JsonDocument.Parse(caseBytes);
         var native = nativeCase.RootElement.GetProperty("rig").GetProperty("measured");
         var capArea = 400d * Math.Acos(.9) - 18 * Math.Sqrt(76);

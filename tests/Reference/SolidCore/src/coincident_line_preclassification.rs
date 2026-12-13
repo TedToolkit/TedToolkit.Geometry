@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 
+use serde_json::{Value, json};
 use solidcore::{
-    Brep, Kernel, Point3, Vec3,
+    Brep, Kernel, Point3, SolidError, Vec3,
     boolean::api_brep::{boolean_difference, boolean_union},
     error::{Reason, boolean::BooleanFailure},
     geom::tol::xsect_tol_3d_from_zones,
@@ -20,7 +21,11 @@ use solidcore::{
 };
 
 fn main() -> solidcore::Result<()> {
-    let mut k = Kernel::default();
+    run(Kernel::default, false)
+}
+
+pub fn run(make_kernel: fn() -> Kernel, report_status: bool) -> solidcore::Result<()> {
+    let mut k = make_kernel();
     let zone = 1e-5;
     let tol = xsect_tol_3d_from_zones(&k, zone, zone);
     for (key, length, start_gap, end_gap, reversed) in [
@@ -73,7 +78,7 @@ fn main() -> solidcore::Result<()> {
         let [first, second] = lengths.as_slice() else { panic!("expected two cap runs"); };
         println!("wr619-cap-{cap}\t{first:.17e}\t{second:.17e}");
     }
-    let mut joined = boolean_union(&mut k, left, bx)?;
+    let mut joined = report_union("wr619-union", boolean_union(&mut k, left, bx), report_status)?;
     let valid = check_brep(&mut k, &mut joined, CheckLevel::Level2)?.is_valid();
     let volume = brep_volume_default(&k, &mut joined, 1e-9)?;
     let regions = p1::regions(&joined, None)?.into_iter().filter(|r| Some(*r) != joined.infinite_region()).count();
@@ -108,15 +113,21 @@ fn main() -> solidcore::Result<()> {
 
     let left = create_box(&mut k, Point3::new(-2.0, 16.0, 0.0), 4.0, 4.0, 4.0)?;
     let right = tilted_cube(&mut k)?;
-    let mut swapped = boolean_union(&mut k, right, left)?;
-    let valid = check_brep(&mut k, &mut swapped, CheckLevel::Level2)?.is_valid();
-    let volume = brep_volume_default(&k, &mut swapped, 1e-9)?;
-    println!("wr619-union-swapped\t{}\t{volume:.17e}", u8::from(valid));
+    let swapped = report_union("wr619-union-swapped", boolean_union(&mut k, right, left), report_status);
+    match swapped {
+        Ok(mut swapped) => {
+            let valid = check_brep(&mut k, &mut swapped, CheckLevel::Level2)?.is_valid();
+            let volume = brep_volume_default(&k, &mut swapped, 1e-9)?;
+            println!("wr619-union-swapped\t{}\t{volume:.17e}", u8::from(valid));
+        }
+        Err(error) if !report_status => return Err(error),
+        Err(_) => {}
+    }
 
     // The material retention guard leaves an ordinary joined bar intact.
     let base = create_box(&mut k, Point3::ZERO, 4.0, 4.0, 4.0)?;
     let bar = create_box(&mut k, Point3::new(2.0, 1.0, 1.0), 4.0, 2.0, 2.0)?;
-    let mut ordinary = boolean_union(&mut k, base, bar)?;
+    let mut ordinary = report_union("wr619-ordinary", boolean_union(&mut k, base, bar), report_status)?;
     let solids = p1::regions(&ordinary, None)?.into_iter().filter(|r| Some(*r) != ordinary.infinite_region()).count();
     let faces = p1::faces(&ordinary, None)?.len();
     let edges = p1::edges(&ordinary, None)?.len();
@@ -135,9 +146,9 @@ fn main() -> solidcore::Result<()> {
     }
     let left_valid = check_brep(&mut k, &mut left, CheckLevel::Level2)?.is_valid();
     let right_valid = check_brep(&mut k, &mut right, CheckLevel::Level2)?.is_valid();
-    let accepted = boolean_union(&mut k, left, right).is_ok();
+    let accepted = report_union("wr619-zero-zones", boolean_union(&mut k, left, right), report_status).is_ok();
     println!("wr619-zero-zones\t{}\t{}\t{}", u8::from(left_valid), u8::from(right_valid), u8::from(accepted));
-    pocket_union_refusals()?;
+    pocket_union_refusals(make_kernel, report_status)?;
     Ok(())
 }
 
@@ -158,13 +169,13 @@ fn tilted_box(k: &mut Kernel, z: f64, height: f64, gap: f64) -> solidcore::Resul
 }
 
 // The pocket and notch fixtures from wr_619_union_solid_leak.rs.
-fn pocket_union_refusals() -> solidcore::Result<()> {
+fn pocket_union_refusals(make_kernel: fn() -> Kernel, report_status: bool) -> solidcore::Result<()> {
     for (name, low, high, z, height) in [
         ("pocket", 0.5, 3.5, 1.0, 2.0),
         ("notch", 2.0, 5.0, 2.5, 1.0),
     ] {
         for remote in ["none", "first", "second"] {
-            let mut k = Kernel::default();
+            let mut k = make_kernel();
             let stock = create_box(&mut k, Point3::new(-2.0, 16.0, 0.0), 12.0, 4.0, 4.0)?;
             let cut = create_box(&mut k, Point3::new(2.0, 19.0, low), 1.0, 2.0, high - low)?;
             let mut first = boolean_difference(&mut k, stock, cut)?;
@@ -177,13 +188,39 @@ fn pocket_union_refusals() -> solidcore::Result<()> {
                     second = boolean_union(&mut k, second, separate)?;
                 }
             }
-            let result = boolean_union(&mut k, first, second);
+            let key = format!("wr619-{name}-{remote}");
+            let result = report_union(&key, boolean_union(&mut k, first, second), report_status);
             let refused = result.err().is_some_and(|e| matches!(
                 e.failure().map(|f| &f.reason),
                 Some(Reason::Boolean(BooleanFailure::SolidLeaks { .. }))
             ));
-            println!("wr619-{name}-{remote}\t{}", u8::from(refused));
+            println!("{key}\t{}", u8::from(refused));
         }
     }
     Ok(())
+}
+
+fn report_union(
+    key: &str,
+    result: solidcore::Result<Brep>,
+    report_status: bool,
+) -> solidcore::Result<Brep> {
+    if report_status {
+        let value = match &result {
+            Ok(_) => json!({ "accepted": true }),
+            Err(error) => json!({ "accepted": false, "refusal": failure_detail(error) }),
+        };
+        println!("record\t{key}\t{value}");
+    }
+    result
+}
+
+fn failure_detail(error: &SolidError) -> Value {
+    json!({
+        "kind": format!("{:?}", error.kind()),
+        "operation": error.operation(),
+        "reason": error.failure().map(|failure| format!("{:?}", failure.reason)),
+        "status": error.sm_status(),
+        "cause": error.cause().map(failure_detail),
+    })
 }

@@ -40,6 +40,48 @@ public static class CellGridOperations
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ValidateField(field);
+        var lattice = new CellGridLattice(CellGridConverter.ToKernel(specification));
+        return CellGridConverter.ToRecord(lattice.Plan(ReadField(field, cancellationToken), cancellationToken));
+    }
+
+    /// <summary>Returns the origin of the sketched cell at the signed lattice index.</summary>
+    /// <param name="specification">The portable grid placement settings.</param>
+    /// <param name="cell">The portable cell layout. The profile and web do not affect this query.</param>
+    /// <param name="index">The signed lattice coordinates.</param>
+    /// <returns>The cell origin in sketch coordinates.</returns>
+    /// <inheritdoc cref="CellGridSketch.GetCenter" path="/exception"/>
+    public static Coordinate2 GetSketchCenter(CellGridSpecificationRecord specification, SketchCellRecord cell, CellGridIndex index)
+    {
+        var center = CellGridSketch.GetCenter(CellGridConverter.ToKernel(specification), CellGridConverter.ToKernelSketchLayout(cell), index);
+        return new(center.X, center.Y);
+    }
+
+    /// <summary>Plans openings made from one repeated sketched cell.</summary>
+    /// <param name="field">The closed field boundaries, including nested keep-outs.</param>
+    /// <param name="cell">The portable sketched cell and its lattice layout.</param>
+    /// <param name="specification">The grid placement, web and boundary clipping settings.</param>
+    /// <param name="cancellationToken">Requests cancellation during conversion and planning.</param>
+    /// <returns>The portable openings and their aggregate measures.</returns>
+    /// <inheritdoc cref="CellGridSketch.Plan" path="/remarks"/>
+    /// <inheritdoc cref="CellGridSketch.Plan" path="/exception"/>
+    public static CellGridPlanRecord PlanSketch(ReadOnlySpan<PlanarProfileLoopRecord> field, SketchCellRecord cell,
+        CellGridSpecificationRecord specification, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var settings = CellGridConverter.ToKernel(specification);
+        CellGridSketch.ValidatePlanningOptions(settings);
+        ArgumentNullException.ThrowIfNull(cell);
+        ArgumentNullException.ThrowIfNull(cell.Profile);
+        if (!cell.Profile.Segments.IsDefault && cell.Profile.Segments.Length > CellGridSketch.MaximumProfileSegments)
+            throw new ArgumentException("A sketched cell supports at most 256 profile segments.", nameof(cell));
+        var sketch = CellGridConverter.ToKernel(cell);
+        ValidateField(field);
+        return CellGridConverter.ToRecord(CellGridSketch.Plan(ReadField(field, cancellationToken), sketch, settings, cancellationToken));
+    }
+
+    private static void ValidateField(ReadOnlySpan<PlanarProfileLoopRecord> field)
+    {
         if (field.Length > 2000)
             throw new ArgumentException("A cell field supports at most 2000 loops.", nameof(field));
         var count = 0;
@@ -51,13 +93,16 @@ public static class CellGridOperations
                 throw new ArgumentException("The field exceeds 100,000 boundary segments.", nameof(field));
             count += pieces;
         }
-        var lattice = new CellGridLattice(CellGridConverter.ToKernel(specification));
+    }
+
+    private static PlanarProfileLoop[] ReadField(ReadOnlySpan<PlanarProfileLoopRecord> field, CancellationToken cancellationToken)
+    {
         var outlines = new PlanarProfileLoop[field.Length];
         for (var i = 0; i < field.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             outlines[i] = PlanarProfileConverter.ToKernel(field[i]);
         }
-        return CellGridConverter.ToRecord(lattice.Plan(outlines, cancellationToken));
+        return outlines;
     }
 }

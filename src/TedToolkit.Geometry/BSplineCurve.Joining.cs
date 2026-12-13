@@ -9,6 +9,11 @@ namespace TedToolkit.Geometry;
 /// <param name="Reversed">Whether the joined curve traverses the source from end to start.</param>
 public readonly record struct BSplineJoinSegment(BSplineCurve Curve, bool Reversed = false);
 
+/// <summary>Represents a join refusal when the selected spline endpoints exceed the allowed gap.</summary>
+/// <param name="Distance">The distance between the selected endpoint positions in model units.</param>
+/// <param name="Tolerance">The maximum gap allowed by the selected endpoint check, in model units.</param>
+public readonly record struct BSplineJoinEndsApartRefusal(double Distance, double Tolerance);
+
 public sealed partial class BSplineCurve
 {
     private const double JoinRelativeTolerance = .001;
@@ -96,8 +101,24 @@ public sealed partial class BSplineCurve
     /// <exception cref="ArgumentNullException">The other curve is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An endpoint or the gap tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">The joined knots or weights exceed the available precision.</exception>
-    public BSplineCurve? JoinWith(BSplineCurve other, CurveEnd end, CurveEnd otherEnd, double? gapTolerance = null)
+    public BSplineCurve? JoinWith(BSplineCurve other, CurveEnd end, CurveEnd otherEnd, double? gapTolerance = null) =>
+        JoinWith(other, end, otherEnd, out _, gapTolerance);
+
+    /// <summary>Joins another spline at a selected endpoint and reports an excessive gap between the selected endpoints.</summary>
+    /// <param name="other">The curve to append or prepend.</param>
+    /// <param name="end">The endpoint of this curve used for the join.</param>
+    /// <param name="otherEnd">The endpoint of the other curve used for the join.</param>
+    /// <param name="refusal">The measured gap and accepted tolerance when the selected endpoints exceed that tolerance.
+    /// This value is <see langword="null"/> on success and when the subsequent chain-joining check refuses the join.</param>
+    /// <param name="gapTolerance">The optional endpoint gap in model units. The default is 0.001 times the combined sampled lengths.</param>
+    /// <returns>The joined curve in this curve's traversal direction, or <see langword="null"/> when either gap check refuses the join.</returns>
+    /// <exception cref="ArgumentNullException">The other curve is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An endpoint or the gap tolerance is invalid.</exception>
+    /// <exception cref="ArithmeticException">The joined knots or weights exceed the available precision.</exception>
+    public BSplineCurve? JoinWith(BSplineCurve other, CurveEnd end, CurveEnd otherEnd,
+        out BSplineJoinEndsApartRefusal? refusal, double? gapTolerance = null)
     {
+        refusal = null;
         ArgumentNullException.ThrowIfNull(other);
         ValidateJoinEnd(end, nameof(end));
         ValidateJoinEnd(otherEnd, nameof(otherEnd));
@@ -110,8 +131,12 @@ public sealed partial class BSplineCurve
         var shared = end == CurveEnd.End ? finish : start;
         var otherShared = otherEnd == CurveEnd.End ? otherFinish : otherStart;
         var tolerance = gapTolerance ?? (GetDefaultJoinTolerance() + other.GetDefaultJoinTolerance());
-        if (shared.OffsetFrom(otherShared).Length > tolerance)
+        var distance = shared.OffsetFrom(otherShared).Length;
+        if (distance > tolerance)
+        {
+            refusal = new(distance, tolerance);
             return null;
+        }
 
         var otherFar = otherEnd == CurveEnd.End ? otherStart : otherFinish;
         var joinedStart = end == CurveEnd.End ? start : otherFar;

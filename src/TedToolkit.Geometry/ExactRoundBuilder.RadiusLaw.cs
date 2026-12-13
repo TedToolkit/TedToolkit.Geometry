@@ -58,15 +58,16 @@ public static partial class ExactRoundBuilder
     }
 
     /// <summary>Rounds a straight edge using a polynomial or rational spline radius law.</summary>
-    /// <param name="body">A rectangular solid, or a planar solid with a supported taper end.</param>
+    /// <param name="body">A rectangular solid, a box with one cylindrical corner round, or a planar solid with a supported taper end.</param>
     /// <param name="edge">The edge ID in the input snapshot.</param>
     /// <param name="law">The radius law in edge start-to-end order.</param>
-    /// <param name="rounded">The closed solid with the original planar end faces, on success.</param>
+    /// <param name="rounded">The closed solid with the trimmed support and blend faces, on success.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for the box, envelope, and end trims.</param>
-    /// <returns>False if the shape cannot be fitted and trimmed within the box at the given tolerance.</returns>
+    /// <returns>False if the selected support or law is unsupported or the round cannot be fitted and trimmed at the given tolerance.</returns>
     /// <remarks>Dips use spherical zones and peaks use a shared intersection edge between adjacent envelopes.
     /// A continuous-slope law may close at either or both endpoints on a planar solid. A positive endpoint requires a perpendicular cap at a three-edge corner.
-    /// Laws with interior slope changes support zero endpoints on rectangular solids.</remarks>
+    /// Laws with interior slope changes support zero endpoints on rectangular solids.
+    /// At an existing cylindrical corner round, a single linear span with positive endpoint radii can continue to the cylinder.</remarks>
     /// <exception cref="ArgumentNullException">The body or law is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID or tolerance is invalid.</exception>
     public static bool TryRoundEdgeWithRadiusLaw(Brep body, BrepEdgeId edge, SplineRadiusLaw law,
@@ -82,12 +83,16 @@ public static partial class ExactRoundBuilder
             return false;
         var tapers = law.Start == 0 || law.End == 0;
         if (!tapers && law.MinimumPositive == law.Maximum)
-            return TryRoundEdges(body, [edge], law.MinimumPositive, out rounded, tolerance);
+            return TryRoundEdges(body, [edge], law.MinimumPositive, out rounded, tolerance) ||
+                TryRoundConstantLawOverTaperedWedge(body, edge, law.MinimumPositive, tolerance, out rounded);
 
         Span<int> masks = stackalloc int[8];
         Span<BrepFaceId> faces = stackalloc BrepFaceId[6];
         try
         {
+            if (!tapers && body.Faces.Length == 7 && law.ProjectiveCurve.Degree == 1 &&
+                law.ProjectiveCurve.ControlPoints is [var first, var last] && first.Y == last.Y)
+                return TryRoundAtCylinder(body, new(edge, law.Start, law.End), tolerance, out rounded);
             if (tapers && law.CornerFractions.IsEmpty)
                 return TryRoundPlanarTaper(body, edge, law, tolerance, out rounded);
             if (!law.CornerFractions.IsEmpty && law.ReadLinearStations() is { } stations)

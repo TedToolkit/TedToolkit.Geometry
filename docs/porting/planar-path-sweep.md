@@ -36,7 +36,7 @@ and portable-record entry points where the fixture is a geometric path.
 All 299 grouped Release TUnit cases passed.
 
 Regenerate with
-`python tests/Reference/SolidCraftCore/capture.py path-plane --output tests/Reference/path_plane.solidcore.json`.
+`dotnet run --project build/Geometry.Reference -c Release -- current --fixture path-plane --output tests/Reference/path_plane.solidcore.json`.
 
 ## Sweep construction
 

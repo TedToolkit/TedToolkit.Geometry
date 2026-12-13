@@ -663,11 +663,507 @@ path = "src/weld_bead_end_ramps.rs"
 name = "profile-line-families"
 path = "src/profile_line_families.rs"
 
+[[bin]]
+name = "archived-cylinder-baseline"
+path = "src/archived_cylinder_baseline.rs"
+
+[[bin]]
+name = "step-exchange"
+path = "src/step_exchange.rs"
+
+[[bin]]
+name = "classified-curve-contacts"
+path = "../SolidCore/src/classified_curve_contacts.rs"
+
+[[bin]]
+name = "intersection-through-point"
+path = "../SolidCore/src/intersection_through_point.rs"
+
+[[bin]]
+name = "three-surface-intersections"
+path = "../SolidCore/src/three_surface_intersections.rs"
+
+[[bin]]
+name = "hollow-cylinder"
+path = "src/hollow_cylinder.rs"
+
+[[bin]]
+name = "step-assembly-placement"
+path = "../SolidCore/src/step_assembly_placement.rs"
+
+[[bin]]
+name = "step-unlisted"
+path = "../SolidCore/src/step_unlisted.rs"
+
+[[bin]]
+name = "step-recovery"
+path = "../SolidCore/src/step_recovery.rs"
+
+[[bin]]
+name = "vector3d"
+path = "../SolidCore/src/vector3d.rs"
+
+[[bin]]
+name = "polynomial-roots"
+path = "../SolidCore/src/polynomial_roots.rs"
+
+[[bin]]
+name = "point-identity"
+path = "../SolidCore/src/point_identity.rs"
+
+[[bin]]
+name = "extent2d"
+path = "../SolidCore/src/extent2d.rs"
+
+[[bin]]
+name = "periodic-extent"
+path = "../SolidCore/src/periodic_extent.rs"
+
+[[bin]]
+name = "axis2-placement"
+path = "../SolidCore/src/axis2_placement.rs"
+
+[[bin]]
+name = "plane-height"
+path = "../SolidCore/src/plane_height.rs"
+
+# Standalone fixtures shared with the historical harness.
+[[bin]]
+name = "analytic-boundary-extension"
+path = "../SolidCore/src/analytic_boundary_extension.rs"
+
+[[bin]]
+name = "analytic-plane-queries"
+path = "../SolidCore/src/analytic_plane_queries.rs"
+
+[[bin]]
+name = "automatic-region-assignment"
+path = "../SolidCore/src/automatic_region_assignment.rs"
+
+[[bin]]
+name = "axial-section"
+path = "../SolidCore/src/axial_section.rs"
+
+[[bin]]
+name = "ball-side-extensions"
+path = "../SolidCore/src/ball_side_extensions.rs"
+
+[[bin]]
+name = "bezier-curve-spans"
+path = "../SolidCore/src/bezier_curve_spans.rs"
+
+[[bin]]
+name = "blend-rail-crossings"
+path = "../SolidCore/src/blend_rail_crossings.rs"
+
+[[bin]]
+name = "blend-rail-reconnect"
+path = "../SolidCore/src/blend_rail_reconnect.rs"
+
+[[bin]]
+name = "blend-rail-splits"
+path = "../SolidCore/src/blend_rail_splits.rs"
+
+[[bin]]
+name = "brep-face-normals"
+path = "../SolidCore/src/brep_face_normals.rs"
+
+[[bin]]
+name = "cliff-rollover-rail"
+path = "../SolidCore/src/cliff_rollover_rail.rs"
+
+[[bin]]
+name = "cliff-rollover-side"
+path = "../SolidCore/src/cliff_rollover_side.rs"
+
+[[bin]]
+name = "closed-region-split"
+path = "../SolidCore/src/closed_region_split.rs"
+
+[[bin]]
+name = "closest-edge-selection"
+path = "../SolidCore/src/closest_edge_selection.rs"
+
+[[bin]]
+name = "coincident-surface-cover"
+path = "../SolidCore/src/coincident_surface_cover.rs"
+
+[[bin]]
+name = "curve-subdivision"
+path = "../SolidCore/src/curve_subdivision.rs"
+
+[[bin]]
+name = "curves-from-projections"
+path = "../SolidCore/src/curves_from_projections.rs"
+
+[[bin]]
+name = "directional-extent"
+path = "../SolidCore/src/directional_extent.rs"
+
+[[bin]]
+name = "distance-queries"
+path = "../SolidCore/src/distance_queries.rs"
+
+[[bin]]
+name = "edge-wire-copies"
+path = "../SolidCore/src/edge_wire_copies.rs"
+
+[[bin]]
+name = "extended-cliff-rollover"
+path = "../SolidCore/src/extended_cliff_rollover.rs"
+
+[[bin]]
+name = "extrusion-certification"
+path = "../SolidCore/src/extrusion_certification.rs"
+
+[[bin]]
+name = "face-selection"
+path = "../SolidCore/src/face_selection.rs"
+
+[[bin]]
+name = "fillet-recognition"
+path = "../SolidCore/src/fillet_recognition.rs"
+
+[[bin]]
+name = "geometry-ray-index"
+path = "../SolidCore/src/geometry_ray_index.rs"
+
+[[bin]]
+name = "healing-degenerate-faces"
+path = "../SolidCore/src/healing_degenerate_faces.rs"
+
+[[bin]]
+name = "healing-regions"
+path = "../SolidCore/src/healing_regions.rs"
+
+[[bin]]
+name = "independent-geometry-transforms"
+path = "../SolidCore/src/independent_geometry_transforms.rs"
+
+[[bin]]
+name = "local-surface-contacts"
+path = "../SolidCore/src/local_surface_contacts.rs"
+
+[[bin]]
+name = "mesh-isoparametric-lines"
+path = "../SolidCore/src/mesh_isoparametric_lines.rs"
+
+[[bin]]
+name = "mirror-and-surface-projection"
+path = "../SolidCore/src/mirror_and_surface_projection.rs"
+
+[[bin]]
+name = "parameter-box"
+path = "../SolidCore/src/parameter_box.rs"
+
+[[bin]]
+name = "planar-projection"
+path = "../SolidCore/src/planar_projection.rs"
+
+[[bin]]
+name = "point-neighbor-search"
+path = "../SolidCore/src/point_neighbor_search.rs"
+
+[[bin]]
+name = "polar-box-transitions"
+path = "../SolidCore/src/polar_box_transitions.rs"
+
+[[bin]]
+name = "polygon-ray-grid"
+path = "../SolidCore/src/polygon_ray_grid.rs"
+
+[[bin]]
+name = "prepared-face-queries"
+path = "../SolidCore/src/prepared_face_queries.rs"
+
+[[bin]]
+name = "primitive-outward"
+path = "../SolidCore/src/primitive_outward.rs"
+
+[[bin]]
+name = "projected-box"
+path = "../SolidCore/src/projected_box.rs"
+
+[[bin]]
+name = "projected-face-maximum"
+path = "../SolidCore/src/projected_face_maximum.rs"
+
+[[bin]]
+name = "projected-face-search"
+path = "../SolidCore/src/projected_face_search.rs"
+
+[[bin]]
+name = "projected-silhouette-extrema"
+path = "../SolidCore/src/projected_silhouette_extrema.rs"
+
+[[bin]]
+name = "projected-wire-search"
+path = "../SolidCore/src/projected_wire_search.rs"
+
+[[bin]]
+name = "pseudo-box-geometry"
+path = "../SolidCore/src/pseudo_box_geometry.rs"
+
+[[bin]]
+name = "rollover-support-edge"
+path = "../SolidCore/src/rollover_support_edge.rs"
+
+[[bin]]
+name = "rounded-slab-union"
+path = "../SolidCore/src/rounded_slab_union.rs"
+
+[[bin]]
+name = "seeded-surface-rays"
+path = "../SolidCore/src/seeded_surface_rays.rs"
+
+[[bin]]
+name = "segmented-cliff-insertion"
+path = "../SolidCore/src/segmented_cliff_insertion.rs"
+
+[[bin]]
+name = "segmented-rollover-edits"
+path = "../SolidCore/src/segmented_rollover_edits.rs"
+
+[[bin]]
+name = "silhouette-field"
+path = "../SolidCore/src/silhouette_field.rs"
+
+[[bin]]
+name = "sphere-trace-spans"
+path = "../SolidCore/src/sphere_trace_spans.rs"
+
+[[bin]]
+name = "spine-region-split"
+path = "../SolidCore/src/spine_region_split.rs"
+
+[[bin]]
+name = "spline-silhouette-discovery"
+path = "../SolidCore/src/spline_silhouette_discovery.rs"
+
+[[bin]]
+name = "spline-silhouette-trace"
+path = "../SolidCore/src/spline_silhouette_trace.rs"
+
+[[bin]]
+name = "stationary-contacts"
+path = "../SolidCore/src/stationary_contacts.rs"
+
+[[bin]]
+name = "step-matrix"
+path = "../SolidCore/src/step_matrix.rs"
+
+[[bin]]
+name = "support-end-rules"
+path = "../SolidCore/src/support_end_rules.rs"
+
+[[bin]]
+name = "support-spatial-queries"
+path = "../SolidCore/src/support_spatial_queries.rs"
+
+[[bin]]
+name = "surface-approximation"
+path = "../SolidCore/src/surface_approximation.rs"
+
+[[bin]]
+name = "surface-boundary-splits"
+path = "../SolidCore/src/surface_boundary_splits.rs"
+
+[[bin]]
+name = "surface-certification"
+path = "../SolidCore/src/surface_certification.rs"
+
+[[bin]]
+name = "surface-control-net-seeds"
+path = "../SolidCore/src/surface_control_net_seeds.rs"
+
+[[bin]]
+name = "surface-drop-boundary-moves"
+path = "../SolidCore/src/surface_drop_boundary_moves.rs"
+
+[[bin]]
+name = "surface-fold-certificate"
+path = "../SolidCore/src/surface_fold_certificate.rs"
+
+[[bin]]
+name = "surface-from-parameters"
+path = "../SolidCore/src/surface_from_parameters.rs"
+
+[[bin]]
+name = "surface-knot-traces"
+path = "../SolidCore/src/surface_knot_traces.rs"
+
+[[bin]]
+name = "surface-side-measures"
+path = "../SolidCore/src/surface_side_measures.rs"
+
+[[bin]]
+name = "surface-silhouette"
+path = "../SolidCore/src/surface_silhouette.rs"
+
+[[bin]]
+name = "surface-subdivision-tree"
+path = "../SolidCore/src/surface_subdivision_tree.rs"
+
+[[bin]]
+name = "surface-voxel-grid"
+path = "../SolidCore/src/surface_voxel_grid.rs"
+
+[[bin]]
+name = "tangent-rollover-insertion"
+path = "../SolidCore/src/tangent_rollover_insertion.rs"
+
+[[bin]]
+name = "tangent-rollover-retrace"
+path = "../SolidCore/src/tangent_rollover_retrace.rs"
+
+[[bin]]
+name = "tangent-solid-slits"
+path = "../SolidCore/src/tangent_solid_slits.rs"
+
+[[bin]]
+name = "trim-curve-loops"
+path = "../SolidCore/src/trim_curve_loops.rs"
+
+[[bin]]
+name = "trimmed-cliff-rollover"
+path = "../SolidCore/src/trimmed_cliff_rollover.rs"
+
+[[bin]]
+name = "trimmed-face-silhouettes"
+path = "../SolidCore/src/trimmed_face_silhouettes.rs"
+
+[[bin]]
+name = "vector2d"
+path = "../SolidCore/src/vector2d.rs"
+
+[[bin]]
+name = "voxel-grid"
+path = "../SolidCore/src/voxel_grid.rs"
+
+[[bin]]
+name = "wrapped-geometry-validation"
+path = "../SolidCore/src/wrapped_geometry_validation.rs"
+
+[[bin]]
+name = "mixed-round-rollover"
+path = "src/mixed_round_rollover.rs"
+
+[[bin]]
+name = "floating-expansion"
+path = "src/floating_expansion.rs"
+
+[[bin]]
+name = "point-set-summary"
+path = "src/point_set_summary.rs"
+
+[[bin]]
+name = "planar-import"
+path = "src/planar_import.rs"
+
+[[bin]]
+name = "analytic-curve-geometry"
+path = "../SolidCore/src/analytic_curve_geometry.rs"
+
+[[bin]]
+name = "blend-join-gap"
+path = "../SolidCore/src/blend_join_gap.rs"
+
+[[bin]]
+name = "certified-surface-extension"
+path = "../SolidCore/src/certified_surface_extension.rs"
+
+[[bin]]
+name = "coincident-line-gap"
+path = "../SolidCore/src/coincident_line_gap.rs"
+
+[[bin]]
+name = "healing-seams"
+path = "../SolidCore/src/healing_seams.rs"
+
+[[bin]]
+name = "open-plane-cut"
+path = "../SolidCore/src/open_plane_cut.rs"
+
+[[bin]]
+name = "selected-curve-and-pipe-sweeps"
+path = "../SolidCore/src/selected_curve_and_pipe_sweeps.rs"
+
+[[bin]]
+name = "stitch-closure-report"
+path = "../SolidCore/src/stitch_closure_report.rs"
+
+[[bin]]
+name = "shared-fixtures"
+path = "src/shared_fixtures.rs"
+
+[[bin]]
+name = "topology-copy-and-closure"
+path = "src/topology_copy_and_closure.rs"
+
+[[bin]]
+name = "hermite-span-accuracy"
+path = "src/hermite_span_accuracy.rs"
+
+[[bin]]
+name = "spline-chamfer"
+path = "src/spline_chamfer.rs"
+
+[[bin]]
+name = "blend-section-extension"
+path = "src/blend_section_extension.rs"
+
+[[bin]]
+name = "revolution-inversion"
+path = "src/revolution_inversion.rs"
+
+[[bin]]
+name = "coincident-line-preclassification"
+path = "src/coincident_line_preclassification.rs"
+
+[[bin]]
+name = "step-file-import"
+path = "src/step_file_import.rs"
+
+[[bin]]
+name = "nurbs-mesh-extreme-weights"
+path = "src/nurbs_mesh_extreme_weights.rs"
+
+[[bin]]
+name = "native-intersection-wire-write"
+path = "src/native_intersection_wire_write.rs"
+
+[[bin]]
+name = "native-placed-revolution-write"
+path = "src/native_placed_revolution_write.rs"
+
+[[bin]]
+name = "plane-gap-current"
+path = "src/plane_gap_current.rs"
+
+[[bin]]
+name = "thin-sphere-extent"
+path = "src/thin_sphere_extent.rs"
+
+[[bin]]
+name = "face-loop-containment"
+path = "../SolidCore/src/face_loop_containment.rs"
+
+[[bin]]
+name = "peg-contact-canonical"
+path = "src/peg_contact_canonical.rs"
+
+[[bin]]
+name = "face-curve-classes"
+path = "../SolidCore/src/face_curve_classes.rs"
+
 [dependencies]
+nurbs-grid-mesh = { path = "../../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh" }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 solidcore = { path = "../../../externals/solidcraft/solidcore/crates/solidcore" }
 solidcore-convert = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-convert" }
 solidcore-ops = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-ops" }
 solidcore-record = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-record" }
+solidcore-step = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-step" }
 solidcore-tess = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-tess" }
 spade = { version = "2.15", default-features = false, features = ["std"] }
+step-export = { path = "../../../externals/solidcraft/solidcore/crates/step-export" }

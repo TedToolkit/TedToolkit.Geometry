@@ -152,8 +152,10 @@ public sealed partial class Brep
                     else
                     {
                         var j = Math.Clamp((int)(ClosureStations * piece.Midpoint), 0, ClosureStations - 1);
-                        from = double.Lerp(table[j], table[j + 1], Math.Clamp(piece.Min * ClosureStations - j, 0, 1));
-                        to = double.Lerp(table[j], table[j + 1], Math.Clamp(piece.Max * ClosureStations - j, 0, 1));
+                        var start = table[j];
+                        var step = table[j + 1] - start;
+                        from = start + Math.Clamp(piece.Min * ClosureStations - j, 0, 1) * step;
+                        to = start + Math.Clamp(piece.Max * ClosureStations - j, 0, 1) * step;
                     }
                 }
                 IntegrateBoundarySpan(density, sum);
@@ -172,9 +174,12 @@ public sealed partial class Brep
                 if (edge is { } railCurve)
                 {
                     var spatialLimit = (fraction == 1) == (to >= from) ? SplineKnotSide.Left : SplineKnotSide.Right;
-                    var (point, rate) = EvaluateClosureRail(railCurve.Curve, double.Lerp(from, to, fraction), spatialLimit);
+                    // The native ruled strip evaluates from its grid anchor and slope. A
+                    // constant clock stays at its endpoint even without hardware intrinsics.
+                    var step = to - from;
+                    var (point, rate) = EvaluateClosureRail(railCurve.Curve, from + fraction * step, spatialLimit);
                     c = Normalize(point);
-                    dc = rate.Divide(_scale).Scale(to - from);
+                    dc = rate.Divide(_scale).Scale(step);
                 }
                 derivative.Clear();
                 var radial = c.Subtract(a);

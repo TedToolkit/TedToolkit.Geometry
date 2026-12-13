@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the rail replacement and local stitch in SolidCore's blend/fillet_executive/session/insertion.
 
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
 
 public static partial class ExactRoundBuilder
 {
-    private static bool TryAssembleConicRim(Brep body, ConicRim rim, double tolerance, [NotNullWhen(true)] out Brep? rounded)
+    private static bool TryAssembleConicRim(Brep body, ConicRim rim, double tolerance, BrepBlendFaceLog? log,
+        BrepBlendFaceKind kind, [NotNullWhen(true)] out Brep? rounded)
     {
         rounded = null;
         var vertices = body.Vertices.ToArray().ToList();
@@ -21,6 +23,7 @@ public static partial class ExactRoundBuilder
         if (!(tol > 0))
             return false;
 
+        var made = log is null ? null : ImmutableArray.CreateBuilder<BrepMadeBlendFace>(rim.Segments.Length);
         foreach (var segment in rim.Segments)
         {
             var form = segment.Surface;
@@ -41,6 +44,7 @@ public static partial class ExactRoundBuilder
                 Use(secondRail, new(u0, v1, 0), new(u1, v1, 0), true),
                 Use(start.Section, new(u0, v0, 0), new(u0, v1, 0), true),
             }));
+            made?.Add(new(new(faces.Count), kind));
             faces.Add(new(form, [roundLoop], false, surfaceLabel: segment.Label));
         }
 
@@ -71,7 +75,10 @@ public static partial class ExactRoundBuilder
         var moved = new HashSet<BrepVertexId>(corners.Keys);
         foreach (var corner in corners.Values)
             moved.Add(corner.Second);
-        return TryReconcileRoundVertices(candidate, moved, tol, out rounded);
+        if (!TryReconcileRoundVertices(candidate, moved, tol, out rounded))
+            return false;
+        log?.Commit(made!.MoveToImmutable());
+        return true;
 
         bool TryCorner(BrepVertexId vertex, BSplineCurve section, out (BrepVertexId Second, BrepEdgeId Section) corner)
         {

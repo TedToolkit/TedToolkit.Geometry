@@ -45,7 +45,8 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels candidate generation or proof.</param>
     /// <returns>True when a feasible witness and a bound for all modeled geometry could be certified.</returns>
     /// <remarks>The search includes isolated vertices and wire edges. Faces that may improve the incumbent
-    /// require exact rectangular trims. A false result can mean the geometry or requested error could not be certified.</remarks>
+    /// require exact rectangular spline trims or certified affine boundaries. A false result can mean the geometry
+    /// or requested error could not be certified.</remarks>
     /// <exception cref="OperationCanceledException">The cancellation token was canceled.</exception>
     public bool TryFindFarthestProjectedPoint(Point3d target, PlaneProjection3d projection, double distanceTolerance,
         out BrepProjectedPoint point, out ParameterInterval distanceBounds, CancellationToken cancellationToken = default)
@@ -163,6 +164,8 @@ public sealed partial class Brep
                 {
                     if (!body.TryGetProjectedFaceCandidate(face, target, projection.Axis, cancellationToken, out hit, out enclosure))
                     {
+                        if (TryAddAffineTrimmedFace(body, new(index), face))
+                            continue;
                         // Another face may yet supply a witness that excludes this face's entire box.
                         _unresolvedFaceUpper = Math.Max(_unresolvedFaceUpper, upper);
                         continue;
@@ -192,6 +195,82 @@ public sealed partial class Brep
             return true;
         }
 
+        internal bool TryAddAffineTrimmedFace(Brep body, BrepFaceId id, BrepFace face)
+        {
+            if (face.Loops.IsEmpty || !AffineBoundaryLift.TryCreate(face.Surface, out var lift))
+                return false;
+            var segments = new List<RoundedSplineControl[]>();
+            var winner = default(BrepProjectedPoint);
+            var lower = double.NegativeInfinity;
+            try
+            {
+                foreach (var loopId in face.Loops)
+                {
+                    var loop = body.GetLoop(loopId);
+                    if (loop.TrimCount == 0 || loop.TrimCount != loop.Edges.Length)
+                        return false;
+                    var first = default(Point2d);
+                    var previous = default(Point2d);
+                    for (var i = 0; i < loop.TrimCount; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var use = loop.Edges[i];
+                        var trim = use.ParameterCurve;
+                        var range = new ParameterInterval(trim.DomainStart, trim.DomainEnd);
+                        if (!(range.Length > 0 && double.IsFinite(range.Length)) ||
+                            !CertifiedCurveSegments.TryReadProfile(trim, range, out var nets))
+                            return false;
+                        foreach (var net in nets)
+                            for (var j = 0; j < net.Length; j++)
+                                net[j] = lift.Map(net[j]);
+                        segments.AddRange(nets);
+
+                        var start = trim.Evaluate(use.IsReversed ? range.Max : range.Min,
+                            use.IsReversed ? SplineKnotSide.Left : SplineKnotSide.Right);
+                        var end = trim.Evaluate(use.IsReversed ? range.Min : range.Max,
+                            use.IsReversed ? SplineKnotSide.Right : SplineKnotSide.Left);
+                        var atStart = new Point2d(start.X, start.Y);
+                        if (i == 0)
+                            first = atStart;
+                        else if (!lift.Closes(previous, atStart))
+                            return false;
+                        previous = new(end.X, end.Y);
+
+                        var curve = new AffineProjectedTrim(trim, face.Surface);
+                        var parameter = FindCurveMaximumParameter(curve, range);
+                        var side = GetEdgeSide(range, parameter);
+                        var uv = trim.Evaluate(parameter, side);
+                        var parameters = new Point2d(uv.X, uv.Y);
+                        if (!lift.Domain.Contains(parameters) ||
+                            !CertifiedCurveSegments.TryGetPoint(trim, parameter, side, out var uvBound) ||
+                            uvBound.X.Low < lift.Domain.Min.X || uvBound.X.High > lift.Domain.Max.X ||
+                            uvBound.Y.Low < lift.Domain.Min.Y || uvBound.Y.High > lift.Domain.Max.Y ||
+                            !AffineCurveBounds.TryGetProjectedDistance(lift.Map(new(uvBound.X, uvBound.Y, 0, 1)).Project(),
+                                target, projection.Axis, out var distance))
+                            continue;
+                        var point = face.Surface.Evaluate(uv.X, uv.Y);
+                        if (distance.Min <= lower || !distance.Contains(Project(point.OffsetFrom(target)).Length))
+                            continue;
+                        lower = distance.Min;
+                        winner = new(point, face: id, surfaceParameters: parameters);
+                    }
+                    if (!lift.Closes(previous, first))
+                        return false;
+                }
+            }
+            catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+            {
+                return false;
+            }
+            if (!double.IsFinite(lower))
+                return false;
+            // The projected norm is convex on this affine chart. A closed loop and its
+            // roundoff-sized closing segments contain the modeled region in their convex hull.
+            _curves.Add(segments);
+            AddWitness(winner, lower);
+            return true;
+        }
+
         private void AddWitness(BrepProjectedPoint witness, double lower)
         {
             if (lower <= _witnessLower)
@@ -202,8 +281,12 @@ public sealed partial class Brep
 
         private bool TryGetCurveCandidate(BrepEdgeId id, BrepEdge edge, out BrepProjectedPoint witness, out ParameterInterval bounds)
         {
-            var curve = edge.Curve;
-            var range = edge.Interval;
+            var parameter = FindCurveMaximumParameter(edge.Curve, edge.Interval);
+            return TryReadCurveWitness(id, edge, parameter, out witness, out bounds);
+        }
+
+        private double FindCurveMaximumParameter(ICurve3d curve, ParameterInterval range)
+        {
             var parameter = range.Min;
             var best = double.NegativeInfinity;
             if (curve is BSplineCurve spline)
@@ -229,7 +312,7 @@ public sealed partial class Brep
                 start = knot;
             }
             ReadSpan(start, range.Max);
-            return TryReadCurveWitness(id, edge, parameter, out witness, out bounds);
+            return parameter;
 
             void ReadSpan(double lower, double upper)
             {

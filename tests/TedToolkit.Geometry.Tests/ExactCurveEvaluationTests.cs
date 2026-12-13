@@ -132,6 +132,36 @@ internal sealed class ExactCurveEvaluationTests
         await Assert.That(estimate.Subtract(middle.Derivative).Length).IsLessThan(1e-8);
     }
 
+    /// <summary>Uses the native raw surface-normal cutoff for guided Record evaluation.</summary>
+    [Test]
+    [Arguments(5e-10, false)]
+    [Arguments(1e-9, false)]
+    [Arguments(1.0000000000000003e-9, true)]
+    [Arguments(1e160, false)]
+    public async Task Should_resolve_the_record_intersection_when_the_raw_normal_can_be_normalized(double scale, bool expected)
+    {
+        var first = new PlaneSurfaceRecord(default, X, new(0, scale, 0));
+        var second = new PlaneSurfaceRecord(default, X, Z);
+        var guide = new PolylineRecord([new(0, .25, .125), new(2, .25, .125)]);
+        var evaluator = new ExactCurve3d(new SurfaceIntersectionCurveRecord(first, second, guide, 1e-7));
+
+        await Assert.That(evaluator.TryEvaluateAtParameter(.5, out var sample)).IsEqualTo(expected);
+        await Assert.That(evaluator.TryGetDifferentialGeometry(.5, out var geometry)).IsEqualTo(expected);
+        if (expected)
+        {
+            await Assert.That(sample.Point).IsEqualTo(new Point3d(1, 0, 0));
+            await Assert.That(sample.Derivative).IsEqualTo(new Vector3d(2, 0, 0));
+            await Assert.That(geometry.CurvatureVector).IsEqualTo(default(Vector3d));
+        }
+
+        var kernel = new SurfaceIntersectionCurve3d(
+            new PlanarSurface3d(default, new(1, 0, 0), new(0, scale, 0)),
+            new PlanarSurface3d(default, new(1, 0, 0), new(0, 0, 1)),
+            new LineSegment3d(new(0, .25, .125), new(2, .25, .125)), 1e-7);
+        await Assert.That(kernel.TryEvaluate(.5, out var point)).IsTrue();
+        await Assert.That(point.Point).IsEqualTo(new Point3d(1, 0, 0));
+    }
+
     private static async Task CompareFraction(string key, CurveRecord record, double start, double end, double fraction)
     {
         ExactCurve3d evaluator;

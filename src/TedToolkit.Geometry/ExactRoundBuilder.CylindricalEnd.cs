@@ -12,9 +12,10 @@ public static partial class ExactRoundBuilder
 
     private static bool TryInsertStraightBlendAtCurvedEnds(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         Vector3d axis, double size, bool chamfer, double tolerance, [NotNullWhen(true)] out Brep? rounded,
-        bool requireRegularPair = false, bool requireLocalCylinderEnd = false)
+        bool requireRegularPair = false, bool requireLocalCylinderEnd = false, bool requireTangentCylinderEnd = false)
     {
         rounded = null;
+        var authoredBody = body;
         var source = body.GetEdge(selected);
         if (!body.IsManifoldSolid || body.GetMaterialCensus() != (1, 0) || body.Shells.Length != 2 ||
             !FollowsBoxSegment(source, body.GetVertex(start).Point, body.GetVertex(end).Point, tolerance))
@@ -27,6 +28,7 @@ public static partial class ExactRoundBuilder
         if (radial.Length != 2 || radial[0].Face == radial[1].Face ||
             !TryReadOpenCap(body, radial[0].Face, radial[1].Face, selected, start, out var capStart) ||
             !TryReadOpenCap(body, radial[0].Face, radial[1].Face, selected, end, out var capEnd) || capStart.Id == capEnd.Id ||
+            requireTangentCylinderEnd && IsLabelledCylinder(capStart.Id) == IsLabelledCylinder(capEnd.Id) ||
             !TryChartOpenBlendPlanes(body, [radial[0].Face, radial[1].Face, capStart.Id, capEnd.Id], tolerance, out body) ||
             !ReadPlane(radial[0].Face, out var first) || !ReadPlane(radial[1].Face, out var second))
             return false;
@@ -82,9 +84,21 @@ public static partial class ExactRoundBuilder
                 !StaysOnTransverseCylinderBranch(surface, cylinder, body.GetVertex(contact).Point, axis, tolerance))
                 return false;
         }
-        return TryAssembleOpenRound(body, selected, start, end, first, second, a, b, surface, label, out rounded,
-            contactReach: regularStart && regularEnd || requireLocalCylinderEnd ? tolerance / 8 : 0,
-            preserveLocalEndClocks: requireLocalCylinderEnd);
+        var tangentRound = !requireLocalCylinderEnd && (a.UsesHeldEndClocks || b.UsesHeldEndClocks);
+        if (requireTangentCylinderEnd && a.UsesHeldEndClocks == b.UsesHeldEndClocks)
+            return false;
+        if (tangentRound && (!ReferenceEquals(authoredBody, body) ||
+            !TryHoldTangentCylinderEndClocks(body, a, start, tolerance, out a) ||
+            !TryHoldTangentCylinderEndClocks(body, b, end, tolerance, out b)))
+            return false;
+        if (!TryAssembleOpenRound(body, selected, start, end, first, second, a, b, surface, label, out var candidate,
+                contactReach: regularStart && regularEnd || requireLocalCylinderEnd || tangentRound ? tolerance / 8 : 0,
+                preserveLocalEndClocks: requireLocalCylinderEnd || tangentRound))
+            return false;
+        if (tangentRound)
+            return TryCertifyTangentCylinderRound(body, candidate, selected, a, b, tolerance, out rounded);
+        rounded = candidate;
+        return true;
 
         bool FitEnd(OpenCapSite cap, BrepVertexId vertex, Point3d point, bool beginning, bool preferRegular,
             [NotNullWhen(true)] out OpenRoundEnd? result, out bool regular)
@@ -106,6 +120,8 @@ public static partial class ExactRoundBuilder
                 result = MakePlanarOpenRoundEnd(body, planar, vertex, cut, trim);
                 return true;
             }
+            if (requireTangentCylinderEnd && !IsLabelledCylinder(cap.Id))
+                return false;
             if (requireLocalCylinderEnd)
             {
                 if (!TryFitLocalTransverseCylinderEnd(body, cap, vertex, axis, surface, tolerance, out result))
@@ -118,6 +134,7 @@ public static partial class ExactRoundBuilder
 
         bool IsCylinder(BrepFaceId id) => body.GetFace(id) is { } cap &&
             (cap.SurfaceLabel is CylinderFaceLabel || cap.Surface.RecognizeAnalyticSupport(tolerance) is CylinderSurface3d);
+        bool IsLabelledCylinder(BrepFaceId id) => body.GetFace(id).SurfaceLabel is CylinderFaceLabel;
 
         bool ReadPlane(BrepFaceId id, [NotNullWhen(true)] out PlanarTaperFace? plane)
         {
@@ -289,6 +306,7 @@ public static partial class ExactRoundBuilder
         BSplineCurve curve;
         BSplineCurve onRound;
         BSplineCurve onCap;
+        var solvedTangentRound = false;
         if (tangent && support is ConeSurface3d drafted)
         {
             if (!TryFitTangentConicalRound(body, vertex, axis, drafted, surface, round, first, second, search,
@@ -311,14 +329,25 @@ public static partial class ExactRoundBuilder
         }
         else
         {
-            var section = SurfaceIntersections.IntersectSplines(round, roundDomain, surface, search, tolerance * .25);
-            // A second intersection can also cut the retained side.
-            if (section.Curves.Length != 1 || !section.Points.IsEmpty || !section.Overlaps.IsEmpty || !section.Junctions.IsEmpty)
-                return false;
-            var piece = section.Curves[0];
-            if (piece.Kind != SplineSectionKind.Crossing || !piece.FirstParameters.Weights.IsEmpty || !piece.SecondParameters.Weights.IsEmpty)
-                return false;
-            (curve, onRound, onCap) = (piece.Curve, piece.FirstParameters, piece.SecondParameters);
+            try
+            {
+                var section = SurfaceIntersections.IntersectSplines(round, roundDomain, surface, search, tolerance * .25);
+                // A second intersection can also cut the retained side.
+                if (section.Curves.Length != 1 || !section.Points.IsEmpty || !section.Overlaps.IsEmpty || !section.Junctions.IsEmpty)
+                    return false;
+                var piece = section.Curves[0];
+                if (piece.Kind != SplineSectionKind.Crossing || !piece.FirstParameters.Weights.IsEmpty || !piece.SecondParameters.Weights.IsEmpty)
+                    return false;
+                (curve, onRound, onCap) = (piece.Curve, piece.FirstParameters, piece.SecondParameters);
+            }
+            catch (ArithmeticException) when (tangent && !chamfer && support is CylinderSurface3d cylinder)
+            {
+                if (!TryFitTangentCylindricalRound(body, vertex, axis, cylinder, surface, round, first, second, search, tolerance,
+                        out var section))
+                    return false;
+                (curve, onRound, onCap) = (section.Curve, section.FirstParameters, section.SecondParameters);
+                solvedTangentRound = true;
+            }
         }
         if (onRound.ControlPoints[0].Y > onRound.ControlPoints[^1].Y)
             (onRound, onCap, curve) = (onRound.Reverse(), onCap.Reverse(), curve.Reverse());
@@ -357,7 +386,8 @@ public static partial class ExactRoundBuilder
                 FitsCylinderEndBoundary(body, cap.Id, faceDomain, boundary, onCap, tolerance))) ||
             !CheckCylindricalEndLift(round, onRound, curve, tolerance) || !CheckCylindricalEndLift(surface, onCap, curve, tolerance))
             return false;
-        result = new(cap.Id, cap.Loop, cap.First, cap.Second, curve, onRound, onCap, cutA, cutB);
+        result = new(cap.Id, cap.Loop, cap.First, cap.Second, curve, onRound, onCap, cutA, cutB,
+            UsesHeldEndClocks: solvedTangentRound);
         return true;
 
         bool OnBoundary(BrepEdgeId id, double start, double end)

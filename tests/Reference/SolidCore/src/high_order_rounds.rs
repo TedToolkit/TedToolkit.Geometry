@@ -422,7 +422,7 @@ fn spline_support_round(mode: &str, order: usize, weight: f64,
     let station = |s: f64| -> Result<_, Box<dyn Error>> {
         let y = initial.evaluate_point(s)?.y * 0.5;
         let r = if let Some(law) = &law { [law.evaluate_point(s)?.x; 2] } else { offsets };
-        let opts = StationOptions { law: None, top: 0, sides: None, before: false };
+        let opts = StationOptions::default();
         let (st, _) = gn_solve_station_with(&k, [&first, &second], &initial, s, [0.52, y, y, 0.57],
             r, [1., 1.], Trunc::new(0, 0)?, 1e-10, opts).0?;
         let point = |v: &solidcore::blend::fillet_section::series::VSer<f64>| Point3::new(
@@ -839,7 +839,7 @@ fn observe_station(k: &Kernel, name: &str, order: usize, side: i32, extended: bo
     let s = 0.43;
     let y = 4. * s;
     let first_seed = if cylinder { 0.41 } else if side == 0 { 0.91 } else { 1. };
-    let options = StationOptions { law: None, top: order, sides: Some([side, 0, 0, 0]), before: false };
+    let options = StationOptions { top: order, sides: Some([side, 0, 0, 0]), ..StationOptions::default() };
     let (station, curves) = gn_solve_station_with(k, [&first, &second], &leader, s,
         [first_seed, y - 0.13, y + 0.19, center.z + 0.08],
         [radius, radius], [1., 1.], Trunc::new(0, order)?, 1e-9, options).0?;

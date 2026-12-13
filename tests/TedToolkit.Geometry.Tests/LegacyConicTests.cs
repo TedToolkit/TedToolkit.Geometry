@@ -6,6 +6,8 @@ internal sealed class LegacyConicTests
 {
     private const int HeaderSize = 9;
     private const int SampleSize = 20;
+    private const int BinaryInsideOutOffset = 120;
+    private const int BinaryPolarInitializedOffset = 124;
 
     /// <summary>Checks native archive bytes and both parameterizations through two read and write directions.</summary>
     [Test]
@@ -53,10 +55,31 @@ internal sealed class LegacyConicTests
         await CheckNativeReadback(copy, output, version, encoding, uv);
     }
 
+    /// <summary>Matches the saved native ellipse's byte-swapped scalar and array flag fields.</summary>
+    [Test]
+    public async Task Should_write_ellipse_flags_in_their_native_byte_order()
+    {
+        const string name = "ellipse-projected-be-v36";
+        const int exactSpanOffset = 236;
+        const LegacyDatabaseEncoding encoding = LegacyDatabaseEncoding.BinaryBigEndian;
+        const ulong version = 36;
+        var reference = await SolidCoreReference.ReadObservations("legacy_conic", "TEDTOOLKIT_LEGACY_CONIC_REFERENCE");
+        var archived = Array.ConvertAll(reference[$"data-{name}"], value => checked((byte)value));
+        var (curve, _) = LegacyCurveReader.Read(archived, version, encoding);
+        var output = LegacyCurveWriter.Write(curve, version, encoding);
+
+        await Assert.That(archived.AsSpan(BinaryPolarInitializedOffset, sizeof(int)).SequenceEqual(BitConverter.GetBytes(1))).IsTrue();
+        await Assert.That(output.AsSpan(BinaryInsideOutOffset, 2 * sizeof(int))
+            .SequenceEqual(archived.AsSpan(BinaryInsideOutOffset, 2 * sizeof(int)))).IsTrue();
+        await Assert.That(output.AsSpan(exactSpanOffset, 4 * sizeof(int))
+            .SequenceEqual(archived.AsSpan(exactSpanOffset, 4 * sizeof(int)))).IsTrue();
+    }
+
     /// <summary>Exports authored managed conics with a usable spline and verifies the resulting polar parameters.</summary>
     [Test]
     [Arguments(LegacyConicKind.Circle, LegacyDatabaseEncoding.Ascii)]
     [Arguments(LegacyConicKind.Ellipse, LegacyDatabaseEncoding.BinaryLittleEndian)]
+    [Arguments(LegacyConicKind.Ellipse, LegacyDatabaseEncoding.BinaryBigEndian)]
     [Arguments(LegacyConicKind.Hyperbola, LegacyDatabaseEncoding.BinaryBigEndian)]
     [Arguments(LegacyConicKind.Hyperbola, LegacyDatabaseEncoding.Ascii)]
     [Arguments(LegacyConicKind.Parabola, LegacyDatabaseEncoding.Ascii)]
@@ -76,6 +99,11 @@ internal sealed class LegacyConicTests
         var conic = (LegacyConicCurve)curve;
         await Assert.That(conic.Kind).IsEqualTo(kind);
         await Assert.That(conic.IsSplineReversed).IsEqualTo(kind == LegacyConicKind.Ellipse);
+        if (kind == LegacyConicKind.Ellipse && encoding == LegacyDatabaseEncoding.BinaryBigEndian)
+        {
+            await Assert.That(bytes.AsSpan(BinaryInsideOutOffset, sizeof(int)).SequenceEqual(BitConverter.GetBytes(1))).IsTrue();
+            await Assert.That(bytes.AsSpan(BinaryPolarInitializedOffset, sizeof(int)).SequenceEqual(BitConverter.GetBytes(1))).IsTrue();
+        }
 
         var parameters = new double[8];
         double[] fractions = [0, .27, .614, 1];

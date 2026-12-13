@@ -22,6 +22,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     emit("product-bounds", [pq.min_coefficient(), pq.max_coefficient(), pq.max_abs_coefficient()]);
     emit("elevation-controls", elevated.coefficients().iter().copied());
     emit("sum-controls", combined.coefficients().iter().copied());
+    let ordered_a = Bernstein2::new(2, 2, vec![0.25, -0.5, 1.75, -0.75, 0.625, 4.0, 1.25, 0.875, -1.5])?;
+    let ordered_b = Bernstein2::new(2, 2, vec![1.625, 0.375, 0.75, -0.25, 1.875, -1.25, -2.5, 0.75, 1.375])?;
+    let ordered_product = ordered_a.mul(&ordered_b, &b)?;
+    emit("ordered-product", ordered_product.coefficients().iter().copied());
+    emit("ordered-evaluation", [ordered_a.eval(0.3, 0.4), ordered_b.eval(0.6, 0.8), ordered_product.eval(0.2, 0.65)]);
+    emit("ordered-split", ordered_a.split_v(0.3).1.coefficients().iter().copied());
     let du = pq.deriv_u();
     let dv = pq.deriv_v();
     let at = [0., 0.2, 0.5, 0.7, 1.];

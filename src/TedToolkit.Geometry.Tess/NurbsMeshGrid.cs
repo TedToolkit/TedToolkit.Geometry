@@ -7,7 +7,7 @@ using System.Collections.Immutable;
 namespace TedToolkit.Geometry.Tess;
 
 /// <summary>Parameter lines placed using the directional second-derivative control net.</summary>
-/// <param name="Parameters">Increasing parameters, including both active endpoints.</param>
+/// <param name="Parameters">Nondecreasing parameters, including both active endpoints.</param>
 /// <param name="CappedSpans">The number of knot spans whose curvature estimate exceeded the per-span cap.</param>
 public sealed record NurbsMeshGridLines(ImmutableArray<double> Parameters, int CappedSpans);
 
@@ -53,7 +53,7 @@ public sealed class NurbsMeshGrid
     /// <param name="maximumStep">The positive requested parameter spacing. Infinity sets no additional spacing target.</param>
     /// <param name="maximumDivisionsPerSpan">The positive cap on the number of intervals within a knot span.</param>
     /// <returns>The lines across the active domain and the curvature cap count.</returns>
-    /// <remarks>On a rational surface this estimate uses the Cartesian control points. A short span can also run out of representable parameter values.</remarks>
+    /// <remarks>On a rational surface this estimate uses the Cartesian control points. On a short span, distinct subdivisions can round to the same parameter.</remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option is outside its supported range.</exception>
     /// <exception cref="InvalidOperationException">The line budget is exceeded.</exception>
@@ -85,7 +85,6 @@ public sealed class NurbsMeshGrid
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option or parameter window is outside its supported range.</exception>
     /// <exception cref="InvalidOperationException">The initial grid exceeds the point budget.</exception>
-    /// <exception cref="ArithmeticException">A surface sample exceeds the finite range.</exception>
     public static NurbsMeshGrid Create(BSplineSurface surface, double chordTolerance, Bounds2d? parameterWindow = null,
         int minimumCells = 8, int maximumDivisionsPerSpan = 64, double measuredFraction = .75)
     {
@@ -208,13 +207,13 @@ public sealed class NurbsMeshGrid
                 var index = i * step + j * across;
                 var before = points[index + step].OffsetFrom(points[index]).Scale(degree).Divide(d1);
                 var after = points[index + 2 * step].OffsetFrom(points[index + step]).Scale(degree).Divide(d2);
-                var bound = after.Subtract(before).Scale(degree - 1).Divide(d3).Length;
+                var secondDerivative = after.Subtract(before).Scale(degree - 1).Divide(d3);
+                var bound = Math.Sqrt(secondDerivative.LengthSquared);
                 curvature[i] = double.MaxNumber(curvature[i], bound);
             }
         }
         var lines = new List<double>();
         var capped = 0;
-        var curvatureScale = Math.Sqrt(8) * Math.Sqrt(tolerance);
         for (var span = degree; span < count; span++)
         {
             var a = knots[span];
@@ -224,19 +223,16 @@ public sealed class NurbsMeshGrid
             var bound = 0d;
             if (degree >= 2)
                 for (var j = span - degree; j <= span - 2; j++)
-                    bound = Math.Max(bound, curvature[j]);
-            var forCurvature = Math.Ceiling(width * (Math.Sqrt(bound) / curvatureScale));
+                    bound = double.MaxNumber(bound, curvature[j]);
+            var forCurvature = Math.Ceiling(width * Math.Sqrt(bound / (8 * tolerance)));
+            var forStep = Math.Ceiling(width / maximumStep);
             if (forCurvature > cap)
                 capped++;
-            var divisions = (int)Math.Clamp(Math.Max(forCurvature, Math.Ceiling(width / maximumStep)), 1, cap);
+            var divisions = (int)Math.Min(double.MaxNumber(double.MaxNumber(forCurvature, forStep), 1), cap);
             if (divisions >= MaximumGridPoints - lines.Count)
                 throw new InvalidOperationException("The NURBS mesh grid exceeds the line budget.");
             for (var i = 0; i < divisions; i++)
-            {
-                var parameter = a + width * ((double)i / divisions);
-                if (parameter < knots[span + 1] && (lines.Count == 0 || parameter > lines[^1]))
-                    lines.Add(parameter);
-            }
+                lines.Add(a + width * i / divisions);
         }
         lines.Add(knots[count]);
         return ([.. lines], capped);
@@ -244,11 +240,25 @@ public sealed class NurbsMeshGrid
 
     private static double[] Clip(double[] lines, double low, double high)
     {
-        var start = Array.BinarySearch(lines, low);
-        var end = Array.BinarySearch(lines, high);
-        start = start >= 0 ? start : Math.Max(0, ~start - 1);
-        end = end >= 0 ? end : Math.Min(lines.Length - 1, ~end);
+        // trim.rs::clip keeps the last line at or below low and the first line at or above high.
+        var start = Math.Max(0, Bound(low, includeEqual: true) - 1);
+        var end = Math.Min(lines.Length - 1, Bound(high, includeEqual: false));
         return lines[start..(end + 1)];
+
+        int Bound(double value, bool includeEqual)
+        {
+            var first = 0;
+            var last = lines.Length;
+            while (first < last)
+            {
+                var middle = first + (last - first) / 2;
+                if (lines[middle] < value || includeEqual && lines[middle] == value)
+                    first = middle + 1;
+                else
+                    last = middle;
+            }
+            return first;
+        }
     }
 
     private static (int Added, bool Limited) Refine(BSplineSurface surface, ref double[] u, ref double[] v, double limit,
@@ -274,11 +284,12 @@ public sealed class NurbsMeshGrid
                     var left = j * 2;
                     var right = left + 2;
                     var center = middle[left + 1];
-                    var sagU = Math.Max(Gap(before[left], after[left], middle[left]),
+                    // Rust's f64::max keeps the other measurement when only one sag is NaN.
+                    var sagU = double.MaxNumber(Gap(before[left], after[left], middle[left]),
                         Gap(before[right], after[right], middle[right]));
-                    var sagV = Math.Max(Gap(before[left], before[right], before[left + 1]),
+                    var sagV = double.MaxNumber(Gap(before[left], before[right], before[left + 1]),
                         Gap(after[left], after[right], after[left + 1]));
-                    var diagonal = Math.Max(Gap(before[left], after[right], center), Gap(after[left], before[right], center));
+                    var diagonal = double.MaxNumber(Gap(before[left], after[right], center), Gap(after[left], before[right], center));
                     var cutU = sagU > limit;
                     var cutV = sagV > limit;
                     if (!cutU && !cutV && diagonal > limit)
@@ -340,5 +351,6 @@ public sealed class NurbsMeshGrid
 
     private static double Midpoint(double a, double b) => a + (b - a) * .5;
 
-    private static double Gap(Point3d a, Point3d b, Point3d sample) => a.Midpoint(b).OffsetFrom(sample).Length;
+    private static double Gap(Point3d a, Point3d b, Point3d sample) =>
+        Math.Sqrt(a.Along(b.OffsetFrom(a), .5).OffsetFrom(sample).LengthSquared);
 }

@@ -104,16 +104,50 @@ internal sealed class ProjectedFaceSearchTests
         await Assert.That(distance.Contains(Math.Sqrt(125))).IsTrue();
     }
 
+    /// <summary>Finds the native circular boundary witness on a modeled affine disk.</summary>
     [Test]
-    public async Task Should_refuse_unproved_accuracy_trim_or_projection()
+    public async Task Should_find_the_farthest_projected_point_on_an_affine_disk()
+    {
+        var observations = await SolidCoreReference.ReadObservations("projected_wire_search", "TEDTOOLKIT_PROJECTED_WIRE_SEARCH_REFERENCE");
+        var row = observations["circle"];
+        var disk = BrepPrimitives.CreatePlanarCircle(Frame3d.Identity.Translate(new(0, 0, 2)), 2);
+        var target = new Point3d(.25, 1, 12);
+        await Assert.That(disk.TryFindFarthestProjectedPointOnFace(new(0), target, View, Tolerance,
+            out var point, out var distance)).IsTrue();
+        await Assert.That(disk.TryFindFarthestProjectedPointOnFaces(target, View, Tolerance,
+            out var facePoint, out var faceDistance)).IsTrue();
+        await Assert.That(facePoint.Face).IsEqualTo(new BrepFaceId(0));
+        await Assert.That(facePoint.Location).IsEqualTo(point);
+        await Assert.That(faceDistance).IsEqualTo(distance);
+        await Assert.That(point.Point.OffsetFrom(new(row[1], row[2], row[3])).Length).IsLessThan(1e-7);
+        var uv = point.SurfaceParameters;
+        await Assert.That(point.Point).IsEqualTo(disk.Faces[0].Surface.Evaluate(uv.X, uv.Y));
+        await AssertCertificate(point, distance, target, row[4]);
+    }
+
+    /// <summary>Keeps an outer boundary maximum feasible on a planar face containing a hole.</summary>
+    [Test]
+    public async Task Should_certify_the_boundary_maximum_on_a_holed_planar_face()
+    {
+        Point3d a = new(0, 0, 0), b = new(4, 0, 0), c = new(4, 3, 0), d = new(0, 3, 0);
+        var hole = new Circle3d(Frame3d.Identity.Translate(new(1, 1, 0)), .25);
+        var body = BrepPrimitives.CreatePlanarFaces([new LineSegment3d(a, b), new LineSegment3d(b, c),
+            new LineSegment3d(c, d), new LineSegment3d(d, a), hole]);
+        await Assert.That(body.Faces[0].Loops.Length).IsEqualTo(2);
+        var target = new Point3d(-1, -2, 7);
+        await Assert.That(body.TryFindFarthestProjectedPointOnFace(new(0), target, View, Tolerance,
+            out var point, out var distance)).IsTrue();
+        await Assert.That(point.Point.OffsetFrom(c).Length).IsLessThan(1e-10);
+        await AssertCertificate(point, distance, target, Math.Sqrt(50));
+    }
+
+    [Test]
+    public async Task Should_refuse_unproved_accuracy_or_projection()
     {
         var native = await Native();
         var wall = BrepPrimitives.CreateRectangularSplineSheet(ReadSpline(native["wall-net"]), null);
         var target = new Point3d(0, .1, 4);
         await Assert.That(wall.TryFindFarthestProjectedPointOnFace(new(0), target, View, 0, out _, out _)).IsFalse();
-        var disk = BrepPrimitives.CreatePlanarCircle(Frame3d.Identity, 2);
-        await Assert.That(disk.TryFindFarthestProjectedPointOnFace(new(0), default, View, Tolerance, out _, out _)).IsFalse();
-        await Assert.That(disk.TryFindFarthestProjectedPointOnFaces(default, View, Tolerance, out _, out _)).IsFalse();
         var oblique = PlaneProjection3d.Parallel(default, new(0, 0, 1), new(1, 0, 0));
         await Assert.That(wall.TryFindFarthestProjectedPointOnFaces(target, oblique, Tolerance, out _, out _)).IsFalse();
         await Assert.That(() => wall.TryFindFarthestProjectedPointOnFaces(target, View, Tolerance, out _, out _, new(true)))

@@ -75,6 +75,20 @@ public static partial class BrepStitcher
         return result;
     }
 
+    internal static BrepStitchResult ClosePreparedOpening(Brep retained, Brep fill, double tolerance,
+        ReadOnlySpan<bool> retainedOutwardSenses, CancellationToken cancellationToken, out int[][] edgeOrigins)
+    {
+        if (retainedOutwardSenses.IsEmpty || retainedOutwardSenses.Length != retained.Faces.Length)
+            throw new ArgumentException("The held shell requires an original outward sense for every retained face.",
+                nameof(retainedOutwardSenses));
+        cancellationToken.ThrowIfCancellationRequested();
+        var state = new StitchState(Compose([retained, fill]), true, true, trackOrigins: true,
+            retainedOutwardSenses: retainedOutwardSenses.ToArray(), preparedCancellationToken: cancellationToken);
+        var result = state.Run(tolerance, Math.BitIncrement(tolerance), preserveSourceData: true);
+        edgeOrigins = state.ReadEdgeOrigins();
+        return result;
+    }
+
     internal static BrepStitchResult ClosePreparedOpenings(ReadOnlySpan<Brep> sources, double tolerance, bool preserveSourceData = false) =>
         new StitchState(Compose(sources), true, true).Run(tolerance, Math.BitIncrement(tolerance), preserveSourceData);
 

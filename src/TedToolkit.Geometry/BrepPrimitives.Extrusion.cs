@@ -62,7 +62,8 @@ public static partial class BrepPrimitives
         }
 
         if (draft is not { } taper)
-            return CreateLinearSweep(splines, unit, distance, capEnds: capEnds, tolerance: modelTolerance);
+            return CreateLinearSweepCore(splines, unit, distance, 1, capEnds, modelTolerance, labelWall: null,
+                analyticWalls: capEnds && IsCardinalTriangularPrism(profile, unit));
 
         if (!(Math.Abs(taper.AngleDegrees) < 90) || !Enum.IsDefined(taper.Corner))
             throw new ArgumentOutOfRangeException(nameof(draft));
@@ -112,6 +113,30 @@ public static partial class BrepPrimitives
         }
         return CreateDraftSweep(splines, height, taper.AngleDegrees, corner,
             capEnds ? SweepEndCaps.Both : SweepEndCaps.None, axis, modelTolerance);
+    }
+
+    private static bool IsCardinalTriangularPrism(ReadOnlySpan<ICurve3d> profile, Vector3d normal)
+    {
+        if (profile is not [LineSegment3d a, LineSegment3d b, LineSegment3d c] ||
+            a.End != b.Start || b.End != c.Start || c.End != a.Start)
+            return false;
+        var p = a.Start;
+        var q = b.Start;
+        var r = c.Start;
+        var coplanar = normal switch
+        {
+            { X: 1 or -1, Y: 0, Z: 0 } => p.X == q.X && p.X == r.X,
+            { X: 0, Y: 1 or -1, Z: 0 } => p.Y == q.Y && p.Y == r.Y,
+            { X: 0, Y: 0, Z: 1 or -1 } => p.Z == q.Z && p.Z == r.Z,
+            _ => false,
+        };
+        if (!coplanar)
+            return false;
+        var origin = new RoundedVector3d(p);
+        var first = new RoundedVector3d(q) - origin;
+        var second = new RoundedVector3d(r) - origin;
+        var area = first.Cross(second).Dot(new RoundedVector3d(normal));
+        return area.IsFinite && (area.Low > 0 || area.High < 0);
     }
 
     private static Brep? TryCreateCappedDraftCircleAtApex(ICurve3d profile, Vector3d direction, double distance,

@@ -12,8 +12,9 @@ public sealed partial class Brep
     /// <param name="body">The edited snapshot on success, or this snapshot when the seam cannot be moved.</param>
     /// <param name="cancellationToken">Cancels boundary recognition and rebuilding.</param>
     /// <returns>True when the seam moved without changing the covered geometry.</returns>
-    /// <remarks>The supported face has straight rulings, one shared seam and two complete spline rims on affine
-    /// planar caps. The face and edge IDs are retained. The closed axis starts at the supplied parameter.</remarks>
+    /// <remarks>The closed axis starts at the supplied parameter. A complete band on affine planar caps retains
+    /// its face and edge IDs. A smoothly closed spline band with trimmed rims retains its face ID and rebuilds
+    /// the seam and the edges it crosses.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The face ID is invalid or the parameter is nonfinite.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public bool TryMovePeriodicBandSeam(BrepFaceId face, double parameter, out Brep body, CancellationToken cancellationToken = default)
@@ -36,8 +37,35 @@ public sealed partial class Brep
             }
             break;
         }
+        if (TryMoveSmoothTrimmedBandSeam(face, entity, parameter, cancellationToken) is { } trimmed)
+        {
+            body = trimmed;
+            return true;
+        }
         body = this;
         return false;
+    }
+
+    private Brep? TryMoveSmoothTrimmedBandSeam(BrepFaceId face, BrepFace source, double parameter,
+        CancellationToken cancellationToken)
+    {
+        if (source is not { Plane: null, SurfaceLabel: null, DraftedSurface: null, ScrewSweepDefinition: null,
+                NativeScrewProvenance: null } || source.Surface.ActiveSurfaceBounds != source.NurbsForm.ActiveSurfaceBounds ||
+            !TryReadSeamBandChart(source, out var chart, out var swapped) ||
+            !chart.ActiveSurfaceBounds.U.Contains(parameter) ||
+            !chart.TryMoveSmoothSeam(SurfaceParameterAxis.U, parameter, Tolerance, out var turned) || !IsManifoldSolid)
+            return null;
+        try
+        {
+            if (!CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ||
+                !HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+                return null;
+            return MoveBandSeamAcrossRimCutouts(face, frame: null, chart, turned, swapped, parameter, cancellationToken);
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private Brep? ReplacePeriodicBandSeam(BrepFaceId id, PeriodicBand band, BSplineSurface surface, CancellationToken cancellationToken)

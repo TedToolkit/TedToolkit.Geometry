@@ -15,6 +15,7 @@ public static partial class ThreadCatalogue
 {
     private static readonly ImmutableArray<ThreadCatalogueClass> UnifiedCommonClasses =
         [new("2A", ThreadSide.External), new("2B", ThreadSide.Internal), new("3A", ThreadSide.External), new("3B", ThreadSide.Internal)];
+    private static readonly ImmutableArray<ThreadCatalogueClass> InchButtressClasses = ClassesForBothSides(["1", "2", "3"]);
 
     /// <summary>Gets the tolerance classes for a designation in the standard's order.</summary>
     /// <returns>True for a recognized thread. The result for a family without classes is empty.</returns>
@@ -44,8 +45,10 @@ public static partial class ThreadCatalogue
             ThreadCatalogueFamily.Hose when HoseThreadCatalogue.TryParseDesignation(thread.Designation, out var hose) && hose.HasHandbookLimits =>
                 [new("nipple", ThreadSide.External), new("coupling", ThreadSide.Internal)],
             ThreadCatalogueFamily.Acme => GetAcmeClasses(thread),
-            ThreadCatalogueFamily.Buttress when thread.Item == ThreadCatalogueItem.ButtressInch && ButtressThreadCatalogue.TryParseDesignation(thread.Designation, out _) =>
-                ClassesForBothSides(["1", "2", "3"]),
+            ThreadCatalogueFamily.Buttress when thread.Item == ThreadCatalogueItem.ButtressInch && reading.IsSpecialButtress =>
+                [.. InchButtressClasses.Where(c => TryCalculateClassLimits(thread, c, out _, specialButtress: true))],
+            ThreadCatalogueFamily.Buttress when thread.Item == ThreadCatalogueItem.ButtressInch &&
+                ButtressThreadCatalogue.TryParseDesignation(thread.Designation, out _) => InchButtressClasses,
             ThreadCatalogueFamily.Trapezoidal when TrapezoidalThreadCatalogue.TryParseDesignation(thread.Designation, out var trapezoidal) =>
                 [.. trapezoidal.GetAvailableClasses().Select(c => new ThreadCatalogueClass(TrapezoidalThreadClasses.GetName(c), TrapezoidalThreadClasses.GetSide(c)))],
             ThreadCatalogueFamily.Trapezoidal => GetSpecialTrapezoidalClasses(thread),

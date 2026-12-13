@@ -48,41 +48,55 @@ internal sealed class BrepFaceLoopBandTests
         CompareFixture("face_loop_torus", "TEDTOOLKIT_FACE_LOOP_TORUS_REFERENCE", key, axis);
 
     [Test]
+    [Arguments("u-band-hole")]
+    [Arguments("u-wrap-hole-low")]
+    [Arguments("u-wrap-hole-high")]
+    public Task Should_match_native_refusal_when_the_hole_bisector_has_no_entering_winding_contact(string key) =>
+        CompareFixture("face_loop_torus", "TEDTOOLKIT_FACE_LOOP_TORUS_REFERENCE", key, SurfaceParameterAxis.U);
+
+    /// <summary>Checks the pinned acceptance when the same hole begins at its next trim.</summary>
+    [Test]
     [Arguments("u-band-hole", 0)]
     [Arguments("u-wrap-hole-low", 1)]
     [Arguments("u-wrap-hole-high", 1)]
-    public async Task Should_find_the_toroidal_band_that_contains_the_hole(string key, int containingLoop)
+    public async Task Should_match_native_containment_when_the_next_trim_selects_the_transverse_bisector(string key, int lower)
     {
-        var (source, native) = await SolidCoreReference.ReadRecord("face_loop_torus", "TEDTOOLKIT_FACE_LOOP_TORUS_REFERENCE", $"{key}-record");
-        var body = BrepConverter.ToKernel(SolidCoreBrepReference.Read(source));
-        await Assert.That(native[key][0]).IsEqualTo(0d);
-        await Assert.That(body.TryClassifyFaceLoops(new(0), out var loops)).IsTrue();
-        await Assert.That(loops.Length).IsEqualTo(3);
-        await Assert.That(loops[containingLoop].Role).IsEqualTo(BrepFaceLoopRole.PeriodicLower);
-        await Assert.That(loops[2].Role).IsEqualTo(BrepFaceLoopRole.Inner);
-        await Assert.That(loops[2].Orientation).IsEqualTo(BrepLoopOrientation.Clockwise);
-        await Assert.That(loops[2].Parent?.Index).IsEqualTo(containingLoop);
-
-        var inner = body.GetLoop(loops[2].Loop);
-        var trim = inner.GetTrim(0).ParameterCurve;
-        var a = trim.Evaluate(trim.DomainStart);
-        var b = trim.Evaluate(trim.DomainEnd);
-        var lower = GetStation(loops[containingLoop].Loop);
-        var upper = GetStation(loops[containingLoop].PeriodicPartner!.Value);
-        if (upper <= lower)
+        var (source, _) = await SolidCoreReference.ReadRecord("face_loop_torus", "TEDTOOLKIT_FACE_LOOP_TORUS_REFERENCE", $"{key}-record");
+        var record = SolidCoreBrepReference.Read(source);
+        var hole = record.Faces[0].Loops[^1];
+        var original = record.Loops[hole].Trims;
+        var trims = original.ToBuilder();
+        var edges = record.Edges.ToBuilder();
+        var vertices = record.Vertices.ToBuilder();
+        var firstEdge = original[0].Edge!.Value;
+        var firstVertex = record.Edges[firstEdge].StartVertex!.Value;
+        // Move the start one trim forward and keep the first encounter order of edges and vertices.
+        for (var i = 0; i < original.Length; i++)
         {
-            upper += 1;
-            if (a.Y < lower)
-                (a, b) = (a with { Y = a.Y + 1 }, b with { Y = b.Y + 1 });
+            var trim = original[(i + 1) % original.Length];
+            var edge = record.Edges[trim.Edge!.Value];
+            var use = edge.Uses!.Value[0] with { TrimIndex = i };
+            vertices[firstVertex + i] = record.Vertices[edge.StartVertex!.Value];
+            edges[firstEdge + i] = edge with
+            {
+                StartVertex = firstVertex + i,
+                EndVertex = firstVertex + (i + 1) % original.Length,
+                Uses = [use],
+            };
+            trims[i] = trim with { Edge = firstEdge + i };
         }
-        await Assert.That(a.Y).IsGreaterThan(lower);
-        await Assert.That(b.Y).IsLessThan(upper);
-
-        double GetStation(BrepLoopId id)
+        var rotated = record with
         {
-            var boundary = body.GetLoop(id).GetTrim(0).ParameterCurve;
-            return boundary.Evaluate(boundary.DomainStart).Y;
-        }
+            Vertices = vertices.MoveToImmutable(),
+            Edges = edges.MoveToImmutable(),
+            Loops = record.Loops.SetItem(hole, new(trims.MoveToImmutable())),
+        };
+        var body = BrepConverter.ToKernel(rotated);
+        await Assert.That(body.TryClassifyFaceLoops(new(0), out var actual)).IsTrue();
+        await Assert.That(actual.Length).IsEqualTo(3);
+        await Assert.That(actual[lower].Role).IsEqualTo(BrepFaceLoopRole.PeriodicLower);
+        await Assert.That(actual[1 - lower].Role).IsEqualTo(BrepFaceLoopRole.PeriodicUpper);
+        await Assert.That(actual[2].Role).IsEqualTo(BrepFaceLoopRole.Inner);
     }
 
     private static async Task CompareFixture(string fixture, string reference, string key, SurfaceParameterAxis axis)

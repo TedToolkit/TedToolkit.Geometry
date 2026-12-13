@@ -47,7 +47,7 @@ internal sealed class NearCollapsedIsocurvesTests
             [(new(1, .5), 3e-4), (new(1 + 1e-5, .5), 3e-4), (new(1 + 1e-5, .5), 4.001e-4)]);
     }
 
-    /// <summary>Preserves the archived endpoint rounding and common positive weight controls.</summary>
+    /// <summary>Compares bounded rational continuation, rounded endpoints, and common positive weights with the current Rust pin.</summary>
     [Test]
     public async Task Should_preserve_rounded_endpoints_and_common_positive_weights()
     {
@@ -56,9 +56,7 @@ internal sealed class NearCollapsedIsocurvesTests
         var changing = new PeriodicSplineSurface3d(new BSplineSurface(1, 1, points, LinearKnots, LinearKnots, [1, 1, 1, 2]));
         var uniform = new PeriodicSplineSurface3d(new HomogeneousBSplineSurface(1, 1,
             [.. points.Select(p => HomogeneousPoint3d.FromCartesian(p, 2))], LinearKnots, LinearKnots));
-        // The old archive's first row predates the pinned one-axis rational bound.
-        await Assert.That(native[0]).IsEqualTo(-1d);
-        await Compare(changing, native[1..2], [(new(1 + 1e-12, .5), 0)]);
+        await Compare(changing, native[..2], [(new(1.1, .5), 1), (new(1 + 1e-12, .5), 0)]);
         await Compare(uniform, native[2..], [(new(1 + 1e-3, .5), 1)]);
     }
 

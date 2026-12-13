@@ -89,13 +89,14 @@ internal sealed partial class MixedCornerSideRolesTests
         await Assert.That(closed).IsTrue();
         await Assert.That(solid!.IsManifoldSolid).IsTrue();
         await Assert.That(solid.Faces.Length).IsEqualTo((int)row[14]);
-        await Assert.That(solid.Edges.Length).IsEqualTo((int)row[15] - 1);
-        await Assert.That(solid.Vertices.Length).IsEqualTo((int)row[16] - 1);
+        await Assert.That(solid.Edges.Length).IsEqualTo((int)row[15]);
+        await Assert.That(solid.Vertices.Length).IsEqualTo((int)row[16]);
         await Assert.That(solid.GetVolume()).IsEqualTo(row[13]).Within(.02);
         await Assert.That(body.IsManifoldSolid).IsTrue();
         await Assert.That(body.Faces.Length).IsEqualTo(native.Faces.Length - 2);
         var serialized = BrepConverter.ToRecord(solid);
         serialized.ValidateTopology(requireMatchingTrimParameters: true);
+        await VerifyRestoredCornerSeam(BrepConverter.ToKernel(serialized, validateTopology: true), row);
         var mesh = BrepTessellator.TessellateAll(serialized, new BrepTessellationOptions(.04, maximumEdgeLength: 2));
         await Assert.That(mesh.GetFacesWithTriangles(solid.Faces.Length).All(covered => covered)).IsTrue();
     }
@@ -117,6 +118,9 @@ internal sealed partial class MixedCornerSideRolesTests
         await Assert.That(rounded!.IsManifoldSolid).IsTrue();
         await Assert.That(rounded.GetVolume()).IsEqualTo(expected[13]).Within(.02);
         await Assert.That(body.Faces.Length + 3).IsEqualTo(rounded.Faces.Length);
+        var serialized = BrepConverter.ToRecordWithRadialUses(rounded);
+        serialized.ValidateTopology(requireMatchingTrimParameters: true);
+        await VerifyRestoredCornerSeam(BrepConverter.ToKernel(serialized, validateTopology: true), expected);
         await Assert.That(ExactRoundBuilder.TryInsertMixedRound(body, first with { Radius = 50 }, second, out var invalid))
             .IsFalse();
         await Assert.That(invalid).IsNull();
@@ -146,14 +150,14 @@ internal sealed partial class MixedCornerSideRolesTests
         await Assert.That(found).IsTrue();
         await Assert.That(closed!.IsManifoldSolid).IsTrue();
         await Assert.That(closed.Faces.Length).IsEqualTo((int)row[14]);
-        await Assert.That(closed.Edges.Length).IsEqualTo((int)row[15] - 1);
-        await Assert.That(closed.Vertices.Length).IsEqualTo((int)row[16] - 1);
+        await Assert.That(closed.Edges.Length).IsEqualTo((int)row[15]);
+        await Assert.That(closed.Vertices.Length).IsEqualTo((int)row[16]);
         await Assert.That(closed.GetVolume()).IsEqualTo(row[13]).Within(.02);
 
         var fill = closed.GetFace(new(retained.Faces.Length));
         await Assert.That(fill.Surface.Evaluate(.5, 1).OffsetFrom(railCrossing).Length).IsLessThan(2e-5);
         var seams = closed.GetLoop(fill.Loops[0]).Edges.ToArray();
-        await Assert.That(seams.Length).IsEqualTo(3);
+        await Assert.That(seams.Length).IsEqualTo(4);
         foreach (var seam in seams)
         {
             var edge = closed.GetEdge(seam.Edge);
@@ -178,8 +182,50 @@ internal sealed partial class MixedCornerSideRolesTests
         }
         var restored = BrepConverter.ToRecord(closed);
         restored.ValidateTopology(requireMatchingTrimParameters: true);
+        await VerifyRestoredCornerSeam(BrepConverter.ToKernel(restored, validateTopology: true), row);
         var mesh = BrepTessellator.TessellateAll(restored, new BrepTessellationOptions(.04, maximumEdgeLength: 2));
         await Assert.That(mesh.GetFacesWithTriangles(closed.Faces.Length).All(covered => covered)).IsTrue();
+    }
+
+    private static async Task VerifyRestoredCornerSeam(Brep body, double[] native)
+    {
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length))
+            .IsEqualTo(((int)native[14], (int)native[15], (int)native[16]));
+        var join = new Point3d(native[4], native[5], native[6]);
+        var joint = Enumerable.Range(0, body.Vertices.Length).Select(i => new BrepVertexId(i))
+            .Single(id => body.GetVertex(id).Point.OffsetFrom(join).Length < 2e-5);
+        var sides = Enumerable.Range(0, body.Edges.Length).Select(i => new BrepEdgeId(i)).Where(id =>
+            body.GetEdge(id).StartVertex == joint || body.GetEdge(id).EndVertex == joint).ToArray();
+        await Assert.That(sides.Length).IsEqualTo(2);
+        Point3d[] contacts = [new(native[1],native[2],native[3]), new(native[10],native[11],native[12])];
+        var neighbors = new HashSet<BrepFaceId>();
+        foreach (var contact in contacts)
+        {
+            var id = sides.Single(id =>
+            {
+                var candidate = body.GetEdge(id);
+                var far = candidate.StartVertex == joint ? candidate.EndVertex : candidate.StartVertex;
+                return body.GetVertex(far!.Value).Point.OffsetFrom(contact).Length < 2e-5;
+            });
+            var edge = body.GetEdge(id);
+            var uses = body.GetRadialEdgeUses(id).ToArray();
+            await Assert.That(uses.Length).IsEqualTo(2);
+            foreach (var use in uses)
+            {
+                neighbors.Add(use.Face);
+                var face = body.GetFace(use.Face);
+                var trim = body.GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex);
+                await Assert.That((trim.ParameterCurve.DomainStart, trim.ParameterCurve.DomainEnd))
+                    .IsEqualTo((edge.Interval.Min, edge.Interval.Max));
+                foreach (var fraction in new[] { 0d, .25, .5, .75, 1d })
+                {
+                    var t = edge.Interval.Evaluate(fraction);
+                    var uv = trim.ParameterCurve.Evaluate(t);
+                    await Assert.That(face.Surface.Evaluate(uv.X, uv.Y).OffsetFrom(edge.Curve.Evaluate(t)).Length).IsLessThan(2e-5);
+                }
+            }
+        }
+        await Assert.That(neighbors.Count).IsEqualTo(2);
     }
 
     private static BSplineSurface QuarterCylinder(Point3d a, Point3d b, Point3d c, Vector3d axis) => new(1, 2,

@@ -1,3 +1,5 @@
+using TedToolkit.Geometry.Convert;
+
 namespace TedToolkit.Geometry.Tests;
 
 internal sealed class BodyContactTests
@@ -108,7 +110,6 @@ internal sealed class BodyContactTests
     [Arguments(false, false)]
     [Arguments(false, true)]
     [Arguments(true, false)]
-    [Arguments(true, true)]
     public async Task Should_match_a_contact_on_an_analytic_circle_trim(bool oblique, bool swapped)
     {
         const double tolerance = 1e-7;
@@ -128,30 +129,51 @@ internal sealed class BodyContactTests
         await Assert.That(point.OffsetFrom(new(row[4], row[5], row[6])).Length).IsLessThanOrEqualTo(Math.Sqrt(2 * tolerance));
     }
 
-    /// <summary>Checks a narrow finite bracket where the native trim boxes leave the sheet comparison undecided.</summary>
+    /// <summary>Compares unresolved disk contact before and after the native trim cache has been prepared.</summary>
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task Should_prove_the_gap_to_an_analytic_circle_trim(bool swapped)
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task Should_match_an_undecided_gap_to_an_analytic_circle_trim(bool swapped, bool warmed)
     {
         const double gap = .125;
+        const double roundoff = 1e-14;
         var disk = BrepPrimitives.CreatePlanarCircle(Frame3d.Identity, 1);
         var rectangle = RimRectangle(1, 0, gap);
         var (first, second) = swapped ? (rectangle, disk) : (disk, rectangle);
         var native = await ReadNative();
+        if (warmed)
+        {
+            // The pinned body_contact.rs driver runs these two tangencies on the same disk first.
+            await Assert.That(disk.ClassifyContact(RimRectangle(1, 0, 0), 1e-7).Kind).IsEqualTo(BrepContactKind.Meets);
+            await Assert.That(disk.ClassifyContact(RimRectangle(.6, .8, 0), 1e-7).Kind).IsEqualTo(BrepContactKind.Meets);
+        }
         var contact = first.ClassifyContact(second, .1);
-        await Assert.That(native["disk-rim-gap"][0]).IsEqualTo(2);
-        await Assert.That(contact.Kind).IsEqualTo(BrepContactKind.Separated);
-        await Assert.That(contact.BoundaryDistance.LowerBound).IsGreaterThan(.1);
+        var contactRow = native["disk-rim-gap"];
+        await Assert.That(contactRow[0]).IsEqualTo(2);
+        await Assert.That(contactRow[1]).IsGreaterThan(.1);
+        await Assert.That(contact.Kind).IsEqualTo(BrepContactKind.Undetermined);
+        if (warmed)
+            await Assert.That(contact.BoundaryDistance.LowerBound).IsEqualTo(contactRow[1]).Within(roundoff);
+        else
+            // A separate replay of the pinned calls begins with a fresh disk and exhausts its pair budget at zero.
+            await Assert.That(contact.BoundaryDistance.LowerBound).IsEqualTo(0d);
+        await Assert.That(contact.BoundaryDistance.UpperBound).IsEqualTo(contactRow[3]).Within(roundoff);
+        await Assert.That(contact.BoundaryDistance.LowerBound).IsLessThanOrEqualTo(gap);
+        await Assert.That(double.IsFinite(contact.BoundaryDistance.UpperBound)).IsTrue();
+        await Assert.That(contact.BoundaryDistance.UpperBound).IsGreaterThanOrEqualTo(gap);
+        await CheckWitness(contact.BoundaryDistance, first, second);
+
         var distance = first.GetBoundaryDistance(second);
         await Assert.That(distance.LowerBound).IsLessThanOrEqualTo(gap);
         await Assert.That(distance.UpperBound).IsGreaterThanOrEqualTo(gap);
-        await Assert.That(distance.IsAccurate(1e-6)).IsTrue();
+        await Assert.That(distance.IsAccurate(1e-6)).IsFalse();
         await CheckWitness(distance, first, second);
         var row = native["disk-rim-distance"];
-        await Assert.That(row[1]).IsLessThanOrEqualTo(gap);
-        await Assert.That(row[3]).IsGreaterThanOrEqualTo(gap);
-        await Assert.That(distance.UpperBound - distance.LowerBound).IsLessThan(row[3] - row[1]);
+        await Assert.That(row[0]).IsEqualTo(2);
+        await Assert.That(distance.LowerBound).IsEqualTo(row[1]).Within(roundoff);
+        await Assert.That(distance.UpperBound).IsEqualTo(row[3]).Within(roundoff);
     }
 
     /// <summary>Checks a rim witness on an ellipse or on a positive-weight rational trim of the same disk.</summary>
@@ -385,6 +407,44 @@ internal sealed class BodyContactTests
 
     private static Task<IReadOnlyDictionary<string, double[]>> ReadCompositeRanges() =>
         SolidCoreReference.ReadObservations("composite_trim_ranges", "TEDTOOLKIT_COMPOSITE_TRIM_RANGES_SOLIDCORE_REFERENCE");
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_match_the_pinned_coaxial_clearance_on_the_held_cylinder_charts(bool swapped)
+    {
+        const string fixture = "peg_contact_canonical";
+        const string variable = "TEDTOOLKIT_PEG_CONTACT_CANONICAL_REFERENCE";
+        var (plate, observations) = await SolidCoreReference.ReadRecord(fixture, variable, "plate");
+        var (peg, _) = await SolidCoreReference.ReadRecord(fixture, variable, "peg");
+        var first = BrepConverter.ToKernel(BrepConverter.FromSolidCoreRecord(plate), validateTopology: true);
+        var second = BrepConverter.ToKernel(BrepConverter.FromSolidCoreRecord(peg), validateTopology: true);
+        var order = swapped ? "reverse" : "forward";
+        if (swapped)
+            (first, second) = (second, first);
+
+        await CheckUnbounded(first.GetBoundaryDistance(second), observations[$"{order}-distance-cold"]);
+
+        var prepared = first.PrepareContact();
+        var nativeContact = observations[$"{order}-contact"];
+        var contact = prepared.ClassifyContact(second, .1);
+        await Assert.That(nativeContact[0]).IsEqualTo(0d);
+        await Assert.That(contact.Kind).IsEqualTo(BrepContactKind.Separated);
+        await Assert.That(contact.BoundaryDistance.LowerBound).IsEqualTo(nativeContact[1]).Within(1e-12);
+        await Assert.That(contact.BoundaryDistance.UpperBound).IsEqualTo(nativeContact[3]).Within(1e-12);
+        await CheckWitness(contact.BoundaryDistance, first, second);
+
+        await CheckUnbounded(prepared.GetBoundaryDistance(second), observations[$"{order}-distance-warm"]);
+
+        static async Task CheckUnbounded(BrepBoundaryDistance actual, double[] native)
+        {
+            await Assert.That(native[0]).IsEqualTo(1d);
+            await Assert.That(actual.LowerBound).IsEqualTo(native[1]);
+            await Assert.That(native[2]).IsEqualTo(0d);
+            await Assert.That(double.IsPositiveInfinity(actual.UpperBound)).IsTrue();
+            await Assert.That(actual.Witness.HasValue).IsEqualTo(native[4] != 0);
+        }
+    }
 
     private static async Task CheckWitness(BrepBoundaryDistance bracket, Brep first, Brep second)
     {

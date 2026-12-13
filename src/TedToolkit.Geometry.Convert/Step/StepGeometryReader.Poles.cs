@@ -77,12 +77,21 @@ public sealed partial class StepGeometryReader
         if (vertices.Count == 0)
             return;
         var projector = new SurfaceProjector(surface);
+        // solidcore-step/src/assembly.rs::finish measures a retained vertex loop on the analytic cone.
+        var useConeReach = surface is ConeSurface3d;
+        var limit = useConeReach ? double.PositiveInfinity : tolerance;
         foreach (var vertex in vertices)
         {
-            if (!projector.TryProject(vertex.Point, out var projected, tolerance))
+            if (!projector.TryProject(vertex.Point, out var projected, limit))
                 throw new StepGeometryException(vertex.Id, "The vertex loop lies off the face support.");
             var index = topology.IndexVertex(vertex);
-            topology.SetVertexReach(index, projected.Point, tolerance);
+            if (useConeReach)
+            {
+                if (!topology.TryCoverVertexLoopGap(index, projected.Distance))
+                    throw new StepGeometryException(vertex.Id, "The vertex loop lies off the face support beyond the allowed reach.");
+            }
+            else
+                topology.SetVertexReach(index, projected.Point, tolerance);
             indices.Add(loops.Count);
             loops.Add(LoopRecord.FromVertex(index));
         }

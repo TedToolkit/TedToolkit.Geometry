@@ -123,7 +123,7 @@ also use geometric invariants for orientation, singularities and bounded sweep
 conversion through existing records.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-sweeps --output .reference/step_sweeps.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-sweeps --output .reference/step_sweeps.solidcore.json
 TEDTOOLKIT_STEP_SWEEPS_SOLIDCORE_REFERENCE="$PWD/.reference/step_sweeps.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepSweepReaderTests/*'
 ```

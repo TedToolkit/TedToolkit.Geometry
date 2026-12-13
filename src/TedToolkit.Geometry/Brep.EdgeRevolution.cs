@@ -14,6 +14,13 @@ namespace TedToolkit.Geometry;
 public sealed record BrepRevolvedEdgeSheet(Brep Sheet, BrepEdgeId? SourceBoundary, BrepEdgeId? RotatedBoundary,
     BrepEdgeId? StartOrbit, BrepEdgeId? EndOrbit, Vector3d Normal);
 
+/// <summary>Represents a classified refusal to revolve an edge into a sheet.</summary>
+public enum BrepRevolvedEdgeSheetRefusal
+{
+    /// <summary>The interior of a straight edge passes through the rotation axis.</summary>
+    EdgeCrossesRotationAxis,
+}
+
 public sealed partial class Brep
 {
     /// <summary>Revolves one trimmed edge through a signed angle into a detached sheet.</summary>
@@ -29,12 +36,34 @@ public sealed partial class Brep
     /// <exception cref="ArgumentOutOfRangeException">The edge, axis, or angle is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public bool TryRevolveEdgeAsSheet(BrepEdgeId edge, Line3d axis, double angleRadians,
-        [NotNullWhen(true)] out BrepRevolvedEdgeSheet? result, CancellationToken cancellationToken = default)
+        [NotNullWhen(true)] out BrepRevolvedEdgeSheet? result, CancellationToken cancellationToken = default) =>
+        TryRevolveEdgeAsSheetCore(edge, axis, angleRadians, classifyRefusal: false, out result, out _, cancellationToken);
+
+    /// <summary>Revolves one trimmed edge through a signed angle and reports a certified rotation-axis crossing.</summary>
+    /// <param name="edge">The source edge in this snapshot.</param>
+    /// <param name="axis">A finite point and nonzero direction defining the rotation axis.</param>
+    /// <param name="angleRadians">The signed angle in radians, up to one full turn in either direction.</param>
+    /// <param name="result">The detached sheet with its boundary roles on success, otherwise <see langword="null"/>.</param>
+    /// <param name="refusal">The classified refusal, or <see langword="null"/> on success or when no cause was classified.</param>
+    /// <param name="cancellationToken">Cancels construction.</param>
+    /// <returns>True when the edge has an exact spline form and its revolution produces a sheet.</returns>
+    /// <remarks>Axis crossings are classified for certified interior intersections on whole <see cref="LineSegment3d"/> edges.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The edge, axis, or angle is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public bool TryRevolveEdgeAsSheet(BrepEdgeId edge, Line3d axis, double angleRadians,
+        [NotNullWhen(true)] out BrepRevolvedEdgeSheet? result, out BrepRevolvedEdgeSheetRefusal? refusal,
+        CancellationToken cancellationToken = default) =>
+        TryRevolveEdgeAsSheetCore(edge, axis, angleRadians, classifyRefusal: true, out result, out refusal, cancellationToken);
+
+    private bool TryRevolveEdgeAsSheetCore(BrepEdgeId edge, Line3d axis, double angleRadians, bool classifyRefusal,
+        [NotNullWhen(true)] out BrepRevolvedEdgeSheet? result, out BrepRevolvedEdgeSheetRefusal? refusal,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var source = RequireEdgeForQuery(edge);
         var direction = SweepPathQueries.ReadRotationAxis(axis, angleRadians);
         result = null;
+        refusal = null;
         if (angleRadians == 0 || source.Curve is null || source.StartVertex is not { } start || source.EndVertex is not { } end ||
             !(source.Interval.Length > 0))
             return false;
@@ -47,9 +76,14 @@ public sealed partial class Brep
             var profile = BrepCurveGeometry.ToBoundedSpline(source, tolerance: 0);
             var startPoint = profile.Evaluate(profile.DomainStart);
             var endPoint = profile.Evaluate(profile.DomainEnd);
-            if (startPoint.OffsetFrom(from.Point).Length > Tolerance || endPoint.OffsetFrom(to.Point).Length > Tolerance ||
-                CrossesSweepAxis(profile, frame, Tolerance))
+            if (startPoint.OffsetFrom(from.Point).Length > Tolerance || endPoint.OffsetFrom(to.Point).Length > Tolerance)
                 return false;
+            if (CrossesSweepAxis(profile, frame, Tolerance))
+            {
+                if (classifyRefusal && CertifiesStraightRotationAxisCrossing(source, axis))
+                    refusal = BrepRevolvedEdgeSheetRefusal.EdgeCrossesRotationAxis;
+                return false;
+            }
 
             var first = frame.ToLocal(startPoint);
             var last = frame.ToLocal(endPoint);
@@ -91,6 +125,35 @@ public sealed partial class Brep
         {
             return false;
         }
+    }
+
+    private static bool CertifiesStraightRotationAxisCrossing(BrepEdge source, Line3d axis)
+    {
+        if (source.Curve is not LineSegment3d line || source.Interval != new ParameterInterval(0, 1) ||
+            !TryReadExactDisplacement(line.Start, axis.Origin, out var first) ||
+            !TryReadExactDisplacement(line.End, axis.Origin, out var last) ||
+            !FloatingPointExpansion.TryDeterminant(first, last, axis.Direction, out var determinant) ||
+            !FloatingPointExpansion.IsZero(determinant) ||
+            !FloatingPointExpansion.TryCross(first, axis.Direction, out var firstRadial) ||
+            !FloatingPointExpansion.TryCross(last, axis.Direction, out var lastRadial))
+            return false;
+
+        // In the same axial plane, a strict reversal proves a single crossing between the segment endpoints.
+        return Opposite(firstRadial.X, lastRadial.X) || Opposite(firstRadial.Y, lastRadial.Y) ||
+            Opposite(firstRadial.Z, lastRadial.Z);
+
+        static bool Opposite(double[] firstExpansion, double[] lastExpansion) =>
+            firstExpansion.All(double.IsFinite) && lastExpansion.All(double.IsFinite) &&
+            FloatingPointExpansion.Sign(firstExpansion) * FloatingPointExpansion.Sign(lastExpansion) < 0;
+    }
+
+    private static bool TryReadExactDisplacement(Point3d point, Point3d origin, out Vector3d offset)
+    {
+        var (x, xResidual) = FloatingPointExpansion.AddWithResidual(point.X, -origin.X);
+        var (y, yResidual) = FloatingPointExpansion.AddWithResidual(point.Y, -origin.Y);
+        var (z, zResidual) = FloatingPointExpansion.AddWithResidual(point.Z, -origin.Z);
+        offset = new(x, y, z);
+        return offset.IsFinite && xResidual == 0 && yResidual == 0 && zResidual == 0;
     }
 
     private static bool CrossesSweepAxis(BSplineCurve profile, Frame3d frame, double tolerance)

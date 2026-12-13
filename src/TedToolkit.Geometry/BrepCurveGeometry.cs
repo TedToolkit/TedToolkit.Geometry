@@ -110,6 +110,11 @@ internal static partial class BrepCurveGeometry
         return (reverse ? spline?.Reverse() : spline)?.Reparameterize(domain);
     }
 
+    // The unit endpoints reflect exactly and a Bezier span has no interior knots to round.
+    internal static BSplineCurve? ReadUnitBezierSpan(NormalizedCurveSpan span) =>
+        span.ReadFullSourceClock() is (BSplineCurve { IsClamped: true } curve, { Min: 0, Max: 1 }, var reversed) &&
+        curve.ControlPoints.Length == curve.Degree + 1 ? (reversed ? curve.Reverse() : curve) : null;
+
     private static BSplineCurve ToProjectedSpline(HomogeneousBSplineCurve curve, ParameterInterval domain)
     {
         var bounded = curve.Extract(domain);

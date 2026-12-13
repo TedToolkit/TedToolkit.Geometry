@@ -104,15 +104,14 @@ public sealed partial class StepGeometryReader
         }
         var loopIndices = ImmutableArray.CreateBuilder<int>(boundaries.Count + bounds.Vertices.Count);
         var singleBoundary = faceDomain is null && supportId != 0 && loopUses.Length == 1 && bounds.Vertices.Count == 0;
+        FaceDomainRecord? seatedDomain = null;
         foreach (var uses in loopUses)
         {
             if (!BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) &&
                 (faceDomain is not null || !BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)) &&
                 !(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
                     topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
-                !(singleBoundary &&
-                    BrepConverter.TryRecoverStepFittedSeamLoop(spline, topology.Edges, uses, tolerance, out loop, out var gaps) &&
-                    topology.TryCoverFittedSeamGaps(uses, gaps, tolerance)))
+                !(singleBoundary && TryRecoverFittedSeam(uses, out loop)))
                 throw new StepGeometryException(faceId, "A spline face bound has no usable parameter loop.");
             var closedLoop = JoinPoleTrims(spline, loop!, topology.Edges);
             if (singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS")
@@ -121,7 +120,31 @@ public sealed partial class StepGeometryReader
             loops.Add(closedLoop);
         }
         AppendVertexLoops(spline, bounds.Vertices, tolerance, topology, loops, loopIndices);
-        return new(SurfaceConverter.WriteSpline(spline), loopIndices.MoveToImmutable(), reversed, null);
+        return new(SurfaceConverter.WriteSpline(spline), loopIndices.MoveToImmutable(), reversed, null)
+        {
+            ModeledDomain = seatedDomain,
+        };
+
+        bool TryRecoverFittedSeam(ParameterLoopUse[] uses, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out LoopRecord? loop)
+        {
+            if (!BrepConverter.TryRecoverStepFittedSeamLoop(spline, topology.Edges, uses, tolerance, out loop, out var gaps,
+                    out var nativeSupport, out var seatSeam, out var completeNativeLoop))
+                return false;
+            var fittedSupport = nativeSupport ?? spline;
+            if (topology.TryCoverFittedSeamGaps(fittedSupport, loop, uses, gaps, tolerance, nativeSupport is not null, seatSeam,
+                    completeNativeLoop, out var fittedLoop, out seatedDomain))
+            {
+                spline = fittedSupport;
+                loop = fittedLoop;
+                return true;
+            }
+
+            return nativeSupport is not null &&
+                BrepConverter.TryRecoverStepFittedSeamLoop(spline, topology.Edges, uses, tolerance, out loop, out gaps,
+                    out _, out _, out _, tryNativeSeam: false) &&
+                topology.TryCoverFittedSeamGaps(spline, loop, uses, gaps, tolerance, nativeSeam: false, seatSeam: false,
+                    completeNativeLoop: false, out loop, out seatedDomain);
+        }
 
         ParameterLoopUse[][] ReadUses(BSplineSurface form, bool repairDistantTrim)
         {
@@ -133,26 +156,95 @@ public sealed partial class StepGeometryReader
 
     private sealed partial class StepFaceTopology
     {
-        internal bool TryCoverFittedSeamGaps(ParameterLoopUse[] uses, double[] gaps, double tolerance)
+        internal bool TryCoverFittedSeamGaps(BSplineSurface spline, LoopRecord unseated, ParameterLoopUse[] uses,
+            double[] gaps, double tolerance, bool nativeSeam, bool seatSeam, bool completeNativeLoop,
+            out LoopRecord loop, out FaceDomainRecord? seatedDomain)
         {
+            loop = unseated;
+            seatedDomain = null;
             var reaches = new double[gaps.Length];
+            var stagedTolerances = new Dictionary<int, double>();
+            var periodic = nativeSeam ? new PeriodicSplineSurface3d(spline) : null;
             for (var i = 0; i < gaps.Length; i++)
             {
-                // This is the native fitted-surface gap margin. Keep the file accuracy and the face unchanged.
-                var reach = double.BitIncrement(3 * gaps[i]);
-                if (!(reach > tolerance))
-                    continue;
-                var edge = Edges[uses[i].Edge];
-                if (edge.StartVertex is not { } start || edge.EndVertex is not { } end ||
-                    !(reach <= CoordinateConversion.Read(Vertex(start).Point)
-                        .OffsetFrom(CoordinateConversion.Read(Vertex(end).Point)).Length / 8))
+                var index = uses[i].Edge;
+                var edge = Edges[index];
+                if (!nativeSeam)
+                {
+                    var reach = double.BitIncrement(3 * gaps[i]);
+                    if (!(reach > tolerance))
+                        continue;
+                    if (edge.StartVertex is not { } start || edge.EndVertex is not { } end ||
+                        !(reach <= CoordinateConversion.Read(Vertex(start).Point)
+                            .OffsetFrom(CoordinateConversion.Read(Vertex(end).Point)).Length / 8))
+                        return false;
+
+                    if (uses.Count(use => use.Edge == index) != 1)
+                    {
+                        reaches[i] = reach;
+                        continue;
+                    }
+                }
+
+                var current = stagedTolerances.GetValueOrDefault(index, edge.Tolerance);
+                reaches[i] = MeasureFittedSplineEdgeTolerance(spline, loop.Trims[i], index, tolerance, current, periodic);
+                if (!(reaches[i] <= MaximumImportTolerance))
                     return false;
-                reaches[i] = reach;
+                // RaiseEdges reads the previous use's allowance. Apply the staged values after the loop has passed.
+                if (reaches[i] > current)
+                    stagedTolerances[index] = reaches[i];
+            }
+
+            if ((seatSeam || completeNativeLoop) && periodic is not null)
+            {
+                loop = BrepConverter.SeatStepSplineUSeams(periodic, unseated,
+                    edge => Math.Max(tolerance, stagedTolerances.GetValueOrDefault(edge, Edges[edge].Tolerance)),
+                    out seatedDomain);
+                if (seatSeam && seatedDomain is null)
+                    return false;
+                if (completeNativeLoop)
+                {
+                    if (!BrepConverter.TryCompleteNativeStepSplineLoop(periodic, loop, out loop, out var completedDomain))
+                        return false;
+                    seatedDomain = completedDomain ?? seatedDomain ?? BrepConverter.ReadStepSplinePcurveDomain(periodic, loop);
+                }
             }
 
             for (var i = 0; i < reaches.Length; i++)
                 CoverSplineGap(uses[i].Edge, reaches[i]);
             return true;
+        }
+
+        // solidcore-step/src/assembly.rs::{raise_edges,cover_edge} writes the allowance
+        // measured at 17 stations in the original edge chart. Fit admission uses the full trace.
+        private double MeasureFittedSplineEdgeTolerance(BSplineSurface spline, TrimRecord use, int index, double tolerance,
+            double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null)
+        {
+            const int samples = 16;
+            const double surfaceGapMargin = 3;
+            const double edgeGapMargin = 1.5;
+            var edge = Modeled[index];
+            var trace = UvCurveConverter.ToKernel((UvCurveRecord)use.ParameterCurve!);
+            var current = Math.Max(tolerance, stagedTolerance ?? Edges[index].Tolerance);
+            var domain = spline.ActiveSurfaceBounds;
+            var gap = 0d;
+            for (var k = 0; k <= samples; k++)
+            {
+                var parameter = k == samples ? edge.Interval.Max : edge.Interval.Min + edge.Interval.Length * (k / (double)samples);
+                var uv = trace.Evaluate(parameter);
+                if (periodic is not null)
+                {
+                    uv = periodic.WrapParameters(uv.X, uv.Y);
+                    if (!domain.Contains(uv))
+                        continue;
+                }
+                var point = edge.Curve.Evaluate(parameter);
+                gap = Math.Max(gap, point.OffsetFrom(spline.Evaluate(uv.X, uv.Y)).Length);
+            }
+
+            var allowance = surfaceGapMargin * gap;
+            var required = gap <= .5 * current || allowance > MaximumImportTolerance ? edgeGapMargin * gap : allowance;
+            return required > current ? required : 0;
         }
 
         private void CoverSplineGap(int index, double reach)
@@ -180,7 +272,7 @@ public sealed partial class StepGeometryReader
 
     private double GetFaceTolerance(ulong id)
     {
-        var tolerance = Context.DistanceUncertaintyMillimeters ?? 1e-7;
+        var tolerance = DistanceToleranceMillimeters;
         return tolerance <= SurfaceParameterCurves.MaximumTolerance ? tolerance :
             throw new StepGeometryException(id, "The distance uncertainty exceeds the supported fitting tolerance.");
     }

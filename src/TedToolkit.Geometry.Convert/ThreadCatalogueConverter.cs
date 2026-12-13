@@ -40,6 +40,12 @@ public static partial class ThreadCatalogueConverter
     public static ThreadCatalogueRefusalRecord ToRecord(ThreadDesignationRefusal refusal) =>
         new((ThreadCatalogueRefusalKindRecord)refusal.Kind, refusal.WrittenClass, (ThreadItemRecord?)refusal.NamedItem, refusal.FoundThread?.Designation);
 
+    internal static ThreadCatalogueRefusalRecord ToRecord(ThreadDesignationRefusal refusal, CustomThreadRefusal? customRefusal)
+    {
+        var record = ToRecord(refusal);
+        return customRefusal is { } custom ? record with { CustomRefusal = ThreadGrooveConverter.ToRecord(custom) } : record;
+    }
+
     /// <summary>Writes the size limits and evidence supplied for a thread class.</summary>
     public static ThreadClassLimitsRecord ToRecord(ThreadCatalogueClassLimits limits) => new(ToRecord(limits.Class), (ThreadUnitRecord)limits.Unit,
         ToRecord(limits.Limits), ToRecord(limits.LimitsMillimetres), (ThreadLimitProvenanceRecord?)limits.Provenance);

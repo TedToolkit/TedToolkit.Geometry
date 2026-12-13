@@ -2,12 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts EaseRamp, ease_surface and ease_nets in SolidCore's blend/blend_setback.rs.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace TedToolkit.Geometry;
 
 /// <summary>Specifies a C2 transition between round sections in the parameter along their rails.</summary>
 /// <param name="From">The parameter where the original section has full weight.</param>
 /// <param name="To">The parameter where the target section first has full weight. Full weight continues beyond this end.</param>
 public readonly record struct RoundEaseRamp(double From, double To);
+
+/// <summary>Two round ease ramps demand incompatible target weights over one rail span.</summary>
+/// <param name="Span">The first conflicting span in the source rail parameter.</param>
+/// <param name="IncludesFullTargetWeight">Whether an active ramp conflicts with the full-weight side of another ramp.</param>
+public readonly record struct RoundEaseRampOverlap(ParameterInterval Span, bool IncludesFullTargetWeight);
 
 public static partial class ExactRoundBuilder
 {
@@ -27,13 +34,37 @@ public static partial class ExactRoundBuilder
     public static BSplineSurface CreateEasedRound(BSplineSurface source, BSplineSurface target, SurfaceParameterAxis along,
         ReadOnlySpan<RoundEaseRamp> ramps)
     {
+        if (TryCreateEasedRoundWithRefusal(source, target, along, ramps, out var result, out var overlap))
+            return result;
+        var message = overlap is { IncludesFullTargetWeight: true }
+            ? "An ease ramp overlaps a region at full target weight."
+            : "Two ease ramps overlap on the same span.";
+        throw new ArgumentException(message, nameof(ramps));
+    }
+
+    /// <summary>Builds the eased round spline or reports the first span where two ramps conflict.</summary>
+    /// <param name="source">The round's original spline form.</param>
+    /// <param name="target">The target section swept over the same interval along the rails.</param>
+    /// <param name="along">The surface parameter that runs along the rails in both forms.</param>
+    /// <param name="ramps">Transitions between original and target sections.</param>
+    /// <param name="result">The spline in the source chart on success.</param>
+    /// <param name="overlap">The conflicting span and its cause on refusal.</param>
+    /// <returns>True when the transitions produce the eased spline.</returns>
+    /// <exception cref="ArgumentNullException">A source or target form is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The rail axis is invalid or a ramp has nonfinite, coincident, or out-of-domain ends.</exception>
+    /// <exception cref="ArgumentException">The rail domains or spline bases are incompatible.</exception>
+    /// <exception cref="ArithmeticException">The result requires a nonfinite control or a weight at or below the kernel floor.</exception>
+    public static bool TryCreateEasedRoundWithRefusal(BSplineSurface source, BSplineSurface target, SurfaceParameterAxis along,
+        ReadOnlySpan<RoundEaseRamp> ramps, [NotNullWhen(true)] out BSplineSurface? result, out RoundEaseRampOverlap? overlap)
+    {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
         if (along is not (SurfaceParameterAxis.U or SurfaceParameterAxis.V))
             throw new ArgumentOutOfRangeException(nameof(along));
-        if (along == SurfaceParameterAxis.V)
-            return EaseAlongU(source.SwapUV(), target.SwapUV(), ramps).SwapUV();
-        return EaseAlongU(source, target, ramps);
+        result = along == SurfaceParameterAxis.V
+            ? EaseAlongU(source.SwapUV(), target.SwapUV(), ramps, out overlap)?.SwapUV()
+            : EaseAlongU(source, target, ramps, out overlap);
+        return result is not null;
     }
 
     private static BSplineSurface ReadPlanarEaseTarget(BSplineSurface sectionSweep)
@@ -49,8 +80,10 @@ public static partial class ExactRoundBuilder
         return new(cubic.DegreeU, cubic.DegreeV, cubic.ControlPoints, cubic.KnotsU, cubic.KnotsV, weights);
     }
 
-    private static BSplineSurface EaseAlongU(BSplineSurface source, BSplineSurface target, ReadOnlySpan<RoundEaseRamp> ramps)
+    private static BSplineSurface? EaseAlongU(BSplineSurface source, BSplineSurface target, ReadOnlySpan<RoundEaseRamp> ramps,
+        out RoundEaseRampOverlap? overlap)
     {
+        overlap = null;
         var domain = source.ActiveSurfaceBounds;
         var other = target.ActiveSurfaceBounds;
         var tolerance = 1e-9 * (1 + domain.U.Length);
@@ -99,7 +132,14 @@ public static partial class ExactRoundBuilder
         var weights = new double[points.Length];
         for (var span = 0; span < spans; span++)
         {
-            var law = ReadEaseLaw(ramps, breaks[span], breaks[span + 1]);
+            var startParameter = breaks[span];
+            var endParameter = breaks[span + 1];
+            var law = ReadEaseLaw(ramps, startParameter, endParameter, out var fullWeightConflict);
+            if (law is null)
+            {
+                overlap = new(new(startParameter, endParameter), fullWeightConflict);
+                return null;
+            }
             for (var m = 0; m <= degree; m++)
             for (var j = 0; j < width; j++)
             {
@@ -205,8 +245,9 @@ public static partial class ExactRoundBuilder
         return controls;
     }
 
-    private static double[] ReadEaseLaw(ReadOnlySpan<RoundEaseRamp> ramps, double a, double b)
+    private static double[]? ReadEaseLaw(ReadOnlySpan<RoundEaseRamp> ramps, double a, double b, out bool fullWeightConflict)
     {
+        fullWeightConflict = false;
         double[]? section = null;
         var complete = false;
         var middle = .5 * (a + b);
@@ -218,7 +259,7 @@ public static partial class ExactRoundBuilder
             if (middle > lo && middle < hi)
             {
                 if (section is not null)
-                    throw new ArgumentException("Two ease ramps overlap on the same span.", nameof(ramps));
+                    return null;
                 double[] coefficients = rising ? [0, 0, 0, 1, 1, 1] : [1, 1, 1, 0, 0, 0];
                 var end = (b - lo) / (hi - lo);
                 var (left, _) = SplitEaseLaw(coefficients, end);
@@ -227,8 +268,9 @@ public static partial class ExactRoundBuilder
             else if (rising ? middle >= hi : middle <= lo)
                 complete = true;
         }
-        if (section is not null && complete)
-            throw new ArgumentException("An ease ramp overlaps a region at full target weight.", nameof(ramps));
+        fullWeightConflict = section is not null && complete;
+        if (fullWeightConflict)
+            return null;
         return section ?? (complete ? [1, 1, 1, 1, 1, 1] : [0, 0, 0, 0, 0, 0]);
     }
 

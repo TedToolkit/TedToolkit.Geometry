@@ -8,9 +8,9 @@ internal sealed class VariableRoundConstructionTests
 {
     private static readonly double[] LinearKnots = [0, 0, 1, 1];
 
-    /// <summary>Compares the first fixed-station refusal and a valid taper through the public Ops entry point.</summary>
+    /// <summary>Continues a constant round past the taper from either kind of start and preserves the band query.</summary>
     [Test]
-    public async Task Should_check_room_before_trimming_a_variable_round()
+    public async Task Should_continue_the_round_over_a_tapered_face()
     {
         Point3d[] points = [default, new(40, 0, 0), new(0, 20, 0)];
         var profile = points.Select((point, i) => (ICurve3d)new LineSegment3d(point, points[(i + 1) % points.Length])).ToArray();
@@ -19,19 +19,49 @@ internal sealed class VariableRoundConstructionTests
         var original = JsonSerializer.Serialize(record);
         var edge = EdgeAt(wedge, new(20, 0, 15));
         var guide = wedge.GetEdge(edge);
-        var start = wedge.GetVertex(guide.StartVertex!.Value).Point.X == 0 ? guide.StartVertex.Value : guide.EndVertex!.Value;
+        var origin = new Point3d(0, 0, 15);
+        var start = wedge.GetVertex(guide.StartVertex!.Value).Point == origin ? guide.StartVertex.Value : guide.EndVertex!.Value;
         var native = await Reference();
-        var error = await Assert.That(() => BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, new(1, [12, 12], LinearKnots)))
-            .Throws<RoundBandException>();
-        await Assert.That(error!.Refusal).IsEqualTo(RoundBandRefusal.RadiusExceedsRoom);
-        await Assert.That(error.Fraction).IsEqualTo(native["law-refusal"][0]);
-        await Assert.That(error.LargestProvedRadius!.Value).IsEqualTo(native["law-refusal"][1]).Within(1e-10);
         await Assert.That(wedge.GetVolume(1e-8)).IsEqualTo(native["law-refusal"][3]).Within(1e-8);
-        await Assert.That(JsonSerializer.Serialize(record)).IsEqualTo(original);
 
-        var rounded = BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, new(1, [9, 0], LinearKnots));
-        var result = BrepConverter.ToKernel(rounded, validateTopology: true);
-        await Compare(result, native["law-wedge"]);
+        var constant = new SplineRadiusLaw(1, [12, 12], LinearKnots);
+        var stations = Enumerable.Range(0, 33).Select(i => i / 32d).ToArray();
+        var refusal = await Assert.That(() => wedge.ValidateRoundBandLaw(edge, start, stations, constant))
+            .Throws<RoundBandException>();
+        await Assert.That(refusal!.Refusal).IsEqualTo(RoundBandRefusal.RadiusExceedsRoom);
+        await Assert.That(refusal.Edge).IsEqualTo(edge);
+        await Assert.That(refusal.Fraction).IsEqualTo(13 / 32d);
+        await Assert.That(refusal.LargestProvedRadius!.Value).IsEqualTo(native["law-refusal"][1]).Within(1e-10);
+        await Assert.That(JsonSerializer.Serialize(record)).IsEqualTo(original);
+        var byVertex = BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, constant);
+        var byPoint = BrepOperations.RoundEdgeWithRadiusLaw(record, edge, new Point3d(40, 0, 15), constant);
+        byVertex.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(JsonSerializer.Serialize(byVertex)).IsEqualTo(JsonSerializer.Serialize(byPoint));
+        byPoint.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(ExactRoundBuilder.TryRoundEdgeWithRadiusLaw(wedge, edge, constant, out var direct)).IsTrue();
+        foreach (var result in new[] { BrepConverter.ToKernel(byVertex, validateTopology: true), direct! })
+        {
+            await Assert.That(result.IsManifoldSolid).IsTrue();
+            await Assert.That(result.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+            await Assert.That(result.CheckOutwardSolid().IsOutward).IsTrue();
+            await Assert.That((result.Faces.Length, result.Edges.Length, result.Vertices.Length)).IsEqualTo((6, 12, 8));
+            var removed = 16 * (1 - Math.PI / 4) * 12 * 12 + 12 * 12 * 12 / 3d;
+            await Assert.That(result.GetVolume(1e-9)).IsEqualTo(6000 - removed).Within(1e-6);
+            var cylinder = result.GetFace(new(5)).SurfaceLabel as CylinderFaceLabel;
+            await Assert.That(cylinder?.Radius).IsEqualTo(12d);
+            foreach (var point in new Point3d[] { new(0, 0, 3), new(0, 12, 15), new(16, 12, 15), new(40, 0, 3) })
+                await Assert.That(result.Vertices.ToArray().Min(vertex => vertex.Point.OffsetFrom(point).Length)).IsLessThan(1e-10);
+        }
+
+        var taper = BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, new(1, [9, 0], LinearKnots));
+        var tapered = BrepConverter.ToKernel(taper, validateTopology: true);
+        await Assert.That(tapered.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+        await Compare(tapered, native["law-wedge"]);
+
+        var folded = new SplineRadiusLaw(3, [1, 1, 4, 4, 4, 4], [0, 0, 0, 0, .02, .04, 1, 1, 1, 1]);
+        await Assert.That(() => BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, folded)).Throws<RoundBandException>();
+        await Assert.That(() => BrepOperations.RoundEdgeWithRadiusLaw(record, edge, start, new(1, [15, 15], LinearKnots)))
+            .Throws<RoundBandException>();
         await Assert.That(JsonSerializer.Serialize(record)).IsEqualTo(original);
     }
 

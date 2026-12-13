@@ -101,7 +101,7 @@ internal sealed class TryRoundSelectedEdgesTests
         await Assert.That(result.GetVolume(1e-9)).IsEqualTo(volume).Within(volume * 1e-9);
     }
 
-    /// <summary>Refuses an incomplete, unequal, or too-large full-box selection as a whole.</summary>
+    /// <summary>Distinguishes the supported eleven-edge mitred box from unequal or oversized whole-box rounds.</summary>
     [Test]
     [Arguments(11, 2d, 10d)]
     [Arguments(12, 1.5d, 10d)]
@@ -114,6 +114,26 @@ internal sealed class TryRoundSelectedEdgesTests
         var rounds = Enumerable.Range(0, count).Select(index => new BrepEdgeRound(new(index), index == count - 1 ? lastRadius : 2)).ToArray();
 
         var success = BrepOperations.TryRoundSelectedEdges(source, rounds, out var record, out var faces);
+
+        if (count == 11)
+        {
+            // #22467 admits an eleven-edge selection: six ball corners and a mitre at each end of the omitted edge.
+            await Assert.That(success).IsTrue();
+            record!.ValidateTopology(requireMatchingTrimParameters: true);
+            var result = BrepConverter.ToKernel(record, validateTopology: true);
+            await Assert.That(result.CheckBrep(BrepValidationLevel.Full).IsValid && result.CheckOutwardSolid().IsOutward
+                && result.IsManifoldSolid).IsTrue();
+            await Assert.That((result.Faces.Length, result.Edges.Length, result.Vertices.Length)).IsEqualTo((23, 43, 22));
+            await Assert.That(faces.Length).IsEqualTo(17);
+            await Assert.That(faces.Distinct().Count()).IsEqualTo(17);
+            await Assert.That(faces.Count(id => record.Faces[id.Index].SurfaceLabel is CylinderSurfaceRecord { Radius: 2 })).IsEqualTo(11);
+            await Assert.That(faces.Count(id => record.Faces[id.Index].SurfaceLabel is BallPatchSurfaceRecord { Radius: 2 })).IsEqualTo(6);
+            var omitted = box.GetEdge(new(11));
+            var middle = omitted.Curve.Evaluate(omitted.Interval.Midpoint);
+            await Assert.That(result.ClosestEdgeTo(middle)!.Value.Distance).IsLessThan(1e-8);
+            await Assert.That(JsonSerializer.Serialize(source)).IsEqualTo(prior);
+            return;
+        }
 
         await Assert.That(success).IsFalse();
         await Assert.That(record).IsNull();

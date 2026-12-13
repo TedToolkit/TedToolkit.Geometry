@@ -7,7 +7,7 @@ use solidcore::{
 use solidcore_convert::brep::to_record;
 use solidcore_ops::{Body, pick::{self, Miss, Picked}};
 
-fn main() {
+pub(crate) fn main() {
     let mut kernel = Kernel::default();
     let cube = create_box(&mut kernel, Point3::ZERO, 10., 20., 30.).unwrap();
     let mut custom = create_box(&mut kernel, Point3::ZERO, 10., 20., 30.).unwrap();

@@ -8,7 +8,18 @@ public interface IBrepFaceLabel
 }
 
 /// <summary>Represents the frame and radius of a cylindrical face.</summary>
-public sealed record CylinderFaceLabel(Frame3d Frame, double Radius) : IBrepFaceLabel;
+public sealed record CylinderFaceLabel(Frame3d Frame, double Radius) : IBrepFaceLabel
+{
+    /// <summary>Gets the certified straight round carried by this cylinder, when present.</summary>
+    public ExactRoundFaceLabel? RoundDefinition { get; internal init; }
+
+    /// <summary>Compares the cylindrical support geometry.</summary>
+    public bool Equals(CylinderFaceLabel? other) =>
+        other is not null && Frame.Equals(other.Frame) && Radius.Equals(other.Radius);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Frame, Radius);
+}
 
 /// <summary>Represents a cone label, including limiting half angles near zero.</summary>
 public sealed record ConeFaceLabel(Frame3d Frame, double RadiusAtOrigin, double HalfAngleRadians) : IBrepFaceLabel;

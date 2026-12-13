@@ -282,10 +282,62 @@ internal sealed class SelectedBoxRoundTests
 
         var restored = Exchange(record);
         restored.ValidateTopology(requireMatchingTrimParameters: true);
-        await Assert.That(BrepConverter.ToKernel(restored, validateTopology: true).IsManifoldSolid).IsTrue();
+        var reopened = BrepConverter.ToKernel(restored, validateTopology: true);
+        await Assert.That(reopened.IsManifoldSolid).IsTrue();
+        if (name == "collar")
+        {
+            // The pinned STEP reader with SmlibImportTrims accepts the collar and its Full geometry check.
+            var validation = reopened.CheckBrep(BrepValidationLevel.Full);
+            await Assert.That(validation.IsValid).IsTrue().Because(string.Join(" | ", validation.Findings));
+        }
         var exchanged = BrepOperations.Measure(restored, 1e-8);
         await Near(exchanged.SurfaceArea, area);
         await Near(exchanged.Volume, volume);
+    }
+
+    [Test]
+    public async Task Should_read_fixed_rational_trims_on_the_opposite_box_mitres()
+    {
+        var stock = BrepPrimitives.CreateBox(Frame3d.Identity, 2, 8, 10);
+        BrepEdgeId[] selected = [Pick(stock, new(1, 0, 0)), Pick(stock, new(0, 4, 0)), Pick(stock, new(2, 0, 5))];
+        await Assert.That(ExactRoundBuilder.TryRoundEdges(stock, selected, 1.25, out var rounded)).IsTrue();
+        var record = Exchange(BrepConverter.ToRecord(rounded!));
+        // The same STEP part's pinned SmlibImportTrims record keeps its 1e-6 mm working allowance.
+        await Assert.That(record.Tolerance!.Value).IsEqualTo(1e-6);
+        await Assert.That(record.Edges.All(edge => edge.Tolerance == 1e-6)).IsTrue();
+        await Assert.That(record.Vertices.All(vertex => vertex.Tolerance == 1e-6)).IsTrue();
+        var body = BrepConverter.ToKernel(record, validateTopology: true);
+        // SmlibImportTrims writes the four uses of STEP edges #174 and #792 as single rational quartics.
+        var check = body.CheckBrep(BrepValidationLevel.Full);
+        await Assert.That(check.IsValid).IsTrue().Because(string.Join(" | ", check.Findings));
+        var edges = Enumerable.Range(0, record.Edges.Length).Where(index => IsMitre(record.Edges[index])).ToHashSet();
+        await Assert.That(edges.Count).IsEqualTo(2);
+        var trims = record.Faces.Where(face => face.SurfaceLabel is CylinderSurfaceRecord).SelectMany(face => face.Loops)
+            .SelectMany(loop => record.Loops[loop].Trims).Where(trim => trim.Edge is int edge && edges.Contains(edge)).ToArray();
+        await Assert.That(trims.Length).IsEqualTo(4);
+
+        double[] expectedWeights = [1, 0.8535533905932738, 0.804737854124365, 0.8535533905932738, 1];
+        foreach (var trim in trims)
+        {
+            await Assert.That(trim.ParameterCurve is HomogeneousSplineCurve2dRecord).IsTrue();
+            var spline = (HomogeneousSplineCurve2dRecord)trim.ParameterCurve;
+            await Assert.That(spline.Degree).IsEqualTo(4);
+            await Assert.That(spline.Knots.SequenceEqual(new double[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 })).IsTrue();
+            await Assert.That(spline.Controls.Length).IsEqualTo(expectedWeights.Length);
+            for (var i = 0; i < expectedWeights.Length; i++)
+                await Assert.That(spline.Controls[i].Weight).IsEqualTo(expectedWeights[i]).Within(2e-15);
+        }
+
+        bool IsMitre(EdgeRecord edge)
+        {
+            if (edge.StartVertex is not int first || edge.EndVertex is not int last)
+                return false;
+            var a = record.Vertices[first].Point;
+            var b = record.Vertices[last].Point;
+            return IsPair(new(.75, 0, 1.25), new(2, 1.25, 0)) || IsPair(new(1.25, 1.25, 0), new(0, 0, 1.25));
+
+            bool IsPair(Coordinate3 start, Coordinate3 end) => a == start && b == end || a == end && b == start;
+        }
     }
 
     [Test]
@@ -365,10 +417,11 @@ internal sealed class SelectedBoxRoundTests
 
     private static BrepRecord Exchange(BrepRecord record)
     {
-        var file = new StepPart21Writer();
-        var items = new StepGeometryWriter(file).AddBrep(record);
-        var step = StepPart21.Parse(file.WriteFile("selected-box-rounds.stp", "AUTOMOTIVE_DESIGN"));
-        return new StepGeometryReader(step).ReadSolid(items.Solids.Single());
+        var file = StepPartWriter.Write([new(record)], partName: "selected-box-rounds");
+        var step = StepPart21.Parse(file.Text);
+        var representation = step.Entities.Values.Single(entity => entity.Name == "ADVANCED_BREP_SHAPE_REPRESENTATION");
+        var context = ((StepParameter.Reference)representation.Parameters[2]).Id;
+        return new StepGeometryReader(step, context).ReadSolid(file.Bodies.Single().Solids.Single());
     }
 
     private static Task CheckRoundSeams(Brep body, int roundedCount) =>

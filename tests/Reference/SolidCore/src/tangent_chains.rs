@@ -12,7 +12,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 
 const ANGLE: f64 = 0.5 * PI / 180.0;
 
-fn main() {
+pub(crate) fn main() {
     let body = stadium(0., 20., 0., 0., 4., true);
     let (record, order) = capture("stadium", &body);
     let front = pick_edge(&record, [0., 0., 4.], [20., 0., 4.]);

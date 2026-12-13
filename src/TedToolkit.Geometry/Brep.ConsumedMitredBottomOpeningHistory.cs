@@ -6,7 +6,8 @@ namespace TedToolkit.Geometry;
 public sealed partial class Brep
 {
     private SupportOffsetLineage? ReadConsumedMitredBottomOrigins(Brep cavity, MitredBottomOpeningStock stock,
-        BrepFaceId portal, double wall, double top, double budget, CancellationToken cancellationToken)
+        BrepFaceId portal, double wall, double top, double budget, CancellationToken cancellationToken,
+        IReadOnlyList<BooleanEdgeMate>? coincidentMates)
     {
         if (cavity._faces.Length != 6 || cavity._edges.Length != 12)
             return null;
@@ -42,6 +43,7 @@ public sealed partial class Brep
                 return null;
         }
         var edges = new int[cavity._edges.Length][];
+        var rimSources = coincidentMates?.ToDictionary(mate => mate.Second, mate => mate.First);
         for (var i = 0; i < edges.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -50,6 +52,14 @@ public sealed partial class Brep
             var key = Pair(faces[a.Face.Index][0], faces[b.Face.Index][0]);
             if (a.Face == portal || b.Face == portal)
             {
+                if (rimSources is not null)
+                {
+                    // Both operands supply the same authored rim and therefore the same source.
+                    if (!rimSources.TryGetValue(new(i), out var original))
+                        return null;
+                    edges[i] = [original.Index];
+                    continue;
+                }
                 // The opening lies inside the old rim. The collar and the old planar
                 // side met different faces, so these four new aperture edges have no source.
                 if (pairs.ContainsKey(key))
@@ -64,7 +74,7 @@ public sealed partial class Brep
                 edges[i] = [original.Index];
             }
         }
-        return edges.Count(origins => origins.Length == 0) == 4 ? new(faces, edges) : null;
+        return edges.Count(origins => origins.Length == 0) == (rimSources is null ? 4 : 0) ? new(faces, edges) : null;
 
         bool OnSupport(BrepFace face, int role)
         {

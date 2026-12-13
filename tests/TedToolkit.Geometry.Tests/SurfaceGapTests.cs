@@ -1,3 +1,5 @@
+using TedToolkit.Geometry.Convert;
+
 namespace TedToolkit.Geometry.Tests;
 
 internal sealed class SurfaceGapTests
@@ -91,6 +93,9 @@ internal sealed class SurfaceGapTests
         var use = body.GetRadialEdgeUses(new(0))[0];
 
         await Assert.That(body.TryGetMaximumEdgeFaceGap(use, out var gap)).IsTrue();
+        await Assert.That(body.TryGetMaximumEdgeFaceGapWithRefusal(use, out var detailedGap, out var refusal)).IsTrue();
+        await Assert.That(detailedGap).IsEqualTo(gap);
+        await Assert.That(refusal).IsNull();
         foreach (var name in new[] { "front", "back" })
         {
             var row = reference[$"edge-face-gap-{name}"];
@@ -107,6 +112,39 @@ internal sealed class SurfaceGapTests
         var pointEdge = new Brep(body.Vertices.ToArray(), collapsed, body.Loops.ToArray(), body.Faces.ToArray(),
             body.Shells.ToArray(), body.Regions.ToArray());
         await Assert.That(pointEdge.TryGetMaximumEdgeFaceGap(use, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task Should_distinguish_a_single_edge_parameter_from_a_positive_interval()
+    {
+        // topology/edgeuse/p1.rs::gaps_of_loop_edge_uses stores [0.5, 0.5] on a square's edge.
+        const double station = .5;
+        var sheet = BrepPrimitives.CreatePlanarRectangle(Plane, PlaneBounds);
+        var record = BrepConverter.ToRecord(sheet);
+        var edge = record.Edges[0];
+        var collapsed = BrepConverter.ToKernel(record with
+        {
+            Edges = record.Edges.SetItem(0, edge with { Start = station, End = station }),
+        });
+        var use = collapsed.GetRadialEdgeUses(new(0))[0];
+        await Assert.That(collapsed.TryGetMaximumEdgeFaceGap(use, out var oldGap)).IsFalse();
+        await Assert.That(collapsed.TryGetMaximumEdgeFaceGapWithRefusal(use, out var gap, out var refusal)).IsFalse();
+        await Assert.That(gap).IsEqualTo(default(SurfaceGapSample<double>));
+        await Assert.That(gap).IsEqualTo(oldGap);
+        await Assert.That(refusal?.Parameter).IsEqualTo(station);
+
+        var next = Math.BitIncrement(station);
+        var narrow = BrepConverter.ToKernel(record with
+        {
+            Edges = record.Edges.SetItem(0, edge with { Start = station, End = next }),
+        });
+        use = narrow.GetRadialEdgeUses(new(0))[0];
+        await Assert.That(narrow.TryGetMaximumEdgeFaceGap(use, out oldGap)).IsTrue();
+        await Assert.That(narrow.TryGetMaximumEdgeFaceGapWithRefusal(use, out gap, out refusal)).IsTrue();
+        await Assert.That(refusal).IsNull();
+        await Assert.That(gap).IsEqualTo(oldGap);
+        await Assert.That(gap.Parameters == station || gap.Parameters == next).IsTrue();
+        await Assert.That(gap.Target.Distance).IsEqualTo(0);
     }
 
     [Test]

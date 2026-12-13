@@ -508,7 +508,7 @@ the walls tangentially. For a four-edge vertex the other wall is reached
 through a straight, tangent continuation of the seam, with one intervening
 face common to both unrounded edges.
 
-The pinned Rust probe takes the edge roles and support face IDs from its
+The historical Rust probe takes the edge roles and support face IDs from its
 fillet session, then reads their geometric signatures from the original
 body. TUnit matches these against `rounds_together_r2` and the drafted
 source from `issue_2368_together_r2_keeps_corner_reason`, including reversed
@@ -516,9 +516,37 @@ selection, a rigid move, and selections that cannot define a mixed ring.
 For the straight and circular guides of the three-edge fixture, the
 recognized host supplies the full support frame to both corner patches.
 
+The current pin retains the same drafted SMB input, Git blob
+`cc5dd3a2dfc8a843618bf842cde838236d96015a`. The [pinned native regression](../../externals/solidcraft/solidcore/crates/solidcore/tests/issue_2368_together_r2_keeps_corner_reason.rs)
+passed in a [Release replay](../../.reference/current-pin-baseline/2368-native-refusal.retry.release.log).
+For the two selected edges rounded together at radius 2, it asserts
+`CornerUnsupported` with reason `MIXED_ROUNDS_NOT_BUILT` at
+`(40, 0.87488663525924, 10)` within `1e-6` for the first-pass fillet session.
+
+The [current Rust public Ops snapshot](../../tests/Reference/mixed_round_rollover.solidcore.json)
+uses that same SMB, radius 2, and exact picks. `blend` on the SMB and
+`blend_ordered` on its portable record succeed in both selection orders. All
+four results pass the native Full check with 10 faces, 22 edges, and 14
+vertices. Volume is `8277.10432266928` to the reported precision, measured at
+relative tolerance `1e-10`. The convex-first Cusp Roll-over retry handles the
+first-pass refusal. The [frozen managed public replay](../../.reference/current-pin-baseline/2368-managed-output.json)
+refuses the same selection, although the [managed ring classifier](../../.reference/current-pin-baseline/2368-classification.raw.log)
+identifies the shared corner on the raw and converted bodies. Public C#
+parity requires the two-pass construction on the draft. The STEP ring test
+continues to cover classification.
+
+The [managed construction probe](../../.reference/current-pin-baseline/managed-2368-rollover-stages/stages.raw.json)
+permitted cleanup of the one and two candidate seam edges separately while
+keeping the other edge identities. The cleanup retained the original
+8-face solid in both trials, and `TryInsertOpenRound` refused the original
+convex guide both before and after cleanup. The first managed construction
+step remains unverified on this archived body.
+
+Regenerate the snapshot with `dotnet run --project build/Geometry.Reference -c Release -- current --fixture mixed-round-rollover --output tests/Reference/mixed_round_rollover.solidcore.json`.
+
 To reproduce the drafted source STEP, set
 `TEDTOOLKIT_MIXED_DRAFTED_STEP_OUTPUT` to its output path when running
-`capture_solidcore.py --fixture mixed-corner`. The probe exports the original
+`dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture mixed-corner`. The probe exports the original
 body supplied by the regression, before rounding.
 
 - [Ring classification](../../src/TedToolkit.Geometry/ExactRoundBuilder.MixedRoundRing.cs)

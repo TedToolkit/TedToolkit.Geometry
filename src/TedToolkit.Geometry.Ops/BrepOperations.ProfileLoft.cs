@@ -24,9 +24,13 @@ public static partial class BrepOperations
     /// <returns>The portable loft body.</returns>
     /// <inheritdoc cref="BrepPrimitives.CreateLoft" path="/exception"/>
     public static BrepRecord Loft(ReadOnlySpan<ImmutableArray<CurveRecord>> sections, int degree = 3, bool capEnds = true,
-        double modelTolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default) =>
-        BrepConverter.ToRecord(BrepPrimitives.CreateLoft(ReadLoftRecords(sections, cancellationToken), degree,
-            capEnds, modelTolerance, cancellationToken));
+        double modelTolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
+    {
+        var curves = ReadLoftRecords(sections, cancellationToken);
+        var body = TryLoftPlanarSides(curves, degree, capEnds, modelTolerance, cancellationToken) ??
+            BrepPrimitives.CreateLoft(curves, degree, capEnds, modelTolerance, cancellationToken);
+        return BrepConverter.ToRecord(body);
+    }
 
     /// <summary>Interpolates an uncapped portable loft with its face-to-curve provenance.</summary>
     /// <param name="sections">The curves of each section. Every section supplies the same number of curves.</param>

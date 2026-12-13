@@ -1009,7 +1009,8 @@ internal sealed class StepBandReaderTests
     public async Task Should_close_the_rational_support_before_inserting_the_shared_seam()
     {
         const string key = "spline-closure";
-        var exchange = StepPart21.Parse(Source("step_spline_seam.stp"));
+        var source = Source("step_spline_seam.stp");
+        var exchange = StepPart21.Parse(source);
         var reader = new StepGeometryReader(exchange, 1433);
         var authored = (BSplineSurface)reader.ReadSurface(1404);
         await Assert.That(new PeriodicSplineSurface3d(authored).IsPeriodicU).IsFalse();
@@ -1040,7 +1041,11 @@ internal sealed class StepBandReaderTests
         await Assert.That(JsonSerializer.Serialize(shell)).IsEqualTo(JsonSerializer.Serialize(sheet));
         await Compare(record, key, 6 * Math.PI, 2 * Math.PI);
 
-        var strict = new StepGeometryReader(exchange);
+        var missingUncertainty = new StepGeometryReader(exchange).ReadSolid(1429);
+        await Assert.That(JsonSerializer.Serialize(missingUncertainty)).IsEqualTo(json);
+
+        var tightSource = source.Replace("LENGTH_MEASURE(0.001)", "LENGTH_MEASURE(0.0000001)", StringComparison.Ordinal);
+        var strict = new StepGeometryReader(StepPart21.Parse(tightSource), 1433);
         Action open = () => strict.ReadSolid(1429);
         await Assert.That(open).Throws<StepGeometryException>();
     }

@@ -55,6 +55,9 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let mut gap = uneven.clone();
     gap[1][1] = line([8., 8., 5.], [10., 3., 5.]);
     let coplanar = [square(0., 0., 10., 0.), square(2., 2., 6., 0.)];
+    if let Ok(body) = loft(&coplanar, 1, true) {
+        emit_body("profile-loft-coplanar", &body, None)?;
+    }
     let one = [merged[0].clone()];
     let unequal = [merged[0].clone(), merged[1][..1].to_vec()];
     print_row("profile-loft-refusals", [

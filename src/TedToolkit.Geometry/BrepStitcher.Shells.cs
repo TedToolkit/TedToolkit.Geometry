@@ -97,7 +97,7 @@ public static partial class BrepStitcher
                 loops[i] = new(trims, input.Vertex is { } point ? vertexMap[point.Index] : null);
             }
 
-            var components = FindEditedComponents(loops, edges.Count);
+            var components = FindEditedComponents(loops, edges.Count, cancellationToken: _preparedCancellationToken);
             if (!_solid && _advanced is null && components.Count > 1)
                 components = MergeVertexContacts(components, loops, edges);
             var (shells, regions) = AssembleShells(components, loops, edgeMap, vertexMap);
@@ -296,6 +296,22 @@ public static partial class BrepStitcher
                 if (!consistent && _wellFormed)
                     throw new ArgumentException("The sewn face sides do not have a consistent orientation.", "sources");
                 var front = connected.Select(face => new BrepFaceUse(new(face), orientation[face]!.Value)).ToArray();
+                if (_retainedOutwardSenses is { } held)
+                {
+                    if (!closed || !consistent || inherited || connected.Count != faceEdges.Length)
+                        throw new InvalidOperationException("The prepared opening must close a single connected shell.");
+
+                    // Opening the stock merged its two regions. Its held charts still have a
+                    // known material side, which anchors edge-based orientation of the fill.
+                    var flip = orientation[0]!.Value != held[0];
+                    for (var face = 0; face < held.Length; face++)
+                        if ((orientation[face]!.Value ^ flip) != held[face])
+                            throw new InvalidOperationException("The sewn orientation changes a held material side.");
+                    if (flip)
+                        front = front.Select(Flip).ToArray();
+                    result.Add(new(front, true, front, default, default));
+                    continue;
+                }
                 if (inherited)
                 {
                     var sides = front.SelectMany(use => hasBoundedSide[use.Face.Index]

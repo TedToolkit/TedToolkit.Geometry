@@ -89,10 +89,8 @@ internal abstract class RoundSpanChart
         var sectionKnots = new double[rowLength * 2];
         sectionKnots.AsSpan(rowLength).Fill(1);
         var form = new BSplineSurface(degree, sectionDegree, points.ToArray(), knots.ToArray(), sectionKnots, weights.ToArray());
-        if (!form.CertifyPlanarBlend(definition, ProceduralBlendParameterMap.Identity, tolerance))
-            return false;
-        surface = new(definition, form, tolerance);
-        return true;
+        return ProceduralBlendSurface3d.TryCreateCertified(definition, form, tolerance, ProceduralBlendParameterMap.Identity,
+            sectionContinuation: false, out surface);
 
         bool Append(RoundSpanChart chart, double lower, double upper, int depth)
         {

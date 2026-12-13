@@ -15,6 +15,7 @@ internal sealed class RebuiltRoundRailTests
             new(new(Side, -.4), default), OpenChart, Tolerance, out var rails);
         await Assert.That(created).IsTrue();
         await Assert.That(rails!.Centerline.ControlPoints.Length).IsEqualTo(7);
+        await Assert.That(rails.GetCornerParameters()).IsEmpty();
         await Assert.That(rails.Centerline.Evaluate(0).X).IsEqualTo(.25).Within(1e-12);
         await Assert.That(rails.Centerline.Evaluate(1).X).IsEqualTo(1.1).Within(1e-12);
         await Assert.That(rails.Centerline.Evaluate(2).X).IsEqualTo(2.8).Within(1e-12);

@@ -1,0 +1,125 @@
+{
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
+  "rustToolchain": "1.99.1",
+  "observations": {
+    "intersection": [
+      0.5,
+      0.0,
+      0.0
+    ]
+  },
+  "records": {
+    "intersection-body": {
+      "edges": [
+        {
+          "curve": {
+            "kind": "surface_intersection",
+            "leader": {
+              "kind": "polyline",
+              "points": [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0,
+                  0.0
+                ]
+              ]
+            },
+            "surfaces": [
+              {
+                "kind": "plane",
+                "origin": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "u_axis": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "v_axis": [
+                  0.0,
+                  1.0,
+                  0.0
+                ]
+              },
+              {
+                "kind": "plane",
+                "origin": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "u_axis": [
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                "v_axis": [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "tolerance": 1E-07
+          },
+          "interval": [
+            0.0,
+            1.0
+          ],
+          "tolerance": 1E-07,
+          "uses": [],
+          "vertices": [
+            0,
+            1
+          ]
+        }
+      ],
+      "faces": [],
+      "regions": [
+        {
+          "shells": [
+            0
+          ],
+          "void": false
+        }
+      ],
+      "shells": [
+        {
+          "edges": [
+            0
+          ],
+          "kind": "wire"
+        }
+      ],
+      "tolerance": 1E-07,
+      "version": 5,
+      "vertices": [
+        {
+          "point": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 1E-07
+        },
+        {
+          "point": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "tolerance": 1E-07
+        }
+      ]
+    }
+  }
+}

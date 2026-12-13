@@ -1,56 +1,92 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "chords": [
-      1.0,
+      1,
       0.5,
       0.125,
-      1.0,
-      0.0,
-      0.0,
-      1.0,
-      1.0,
-      0.0,
-      1.0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
       0.5,
       -0.125,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
     ],
     "ellipse": [
-      0.0,
-      0.0,
-      1.0,
-      1.0,
-      1.0,
-      2.0,
-      0.0
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      0
     ],
     "scaling": [
       63.5,
       -3.175,
       63.5,
-      1.0,
-      1.0,
-      1.0
+      1,
+      1,
+      1
     ],
     "anchor": [
-      4.930380657631324e-32,
+      4.930380657631324E-32,
       2.220446049250313
+    ]
+  },
+  "records": {
+    "chord-refusals": [
+      {
+        "index": 4,
+        "kind": "Refused",
+        "operation": "prism::transform::chord_coordinates",
+        "reason": "coordinates must be finite and the chord must have finite positive length"
+      },
+      {
+        "index": 5,
+        "kind": "Refused",
+        "operation": "prism::transform::chord_coordinates",
+        "reason": "coordinates must be finite and the chord must have finite positive length"
+      },
+      {
+        "index": 6,
+        "kind": "Refused",
+        "operation": "prism::transform::chord_coordinates",
+        "reason": "coordinates must be finite and the chord must have finite positive length"
+      },
+      {
+        "index": 7,
+        "kind": "Refused",
+        "operation": "prism::transform::chord_coordinates",
+        "reason": "coordinates in chord units must be finite"
+      },
+      {
+        "index": 8,
+        "kind": "Refused",
+        "operation": "prism::transform::chord_coordinates",
+        "reason": "coordinates must be finite and the chord must have finite positive length"
+      }
     ]
   }
 }

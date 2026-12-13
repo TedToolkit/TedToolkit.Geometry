@@ -1,6 +1,6 @@
 namespace TedToolkit.Geometry;
 
-/// <summary>A spherical sheet cap offset collapses its radius or moves it past its center.</summary>
+/// <summary>Represents a sheet offset that collapses or inverts the radius of a spherical cap or cylindrical bend.</summary>
 public sealed class BrepOffsetRadiusCollapseException : InvalidOperationException
 {
     internal BrepOffsetRadiusCollapseException(BrepFaceId face, double distance, double radius)
@@ -11,12 +11,12 @@ public sealed class BrepOffsetRadiusCollapseException : InvalidOperationExceptio
         Radius = radius;
     }
 
-    /// <summary>Gets the spherical face in the source sheet.</summary>
+    /// <summary>Gets the affected face in the source sheet.</summary>
     public BrepFaceId Face { get; }
 
-    /// <summary>Gets the signed offset of the failed cap from the source along its natural normal, in model units.</summary>
+    /// <summary>Gets the requested signed offset of the affected sheet face in model units.</summary>
     public double Distance { get; }
 
-    /// <summary>Gets the radius of the source spherical support, in model units.</summary>
+    /// <summary>Gets the radius of the source support in model units.</summary>
     public double Radius { get; }
 }

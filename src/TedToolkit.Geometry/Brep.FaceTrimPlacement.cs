@@ -24,7 +24,7 @@ public sealed partial class Brep
 
     private (Brep Body, BrepEdgeId Edge, BrepFaceId? NewFace)? InstallTrimSection(BrepFaceId face, BSplineCurve spatial,
         CurveOnSurface trace, BrepFaceCurveInterval part, double tolerance, CancellationToken cancellationToken,
-        bool preserveOpenSelfCrossings = false)
+        bool preserveOpenSelfCrossings = false, bool nativeSweepGuideOrder = false)
     {
         var first = part.Start.Classification;
         var last = part.End.Classification;
@@ -51,47 +51,49 @@ public sealed partial class Brep
                 return null;
             var vertices = new List<BrepVertex>(_vertices);
             var cuts = new Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>>();
-            from = Place(first, trace.Evaluate(range.Min));
-            to = Place(last, trace.Evaluate(range.Max, SplineKnotSide.Left));
+            from = PlaceTrimContact(first, trace.Evaluate(range.Min), tolerance, vertices, cuts);
+            to = PlaceTrimContact(last, trace.Evaluate(range.Max, SplineKnotSide.Left), tolerance, vertices, cuts);
             if (from == to && !AreOppositePeriodicTrimEnds(trace.Surface, part.Start.SurfaceParameters, part.End.SurfaceParameters))
                 return null;
             foreach (var sites in cuts.Values)
                 sites.Sort(static (a, b) => a.Parameter.CompareTo(b.Parameter));
             prepared = ApplyBoundarySplits(vertices.ToArray(), cuts, cancellationToken, preserveMatchedTrimParameters: true,
                 trimContactTolerance: tolerance).Body;
-
-            BrepVertexId Place(BrepFaceUvClassification location, Point3d contact)
-            {
-                if (location.Vertex is { } existing)
-                    return existing;
-                var edgeId = location.Edge!.Value;
-                var edge = GetEdge(edgeId);
-                var search = new CurvePointSearchOptions(CurvePointQuery.Intersect, Math.Max(edge.Tolerance, tolerance), SingleResult: true);
-                var hits = BrepCurveGeometry.SolvePoint(edge, contact, search);
-                if (hits.Length == 0)
-                    throw new ArithmeticException("The trim contact could not be located on its spatial edge.");
-                var parameter = hits[0].Parameters.Min;
-                if (!(edge.Interval.Min < parameter && parameter < edge.Interval.Max))
-                    throw new ArithmeticException("An interior trim contact resolved to a spatial edge endpoint.");
-                if (!cuts.TryGetValue(edgeId, out var splits))
-                    cuts.Add(edgeId, splits = []);
-                var resolution = 64 * (double.BitIncrement(1d) - 1) * Math.Max(edge.Interval.Length, edge.Interval.MaximumMagnitude);
-                foreach (var split in splits)
-                    if (Math.Abs(split.Parameter - parameter) <= resolution &&
-                        vertices[split.Vertex.Index].Point.OffsetFrom(contact).Length <= Math.Max(edge.Tolerance, tolerance))
-                        return split.Vertex;
-                var vertex = new BrepVertexId(vertices.Count);
-                var position = edge.Curve.Evaluate(parameter);
-                vertices.Add(new(position) { Tolerance = Math.Max(edge.Tolerance, position.OffsetFrom(contact).Length) });
-                splits.Add((parameter, vertex));
-                return vertex;
-            }
         }
 
         prepared = prepared.SplitSingularTrimAtSectionEndpoint(face, from, part.Start.SurfaceParameters, cancellationToken);
         prepared = prepared.SplitSingularTrimAtSectionEndpoint(face, to, part.End.SurfaceParameters, cancellationToken);
         return prepared.InsertFaceSection(face, new(spatial, range, from, to) { Tolerance = tolerance },
-            trace.ParameterCurve, tolerance, cancellationToken, preserveOpenSelfCrossings);
+            trace.ParameterCurve, tolerance, cancellationToken, preserveOpenSelfCrossings,
+            nativeSweepGuideOrder: nativeSweepGuideOrder);
+    }
+
+    private BrepVertexId PlaceTrimContact(BrepFaceUvClassification location, Point3d contact, double tolerance,
+        List<BrepVertex> vertices, Dictionary<BrepEdgeId, List<(double Parameter, BrepVertexId Vertex)>> cuts)
+    {
+        if (location.Vertex is { } existing)
+            return existing;
+        var edgeId = location.Edge!.Value;
+        var edge = GetEdge(edgeId);
+        var search = new CurvePointSearchOptions(CurvePointQuery.Intersect, Math.Max(edge.Tolerance, tolerance), SingleResult: true);
+        var hits = BrepCurveGeometry.SolvePoint(edge, contact, search);
+        if (hits.Length == 0)
+            throw new ArithmeticException("The trim contact could not be located on its spatial edge.");
+        var parameter = hits[0].Parameters.Min;
+        if (!(edge.Interval.Min < parameter && parameter < edge.Interval.Max))
+            throw new ArithmeticException("An interior trim contact resolved to a spatial edge endpoint.");
+        if (!cuts.TryGetValue(edgeId, out var splits))
+            cuts.Add(edgeId, splits = []);
+        var resolution = 64 * (double.BitIncrement(1d) - 1) * Math.Max(edge.Interval.Length, edge.Interval.MaximumMagnitude);
+        foreach (var split in splits)
+            if (Math.Abs(split.Parameter - parameter) <= resolution &&
+                vertices[split.Vertex.Index].Point.OffsetFrom(contact).Length <= Math.Max(edge.Tolerance, tolerance))
+                return split.Vertex;
+        var vertex = new BrepVertexId(vertices.Count);
+        var position = edge.Curve.Evaluate(parameter);
+        vertices.Add(new(position) { Tolerance = Math.Max(edge.Tolerance, position.OffsetFrom(contact).Length) });
+        splits.Add((parameter, vertex));
+        return vertex;
     }
 
     private Brep SplitSingularTrimAtSectionEndpoint(BrepFaceId face, BrepVertexId vertex, Point2d uv,

@@ -27,6 +27,7 @@ public sealed partial class StepGeometryReader
     /// <summary>Creates a geometry reader for the units of a representation context.</summary>
     /// <param name="exchange">An already parsed Part 21 exchange.</param>
     /// <param name="representationContextId">The context instance ID, or null for millimeters and radians.</param>
+    /// <remarks>Geometry uses a distance tolerance of 0.001 mm when the context states no uncertainty.</remarks>
     /// <exception cref="ArgumentNullException">The exchange is null.</exception>
     public StepGeometryReader(StepExchange exchange, ulong? representationContextId = null)
         : this(exchange, ResolveContext(exchange, representationContextId), protectedEdgeEnds: null) { }
@@ -48,6 +49,9 @@ public sealed partial class StepGeometryReader
 
     /// <summary>The unit factors used to read the geometry.</summary>
     public StepRepresentationContext Context { get; }
+
+    // solidcore-step/src/topology.rs::tolerance defaults a missing uncertainty before fitting geometry.
+    private double DistanceToleranceMillimeters => Context.DistanceUncertaintyMillimeters ?? DefaultImportTolerance;
 
     /// <summary>Reads a Cartesian point in millimeters, padding missing coordinates with zero.</summary>
     /// <exception cref="StepGeometryException">The point definition or a coordinate is invalid.</exception>

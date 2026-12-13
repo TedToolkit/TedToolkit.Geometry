@@ -49,14 +49,21 @@ public sealed partial class Brep
             SphericalDiskProjection(diskFace.Surface, disk.Origin, plane.Normal));
     }
 
-    private static Brep MoveSphericalPlanarCap(SphericalPlanarCapMove cap, double distance, double tolerance)
+    private static Brep MoveSphericalPlanarCap(SphericalPlanarCapMove cap, BrepFaceId face, double distance,
+        double tolerance, double bodyZone)
     {
         var level = cap.Level - distance;
         if (!double.IsFinite(level) || level == cap.Level)
             throw new ArithmeticException("The spherical cap displacement cannot be resolved.");
         if (level <= -cap.Radius + tolerance)
-            throw new NotSupportedException(FormattableString.Invariant(
-                $"The displaced cap reaches the opposite pole. The distance to that pole is {cap.Radius + cap.Level:R}."));
+        {
+            var largest = cap.Radius + cap.Level;
+            var message = FormattableString.Invariant(
+                $"The displaced cap reaches the opposite pole. The distance to that pole is {largest:R}.");
+            if (IsPastSphericalSide(cap, distance, bodyZone))
+                throw new BrepOffsetPastSideException(message, face, distance, largest);
+            throw new NotSupportedException(message);
+        }
         if (level >= cap.Radius - tolerance)
             throw new InvalidOperationException("The displaced cap consumes the spherical cell.");
 
@@ -79,6 +86,26 @@ public sealed partial class Brep
             (distance > 0 ? represented.Low <= cap.DiskProjection.High : represented.High >= cap.DiskProjection.Low))
             throw new ArithmeticException("The spherical cap displacement cannot be resolved in world coordinates.");
         return result;
+    }
+
+    private static bool IsPastSphericalSide(SphericalPlanarCapMove cap, double distance, double bodyZone)
+    {
+        // SolidCore's past_extent requires the original plane to cut the sphere and the moved plane
+        // to lie beyond its support, both by more than the body zone.
+        var normal = new RoundedVector3d(cap.Outward);
+        var normalLength = normal.Length();
+        var center = new RoundedVector3d(cap.Frame.Origin);
+        var oldHeight = (new RoundedVector3d(cap.DiskOrigin) - center).Dot(normal);
+        var displacedOrigin = Transform3d.Identity.Translate(cap.Outward.Scale(distance)).Transform(cap.DiskOrigin);
+        var newHeight = (new RoundedVector3d(displacedOrigin) - center).Dot(normal);
+        // A world-coordinate rounding step alone must not put the requested displacement beyond the zone.
+        var requestedHeight = oldHeight.TightAdd(normal.Dot(normal).TightMultiply(distance));
+        var radius = (RoundedInterval)cap.Radius;
+        var inner = radius.TightSubtract(bodyZone).TightMultiply(normalLength);
+        var outer = radius.TightAdd(bodyZone).TightMultiply(normalLength);
+        return inner.IsFinite && outer.IsFinite && oldHeight.IsFinite && newHeight.IsFinite && requestedHeight.IsFinite &&
+            oldHeight.Low > -inner.Low && oldHeight.High < inner.Low &&
+            Math.Min(newHeight.Low, requestedHeight.Low) > outer.High;
     }
 
     private static RoundedInterval SphericalDiskProjection(BSplineSurface disk, Point3d origin, Vector3d normal)

@@ -131,7 +131,8 @@ public static partial class ExactRoundBuilder
 
     private static bool TryReadConsumedCylinder(Brep body, BrepEdgeId selected, double reach,
         [NotNullWhen(true)] out ConsumedCylinderWall? wall,
-        [NotNullWhen(true)] out ConsumedWallCap? lower, [NotNullWhen(true)] out ConsumedWallCap? upper)
+        [NotNullWhen(true)] out ConsumedWallCap? lower, [NotNullWhen(true)] out ConsumedWallCap? upper,
+        bool allowDiscCapClockRoundoff = false, bool boundAffineCapRoundoff = false)
     {
         wall = null;
         lower = upper = null;
@@ -190,8 +191,10 @@ public static partial class ExactRoundBuilder
         var seam = sideEdges[1];
         if (bottom == top || seam == bottom || seam == top || sideEdges[3] != seam ||
             selected != bottom && selected != top ||
-            !TryReadConsumedWallCap(body, wallId, bottom, surface.CreateIsoCurveAtV(domain.V.Min), reach, out var bottomCap) ||
-            !TryReadConsumedWallCap(body, wallId, top, surface.CreateIsoCurveAtV(domain.V.Max), reach, out var topCap) ||
+            !TryReadConsumedWallCap(body, wallId, bottom, surface.CreateIsoCurveAtV(domain.V.Min), reach, out var bottomCap,
+                allowDiscCapClockRoundoff, boundAffineCapRoundoff) ||
+            !TryReadConsumedWallCap(body, wallId, top, surface.CreateIsoCurveAtV(domain.V.Max), reach, out var topCap,
+                allowDiscCapClockRoundoff, boundAffineCapRoundoff) ||
             bottomCap.Id == topCap.Id || bottomCap.Vertex == topCap.Vertex)
             return false;
 
@@ -215,7 +218,7 @@ public static partial class ExactRoundBuilder
     }
 
     private static bool TryReadConsumedWallCap(Brep body, BrepFaceId wall, BrepEdgeId rim, BSplineCurve iso, double reach,
-        [NotNullWhen(true)] out ConsumedWallCap? cap)
+        [NotNullWhen(true)] out ConsumedWallCap? cap, bool allowDiscCapClockRoundoff, bool boundAffineCapRoundoff)
     {
         cap = null;
         var edge = body.GetEdge(rim);
@@ -239,15 +242,32 @@ public static partial class ExactRoundBuilder
             !edge.Interval.HasSameBounds(trim.ParameterCurve.DomainStart, trim.ParameterCurve.DomainEnd))
             return false;
         var guide = BrepCurveGeometry.ReadExactAffineSpline(trim.ParameterCurve, edge.Interval);
-        if (guide is null || guide.Degree != iso.Degree || !guide.Knots.SequenceEqual(iso.Knots) ||
-            !guide.Weights.SequenceEqual(iso.Weights))
+        if (guide is null || guide.Degree != iso.Degree || !guide.Weights.SequenceEqual(iso.Weights))
             return false;
+        var controlReach = reach;
+        if (!guide.Knots.SequenceEqual(iso.Knots) &&
+            (!allowDiscCapClockRoundoff || !TryBoundDiscCapClock(guide, iso, edge.Interval, reach, out controlReach)))
+            return false;
+        var storedGuide = allowDiscCapClockRoundoff ? trim.ParameterCurve as HomogeneousBSplineCurve2d : null;
+        if (storedGuide is not null && storedGuide.ControlPoints.Length != guide.ControlPoints.Length)
+            return false;
+        if (boundAffineCapRoundoff && face.Plane is null)
+        {
+            if (!BoundChamferApexAffineCap(face.Surface, guide, storedGuide, iso, controlReach))
+                return false;
+            cap = new(id, face, loopId, rim, vertex, trim, chart);
+            return true;
+        }
         for (var index = 0; index < guide.ControlPoints.Length; index++)
         {
             var uv = guide.ControlPoints[index];
-            if (uv.Z != 0 || !chart.U.Contains(uv.X, reach) || !chart.V.Contains(uv.Y, reach) ||
-                !ConsumedWallPointsAgree(((ISurface3d?)face.Plane ?? face.Surface).Evaluate(uv.X, uv.Y),
-                    iso.ControlPoints[index], reach))
+            if (uv.Z != 0 || !chart.U.Contains(uv.X, reach) || !chart.V.Contains(uv.Y, reach))
+                return false;
+            var target = iso.ControlPoints[index];
+            var agrees = storedGuide is not null && face.Plane is { } plane
+                ? (EncloseDiscCapLift(plane, storedGuide.ControlPoints[index]) - new RoundedVector3d(target)).ScaledLength().High <= controlReach
+                : ConsumedWallPointsAgree(((ISurface3d?)face.Plane ?? face.Surface).Evaluate(uv.X, uv.Y), target, controlReach);
+            if (!agrees)
                 return false;
         }
         cap = new(id, face, loopId, rim, vertex, trim, chart);

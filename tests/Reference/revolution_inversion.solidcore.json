@@ -1,5 +1,7 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "positive": [
@@ -92,7 +94,7 @@
     "unbounded-far-cone": [
       1.0,
       90.0,
-      -5.999999999999998,
+      -6,
       4.0
     ],
     "unbounded-torus": [
@@ -107,5 +109,48 @@
       -90.0,
       0.0
     ]
+  },
+  "records": {
+    "outside-sweep-refusal": {
+      "cause": null,
+      "kind": "OutsideDomain",
+      "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+      "status": 1020,
+      "surface_reason": "PointOutsideSweep"
+    },
+    "off-profile-refusal": {
+      "cause": {
+        "cause": null,
+        "kind": "Failed",
+        "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+        "status": 1001,
+        "surface_reason": "PointNotOnGenerator"
+      },
+      "kind": "NotWithinTolerance",
+      "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+      "status": 1021,
+      "surface_reason": "PointOffSurface"
+    },
+    "unbounded-above-refusal": {
+      "cause": null,
+      "kind": "NotWithinTolerance",
+      "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+      "status": 1021,
+      "surface_reason": "PointOffSurface"
+    },
+    "unbounded-below-refusal": {
+      "cause": null,
+      "kind": "NotWithinTolerance",
+      "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+      "status": 1021,
+      "surface_reason": "PointOffSurface"
+    },
+    "unbounded-off-spline-refusal": {
+      "cause": null,
+      "kind": "NotWithinTolerance",
+      "operation": "surface::surf_of_revolution::p2::SurfOfRevolution::step_inversion",
+      "status": 1021,
+      "surface_reason": "PointOffSurface"
+    }
   }
 }

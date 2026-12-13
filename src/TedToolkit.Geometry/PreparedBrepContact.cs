@@ -11,12 +11,19 @@ public sealed partial class PreparedBrepContact
     private readonly Brep _body;
     private readonly Face[] _faces;
     private readonly Bounds3d _bounds;
+    private readonly NativePreparedBrepContact? _native;
 
     internal PreparedBrepContact(Brep body)
     {
         if (body.Faces.IsEmpty)
             throw new InvalidOperationException("A body contact query requires at least one face in each snapshot.");
         _body = body;
+        if (body.HasNativeSynthesizedUvTrimProvenance())
+        {
+            _native = new(body);
+            _faces = [];
+            return;
+        }
         _faces = new Face[body.Faces.Length];
         var bounds = Bounds3d.Empty;
         for (var i = 0; i < _faces.Length; i++)
@@ -35,6 +42,9 @@ public sealed partial class PreparedBrepContact
         ArgumentNullException.ThrowIfNull(other);
         if (!(accuracy > 0 && double.IsFinite(accuracy)))
             throw new ArgumentOutOfRangeException(nameof(accuracy));
+        var cylinderPair = Brep.HasNativeCoaxialCylinderContactPair(_body, other);
+        if (ReadNativePreparation(other, cylinderPair) is { } native)
+            return native.GetBoundaryDistance(other, accuracy, cylinderPair);
         return new BracketSearch(this, new(other)).Run(d => d.MeetsWidth(accuracy), double.PositiveInfinity);
     }
 
@@ -44,6 +54,9 @@ public sealed partial class PreparedBrepContact
         ArgumentNullException.ThrowIfNull(other);
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
+        var cylinderPair = Brep.HasNativeCoaxialCylinderContactPair(_body, other);
+        if (ReadNativePreparation(other, cylinderPair) is { } native)
+            return native.ClassifyContact(other, tolerance);
         var second = new PreparedBrepContact(other);
         var search = new BracketSearch(this, second);
         var distance = search.Run(d => d.UpperBound <= tolerance || d.LowerBound > tolerance, tolerance);
@@ -58,6 +71,11 @@ public sealed partial class PreparedBrepContact
             firstInSecond == false && secondInFirst == false ? BrepContactKind.Separated : BrepContactKind.Undetermined;
         return new(kind, distance);
     }
+
+    // A prepared marked operand retains its trim availability when queried again.
+    // An authored operand can be prepared in the native order when paired with it.
+    private NativePreparedBrepContact? ReadNativePreparation(Brep other, bool cylinderPair) => _native ??
+        (cylinderPair || other.HasNativeSynthesizedUvTrimProvenance() ? new NativePreparedBrepContact(_body) : null);
 
     private sealed class Face
     {

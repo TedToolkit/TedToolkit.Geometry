@@ -251,10 +251,15 @@ overload also accepts horn and spindle tori, retaining signed radii
 on the spindle's inner sheet.
 
 With a coaxial sphere, a planar circle intersection gives up to two
-exact latitude sections. Half-angle factors distinguish a tangent
+exact latitude sections. When the generator axes are parallel within
+the native angle threshold, the sphere contributes its pole-to-pole
+meridian in the positive radial half of the aligned generator plane.
+The circle candidates are visited in native order. For the recorded
+coaxial spindle, both candidates have negative radius, so neither
+meets that sphere meridian. Half-angle factors distinguish a tangent
 circle from two close circles. A sphere can also contain an exact
-meridian circle. The solver retains that circle as an isocurve.
-A shared torus pole becomes a contact when no curve reaches it.
+meridian circle. The solver retains that circle as an isocurve. A
+shared torus pole becomes a contact when no curve reaches it.
 
 For general offsets, each sweep plane cuts the sphere in a circle and
 gives up to two tube angles. The discriminant is quadratic in the
@@ -268,11 +273,12 @@ section the composed torus lift supplies the spatial spline. Adjacent
 spans use their common closed chart edge at a knot. Rounded Bernstein
 residuals enclose both UV lifts.
 
-Eight pinned Rust cases cover two latitudes, tangency, a gap, offset
-loops, partial torus windows, and spindle inner rings. TUnit also
-checks the spatial components, independent sweep roots, exact meridians,
-the two limiting sphere longitudes at a pole, and a short sweep near
-meridian tangency.
+The [fixed coaxial observations](../../tests/Reference/sphere_torus_coaxial_generators.solidcore.json)
+cover both latitudes in generator order, tangency, a gap, and the empty
+spindle case. TUnit also checks the spatial components, independent
+sweep roots, exact meridians, offset loops, partial torus windows, the two
+limiting sphere longitudes at a pole, and a short sweep near meridian
+tangency.
 
 ## Torus and cylinder or cone
 

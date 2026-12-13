@@ -14,12 +14,8 @@ public static partial class ThreadCatalogueOperations
     public static bool TryGetTapDrills(string? designation, out ImmutableArray<ThreadCatalogueTapDrillRecord> drills, out ThreadCatalogueRefusalRecord refusal)
     {
         drills = [];
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (!ThreadCatalogue.TryGetTapDrills(reading.Thread.Designation, out var resolved))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.Refused, null, null, null);
@@ -33,12 +29,8 @@ public static partial class ThreadCatalogueOperations
     public static bool TryGetDefaultDrill(string? designation, out ThreadCatalogueDefaultDrillRecord drill, out ThreadCatalogueRefusalRecord refusal)
     {
         drill = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (!ThreadCatalogue.TryGetDefaultDrill(reading.Thread.Designation, out var resolved))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.Refused, null, null, null);
@@ -58,18 +50,14 @@ public static partial class ThreadCatalogueOperations
         out ThreadCatalogueRefusalRecord refusal, ThreadClassRecord? toleranceClass = null)
     {
         range = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
 
-        var canonical = reading.Thread.Designation;
+        var lookup = reading.IsSpecialButtress ? designation?.Trim() : reading.Thread.Designation;
         ThreadCatalogueClass? selected = null;
         if (toleranceClass is { } requested)
         {
-            if (!TryResolveTapDrillClass(canonical, reading.Thread.Item, requested, out var resolved))
+            if (!TryResolveTapDrillClass(lookup, reading.Thread.Item, requested, out var resolved))
             {
                 refusal = new(ThreadCatalogueRefusalKindRecord.ClassNotOffered, null, null, null, requested);
                 return false;
@@ -84,7 +72,7 @@ public static partial class ThreadCatalogueOperations
 
         try
         {
-            if (ThreadCatalogue.TryGetTapDrillRange(canonical, out range, selected))
+            if (ThreadCatalogue.TryGetTapDrillRange(lookup, out range, selected))
                 return true;
         }
         catch (ArgumentException error)
@@ -101,14 +89,14 @@ public static partial class ThreadCatalogueOperations
         return false;
     }
 
-    private static bool TryResolveTapDrillClass(string canonical, ThreadCatalogueItem item, ThreadClassRecord requested,
+    private static bool TryResolveTapDrillClass(string? designation, ThreadCatalogueItem item, ThreadClassRecord requested,
         out ThreadCatalogueClass toleranceClass)
     {
         toleranceClass = default;
         if (requested.Side is not (ThreadSideRecord.External or ThreadSideRecord.Internal))
             return false;
         toleranceClass = ThreadCatalogueConverter.ToKernel(requested);
-        return (ThreadCatalogue.TryGetClasses(canonical, out var offered) && offered.Contains(toleranceClass)) ||
+        return (ThreadCatalogue.TryGetClasses(designation, out var offered) && offered.Contains(toleranceClass)) ||
             (item is ThreadCatalogueItem.IsoMetricCoarse or ThreadCatalogueItem.IsoMetricFine &&
              MetricThreadToleranceClass.TryParse(requested.Name, out var metric) && metric.Side == toleranceClass.Side && metric.ToString() == requested.Name);
     }

@@ -17,7 +17,7 @@ public static partial class BrepOperations
     public static BrepRecord Boolean(BrepRecord first, BrepRecord second, BrepBooleanOperation operation, double? tolerance = null,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        using var call = BrepOperationSession.Begin("boolean", cancellationToken);
         var a = BrepConverter.ToKernel(first, validateTopology: true);
         var b = ReferenceEquals(first, second) ? a : BrepConverter.ToKernel(second, validateTopology: true);
         var result = Brep.Boolean(a, b, operation, tolerance, cancellationToken);

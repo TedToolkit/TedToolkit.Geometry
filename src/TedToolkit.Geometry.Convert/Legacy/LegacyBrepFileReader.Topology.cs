@@ -2,23 +2,59 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts topology construction in topology/brep/p10.rs and the radial decoding in solidcore-convert.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 namespace TedToolkit.Geometry.Convert;
 
 public static partial class LegacyBrepFileReader
 {
-    private static Brep Build(Tables data)
+    private static readonly ConditionalWeakTable<BrepFace, ISurface3d> StoredFaceSurfaces = new();
+    private static readonly ConditionalWeakTable<Brep, StoredSpatialConic?[]> StoredSpatialConics = new();
+
+    private sealed record StoredSpatialConic(BrepEdge Edge, LegacyConicCurve Source);
+
+    /// <summary>Gets the decoded typed surface bound to this immutable face by the standalone version-42 reader.</summary>
+    /// <param name="face">The face to look up by identity.</param>
+    /// <param name="surface">The retained source surface when the face has one.</param>
+    /// <returns>Whether the original face instance carries a supported decoded surface.</returns>
+    internal static bool TryGetStoredFaceSurface(BrepFace face, [NotNullWhen(true)] out ISurface3d? surface) =>
+        StoredFaceSurfaces.TryGetValue(face, out surface);
+
+    /// <summary>Gets the decoded angular conic bound to the original standalone version-42 body and edge slot.</summary>
+    /// <param name="body">The original immutable body.</param>
+    /// <param name="id">The edge slot used by the file writer.</param>
+    /// <param name="conic">The retained carrier when the edge keeps its written geometry and clock.</param>
+    /// <returns>Whether the edge keeps the decoded angular conic carrier.</returns>
+    internal static bool TryGetStoredSpatialConic(Brep body, BrepEdgeId id, [NotNullWhen(true)] out LegacyConicCurve? conic)
+    {
+        conic = null;
+        if (!StoredSpatialConics.TryGetValue(body, out var stored) || stored[id.Index] is not { } binding)
+            return false;
+        var edge = body.GetEdge(id);
+        if (!ReferenceEquals(edge.Curve, binding.Edge.Curve) || edge.Interval != binding.Edge.Interval ||
+            edge.StartVertex != binding.Edge.StartVertex || edge.EndVertex != binding.Edge.EndVertex ||
+            !Equals(edge.CurveLabel, binding.Edge.CurveLabel))
+            return false;
+        conic = binding.Source;
+        return true;
+    }
+
+    private static Brep Build(Tables data, bool retainStoredTypedGeometry = false)
     {
         var tolerance = ReadBodyZone(data);
         var vertices = Array.ConvertAll(data.Vertices, row => new BrepVertex(row.Point) { Tolerance = Math.Max(tolerance, row.Tolerance) });
         var edges = new BrepEdge[data.Edges.Length];
+        StoredSpatialConic?[]? storedConics = null;
         var wireUses = new List<BrepEdgeId>?[data.Shells.Length];
         for (var i = 0; i < edges.Length; i++)
         {
             var row = data.Edges[i];
-            var curve = At(data.Curves, row.Curve, "edge curve");
-            var label = curve is LegacyConicCurve { AnalyticGeometry: Circle3d or Ellipse3d } conic ? conic.AnalyticGeometry : null;
-            if (curve is LegacyConicCurve archived)
-                curve = archived.Spline;
+            var source = At(data.Curves, row.Curve, "edge curve");
+            var conic = source as LegacyConicCurve;
+            var curve = conic?.Spline ?? source;
+            var analytic = conic?.AnalyticGeometry;
+            var label = analytic is Circle3d or Ellipse3d ? analytic : null;
             if (row.Interval.Length <= 0 || row.Interval.Min < curve.DomainStart || row.Interval.Max > curve.DomainEnd)
                 throw Invalid("An edge interval lies outside its curve.");
             edges[i] = new(curve, row.Interval, ReadVertex(row.Start), ReadVertex(row.End))
@@ -26,6 +62,9 @@ public static partial class LegacyBrepFileReader
                 Tolerance = Math.Max(tolerance, row.Tolerance),
                 CurveLabel = label,
             };
+            if (retainStoredTypedGeometry && label is not null &&
+                conic is { Kind: LegacyConicKind.Circle or LegacyConicKind.Ellipse })
+                (storedConics ??= new StoredSpatialConic?[edges.Length])[i] = new(edges[i], conic);
 
             if (data.EdgeUses.Length == 0)
                 continue;
@@ -57,7 +96,8 @@ public static partial class LegacyBrepFileReader
             if (!domain.IsValid || domain.Width <= 0 || domain.Height <= 0)
                 throw Invalid("A face has an invalid parameter domain.");
             var surface = ReadFaceSpline(archived, domain, Math.Max(tolerance, row.Tolerance));
-            var plane = archived is ProceduralBlendSurface3d ? null : SurfaceParameterCurves.TryReadAffinePatch(surface);
+            var plane = archived is ProceduralBlendSurface3d or BallPatchSurface3d
+                ? null : SurfaceParameterCurves.TryReadAffinePatch(surface);
             var reversed = firstUse[i] ?? throw Invalid("A face has no use in a shell.");
             var range = Block(row.FirstLoop, row.LoopCount, loops.Length, "face loops");
             var ids = new BrepLoopId[range.Length];
@@ -71,10 +111,21 @@ public static partial class LegacyBrepFileReader
                     surface, plane, domain, tolerance);
             }
             faces[i] = plane is not null ? new(plane, domain, ids, reversed)
-                : new(surface, ids, reversed, modeledDomain: domain, surfaceLabel: ReadSurfaceLabel(archived));
+                : new(surface, ids, reversed, modeledDomain: domain,
+                    surfaceLabel: ReadSurfaceLabel(archived, domain, retainStoredTypedGeometry));
             if (archived is ProceduralBlendSurface3d blend)
                 faces[i] = faces[i].WithProceduralBlend(blend.Definition, blend.FormDeviationBound, blend.ParameterMap,
                     blend.HasSectionContinuation);
+            // Native construction floors the row at the file body zone. Ordinary managed faces use zero
+            // at that floor, and the managed body retains its existing half-width calibration.
+            if (row.Tolerance > tolerance)
+                faces[i] = faces[i].WithTolerance(row.Tolerance);
+            if (retainStoredTypedGeometry && plane is null && (archived is LegacyExtrusionSurface or
+                LegacyRevolutionSurface { Kind: LegacyRevolutionKind.Revolution, GeneratorSplineMetadata: not null } ||
+                (faces[i].SurfaceLabel is (ConeFaceLabel or CylinderFaceLabel or SphereFaceLabel or TorusFaceLabel) &&
+                 archived is LegacyRevolutionSurface
+                     { Kind: LegacyRevolutionKind.Cone or LegacyRevolutionKind.Cylinder or LegacyRevolutionKind.Sphere or LegacyRevolutionKind.Torus })))
+                StoredFaceSurfaces.Add(faces[i], archived);
         }
         if (loops.Any(loop => loop is null))
             throw Invalid("A loop has no owning face.");
@@ -85,10 +136,12 @@ public static partial class LegacyBrepFileReader
         var issues = body.CheckTopology();
         if (issues.Length != 0)
             throw Invalid($"The reconstructed topology is invalid ({issues[0]}).");
-        if (!CoverKeptTrims(body, uses, keptTrims, out var raisedEdges, out var raisedVertices))
-            return body;
-        return new Brep(raisedVertices, raisedEdges, loops, faces, shells, regions, radial, tolerance: tolerance * .5)
-            .ReanchorAuthoredRadialUses(default);
+        if (CoverKeptTrims(body, uses, keptTrims, out var raisedEdges, out var raisedVertices))
+            body = new Brep(raisedVertices, raisedEdges, loops, faces, shells, regions, radial, tolerance: tolerance * .5)
+                .ReanchorAuthoredRadialUses(default);
+        if (storedConics is not null)
+            StoredSpatialConics.Add(body, storedConics);
+        return body;
 
         BrepVertexId? ReadVertex(ulong id) => id is NoObject or UndefinedReference ? null
             : new BrepVertexId(Index(id, vertices.Length, "edge vertex"));
@@ -393,6 +446,7 @@ public static partial class LegacyBrepFileReader
             LegacyRevolutionSurface revolution => revolution.StoredSpline,
             LegacyExtrusionSurface extrusion => extrusion.StoredSpline,
             ProceduralBlendSurface3d blend => blend.NurbsForm,
+            BallPatchSurface3d ball => ball.Spline,
             _ => archived,
         };
         if (form is LegacyUnclampedSurface stored)
@@ -400,16 +454,54 @@ public static partial class LegacyBrepFileReader
         return form as BSplineSurface ?? throw new NotSupportedException("The legacy face has no supported B-spline form.");
     }
 
-    private static IBrepFaceLabel? ReadSurfaceLabel(ISurface3d surface) => surface is LegacyRevolutionSurface revolution
-        ? revolution.Kind switch
+    private static IBrepFaceLabel? ReadSurfaceLabel(ISurface3d surface, Bounds2d modeledDomain, bool retainStoredTypedGeometry) => surface switch
+    {
+        BallPatchSurface3d ball => ball.Label,
+        LegacyRevolutionSurface revolution => revolution.Kind switch
         {
             LegacyRevolutionKind.Cylinder => new CylinderFaceLabel(revolution.Frame, revolution.Radius),
             LegacyRevolutionKind.Cone when revolution.SemiAngleDegrees is { } angle =>
                 new ConeFaceLabel(revolution.Frame, revolution.Radius, angle * (Math.PI / 180)),
             LegacyRevolutionKind.Sphere => new SphereFaceLabel(revolution.Frame, revolution.Radius),
+            LegacyRevolutionKind.Torus when retainStoredTypedGeometry => ReadCertifiedRingTorusLabel(revolution, modeledDomain),
             _ => null,
+        },
+        _ => null,
+    };
+
+    private static TorusFaceLabel? ReadCertifiedRingTorusLabel(LegacyRevolutionSurface revolution, Bounds2d modeledDomain)
+    {
+        var major = revolution.Radius;
+        var minor = revolution.RadialParameter;
+        if (!(minor > 0 && major > minor && double.IsFinite(major)) ||
+            revolution.StoredSpline is not BSplineSurface
+                { DegreeU: 2, DegreeV: 2, ControlPointCountU: <= 9, ControlPointCountV: <= 9 } spline ||
+            !spline.ActiveSurfaceBounds.TryIntersect(modeledDomain, out var active))
+            return null;
+
+        var u = active.U.Midpoint;
+        var v = active.V.Midpoint;
+        if (!(active.U.Min < u && u < active.U.Max && active.V.Min < v && v < active.V.Max))
+            return null;
+        try
+        {
+            // The implicit equation also admits curves and points on the support.
+            var (point, du, dv) = spline.EvaluateWithDerivatives(u, v);
+            if (!point.IsFinite || !du.TryNormalizeDirection(out var tangentU) || !dv.TryNormalizeDirection(out var tangentV) ||
+                !(tangentU.Cross(tangentV).Length > CertifiedGeometry.Gamma(32)))
+                return null;
         }
-        : null;
+        catch (ArithmeticException)
+        {
+            return null;
+        }
+
+        // Legacy torus STEP V is the absolute tube angle. The face's modeled chart stays on the stored spline.
+        var support = new TorusSurface3d(revolution.Frame, major, minor);
+        return spline.LiesOnAnalyticSupport(support)
+            ? new(support.Frame, support.MajorRadius, support.MinorRadius, support.TubeStartRadians)
+            : null;
+    }
 
     private static (int Start, int Length) Block(ulong first, ulong count, int length, string name)
     {

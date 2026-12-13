@@ -51,7 +51,7 @@ internal sealed class StepPlanarSplineGapTests
         // The normal excursion has a maximum of two thirds of the lifted cubic control's displacement.
         var point = edge.Curve.Evaluate(.98);
         await Assert.That(point.Z).IsEqualTo(30 + 2d * lift / 3).Within(1e-12);
-        await Assert.That(spline.Tolerance).IsEqualTo(2 * lift).Within(1e-12);
+        await Assert.That(spline.Tolerance).IsEqualTo(Math.Max(StatedTolerance, 2 * lift)).Within(1e-12);
         var start = solid.GetVertex(edge.StartVertex!.Value).Point;
         var end = solid.GetVertex(edge.EndVertex!.Value).Point;
         var largestGap = 0d;
@@ -73,10 +73,10 @@ internal sealed class StepPlanarSplineGapTests
 
         for (var i = 0; i < record.Vertices.Length; i++)
         {
-            var expected = i == spline.StartVertex || i == spline.EndVertex ? spline.Tolerance : 0d;
+            var expected = i == spline.StartVertex || i == spline.EndVertex ? spline.Tolerance : StatedTolerance;
             await Assert.That(record.Vertices[i].Tolerance).IsEqualTo(expected);
         }
-        await Assert.That(record.Edges.Where(edge => edge != spline).All(edge => edge.Tolerance == 0)).IsTrue();
+        await Assert.That(record.Edges.Where(edge => edge != spline).All(edge => edge.Tolerance == StatedTolerance)).IsTrue();
     }
 
     /// <summary>Preserves the working-tolerance refusal when an owning plane has an authored pcurve.</summary>

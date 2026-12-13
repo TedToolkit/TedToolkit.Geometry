@@ -54,7 +54,9 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels the boundary intersection search and interval classification.</param>
     /// <returns>The inside, outside, and boundary intervals and any isolated boundary contacts.</returns>
     /// <remarks>Intervals are split at trim contacts, the trace chart limits, and positional breaks.
-    /// Different sides of a break retain their own UV coordinates and classifications.</remarks>
+    /// Different sides of a break retain their own UV coordinates and classifications. On successful face
+    /// classification, the Rust face query represents exterior stations as Unknown. This method reports
+    /// those stations as <see cref="BrepFacePointLocation.Outside"/>.</remarks>
     /// <exception cref="ArgumentNullException">The trace is null.</exception>
     /// <exception cref="ArgumentException">The trace uses a different supporting surface.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The face ID or tolerance is invalid.</exception>

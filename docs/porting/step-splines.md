@@ -55,7 +55,7 @@ with different parameter units. The Convert tests compare decoded
 geometry and move the rim seam to sample across it.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-splines --output .reference/step_splines.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-splines --output .reference/step_splines.solidcore.json
 TEDTOOLKIT_STEP_SPLINES_SOLIDCORE_REFERENCE="$PWD/.reference/step_splines.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/(StepSplineRecordReaderTests|StepSplineReaderTests)/*'
 ```

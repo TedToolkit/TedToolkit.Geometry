@@ -10,6 +10,10 @@ mod file_geometry;
 mod geometry_fallback;
 
 fn main() {
+    run("");
+}
+
+pub fn run(record_prefix: &str) {
     let text = include_str!("../../Step/step_voids.stp").replace("One cavity", "").replace(
         "ENDSEC;\nEND-ISO-10303-21;",
         &format!("{}ENDSEC;\nEND-ISO-10303-21;", include_str!("../../Step/step_file_import_addendum.txt")),
@@ -38,8 +42,8 @@ fn main() {
     }
     println!();
     let names: Vec<_> = imported.solids.iter().map(|body| (&body.name, &body.product)).collect();
-    println!("names\t{}", serde_json::to_string(&names).unwrap());
-    topology::run();
+    println!("{record_prefix}names\t{}", serde_json::to_string(&names).unwrap());
+    topology::run(record_prefix);
     file_units_curves::run();
     file_geometry::run();
     geometry_fallback::run();

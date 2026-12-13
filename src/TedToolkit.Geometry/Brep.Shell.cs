@@ -46,6 +46,7 @@ public sealed partial class Brep
     /// meet the original cylinder and retain the strips between its tangent rails and the crossings.
     /// An inward half-unit wall on a Cartesian ring-cut frame with a half-unit separating floor can open
     /// the positive-X outer ring wall and retain a sealed void inside the frame core.
+    /// An inward wall in an orthogonal slab with a rectangular four-facet drain pocket can produce two separated material components.
     /// Coplanar faces must agree on whether they are opened.
     /// The source snapshot and its face IDs remain valid.</remarks>
     /// <exception cref="ArgumentException">The solid is invalid or a face is specified more than once.</exception>
@@ -127,6 +128,11 @@ public sealed partial class Brep
             shell = ShellSphericalCap(sphericalCap, open, thickness, reach, cancellationToken, lineage);
         else if (frustum is not null)
             shell = ShellFrustum(frustum, open, thickness, reach, cancellationToken, lineage);
+        else if (openFaces.IsEmpty && TryShellClosedRoundedBox(thickness, reach, cancellationToken, lineage) is { } roundedBox)
+        {
+            shell = roundedBox;
+            allowCurvedProof = true;
+        }
         else if (thickness < 0 && openFaces.IsEmpty && lineage is null &&
                  TryShellSlottedFrustum(-thickness, reach, cancellationToken) is { } slotted)
         {
@@ -173,6 +179,12 @@ public sealed partial class Brep
         {
             shell = drilledTorus.Body;
             drilledHalfTorus = drilledTorus;
+            allowCurvedProof = true;
+        }
+        else if (lineage is null && thickness < 0 && openFaces.Length == 1 &&
+            TryShellOpenRevolvedMeridians(openFaces[0], -thickness, reach, cancellationToken) is { } revolved)
+        {
+            shell = revolved;
             allowCurvedProof = true;
         }
         else if (thickness < 0 && TryShellHoledOffsetPrism(open, -thickness, reach, cancellationToken, lineage) is { } holed)
@@ -230,6 +242,9 @@ public sealed partial class Brep
             shell = curvedRibs;
             allowCurvedProof = true;
         }
+        else if (thickness < 0 && openFaces.Length == 1 &&
+                 TryShellDrainPocket(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } drainPocket)
+            shell = drainPocket;
         else
         {
             if (lineage is null && thickness < 0 && openFaces.Length == 1 &&

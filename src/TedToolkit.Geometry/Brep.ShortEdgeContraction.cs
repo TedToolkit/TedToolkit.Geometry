@@ -218,7 +218,7 @@ public sealed partial class Brep
     }
 
     private bool TryCollapseShortEdge(BrepEdgeId id, Point3d? target, out Brep body, out BrepShortEdgeCollapse? collapse,
-        out BrepShortEdgeRefusal refusal, CancellationToken cancellationToken)
+        out BrepShortEdgeRefusal refusal, CancellationToken cancellationToken, double? certifiedCurveBound = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         body = this;
@@ -233,12 +233,19 @@ public sealed partial class Brep
             (survivor, removed) = (removed, survivor);
         var kept = GetVertex(survivor);
         var point = target ?? CollapseMidpoint(kept.Point, GetVertex(removed).Point);
-        if (!ClearanceSearch.TryGetCurveBounds(edge.Curve, edge.Interval, out var enclosure))
+        // The healing pass already enclosed each span against the same midpoint.
+        double bound;
+        if (certifiedCurveBound is { } certified)
+            bound = certified;
+        else
         {
-            refusal = new(id, BrepShortEdgeRefusalKind.NotEnclosed);
-            return false;
+            if (!ClearanceSearch.TryGetCurveBounds(edge.Curve, edge.Interval, out var enclosure))
+            {
+                refusal = new(id, BrepShortEdgeRefusalKind.NotEnclosed);
+                return false;
+            }
+            bound = ClearanceSearch.UpperDistance(enclosure, new(point));
         }
-        var bound = ClearanceSearch.UpperDistance(enclosure, new(point));
         if (!double.IsFinite(bound) || bound > edge.Tolerance)
         {
             refusal = new(id, BrepShortEdgeRefusalKind.TooLong, bound);

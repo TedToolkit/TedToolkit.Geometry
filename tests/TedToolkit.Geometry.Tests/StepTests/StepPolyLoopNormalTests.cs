@@ -19,9 +19,18 @@ internal sealed class StepPolyLoopNormalTests
             #6=FACE('',(#7));#7=FACE_OUTER_BOUND('',#8,.T.);#8=POLY_LOOP('',(#9,#10,#11));
             #9=CARTESIAN_POINT('',(0.,0.,0.));#10=CARTESIAN_POINT('',({{u}},0.,0.));#11=CARTESIAN_POINT('',(0.,{{v}},0.));
             #12=AXIS2_PLACEMENT_3D('',#9,$,$);#13=PLANE('',#12);#14=FACE_SURFACE('',(#7),#13,.T.);
+            #30=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));
+            #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.0000001),#30,'distance_accuracy_value','');
+            #32=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#31))
+                GLOBAL_UNIT_ASSIGNED_CONTEXT((#30)) REPRESENTATION_CONTEXT('',''));
             ENDSEC;END-ISO-10303-21;
             """;
-        var reader = new StepGeometryReader(StepPart21.Parse(text));
+        var exchange = StepPart21.Parse(text);
+        var defaultReader = new StepGeometryReader(exchange);
+        await Assert.That(() => defaultReader.ReadPlanarFace(14)).Throws<StepGeometryException>()
+            .WithMessageMatching("*side of no length*");
+
+        var reader = new StepGeometryReader(exchange, 32);
         await CheckTriangle(reader.ReadPlanarFace(14));
         if (inferred)
         {
@@ -48,9 +57,13 @@ internal sealed class StepPolyLoopNormalTests
             #14=CARTESIAN_POINT('',(0.,0.,0.));#15=CARTESIAN_POINT('',(4.,0.,0.));
             #16=CARTESIAN_POINT('',(4.,4.,0.));#17=CARTESIAN_POINT('',(0.,4.,0.));
             #18=FACE('',(#12,#7));
+            #30=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));
+            #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.0000001),#30,'distance_accuracy_value','');
+            #32=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#31))
+                GLOBAL_UNIT_ASSIGNED_CONTEXT((#30)) REPRESENTATION_CONTEXT('',''));
             ENDSEC;END-ISO-10303-21;
             """;
-        var reader = new StepGeometryReader(StepPart21.Parse(text));
+        var reader = new StepGeometryReader(StepPart21.Parse(text), 32);
         await Assert.That(() => reader.ReadPlanarFace(6)).Throws<StepGeometryException>()
             .WithMessageMatching("*#6*boundary does not span a plane*");
         await Assert.That(() => reader.ReadBody(6)).Throws<StepGeometryException>()

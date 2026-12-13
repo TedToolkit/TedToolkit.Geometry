@@ -269,7 +269,8 @@ internal sealed class StepFacetedReaderTests
         var record = reader.ReadShell(484);
         record.ValidateTopology(requireMatchingTrimParameters: true);
         var corner = record.Vertices.Single(vertex => vertex.Point == new Coordinate3(10, 0, 0));
-        await Assert.That(corner.Tolerance).IsEqualTo(2.5e-7).Within(1e-19);
+        // The pinned reader joins #461 and #463 with the omitted-context reach from topology.rs::tolerance.
+        await Assert.That(corner.Tolerance).IsEqualTo(.00100015);
         await CompareGeometry(record, "tolerant-corner", null, 100, 0);
 
         await Assert.That((await ReadRust())["protected-vertices"][0]).IsEqualTo(1d);
@@ -308,7 +309,7 @@ internal sealed class StepFacetedReaderTests
         foreach (var id in new[] { 500UL, 501UL })
         {
             Action read = () => reader.ReadEdge(id);
-            await Assert.That(read).Throws<StepGeometryException>().WithMessageMatching("*line edge has an empty interval*");
+            await Assert.That(read).Throws<StepGeometryException>().WithMessageMatching("*closed edge on a line*");
         }
     }
 
@@ -325,7 +326,8 @@ internal sealed class StepFacetedReaderTests
         await Assert.That((await ReadRust())["repaired-line-reach"][0]).IsEqualTo(1d);
         foreach (var record in new[] { reader.ReadPlanarFace(520), reader.ReadShell(521) })
         {
-            await Assert.That(record.Vertices.All(vertex => vertex.Tolerance == 0)).IsTrue();
+            await Assert.That(record.Tolerance!.Value).IsEqualTo(.001);
+            await Assert.That(record.Vertices.All(vertex => vertex.Tolerance == .001)).IsTrue();
             await CompareGeometry(record, "repaired-line", "aligned-lines", 100, 0);
         }
     }

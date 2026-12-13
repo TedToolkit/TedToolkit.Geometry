@@ -7,7 +7,7 @@ public static partial class BrepTessellator
     private sealed partial class Plan
     {
         private void OpenRetracedPoles(SurfaceChartPoles poleChart, PeriodicFaceChart periodic, Node[][] loops, ChartSpan?[][] spans,
-            Point2d[] ends, List<(Point2d Parameters, double Tolerance)>? candidates)
+            Point2d[] ends, List<(Point2d Parameters, double Tolerance)>? candidates, double chordTolerance)
         {
             Func<Point2d, SurfaceParameterAxis, bool>? collapsedAlong = null;
             for (var i = 0; i < loops.Length; i++)
@@ -34,7 +34,7 @@ public static partial class BrepTessellator
                         Math.Abs(row[previous].Uv.X - row[following].Uv.X) > tolerance ||
                         Math.Abs(row[previous].Uv.Y - row[following].Uv.Y) > tolerance)
                         continue;
-                    collapsedAlong ??= poleChart.BindReach(options!.ChordTolerance, candidates);
+                    collapsedAlong ??= poleChart.BindReach(chordTolerance, candidates);
                     if (!collapsedAlong(row[i].Uv, axis))
                         continue;
                     if (count == poles.Length)

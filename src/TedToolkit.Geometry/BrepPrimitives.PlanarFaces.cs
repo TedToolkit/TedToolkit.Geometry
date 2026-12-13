@@ -17,7 +17,30 @@ public static partial class BrepPrimitives
     /// <exception cref="ArgumentException">The curves cannot bound closed regions of a common plane.</exception>
     /// <exception cref="ArithmeticException">The curves or faces cannot be represented at the available precision.</exception>
     public static Brep CreatePlanarFaces(ReadOnlySpan<ICurve3d> curves, double modelTolerance = Brep.DefaultTolerance,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => BuildPlanarFaces(curves, modelTolerance, cancellationToken, out _);
+
+    /// <summary>Creates planar sheet faces and identifies the input curve that produced each edge.</summary>
+    /// <param name="curves">Bounded curves forming one or more closed loops, in arbitrary order and orientation.</param>
+    /// <param name="modelTolerance">The positive finite model distance for planarity and endpoint joins.</param>
+    /// <param name="cancellationToken">Cancels curve preparation and face construction.</param>
+    /// <returns>The planar body and mappings in boundary construction order. Each edge ID indexes that body.
+    /// Each curve index is zero-based in <paramref name="curves"/>.</returns>
+    /// <remarks>Curve indices retain their input meaning when loop construction reorders or reverses the curves.</remarks>
+    /// <inheritdoc cref="CreatePlanarFaces" path="/exception"/>
+    /// <exception cref="OperationCanceledException">Construction was canceled.</exception>
+    public static (Brep Body, (BrepEdgeId Edge, int CurveIndex)[] Edges) CreatePlanarFacesWithEdges(
+        ReadOnlySpan<ICurve3d> curves, double modelTolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
+    {
+        var order = new List<int>();
+        var body = BuildPlanarFaces(curves, modelTolerance, cancellationToken, out var edges, order);
+        var sources = new (BrepEdgeId Edge, int CurveIndex)[edges.Length];
+        for (var index = 0; index < edges.Length; index++)
+            sources[index] = (edges[index], order[index]);
+        return (body, sources);
+    }
+
+    private static Brep BuildPlanarFaces(ReadOnlySpan<ICurve3d> curves, double modelTolerance, CancellationToken cancellationToken,
+        out BrepEdgeId[] edges, List<int>? curveOrder = null)
     {
         if (!(modelTolerance > 0 && double.IsFinite(1000 * modelTolerance)))
             throw new ArgumentOutOfRangeException(nameof(modelTolerance));
@@ -30,13 +53,13 @@ public static partial class BrepPrimitives
             splines[i] = ReadSweepSpline(curves[i], modelTolerance, nameof(curves));
         }
 
-        var profile = BuildSweepProfile(splines, modelTolerance, static _ => default);
+        var profile = BuildSweepProfile(splines, modelTolerance, static _ => default, curveOrder: curveOrder);
         if (profile.CapFrame is not { } frame)
             throw new ArgumentException("The curves must form closed, nonintersecting loops on a common plane.", nameof(curves));
 
         var boundary = new SolidBoundary(modelTolerance);
         var vertices = Array.ConvertAll(profile.Vertices, point => boundary.AddVertex(point));
-        var edges = new BrepEdgeId[profile.Edges.Length];
+        edges = new BrepEdgeId[profile.Edges.Length];
         var first = 0;
         foreach (var count in profile.LoopSizes)
         {

@@ -77,6 +77,126 @@ internal sealed class TryRoundPlanarSetbackTests
         await Assert.That(JsonSerializer.Serialize(input)).IsEqualTo(before);
     }
 
+    /// <summary>Reports the six native setback faces in Kernel result order when marking is enabled.</summary>
+    [Test]
+    public async Task Should_mark_only_the_native_setback_patch_in_kernel_output()
+    {
+        var (source, corner, rounds) = ReadNativePatchStock();
+        await Assert.That(ExactRoundBuilder.TryInsertPlanarSetback(source, corner, rounds, 8, out var marked,
+            out var patchReport, markCornerPatches: true)).IsTrue();
+        await Assert.That(ExactRoundBuilder.TryInsertPlanarSetback(source, corner, rounds, 8, out var withDefault,
+            out var defaultReport)).IsTrue();
+        await Assert.That(ExactRoundBuilder.TryInsertPlanarSetback(source, corner, rounds, 8, out var disabled,
+            out var disabledReport, markCornerPatches: false)).IsTrue();
+
+        await Assert.That(defaultReport).IsNull();
+        await Assert.That(disabledReport).IsNull();
+        var record = BrepConverter.ToRecordWithRadialUses(marked!);
+        var serialized = JsonSerializer.Serialize(record);
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(withDefault!))).IsEqualTo(serialized);
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(disabled!))).IsEqualTo(serialized);
+        await CheckNativePatchReport(record, corner, patchReport);
+    }
+
+    /// <summary>Publishes the same marked setback faces through Ops and keeps marking optional.</summary>
+    [Test]
+    public async Task Should_publish_the_native_setback_patch_report_with_portable_face_ids()
+    {
+        var (source, corner, rounds) = ReadNativePatchStock();
+        var stock = BrepConverter.ToRecordWithRadialUses(source);
+        await Assert.That(BrepOperations.TryRoundPlanarSetback(stock, corner, rounds, 8, out var marked, out var refusal,
+            out var patchReport, markCornerPatches: true)).IsTrue();
+        await Assert.That(refusal).IsNull();
+        await Assert.That(BrepOperations.TryRoundPlanarSetback(stock, corner, rounds, 8, out var withDefault, out _,
+            out var defaultReport)).IsTrue();
+        await Assert.That(BrepOperations.TryRoundPlanarSetback(stock, corner, rounds, 8, out var disabled, out _,
+            out var disabledReport, markCornerPatches: false)).IsTrue();
+
+        await Assert.That(defaultReport).IsNull();
+        await Assert.That(disabledReport).IsNull();
+        var serialized = JsonSerializer.Serialize(marked);
+        await Assert.That(JsonSerializer.Serialize(withDefault)).IsEqualTo(serialized);
+        await Assert.That(JsonSerializer.Serialize(disabled)).IsEqualTo(serialized);
+        var record = JsonSerializer.Deserialize<BrepRecord>(serialized)!;
+        await CheckNativePatchReport(record, corner, patchReport);
+    }
+
+    /// <summary>Leaves both the shape and patch report empty when the selected setback is refused.</summary>
+    [Test]
+    public async Task Should_publish_no_patch_report_when_the_setback_is_refused()
+    {
+        var (source, corner, rounds) = ReadNativePatchStock();
+        await Assert.That(ExactRoundBuilder.TryInsertPlanarSetback(source, corner, rounds.AsSpan(0, 2), 8,
+            out var body, out var kernelReport, markCornerPatches: true)).IsFalse();
+        await Assert.That(body).IsNull();
+        await Assert.That(kernelReport).IsNull();
+
+        var stock = BrepConverter.ToRecordWithRadialUses(source);
+        await Assert.That(BrepOperations.TryRoundPlanarSetback(stock, corner, rounds, 60, out var record,
+            out var refusal, out var portableReport, markCornerPatches: true)).IsFalse();
+        await Assert.That(record).IsNull();
+        await Assert.That(refusal).IsNotNull();
+        await Assert.That(portableReport).IsNull();
+    }
+
+    private static (Brep Body, BrepVertexId Corner, BrepEdgeRound[] Rounds) ReadNativePatchStock()
+    {
+        // SolidCore issue_1439_mark_corner_patches.rs uses the far corner of this box.
+        var body = BrepPrimitives.CreateBox(Frame3d.Identity, 60, 40, 20);
+        var corner = new BrepVertexId(Enumerable.Range(0, body.Vertices.Length)
+            .Single(i => body.GetVertex(new(i)).Point == new Point3d(60, 40, 20)));
+        var rounds = Enumerable.Range(0, body.Edges.Length).Select(i => new BrepEdgeId(i))
+            .Where(id => body.GetEdge(id).StartVertex == corner || body.GetEdge(id).EndVertex == corner)
+            .Select(id => new BrepEdgeRound(id, 5)).ToArray();
+        return (body, corner, rounds);
+    }
+
+    private static async Task CheckNativePatchReport(BrepRecord record, BrepVertexId corner, BrepSetbackPatchReport? report)
+    {
+        var marked = report ?? throw new InvalidOperationException("The native setback must report its fill faces.");
+        await Assert.That(marked.SourceCorner).IsEqualTo(corner);
+        await Assert.That(marked.PatchFaces.Select(face => face.Index).SequenceEqual(Enumerable.Range(6, 6))).IsTrue();
+        var labels = marked.PatchFaces.Select(face => record.Faces[face.Index].SurfaceLabel)
+            .OfType<SetbackCornerDefinitionRecord>();
+        await Assert.That(labels.Select(label => label.PatchIndex).SequenceEqual(Enumerable.Range(0, 6))).IsTrue();
+
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(record, validateTopology: true);
+        var validation = body.CheckBrep(BrepValidationLevel.Full);
+        await Assert.That(validation.IsValid).IsTrue().Because(string.Join(" | ", validation.Findings));
+        await Assert.That(body.CheckOutwardSolid().IsOutward).IsTrue();
+
+        var marks = marked.PatchFaces.ToHashSet();
+        var retainedVertices = new HashSet<BrepVertexId>();
+        var patchVertices = new HashSet<BrepVertexId>();
+        var rim = 0;
+        var inner = 0;
+        for (var index = 0; index < body.Edges.Length; index++)
+        {
+            var edge = body.GetEdge(new(index));
+            var owners = body.GetRadialEdgeUses(new(index)).ToArray();
+            var count = owners.Count(use => marks.Contains(use.Face));
+            if (count == 1)
+                rim++;
+            if (count == 2)
+                inner++;
+            if (count < owners.Length)
+            {
+                retainedVertices.Add(edge.StartVertex!.Value);
+                retainedVertices.Add(edge.EndVertex!.Value);
+            }
+            if (count > 0)
+            {
+                patchVertices.Add(edge.StartVertex!.Value);
+                patchVertices.Add(edge.EndVertex!.Value);
+            }
+        }
+        await Assert.That(rim).IsEqualTo(9);
+        await Assert.That(patchVertices.Count - inner - rim + marked.PatchFaces.Length).IsEqualTo(1);
+        await Assert.That((body.Faces.Length - marks.Count, body.Edges.Length - inner, retainedVertices.Count))
+            .IsEqualTo((9, 27, 19));
+    }
+
     private static BrepEdgeId Pick(Brep body, Point3d point) => new(Enumerable.Range(0, body.Edges.Length).Single(index =>
     {
         var edge = body.GetEdge(new(index));

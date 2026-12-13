@@ -111,7 +111,7 @@ public static partial class SurfaceIntersections
         IntersectSplineSupports(first, firstDomain, second, secondDomain, tolerance, useTrimBoundaries: false);
 
     internal static SplineSurfaceIntersection IntersectSplineSupports(BSplineSurface first, Bounds2d firstDomain,
-        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries)
+        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries, bool preferRegularRuledSections = false)
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
@@ -124,7 +124,8 @@ public static partial class SurfaceIntersections
             first = first.Extract(firstDomain);
             second = second.Extract(secondDomain);
         }
-        return new SplinePairSection(first, firstDomain, second, secondDomain, tolerance, useTrimBoundaries).Intersect();
+        return new SplinePairSection(first, firstDomain, second, secondDomain, tolerance, useTrimBoundaries,
+            preferRegularRuledSections).Intersect();
     }
 
     private static void ValidateSplineSectionDomain(BSplineSurface surface, Bounds2d domain, string name)
@@ -141,7 +142,7 @@ public static partial class SurfaceIntersections
          first.Weights.SequenceEqual(second.Weights) && first.ControlPoints.SequenceEqual(second.ControlPoints));
 
     private sealed partial class SplinePairSection(BSplineSurface first, Bounds2d firstDomain,
-        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries)
+        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries, bool preferRegularRuledSections = false)
     {
         private static readonly Bounds2d UnitSquare = new(0, 0, 1, 1);
         private static readonly PlanarSurface3d ResidualPlane = new(default, new(1, 0, 0), new(0, 1, 0));

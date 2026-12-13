@@ -17,9 +17,10 @@ public sealed partial class Brep
     /// <returns>True when an affine transform or a certified whole-body refit succeeds.</returns>
     /// <remarks>Nonlinear refitting supports a closed single solid with spline charts and line or spline edges.
     /// A rectangular solid can follow a translation along a Cartesian axis while its edges and side faces stay fixed.
-    /// A single rectangular planar sheet can follow a full translation morph when its complete source chart
+    /// A single rectangular planar sheet can follow a full translation or normal-to-normal morph when its complete source chart
     /// coincides with the base rectangle and the matched target chart has a certified one-to-one projection.
-    /// Its map must be proved one-to-one on the enclosing box. Refitting retains topology IDs, mass attributes and
+    /// A rectangular solid can follow an outward normal morph onto a quadratic graph when the actual fitted boundary
+    /// extends to an injective interpolation throughout the source box. Refitting retains topology IDs, mass attributes and
     /// UV trims. The new supports and edges are splines. Procedural face supports and singular trims require another path.</remarks>
     /// <exception cref="ArgumentNullException">The map is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
@@ -41,9 +42,17 @@ public sealed partial class Brep
             return false;
         try
         {
+            if (map.TryReadNormalGraph(out var graph) && TryReadNormalGraphSolidHull(out var hull) &&
+                graph.TryProveInjective(hull, out _, out _) &&
+                TryRefitNormalGraphBox(graph, hull, fitLimit, tolerance / 2, cancellationToken) is { } normalBox)
+            {
+                body = normalBox;
+                return true;
+            }
             if (!map.TryEncloseJacobian(GetBounds(), out var jacobian) || !ProvesOneToOne(jacobian) ||
-                !TryRefitMorphedGeometry(map, fitLimit, tolerance / 2, cancellationToken, out var candidate) ||
-                !candidate.IsManifoldSolid || candidate.CheckTopology(cancellationToken).Length != 0 ||
+                !TryRefitMorphedGeometry(map, fitLimit, tolerance / 2, cancellationToken, out var candidate))
+                return false;
+            if (!candidate.IsManifoldSolid || candidate.CheckTopology(cancellationToken).Length != 0 ||
                 !candidate.TryGetVolumeEnclosureCore(out var volume, signOnly: true, cancellationToken) ||
                 volume.Sign != BrepVolumeSign.Positive)
                 return false;
@@ -54,6 +63,41 @@ public sealed partial class Brep
         {
             return false;
         }
+    }
+
+    private bool TryReadNormalGraphSolidHull(out Bounds3d hull)
+    {
+        // The closed material lies in the convex hull of its boundary. Use the represented
+        // geometry here so an exact chart-rim contact is not padded beyond the source layer.
+        hull = Bounds3d.Empty;
+        foreach (var vertex in _vertices)
+        {
+            if (!vertex.Point.IsFinite)
+                return false;
+            hull = hull.Include(vertex.Point);
+        }
+        foreach (var edge in _edges)
+        {
+            switch (edge.Curve)
+            {
+                case LineSegment3d segment when segment.Start.IsFinite && segment.End.IsFinite:
+                    hull = hull.Include(segment.Start).Include(segment.End);
+                    break;
+                case BSplineCurve spline when SurfaceMorphMap.TryReadPositiveControlHull(spline.ControlPoints, spline.Weights, out var controls):
+                    hull = hull.Union(controls);
+                    break;
+                default:
+                    return false;
+            }
+        }
+        foreach (var face in _faces)
+        {
+            var chart = face.Surface;
+            if (!SurfaceMorphMap.TryReadPositiveControlHull(chart.ControlPoints, chart.Weights, out var controls))
+                return false;
+            hull = hull.Union(controls);
+        }
+        return true;
     }
 
     private bool TryRefitMorphedGeometry(SurfaceMorphMap map, double fitLimit, double gapLimit, CancellationToken token,

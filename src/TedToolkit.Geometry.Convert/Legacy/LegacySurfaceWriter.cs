@@ -11,14 +11,19 @@ public static partial class LegacySurfaceWriter
 {
     private const long SurfaceInVolumeType = 15218;
     private const long AffineTransformVolumeType = 22008;
+    private const long BendVolumeType = 22006;
+    private const long UnbendVolumeType = 22010;
+    private const long TwistVolumeType = 22011;
 
     /// <summary>Writes a stored surface or a curve-bounded surface, including its object type header.</summary>
     /// <param name="surface">The geometry to encode.</param>
     /// <param name="version">The database version of the enclosing format.</param>
     /// <param name="encoding">The requested text or binary encoding.</param>
     /// <returns>The complete typed surface record.</returns>
-    /// <remarks>A standalone surface in a volume supports a full clamped polynomial spline chart
-    /// and one affine volume in the world frame.</remarks>
+    /// <remarks>A standalone surface in a volume supports a full clamped Cartesian spline chart with
+    /// affine, bend, twist, and unbend maps. Imported analytic planes retain their stored spline cache.
+    /// Binary volume surfaces use a textual input-space flag. Certified ball patches retain their sphere definition and spline.
+    /// Version 42 supports standalone re-export of imported second-order blends with stored plane and cylinder supports.</remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The encoding is invalid.</exception>
     /// <exception cref="NotSupportedException">The surface type or degree is unavailable in the legacy layout.</exception>
@@ -87,27 +92,28 @@ public static partial class LegacySurfaceWriter
         }
     }
 
-    internal static void WriteSurface(LegacyDatabaseWriter writer, ISurface3d surface, ulong version, int depth)
+    internal static void WriteSurface(LegacyDatabaseWriter writer, ISurface3d surface, ulong version, int depth,
+        bool nativeBrepSurface = false)
     {
         if (depth >= MaximumNesting)
             throw new ArgumentOutOfRangeException(nameof(surface), "The legacy geometry nesting limit was exceeded.");
         switch (surface)
         {
             case SurfaceInVolume3d embedded when depth == 0:
-                WriteAffineVolumeSurface(writer, embedded, version, depth);
+                WriteVolumeSurface(writer, embedded, version, depth);
+                break;
+            case BallPatchSurface3d ballPatch:
+                WriteBallPatch(writer, ballPatch, version);
+                break;
+            case ProceduralBlendSurface3d blend when depth == 0:
+                WriteProceduralBlend(writer, blend, version, depth);
                 break;
             case BSplineSurface or HomogeneousBSplineSurface or LegacyUnclampedSurface or LegacyPowerBasisSurface:
                 writer.WriteObjectType(SplineSurfaceType);
                 WriteSpline(writer, surface, version);
                 break;
             case LegacyPlanarSurface plane:
-                writer.WriteObjectType(PlaneType);
-                writer.Vector(plane.Frame.Origin.OffsetFrom(default));
-                writer.Vector(plane.Frame.XAxis);
-                writer.Vector(plane.Frame.YAxis);
-                writer.Domain(plane.AnalyticDomain);
-                writer.Reals([plane.Scales.X, plane.Scales.Y]);
-                WriteSpline(writer, plane.StoredSpline, version, form: 0);
+                WritePlane(writer, plane, version);
                 break;
             case LegacyExtrusionSurface extrusion:
                 writer.WriteObjectType(ExtrusionSurfaceType);
@@ -115,15 +121,17 @@ public static partial class LegacySurfaceWriter
                 writer.Vector(extrusion.TranslationPerUnit);
                 writer.Domain(extrusion.AnalyticDomain);
                 writer.LongField((long)extrusion.GeneratorOrientation);
-                writer.FlagField(extrusion.SwapsSplineAxes);
+                writer.FlagField(extrusion.SwapsSplineAxes, nativeBrepSurface);
                 writer.Vector(extrusion.GeneratorPoint.OffsetFrom(default));
                 writer.Vector(extrusion.GeneratorDirection);
                 writer.Text(" SmSurfOfExtrusion->GenCurve\n"u8);
-                LegacyCurveWriter.WriteCurve(writer, extrusion.Generator, version, depth + 1);
+                LegacyCurveWriter.WriteCurve(writer, extrusion.Generator, version, depth + 1, nativeBrepSurface,
+                    nativeBrepSurface ? extrusion.GeneratorSplineMetadata : null);
                 WriteSpline(writer, extrusion.StoredSpline, version, extrusion.SplineForm, extrusion.SplineKnotType);
                 break;
             case LegacyRevolutionSurface revolution:
-                WriteRevolution(writer, revolution, version, depth);
+                WriteRevolution(writer, revolution, version, depth, nativeBooleanOrder: nativeBrepSurface,
+                    nativeNestedBooleanOrder: nativeBrepSurface);
                 break;
             case CurveBoundedSurface3d bounded:
                 writer.WriteObjectType(CurveBoundedSurfaceType);
@@ -156,40 +164,141 @@ public static partial class LegacySurfaceWriter
         }
     }
 
-    private static void WriteAffineVolumeSurface(LegacyDatabaseWriter writer, SurfaceInVolume3d surface, ulong version,
+    private static void WriteBallPatch(LegacyDatabaseWriter writer, BallPatchSurface3d patch, ulong version)
+    {
+        if (!LegacySurfaceEvaluation.HasClampedDomain(patch.Spline))
+            throw new NotSupportedException("A legacy ball patch requires a clamped spline chart.");
+        writer.WriteObjectType(BallPatchType);
+        var center = patch.Label.Center;
+        foreach (var value in new[] { center.X, center.Y, center.Z, patch.Label.Radius })
+        {
+            writer.WriteDouble(value);
+            writer.Text(" "u8);
+        }
+        writer.Text(" SmBallPatch centre, radius\n"u8);
+        WriteSpline(writer, patch.Spline, version);
+    }
+
+    private static void WriteVolumeSurface(LegacyDatabaseWriter writer, SurfaceInVolume3d surface, ulong version,
         int depth)
     {
-        if (surface.Source is not BSplineSurface spline || !spline.Weights.IsEmpty ||
-            surface.Domain != spline.ActiveSurfaceBounds || !LegacySurfaceEvaluation.HasClampedDomain(spline) ||
-            surface.Volume is not AffineVolume affine || affine.Frame != Frame3d.Identity)
-            throw new NotSupportedException("A legacy volume surface requires a full polynomial chart and one world-frame affine map.");
+        var basis = surface.Source switch
+        {
+            BSplineSurface chart when surface.Domain == chart.ActiveSurfaceBounds &&
+                LegacySurfaceEvaluation.HasClampedDomain(chart) => chart,
+            PlanarSurface3d when LegacySurfaceReader.TryGetStoredVolumePlane(surface, out var plane) => (ISurface3d)plane,
+            _ => throw new NotSupportedException("A legacy volume surface requires the full stored chart."),
+        };
+        var stages = surface.Volume.StoredStages;
+        if (stages.IsEmpty)
+        {
+            var maps = surface.Volume.Stages;
+            var authored = new VolumeMap3d.StoredStage[maps.Length];
+            for (var i = 0; i < maps.Length; i++)
+            {
+                var map = maps[i];
+                authored[i] = new(map, map.Frame == Frame3d.Identity ? null : Transform3d.FromFrame(map.Frame));
+            }
+            stages = authored;
+        }
+        WriteVolumeSurfaceHeader(writer, surface.InputSpace, basis, version, depth);
+        WriteVolumeMap(writer, stages, depth + 1);
+    }
 
-        // SrfInVolume::write_to_db stores only the basis chart and one input-space flag.
+    private static void WriteVolumeSurfaceHeader(LegacyDatabaseWriter writer, VolumeInputSpace inputSpace,
+        ISurface3d basis, ulong version, int depth)
+    {
         writer.WriteObjectType(SurfaceInVolumeType);
         writer.Text(" SrfInVolume->BaseSurface \n"u8);
-        WriteSurface(writer, spline, version, depth + 1);
+        WriteSurface(writer, basis, version, depth + 1);
         // This one flag is textual in both encodings.
-        writer.WriteByte(surface.InputSpace == VolumeInputSpace.Parameters ? (byte)'1' : (byte)'0');
+        writer.WriteByte(inputSpace == VolumeInputSpace.Parameters ? (byte)'1' : (byte)'0');
         writer.AppendRecord(" InParamSpace: 0=Curve in Volume's ParamSpace, 1=Curve in InSpace\n"u8);
         writer.Text(" SrfInVolume->Volume \n"u8);
+    }
+
+    private static void WriteVolumeMap(LegacyDatabaseWriter writer, ReadOnlySpan<VolumeMap3d.StoredStage> stages, int depth)
+    {
+        var stage = stages[0];
+        if (depth >= MaximumNesting || stage.Orientation.HasValue && depth + 1 >= MaximumNesting)
+            throw new ArgumentOutOfRangeException(nameof(stages), "The legacy geometry nesting limit was exceeded.");
+        switch (stage.Map)
+        {
+            case AffineVolume affine:
+                WriteAffineVolume(writer, affine.Transform);
+                break;
+            case BendVolume bend:
+                WriteDeformation(BendVolumeType, bend.NeutralRadius, bend.SingularityTolerance,
+                    "BendVolume Bend NeutralDistance \n"u8,
+                    "BendVolume SingularityTol: min legal distance from singularity at U = 0\n"u8);
+                break;
+            case UnbendVolume unbend:
+                WriteDeformation(UnbendVolumeType, unbend.NeutralRadius, unbend.SingularityTolerance,
+                    "UnbendVolume Unbend NeutralDistance \n"u8,
+                    "UnbendVolume SingularityTol: min legal distance from singularity at U = 0\n"u8);
+                break;
+            case TwistVolume twist:
+                WriteDeformation(TwistVolumeType, twist.PeriodDistance, twist.MinimumPeriodDistance,
+                    "TwistVolume Twist NeutralDistance \n"u8,
+                    "TwistVolume SingularityTol: min legal distance from singularity at U = 0\n"u8);
+                break;
+            default:
+                throw new NotSupportedException($"The legacy database cannot represent {stage.Map.GetType().Name}.");
+        }
+
+        // The native base record serializes the successor first and derives the inverse orientation on read.
+        WriteNextMapFlag(writer, stages.Length > 1);
+        if (stages.Length > 1)
+            WriteVolumeMap(writer, stages[1..], depth + 1);
+        WriteOrientMapFlag(writer, stage.Orientation.HasValue);
+        if (stage.Orientation is { } orientation)
+        {
+            WriteAffineVolume(writer, orientation);
+            WriteNextMapFlag(writer, false);
+            WriteOrientMapFlag(writer, false);
+        }
+
+        void WriteDeformation(long type, double first, double second, ReadOnlySpan<byte> firstLabel, ReadOnlySpan<byte> secondLabel)
+        {
+            writer.WriteObjectType(type);
+            writer.WriteDouble(first);
+            writer.Text(firstLabel);
+            writer.WriteDouble(second);
+            writer.Text(secondLabel);
+        }
+    }
+
+    private static void WriteNextMapFlag(LegacyDatabaseWriter writer, bool value) =>
+        WriteVolumeFlag(writer, value, " : 1 = with NextMap, 0 = without \n"u8);
+
+    private static void WriteOrientMapFlag(LegacyDatabaseWriter writer, bool value) =>
+        WriteVolumeFlag(writer, value, " : 1 = with OrientMap, 0 = without \n"u8);
+
+    private static void WriteVolumeFlag(LegacyDatabaseWriter writer, bool value, ReadOnlySpan<byte> label)
+    {
+        if (writer.IsAscii)
+        {
+            writer.WriteFlag(value);
+            writer.Text(label);
+            return;
+        }
+        WriteNativeBoolean(writer, value);
+    }
+
+    private static void WriteNativeBoolean(LegacyDatabaseWriter writer, bool value)
+    {
+        writer.FlagField(value, nativeOrder: true);
+    }
+
+    private static void WriteAffineVolume(LegacyDatabaseWriter writer, Transform3d transform)
+    {
         writer.WriteObjectType(AffineTransformVolumeType);
         Span<double> rows = stackalloc double[16];
-        affine.Transform.CopyRowVectorMatrixTo(rows);
+        transform.CopyRowVectorMatrixTo(rows);
         WriteRow(rows[..4], " Transform X row \n"u8);
         WriteRow(rows[4..8], " Transform Y row \n"u8);
         WriteRow(rows[8..12], " Transform Z row \n"u8);
         WriteRow(rows[12..], " Transform Disp row \n"u8);
-        if (writer.IsAscii)
-        {
-            writer.Text("0 : 1 = with NextMap, 0 = without \n"u8);
-            writer.Text("0 : 1 = with OrientMap, 0 = without \n"u8);
-        }
-        else
-        {
-            writer.WriteFlag(false);
-            writer.WriteFlag(false);
-        }
-
         void WriteRow(ReadOnlySpan<double> values, ReadOnlySpan<byte> label)
         {
             for (var i = 0; i < values.Length; i++)
@@ -202,7 +311,21 @@ public static partial class LegacySurfaceWriter
         }
     }
 
-    private static void WriteRevolution(LegacyDatabaseWriter writer, LegacyRevolutionSurface surface, ulong version, int depth)
+    private static void WritePlane(LegacyDatabaseWriter writer, LegacyPlanarSurface plane, ulong version,
+        bool useStoredSplineMetadata = false)
+    {
+        writer.WriteObjectType(PlaneType);
+        writer.Vector(plane.Frame.Origin.OffsetFrom(default));
+        writer.Vector(plane.Frame.XAxis);
+        writer.Vector(plane.Frame.YAxis);
+        writer.Domain(plane.AnalyticDomain);
+        writer.Reals([plane.Scales.X, plane.Scales.Y]);
+        WriteSpline(writer, plane.StoredSpline, version, form: useStoredSplineMetadata ? plane.SplineForm : 0,
+            knotType: useStoredSplineMetadata ? plane.SplineKnotType : 1);
+    }
+
+    private static void WriteRevolution(LegacyDatabaseWriter writer, LegacyRevolutionSurface surface, ulong version, int depth,
+        bool nativeBooleanOrder = false, bool nativeNestedBooleanOrder = false)
     {
         writer.WriteObjectType(surface.Kind switch
         {
@@ -217,20 +340,30 @@ public static partial class LegacySurfaceWriter
             writer.Reals([surface.Radius]);
             if (surface.Kind != LegacyRevolutionKind.Sphere)
                 writer.Reals([surface.RadialParameter]);
-            writer.FlagField(surface.IsInsideOut);
+            WriteFlag(surface.IsInsideOut);
         }
-        writer.FlagField(surface.MakesGeneratorSpline);
-        writer.FlagField(surface.HasPlanarGenerator);
+        WriteFlag(surface.MakesGeneratorSpline);
+        WriteFlag(surface.HasPlanarGenerator);
         writer.Vector(surface.Frame.Origin.OffsetFrom(default));
         writer.Vector(surface.Frame.XAxis);
         writer.Vector(surface.Frame.YAxis);
         writer.Domain(surface.StepDomain);
-        writer.FlagField(surface.SwapsSplineAxes);
+        WriteFlag(surface.SwapsSplineAxes);
         writer.Text(" SmSurfOfRevolution->GenCurve\n"u8);
-        LegacyCurveWriter.WriteCurve(writer, surface.Generator, version, depth + 1);
+        LegacyCurveWriter.WriteCurve(writer, surface.Generator, version, depth + 1, nativeNestedBooleanOrder,
+            nativeNestedBooleanOrder ? surface.GeneratorSplineMetadata : null);
         writer.Text(" SmSurfOfRevolution->PolarConverter\n"u8);
-        LegacyCurveWriter.WritePolarConversion(writer, surface.SweepConversion, version, depth, surface.SweepCurve);
+        LegacyCurveWriter.WritePolarConversion(writer, surface.SweepConversion, version, depth, surface.SweepCurve,
+            nativeNestedBooleanOrder);
         WriteSpline(writer, surface.StoredSpline, version, surface.SplineForm, surface.SplineKnotType);
+
+        void WriteFlag(bool value)
+        {
+            if (nativeBooleanOrder && !writer.IsAscii)
+                WriteNativeBoolean(writer, value);
+            else
+                writer.FlagField(value);
+        }
     }
 
     private static void WriteOffset(LegacyDatabaseWriter writer, ISurface3d basis, double distance, bool allowExtension,

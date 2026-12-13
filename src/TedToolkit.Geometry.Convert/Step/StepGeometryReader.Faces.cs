@@ -35,7 +35,7 @@ public sealed partial class StepGeometryReader
         if (!implicitPlane)
         {
             var supportId = ReferenceAt(face, 2, "face support");
-            var tolerance = Math.Min(Context.DistanceUncertaintyMillimeters ?? 1e-7, SurfaceParameterCurves.MaximumTolerance);
+            var tolerance = Math.Min(DistanceToleranceMillimeters, SurfaceParameterCurves.MaximumTolerance);
             var (surface, flips) = CanonicalFaceSupport(supportId, ReadSurface(supportId), bounds, topology, tolerance);
             authoredPlane = surface as PlanarSurface3d ??
                 throw new NotSupportedException($"STEP instance #{id} requires a nonplanar face evaluator.");
@@ -137,7 +137,7 @@ public sealed partial class StepGeometryReader
             throw new StepGeometryException(loop.Id, "The face has an empty or oversized edge loop.");
         var edges = new StepEdgeUse[members.Length];
         for (var i = 0; i < edges.Length; i++)
-            edges[i] = topology.ReadBoundaryEdge(Reference(loop.Id, members[i], "edge loop member"));
+            edges[i] = ReadEdgeUse(Reference(loop.Id, members[i], "edge loop member"));
 
         // Join in the authored traversal so reversing a face use keeps the same representative vertex.
         var indexed = new FaceBoundaryUse[edges.Length];
@@ -157,7 +157,7 @@ public sealed partial class StepGeometryReader
         bool faceReversed, StepFaceTopology topology, List<LoopRecord> loops, bool implicitPlane, StepImportTrace? trace = null)
     {
         var uses = ToParameterUses(bounds.Edges);
-        var tolerance = Math.Clamp(Context.DistanceUncertaintyMillimeters ?? 1e-7, 1e-7, SurfaceParameterCurves.MaximumTolerance);
+        var tolerance = Math.Clamp(DistanceToleranceMillimeters, 1e-7, SurfaceParameterCurves.MaximumTolerance);
         var spatial = SpatialFaceUses(uses, topology);
         var outer = 0;
         if (!bounds.HasOuterEdge && !implicitPlane && spatial.Length > 1)
@@ -234,8 +234,15 @@ public sealed partial class StepGeometryReader
         internal BrepRecord Build(ulong id, ImmutableArray<LoopRecord> loops, ImmutableArray<FaceRecord> faces,
             ImmutableArray<ShellRecord> shells, ImmutableArray<RegionRecord> regions)
         {
-            var record = new BrepRecord(BrepRecord.CurrentVersion, [.. _vertices], [.. Edges], loops,
-                faces, shells, regions);
+            // Assembly::add_vertex and add_edge start each entity at the working STEP
+            // tolerance. Publish that allowance together with the measured raises.
+            var tolerance = Math.Clamp(reader.DistanceToleranceMillimeters, MinimumImportTolerance, MaximumImportTolerance);
+            var vertices = _vertices.Select(vertex => vertex.Tolerance < tolerance
+                ? vertex with { Tolerance = tolerance } : vertex).ToImmutableArray();
+            var edges = Edges.Select(edge => edge.Tolerance < tolerance
+                ? edge with { Tolerance = tolerance } : edge).ToImmutableArray();
+            var record = new BrepRecord(BrepRecord.CurrentVersion, vertices, edges, loops, faces, shells, regions)
+                { Tolerance = tolerance };
             try
             {
                 record.ValidateTopology(requireMatchingTrimParameters: true);
@@ -280,6 +287,21 @@ public sealed partial class StepGeometryReader
                 _vertices[index] = vertex with { Tolerance = Math.Max(tolerance, gap) };
         }
 
+        internal bool TryCoverVertexLoopGap(int index, double distance)
+        {
+            var margin = VertexGapMargin * distance;
+            if (!(margin <= MaximumVertexReach))
+                return false;
+            // solidcore-step/src/assembly.rs::vertex_cover uses the original stated tolerance after a finer read.
+            var stated = reader.FinerReadStatedTolerance;
+            if (stated == 0)
+                stated = ImportContext(reader.Context).DistanceUncertaintyMillimeters!.Value;
+            var required = Math.Max(margin, Math.Min(4 * margin, stated));
+            var vertex = _vertices[index];
+            _vertices[index] = vertex with { Tolerance = Math.Max(vertex.Tolerance, required) };
+            return true;
+        }
+
         internal bool BoundaryContainsVertex(FaceBoundaryUse[] uses, StepVertex vertex) =>
             _vertexIndices.TryGetValue(vertex.Id, out var index) &&
             uses.Any(use => Edges[use.Edge].StartVertex == index || Edges[use.Edge].EndVertex == index);
@@ -305,7 +327,7 @@ public sealed partial class StepGeometryReader
             var reach = ReadEndpointReaches(edge);
             ApplyMeasuredEndpoint(first, reach.Start);
             ApplyMeasuredEndpoint(last, reach.End);
-            if (first != last && edge.Start.Point == edge.End.Point && PointLines?.ContainsKey(edge.Id) != true)
+            if (first != last && edge.Start.Point == edge.End.Point)
                 MeetVertices(edge.Start, edge.End);
             ICurve3d geometry = edge.CircularForm is { } circular ? circular.Circle : edge.Curve;
             var interval = edge.CircularForm?.Angles ?? edge.Interval;
@@ -316,15 +338,15 @@ public sealed partial class StepGeometryReader
             AddEdge(definition);
             return index;
 
-            // The measured reach already includes the endpoint gap margin. Use the stated tolerance
-            // in the native coverage envelope for a projected LINE endpoint's roundoff.
+            // Assembly::raise_vertex widens the initialized working tolerance only when needed.
+            // For a projected LINE endpoint the measured reach already includes the gap margin.
             void ApplyMeasuredEndpoint(int vertex, StepEndpointReach endpoint)
             {
                 var stated = reader.FinerReadStatedTolerance;
                 if (endpoint.IsLineRoundoff && stated == 0)
                     stated = ImportContext(reader.Context).DistanceUncertaintyMillimeters!.Value;
                 var covered = Math.Max(endpoint.Distance, Math.Min(stated, 4 * endpoint.Distance));
-                RaiseEndpointReach(vertex, covered, useUncertaintyFloor: !endpoint.IsLineRoundoff);
+                RaiseEndpointReach(vertex, covered);
             }
         }
 

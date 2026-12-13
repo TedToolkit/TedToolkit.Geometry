@@ -12,10 +12,6 @@ mod analytic_records;
 
 const ANALYTIC: &str = include_str!("../../Step/step_analytic.stp");
 const UNIT_CONTEXT: &str = include_str!("../../Step/step_unit_context.stp");
-const CLOSED_SPLINE_CYLINDER: &str =
-    include_str!("../../../../.reference/solidcore-legacy/crates/solidcore-step/tests/fixtures/closed-spline-cylinder.step");
-const ASSEMBLY_EXTRACT: &str =
-    include_str!("../../../../.reference/solidcore-legacy/crates/solidcore-ops/tests/data/assembly_extract.stp");
 const SIMPLE: &str = r#"ISO-10303-21;
 HEADER;FILE_DESCRIPTION((''),'2;1');
 FILE_NAME('a','',(''),(''),'','sys','');
@@ -122,7 +118,7 @@ pub(super) fn written_surface(surface: &Surface) -> Result<Arc<Surface>, Box<dyn
     Ok(Reader::new(&exchange, Units::default()).surface(id)?)
 }
 
-pub fn run() -> Result<(), Box<dyn StdError>> {
+pub fn run(closed_spline_cylinder: &str, assembly_extract: &str) -> Result<(), Box<dyn StdError>> {
     write_exchange()?;
     unit_contexts()?;
     analytic_records::run()?;
@@ -222,7 +218,7 @@ pub fn run() -> Result<(), Box<dyn StdError>> {
         f64::from(reader.direction(42).is_err()), f64::from(reader.surface(43).is_err()),
         f64::from(reader.curve(44).is_err()), f64::from(reader.curve(45).is_err()),
     ]);
-    for (name, text) in [("closed-spline-cylinder", CLOSED_SPLINE_CYLINDER), ("assembly-extract", ASSEMBLY_EXTRACT)] {
+    for (name, text) in [("closed-spline-cylinder", closed_spline_cylinder), ("assembly-extract", assembly_extract)] {
         let exchange = p21::parse(text)?;
         emit(name, &[
             exchange.entities.len() as f64,

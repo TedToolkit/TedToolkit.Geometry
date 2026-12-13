@@ -6,7 +6,10 @@ namespace TedToolkit.Geometry;
 
 public abstract partial class VolumeMap3d
 {
-    internal int MapCount => this is ComposedVolumeMap chain ? chain.Maps.Length : 1;
+    internal int MapCount => this is ComposedVolumeMap chain ? chain.LogicalMapCount : 1;
+    internal ReadOnlySpan<StoredStage> StoredStages => this is ComposedVolumeMap chain ? chain.AuthoredStages : [];
+
+    internal readonly record struct StoredStage(VolumeMap3d Map, Transform3d? Orientation);
 
     /// <summary>Maps a model-space position and calculates partials with respect to the model-space input coordinates.</summary>
     /// <param name="point">A finite model-space position.</param>
@@ -45,14 +48,40 @@ public abstract partial class VolumeMap3d
         ArgumentNullException.ThrowIfNull(next);
         ReadOnlySpan<VolumeMap3d> first = this is ComposedVolumeMap chain ? chain.Maps : [this];
         ReadOnlySpan<VolumeMap3d> following = next is ComposedVolumeMap other ? other.Maps : [next];
-        if (first.Length + following.Length > GeometryNesting.MaximumDepth + 1)
+        var count = MapCount + next.MapCount;
+        if (count > GeometryNesting.MaximumDepth + 1)
             throw new ArgumentException("The composition exceeds the volume map nesting limit.", nameof(next));
-        return new ComposedVolumeMap([.. first, .. following]);
+        return new ComposedVolumeMap([.. first, .. following], count, []);
     }
 
-    private sealed class ComposedVolumeMap(VolumeMap3d[] maps) : VolumeMap3d(maps[0].Frame)
+    // The stored nesting budget counts each authored NextMap node once, including its orientation.
+    internal static VolumeMap3d FromStoredSequence(StoredStage[] stored, VolumeInputSpace inputSpace)
+    {
+        if (stored.Length == 1 && stored[0].Orientation is null)
+            return stored[0].Map;
+        var sequence = new List<VolumeMap3d>(stored.Length * 3);
+        foreach (var (map, orientation) in stored)
+        {
+            if (orientation is { } frame && inputSpace == VolumeInputSpace.Model)
+            {
+                // Native RefreshInvOrientMap retains the original transform when inversion fails.
+                var inputMap = frame.TryInvert(out var inverse) ? inverse : frame;
+                sequence.Add(new AffineVolume(inputMap));
+            }
+            sequence.Add(map);
+            if (orientation is { } placed)
+                sequence.Add(new AffineVolume(placed));
+            inputSpace = VolumeInputSpace.Model;
+        }
+        return new ComposedVolumeMap([.. sequence], stored.Length, stored);
+    }
+
+    private sealed class ComposedVolumeMap(VolumeMap3d[] maps, int logicalMapCount, StoredStage[] stored)
+        : VolumeMap3d(maps[0].Frame)
     {
         internal VolumeMap3d[] Maps { get; } = maps;
+        internal int LogicalMapCount { get; } = logicalMapCount;
+        internal StoredStage[] AuthoredStages { get; } = stored;
 
         public override Bounds3d ParameterDomain => Maps[0].ParameterDomain;
 

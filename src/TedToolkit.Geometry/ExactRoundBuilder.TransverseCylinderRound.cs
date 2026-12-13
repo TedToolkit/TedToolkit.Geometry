@@ -295,16 +295,26 @@ public static partial class ExactRoundBuilder
     }
 
     private static bool TryKeepLocalCylinderClock(BrepEdge original, BrepVertexId contact, ICurve3d shortened, double reach,
-        out BrepEdge kept)
+        out BrepEdge kept, ParameterInterval? heldClock, bool preserveRayTraversal)
     {
         kept = default;
-        var range = new ParameterInterval(shortened.DomainStart, shortened.DomainEnd);
+        var range = heldClock ?? new ParameterInterval(shortened.DomainStart, shortened.DomainEnd);
         var fromStart = original.StartVertex == contact;
-        if (original.MassAttribute is not null || original.RayTraversalIsReversed ||
+        if (original.MassAttribute is not null || original.RayTraversalIsReversed && (!preserveRayTraversal || heldClock is null) ||
             !fromStart && original.EndVertex != contact || !(range.Length > 0 && range.Length < original.Interval.Length) ||
             !range.IsContainedBy(original.Interval) ||
-            (fromStart ? range.Max != original.Interval.Max : range.Min != original.Interval.Min) ||
-            !original.Curve.TryBoundCorrespondenceGap(range, shortened, range, out var gap) || !(gap <= reach))
+            (fromStart ? range.Max != original.Interval.Max : range.Min != original.Interval.Min))
+            return false;
+
+        // An explicit subinterval of the identical spatial carrier preserves every parameter
+        // and keeps the authored ray traversal flag.
+        if (heldClock.HasValue)
+        {
+            if (!ReferenceEquals(original.Curve, shortened) ||
+                range.Min < original.Curve.DomainStart || original.Curve.DomainEnd < range.Max)
+                return false;
+        }
+        else if (!original.Curve.TryBoundCorrespondenceGap(range, shortened, range, out var gap) || !(gap <= reach))
             return false;
         kept = (original with { Interval = range }).WithNativeCarrier(original.IsNativeBareLine, original.NativeLineBasis);
         return true;

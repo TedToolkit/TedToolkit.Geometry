@@ -57,6 +57,18 @@ public sealed partial class BrepProvenance
     /// <summary>Copies the topology and carries its immutable values to the same entity indices.</summary>
     public BrepProvenance Copy() => new(Body.Copy(), _faces, _edges, _vertices);
 
+    /// <summary>Transforms the body and carries its application attributes to the corresponding topology.</summary>
+    /// <param name="transform">The finite, nonsingular model-space transformation.</param>
+    /// <returns>The transformed snapshot, or this instance for the identity.</returns>
+    /// <remarks>Face, edge, and vertex IDs and their immutable application values are retained, including under reflection.</remarks>
+    /// <exception cref="ArgumentException">The affine coefficients are nonfinite or the linear map is singular.</exception>
+    /// <exception cref="ArithmeticException">A mapped geometry value exceeds the finite range.</exception>
+    public BrepProvenance Transform(Transform3d transform)
+    {
+        var body = Body.Transform(transform);
+        return ReferenceEquals(body, Body) ? this : new(body, _faces, _edges, _vertices);
+    }
+
     /// <summary>Assembles application snapshots in input order and preserves their separate topology and values.</summary>
     /// <param name="sources">The snapshots to assemble. Repeated references to the same snapshot are included once.</param>
     /// <returns>The assembled geometry and its remapped application values.</returns>
@@ -159,14 +171,18 @@ public sealed partial class BrepProvenance
     /// <exception cref="ArgumentOutOfRangeException">A face ID is outside this snapshot.</exception>
     /// <exception cref="InvalidOperationException">No faces would remain.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
-    public BrepProvenance RemoveFaces(ReadOnlySpan<BrepFaceId> faces, CancellationToken cancellationToken = default)
+    public BrepProvenance RemoveFaces(ReadOnlySpan<BrepFaceId> faces, CancellationToken cancellationToken = default) =>
+        RemoveFaces(faces, out _, out _, out _, cancellationToken);
+
+    internal BrepProvenance RemoveFaces(ReadOnlySpan<BrepFaceId> faces, out int[] faceSources,
+        out int[] edgeSources, out int[] vertexSources, CancellationToken cancellationToken)
     {
         var body = Body.RemoveFacesWithMaps(faces, out var edgeMap, out var vertexMap, out var keptFaces, cancellationToken);
-        var faceSources = Enumerable.Range(0, keptFaces.Length).Where(i => keptFaces[i]).ToArray();
-        var edgeSources = new int[body.Edges.Length];
+        faceSources = Enumerable.Range(0, keptFaces.Length).Where(i => keptFaces[i]).ToArray();
+        edgeSources = new int[body.Edges.Length];
         foreach (var (source, target) in edgeMap)
             edgeSources[target.Index] = source.Index;
-        var vertexSources = new int[body.Vertices.Length];
+        vertexSources = new int[body.Vertices.Length];
         foreach (var (source, target) in vertexMap)
             vertexSources[target.Index] = source.Index;
         return SelectTopology(body, faceSources, edgeSources, vertexSources);
@@ -336,11 +352,13 @@ public sealed partial class BrepProvenance
 
     private interface ICarried
     {
+        object ApplicationValue { get; }
         ICarried? Transfer(BrepProvenanceEditKind kind, ICarried? destination);
     }
 
     private sealed record Carried<T>(T Value) : ICarried where T : class, IBrepProvenance<T>
     {
+        object ICarried.ApplicationValue => Value;
         public ICarried? Transfer(BrepProvenanceEditKind kind, ICarried? destination)
         {
             var current = (destination as Carried<T>)?.Value;

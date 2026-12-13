@@ -3,7 +3,7 @@
 
 namespace TedToolkit.Geometry.Tests.BrepPrimitivesTests;
 
-internal sealed class PlanarMiterLimitsTests
+internal sealed partial class PlanarMiterLimitsTests
 {
     [Test]
     [Arguments("turn-0.5", .5, 0d)]

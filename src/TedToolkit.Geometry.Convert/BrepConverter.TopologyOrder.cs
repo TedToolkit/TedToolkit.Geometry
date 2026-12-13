@@ -11,10 +11,11 @@ public static partial class BrepConverter
 {
     /// <summary>Copies a body to a portable record and maps its entities back to the snapshot.</summary>
     /// <param name="body">The kernel snapshot to export.</param>
-    /// <param name="splitTouchingSolids">Whether to give touching solids their own copies of shared edges and vertices
-    /// and to pair the radial uses of a self-touching solid.</param>
+    /// <param name="splitTouchingSolids">Whether to separate shared edges and vertices at touching solids,
+    /// pair the radial uses of a self-touching solid, and separate crowded sheet edges in supported whole-body sweeps.</param>
     /// <returns>The record with explicit radial uses and its correspondence to the snapshot.</returns>
-    /// <remarks>Copies are appended to their topology tables. Each copy carries the original curve interval, attributes and tolerance.</remarks>
+    /// <remarks>Each copy carries the original geometry, interval, attributes and tolerance. The order maps each
+    /// portable index back to the kernel entity, including indices assigned during canonical sweep export.</remarks>
     /// <exception cref="ArgumentException">The body has invalid portable geometry or topology.</exception>
     /// <exception cref="NotSupportedException">A support or material boundary cannot be represented in the selected mode.</exception>
     public static (BrepRecord Record, BrepRecordOrder Order) ToRecordWithOrder(Brep body, bool splitTouchingSolids = true)
@@ -24,6 +25,12 @@ public static partial class BrepConverter
         {
             original = original.ReanchorRadialUses();
             return (original, IdentityOrder(original));
+        }
+        if (!body.SweepRecordFaceOrder.IsDefaultOrEmpty)
+        {
+            var source = body.SweepRecordScalePlaneCharts ? ScaleNativeSweepPlaneCharts(original) : original;
+            if (WriteOrderedSweepRecord(source, body.SweepRecordFaceOrder) is { } swept)
+                return swept;
         }
         var paired = TryPairCombinedExteriorShells(body, original, default);
         var (record, edges, vertices) = SeparateTouchingTopology((paired ?? original).ReanchorRadialUses());
@@ -52,7 +59,7 @@ public static partial class BrepConverter
         [.. Enumerable.Range(0, record.Vertices.Length).Select(index => new BrepVertexId(index))]);
 
     private static (BrepRecord Record, ImmutableArray<BrepEdgeId> Edges, ImmutableArray<BrepVertexId> Vertices)
-        SeparateTouchingTopology(BrepRecord source)
+        SeparateTouchingTopology(BrepRecord source, IReadOnlyDictionary<EdgeUseReferenceRecord, int>? sheetTrimOrder = null)
     {
         source.ValidateStructure();
         var faceShell = new int[source.Faces.Length];
@@ -124,6 +131,15 @@ public static partial class BrepConverter
                 var cycle = group.ToArray();
                 if (cycle.Length <= 2)
                     Put([.. cycle]);
+                // SolidCore solidcore-convert/src/brep/record.rs::split_touching keeps two sheet
+                // occurrences from the pre-canonical face/loop/trim walk, irrespective of radial order.
+                else if (sheetTrimOrder is not null && cycle.All(use => !materialSide[use.Face].HasValue))
+                {
+                    var ordered = cycle.OrderBy(use => sheetTrimOrder[use]).ToArray();
+                    Put([ordered[0], ordered[1]]);
+                    foreach (var use in ordered.AsSpan(2))
+                        Put([use]);
+                }
                 else
                 {
                     var first = SelectRadialPairs(cycle, materialSide);

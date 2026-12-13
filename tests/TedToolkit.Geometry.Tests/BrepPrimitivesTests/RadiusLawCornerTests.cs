@@ -49,6 +49,44 @@ internal sealed class RadiusLawCornerTests
     }
 
     [Test]
+    [Arguments(0d, false, true)]
+    [Arguments(2.5e-7, false, true)]
+    [Arguments(5e-7, false, true)]
+    [Arguments(5.1e-7, false, false)]
+    [Arguments(5.4e-7, true, false)]
+    [Arguments(1e-6, true, false)]
+    public async Task Should_apply_solidcore_pole_and_weight_limits(double halfSeparation, bool accepts, bool coincidentPoles)
+    {
+        // sphere_zone classifies squared distances at or below EFF_ZERO as ZoneEndsCoincide.
+        // At zero separation the #13790 all-coincident input may be rotated on the same unit sphere.
+        var z = Math.Sqrt(1 - halfSeparation * halfSeparation);
+        var y = halfSeparation / 2;
+        Point3d start = new(halfSeparation, 0, z), end = new(-halfSeparation, 0, z);
+        Point3d first = new(0, 0, 1), last = new(0, y, Math.Sqrt(1 - y * y));
+        var accepted = BSplineSurface.TryCreateSphericalZoneWithRefusal(default, 1, start, end, first, last,
+            out var surface, out var refusal);
+        await Assert.That(accepted).IsEqualTo(accepts);
+        await Assert.That(BSplineSurface.TryCreateSphericalZone(default, 1, start, end, first, last, out _)).IsEqualTo(accepts);
+        if (!accepts)
+        {
+            await Assert.That(surface).IsNull();
+            if (coincidentPoles)
+                await Assert.That(refusal).IsEqualTo(new SphericalZonePoleRefusal(2 * halfSeparation));
+            else
+                await Assert.That(refusal).IsNull(); // The 5.1e-7 case clears the pole test but fails the weight floor.
+            return;
+        }
+
+        await Assert.That(refusal).IsNull();
+        if (surface is null)
+            throw new InvalidOperationException("The poles above the limit should admit a zone.");
+        await Assert.That(surface.Weights.ToArray().Min()).IsGreaterThan(1e-12);
+        await Close(surface.Evaluate(.5, 0).OffsetFrom(start).Length, 0, 2e-13);
+        await Close(surface.Evaluate(.5, 1).OffsetFrom(end).Length, 0, 2e-13);
+        await Close(surface.Evaluate(.5, .5).OffsetFrom(default).Length, 1, 2e-13);
+    }
+
+    [Test]
     [Arguments("dip")]
     [Arguments("quadratic-dip")]
     [Arguments("peak")]

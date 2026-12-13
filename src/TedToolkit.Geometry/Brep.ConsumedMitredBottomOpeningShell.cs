@@ -12,7 +12,7 @@ public sealed partial class Brep
         var stock = TryReadMitredBottomOpeningStock(opening, wall, cancellationToken, MitredBottomRoundRegime.Consumed);
         var coincident = stock is null;
         stock ??= TryReadMitredBottomOpeningStock(opening, wall, cancellationToken, MitredBottomRoundRegime.Coincident);
-        if (stock is null || coincident && lineage is not null)
+        if (stock is null)
             return null;
 
         var scale = Math.Max(stock.Frame.Origin.MaximumMagnitude, Math.Max(stock.Width, Math.Max(stock.Depth, stock.Height)));
@@ -39,10 +39,23 @@ public sealed partial class Brep
             if (!cavity.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ||
                 ReadConsumedMitredBottomPortal(cavity, stock, wall, top, placement) is not { } portal)
                 return null;
+            List<BooleanEdgeMate>? coincidentMates = null;
+            if (coincident)
+            {
+                var originalRim = GetFaceEdgeIds(opening);
+                var cavityRim = cavity.GetFaceEdgeIds(portal);
+                if (originalRim.Length != 4 || cavityRim.Length != 4 ||
+                    !originalRim.All(id => IsAffine(GetEdge(id))) || !cavityRim.All(id => IsAffine(cavity.GetEdge(id))) ||
+                    FindBooleanPerimeterMates(this, cavity, originalRim, cavityRim, placement, cancellationToken,
+                        certifyCurves: true) is not { } mates)
+                    return null;
+                coincidentMates = mates;
+            }
             ShellLineage? assembly = null;
             if (lineage is not null)
             {
-                if (ReadConsumedMitredBottomOrigins(cavity, stock, portal, wall, top, placement, cancellationToken) is not { } origins)
+                if (ReadConsumedMitredBottomOrigins(cavity, stock, portal, wall, top, placement, cancellationToken,
+                        coincidentMates) is not { } origins)
                     return null;
                 assembly = new ShellLineage(outerOffset: false);
                 assembly.ReadOpenBranchCells(this, origins);
@@ -50,14 +63,8 @@ public sealed partial class Brep
             Brep? shell;
             if (coincident)
             {
-                var originalRim = GetFaceEdgeIds(opening);
-                var cavityRim = cavity.GetFaceEdgeIds(portal);
-                if (originalRim.Length != 4 || cavityRim.Length != 4 ||
-                    !originalRim.All(id => IsAffine(GetEdge(id))) || !cavityRim.All(id => IsAffine(cavity.GetEdge(id))) ||
-                    FindBooleanPerimeterMates(this, cavity, originalRim, cavityRim, placement, cancellationToken, certifyCurves: true) is null)
-                    return null;
-                shell = AssemblePlanarInterface(new(this, [], null), [opening], new(cavity, [], null), [portal],
-                    subtract: true, keepPlanarSeams: true, tolerance, cancellationToken, lineage: null);
+                shell = AssemblePlanarInterface(CompletePortal(this), [opening], CompletePortal(cavity), [portal],
+                    subtract: true, keepPlanarSeams: true, tolerance, cancellationToken, assembly);
             }
             else
             {
@@ -87,13 +94,19 @@ public sealed partial class Brep
             {
                 if (assembly.Faces is not { } faces || faces.Length != shell._faces.Length || faces.Any(face => face.Length != 1) ||
                     assembly.Edges is not { } edges || edges.Length != shell._edges.Length ||
-                    edges.Count(edge => edge.Length == 0) != 4 || edges.Any(edge => edge.Length > 1) ||
+                    edges.Count(edge => edge.Length == 0) != (coincident ? 0 : 4) || edges.Any(edge => edge.Length > 1))
+                    return null;
+                if (!coincident && (
                     FindMitredRetainedFace(shell, GetFace(opening)) is not { } resultCollar ||
-                    shell.GetFaceEdgeIds(resultCollar).Count(id => edges[id.Index].Length == 0) != 4)
+                    shell.GetFaceEdgeIds(resultCollar).Count(id => edges[id.Index].Length == 0) != 4))
                     return null;
                 lineage!.ReadBoundary(assembly);
             }
             return shell;
+
+            PlanarBooleanImprint CompletePortal(Brep body) => assembly is null ? new(body, [], null) :
+                new(body, Enumerable.Range(0, body._faces.Length).Select(i => (new BrepFaceId(i), (Point3d?)null)).ToArray(),
+                    Enumerable.Range(0, body._edges.Length).ToArray());
 
             static bool IsAffine(BrepEdge edge) => BrepCurveGeometry.ReadExactAffineSpline(edge.Curve, edge.Interval) is
                 { Degree: 1, ControlPoints.Length: 2, Weights.IsEmpty: true };

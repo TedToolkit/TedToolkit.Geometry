@@ -7,12 +7,18 @@ using System.Collections.Immutable;
 namespace TedToolkit.Geometry;
 
 internal sealed record ProtoBodyFaceIntersections(Brep First, Brep Second, ProtoTopologyManager Topology,
-    ImmutableArray<ProtoEdgeId> Edges, ImmutableArray<ProtoVertexId> IsolatedVertices, ImmutableArray<ProtoFaceId> CoincidentFaces);
+    ImmutableArray<ProtoEdgeId> Edges, ImmutableArray<ProtoVertexId> IsolatedVertices, ImmutableArray<ProtoFaceId> CoincidentFaces)
+{
+    internal bool HasOutsideTangentCylinderBox { get; init; }
+    internal TangentBoxEndpointAuthority? TangentEndpoints { get; init; }
+}
 
 internal sealed partial class ProtoTopologyManager
 {
     internal static ProtoBodyFaceIntersections IntersectBodyFaces(Brep first, Brep second, double tolerance,
-        CancellationToken cancellationToken = default, bool applyBooleanStripRules = false, bool tryRoundedSlabContact = false)
+        CancellationToken cancellationToken = default, bool applyBooleanStripRules = false, bool tryRoundedSlabContact = false,
+        bool preferRegularRuledSections = false, bool tryPositiveTangentCylinderBox = false,
+        bool tryOutsideTangentCylinderBox = false)
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
@@ -32,7 +38,9 @@ internal sealed partial class ProtoTopologyManager
             first = firstSplits.Body;
         }
 
-        var linePairs = applyBooleanStripRules ? FindCoincidentLineEdges(first, second, cancellationToken) : null;
+        var linePairs = applyBooleanStripRules
+            ? FindCoincidentLineEdges(first, second, cancellationToken, firstSplits, secondSplits)
+            : null;
         var left = ReadBoxes(first);
         var right = ReadBoxes(second);
         var withoutBounds = right.Where(face => !face.Box.HasValue).ToArray();
@@ -59,17 +67,27 @@ internal sealed partial class ProtoTopologyManager
             foreach (var b in candidates)
             {
                 var pair = PrepareFacePair((first, a.Id), (second, b.Id), tolerance, cancellationToken,
-                    suppressPlanarStripCrossings: applyBooleanStripRules, linePairs: linePairs);
+                    suppressPlanarStripCrossings: applyBooleanStripRules, linePairs: linePairs,
+                    preferRegularRuledSections: preferRegularRuledSections);
                 if (pair.Sections.Count > 0 || pair.Points.Count > 0)
                     prepared.Add(pair);
             }
         }
+
+        TangentBoxEndpointAuthority? positiveTangentEndpoints = null;
+        if (tryPositiveTangentCylinderBox)
+            TryPreparePositiveTangentCylinderBox(prepared, first, second, tolerance, cancellationToken, out positiveTangentEndpoints);
+        TangentBoxEndpointAuthority? outsideTangentEndpoints = null;
+        var outsideTangentCylinderBox = tryOutsideTangentCylinderBox &&
+            TryPrepareOutsideTangentCylinderBox(prepared, first, second, tolerance, cancellationToken, out outsideTangentEndpoints);
 
         // Publish relationships only after every candidate pair has finished its geometric search.
         var capture = Math.Max(.01, Math.Min(double.MaxValue, tolerance * 2000));
         capture = LimitByVertexSpacing(first, capture, tolerance, cancellationToken);
         capture = LimitByVertexSpacing(second, capture, tolerance, cancellationToken);
         var graph = new ProtoTopologyManager(capture, tolerance) { KeepDistinctBooleanRims = applyBooleanStripRules };
+        if (positiveTangentEndpoints is { } tangent)
+            graph._positiveTangentImprint = (tangent.CylinderFirst ? second : first, tangent);
         if (applyBooleanStripRules)
         {
             graph.SetCoincidentLineEdges(first, second, linePairs!);
@@ -112,7 +130,11 @@ internal sealed partial class ProtoTopologyManager
         cancellationToken.ThrowIfCancellationRequested();
         return new(first, second, graph, [.. sections],
             [.. isolated.Select(id => new ProtoVertexId(id)).Where(id => graph.GetIncidentEdges(id).IsEmpty)],
-            [.. coincidences.Select(id => new ProtoFaceId(id))]);
+            [.. coincidences.Select(id => new ProtoFaceId(id))])
+        {
+            HasOutsideTangentCylinderBox = outsideTangentCylinderBox,
+            TangentEndpoints = outsideTangentEndpoints ?? positiveTangentEndpoints,
+        };
 
         void PublishSplit(BrepVertexId a, BrepVertexId b)
         {

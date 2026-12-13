@@ -21,11 +21,16 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">The radius, tolerance or an edge ID is outside its valid range.</exception>
     public static bool TryInsertExactConicRim(Brep body, ReadOnlySpan<BrepEdgeId> edges, double radius,
         [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8)
+        => TryInsertExactConicRim(body, edges, radius, null, out rounded, tolerance);
+
+    /// <summary>Rounds a complete conic rim and records its exact round faces in target order on success.</summary>
+    public static bool TryInsertExactConicRim(Brep body, ReadOnlySpan<BrepEdgeId> edges, double radius,
+        BrepBlendFaceLog? log, [NotNullWhen(true)] out Brep? rounded, double tolerance = 1e-8)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (!(radius > 0 && double.IsFinite(radius)))
             throw new ArgumentOutOfRangeException(nameof(radius));
-        return TryInsertConicRim(body, edges, null, radius, radius, circular: true, tolerance, out rounded);
+        return TryInsertConicRim(body, edges, null, radius, radius, circular: true, tolerance, log, out rounded);
     }
 
     /// <summary>Inserts a straight-section chamfer around a complete elliptical rim.</summary>
@@ -42,6 +47,12 @@ public static partial class ExactRoundBuilder
     /// <exception cref="ArgumentOutOfRangeException">A face or edge ID, offset or tolerance is outside its valid range.</exception>
     public static bool TryInsertExactConicChamferRim(Brep body, ReadOnlySpan<BrepEdgeId> edges, BrepFaceId firstSupport,
         double firstNormalOffset, double secondNormalOffset, [NotNullWhen(true)] out Brep? chamfered, double tolerance = 1e-8)
+        => TryInsertExactConicChamferRim(body, edges, firstSupport, firstNormalOffset, secondNormalOffset, null, out chamfered, tolerance);
+
+    /// <summary>Chamfers a complete conic rim and records its linear-section faces in target order on success.</summary>
+    public static bool TryInsertExactConicChamferRim(Brep body, ReadOnlySpan<BrepEdgeId> edges, BrepFaceId firstSupport,
+        double firstNormalOffset, double secondNormalOffset, BrepBlendFaceLog? log, [NotNullWhen(true)] out Brep? chamfered,
+        double tolerance = 1e-8)
     {
         ArgumentNullException.ThrowIfNull(body);
         if ((uint)firstSupport.Index >= (uint)body.Faces.Length)
@@ -50,11 +61,11 @@ public static partial class ExactRoundBuilder
             throw new ArgumentOutOfRangeException(nameof(firstNormalOffset));
         if (!(secondNormalOffset > 0 && double.IsFinite(secondNormalOffset)))
             throw new ArgumentOutOfRangeException(nameof(secondNormalOffset));
-        return TryInsertConicRim(body, edges, firstSupport, firstNormalOffset, secondNormalOffset, circular: false, tolerance, out chamfered);
+        return TryInsertConicRim(body, edges, firstSupport, firstNormalOffset, secondNormalOffset, circular: false, tolerance, log, out chamfered);
     }
 
     private static bool TryInsertConicRim(Brep body, ReadOnlySpan<BrepEdgeId> edges, BrepFaceId? firstSupport,
-        double firstDistance, double secondDistance, bool circular, double tolerance, [NotNullWhen(true)] out Brep? result)
+        double firstDistance, double secondDistance, bool circular, double tolerance, BrepBlendFaceLog? log, [NotNullWhen(true)] out Brep? result)
     {
         if (!(tolerance > 0 && tolerance <= SurfaceParameterCurves.MaximumTolerance))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
@@ -72,7 +83,7 @@ public static partial class ExactRoundBuilder
         try
         {
             return TryPrepareConicRim(body, selected, firstSupport, firstDistance, secondDistance, circular, tolerance, out var rim) &&
-                TryAssembleConicRim(body, rim, tolerance, out result);
+                TryAssembleConicRim(body, rim, tolerance, log, circular ? BrepBlendFaceKind.ExactRound : BrepBlendFaceKind.Chamfer, out result);
         }
         catch (Exception error) when (error is ArithmeticException or ArgumentException)
         {

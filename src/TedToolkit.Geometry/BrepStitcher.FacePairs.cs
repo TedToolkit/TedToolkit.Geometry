@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts SmStitch::DoSimpleFaceStitch in USD BRep v1.0.2.
+// Named boundary failures follow solidcore/src/error/heal.rs and heal/stitch/p1.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -9,6 +11,28 @@ namespace TedToolkit.Geometry;
 /// <param name="RemovedFace">The matching face to remove when face removal is enabled.</param>
 public readonly record struct BrepFaceStitchPair(BrepFaceId RetainedFace, BrepFaceId RemovedFace);
 
+/// <summary>A boundary incompatibility found while preparing a face-pair stitch.</summary>
+public abstract record BrepFaceStitchFailure
+{
+    private BrepFaceStitchFailure() { }
+
+    /// <summary>The lists of retained and removed faces are empty or of different lengths.</summary>
+    public sealed record FaceListsDiffer : BrepFaceStitchFailure;
+
+    /// <summary>The boundary vertices or edges have incompatible counts or connectivity.</summary>
+    public sealed record FacesDoNotMatch : BrepFaceStitchFailure;
+
+    /// <summary>At least one retained boundary vertex has no counterpart within the stitch tolerance.</summary>
+    /// <param name="Distance">The largest distance from an unmatched vertex to its nearest counterpart.</param>
+    /// <param name="Tolerance">The strict vertex matching tolerance.</param>
+    public sealed record VerticesApart(double Distance, double Tolerance) : BrepFaceStitchFailure;
+
+    /// <summary>Matched topological edges have spatial curves outside the endpoint or interior tolerance.</summary>
+    /// <param name="Distance">The measured endpoint mismatch or sampled curve distance.</param>
+    /// <param name="Tolerance">The threshold used by the failing check.</param>
+    public sealed record EdgesApart(double Distance, double Tolerance) : BrepFaceStitchFailure;
+}
+
 /// <summary>Reports compatibility, measured boundary gaps, and the resulting topology.</summary>
 /// <param name="Body">The resulting snapshot, or the assembled input when no topology changes.</param>
 /// <param name="IsCompatible">Whether the boundaries passed all checks and the requested topology changes succeeded.</param>
@@ -16,6 +40,9 @@ public readonly record struct BrepFaceStitchPair(BrepFaceId RetainedFace, BrepFa
 /// <param name="MaximumEdgeGap">The largest sampled edge gap among the edge matches accepted.</param>
 public sealed record BrepFacePairStitchResult(Brep Body, bool IsCompatible, double MaximumVertexGap, double MaximumEdgeGap)
 {
+    /// <summary>Gets the failed boundary check, or null when boundary matching succeeded.</summary>
+    public BrepFaceStitchFailure? BoundaryFailure { get; init; }
+
     /// <summary>Gets the number of edge joins. The pinned face-pair routine performs zero edge joins.</summary>
     public int StitchedEdgeCount => 0;
 }
@@ -55,35 +82,44 @@ public static partial class BrepStitcher
         var vertexPairs = new Dictionary<BrepVertexId, BrepVertexId>();
         var vertexGap = 0d;
         var edgeGap = 0d;
+        if (pairs.IsEmpty)
+            return Incompatible(new BrepFaceStitchFailure.FaceListsDiffer());
         foreach (var pair in pairs)
         {
             var first = FaceBoundary(source, pair.RetainedFace);
             var second = FaceBoundary(source, pair.RemovedFace);
             if (first.Vertices.Length != second.Vertices.Length)
-                return new(source, false, vertexGap, edgeGap);
+                return Incompatible(new BrepFaceStitchFailure.FacesDoNotMatch());
 
-            var found = 0;
+            var largestUnpairedGap = 0d;
             foreach (var a in first.Vertices)
+            {
+                var nearest = double.PositiveInfinity;
                 foreach (var b in second.Vertices)
                 {
                     var distance = source.GetVertex(a).Point.OffsetFrom(source.GetVertex(b).Point).Length;
+                    nearest = Math.Min(nearest, distance);
                     if (distance >= tolerance)
                         continue;
                     matches.Add((a, b));
                     vertexPairs.TryAdd(a, b);
                     vertexGap = Math.Max(vertexGap, distance);
-                    found++;
                     break;
                 }
-            if (found != first.Vertices.Length || first.Edges.Length != second.Edges.Length || first.Edges.Length != found)
-                return new(source, false, vertexGap, edgeGap);
+                if (nearest >= tolerance)
+                    largestUnpairedGap = Math.Max(largestUnpairedGap, nearest);
+            }
+            if (largestUnpairedGap >= tolerance)
+                return Incompatible(new BrepFaceStitchFailure.VerticesApart(largestUnpairedGap, tolerance));
+            if (first.Edges.Length != second.Edges.Length || first.Edges.Length != first.Vertices.Length)
+                return Incompatible(new BrepFaceStitchFailure.FacesDoNotMatch());
 
             foreach (var id in first.Edges)
             {
                 var edge = source.GetEdge(id);
                 if (edge.StartVertex is not { } start || edge.EndVertex is not { } end ||
                     !vertexPairs.TryGetValue(start, out var otherStart) || !vertexPairs.TryGetValue(end, out var otherEnd))
-                    return new(source, false, vertexGap, edgeGap);
+                    return Incompatible(new BrepFaceStitchFailure.FacesDoNotMatch());
                 var matched = false;
                 foreach (var candidateId in second.Edges)
                 {
@@ -91,23 +127,37 @@ public static partial class BrepStitcher
                     if ((candidate.StartVertex, candidate.EndVertex) != (otherStart, otherEnd) &&
                         (candidate.StartVertex, candidate.EndVertex) != (otherEnd, otherStart))
                         continue;
-                    if (!TryMeasureFacePairEdge(edge, candidate, tolerance, out var gap))
-                        return new(source, false, vertexGap, edgeGap);
+                    if (MeasureFacePairEdge(edge, candidate, tolerance, out var gap) is { } failure)
+                        return Incompatible(failure);
                     edgeGap = Math.Max(edgeGap, gap);
                     matched = true;
                     break;
                 }
                 if (!matched)
-                    return new(source, false, vertexGap, edgeGap);
+                    return Incompatible(new BrepFaceStitchFailure.FacesDoNotMatch());
             }
         }
 
         if (!removePairedFaces)
             removed.Clear();
-        if (pairs.IsEmpty)
-            return new(source, false, vertexGap, edgeGap);
         var edited = ApplyFacePairEdits(source, removed, matches, tolerance);
         return new(edited ?? source, edited is not null, vertexGap, edgeGap);
+
+        BrepFacePairStitchResult Incompatible(BrepFaceStitchFailure failure) =>
+            new(source, false, vertexGap, edgeGap) { BoundaryFailure = failure };
+    }
+
+    /// <summary>Checks corresponding faces in two ordered lists and optionally stitches their boundaries after face removal.</summary>
+    /// <returns>The stitch result, including a boundary failure when the lists are empty or differ in length.</returns>
+    public static BrepFacePairStitchResult StitchFacePairs(Brep source, ReadOnlySpan<BrepFaceId> retainedFaces,
+        ReadOnlySpan<BrepFaceId> removedFaces, double tolerance, bool removePairedFaces = false)
+    {
+        if (retainedFaces.Length != removedFaces.Length)
+            return StitchFacePairs(source, ReadOnlySpan<BrepFaceStitchPair>.Empty, tolerance, removePairedFaces);
+        var pairs = new BrepFaceStitchPair[retainedFaces.Length];
+        for (var i = 0; i < pairs.Length; i++)
+            pairs[i] = new(retainedFaces[i], removedFaces[i]);
+        return StitchFacePairs(source, pairs, tolerance, removePairedFaces);
     }
 
     /// <summary>Assembles snapshots in input order before stitching selected face pairs.</summary>
@@ -127,6 +177,11 @@ public static partial class BrepStitcher
         foreach (var id in body.GetFace(face).Loops)
         {
             var loop = body.GetLoop(id);
+            if (loop.Vertex is { } point)
+            {
+                vertices.Add(point);
+                continue;
+            }
             var loopVertices = new HashSet<BrepVertexId>();
             var loopEdges = new HashSet<BrepEdgeId>();
             for (var j = 0; j < loop.TrimCount; j++)
@@ -148,17 +203,23 @@ public static partial class BrepStitcher
         return (vertices.ToArray(), edges.ToArray());
     }
 
-    private static bool TryMeasureFacePairEdge(BrepEdge edge, BrepEdge other, double tolerance, out double gap)
+    private static BrepFaceStitchFailure.EdgesApart? MeasureFacePairEdge(BrepEdge edge, BrepEdge other, double tolerance, out double gap)
     {
         gap = 0;
         var first = EdgePoint(edge, 0);
         var last = EdgePoint(edge, 1);
         var otherFirst = EdgePoint(other, 0);
         var otherLast = EdgePoint(other, 1);
-        var reverse = first.OffsetFrom(otherFirst).Length >= tolerance || last.OffsetFrom(otherLast).Length >= tolerance;
-        if (reverse && (first.OffsetFrom(otherLast).Length >= tolerance || last.OffsetFrom(otherFirst).Length >= tolerance))
-            return false;
+        var forwardGap = Math.Max(first.OffsetFrom(otherFirst).Length, last.OffsetFrom(otherLast).Length);
+        var reverse = forwardGap >= tolerance;
+        if (reverse)
+        {
+            var reverseGap = Math.Max(first.OffsetFrom(otherLast).Length, last.OffsetFrom(otherFirst).Length);
+            if (reverseGap >= tolerance)
+                return new(Math.Min(forwardGap, reverseGap), tolerance);
+        }
 
+        var edgeTolerance = Math.Max(tolerance, edge.Tolerance + other.Tolerance);
         var samples = IsStraight(edge.Curve) && IsStraight(other.Curve) ? 2 : 10;
         for (var i = 0; i < samples; i++)
         {
@@ -167,11 +228,11 @@ public static partial class BrepStitcher
             var distance = point.OffsetFrom(EdgePoint(edge, fraction)).Length;
             if (distance != 0 && Drop(edge, point, fraction) is { } projection)
                 distance = Math.Min(distance, projection.Distance);
-            if (distance > tolerance)
-                return false;
+            if (distance > edgeTolerance)
+                return new(distance, edgeTolerance);
             gap = Math.Max(gap, distance);
         }
-        return true;
+        return null;
     }
 
     private static Brep? ApplyFacePairEdits(Brep source, HashSet<BrepFaceId> removed,

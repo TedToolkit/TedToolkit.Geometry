@@ -6,14 +6,18 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    private static (Brep First, Brep Second, bool[] KeepSecond, (BrepVertexId First, BrepVertexId Second)[] PointPairs)
-        ImprintPiecewiseOperands(Brep first, Brep second, bool mergeAsSheets, double zone, CancellationToken cancellationToken)
+    private static (Brep First, Brep Second, bool[] KeepSecond, (BrepVertexId First, BrepVertexId Second)[] PointPairs,
+        (BrepFaceId[] First, BrepFaceId[] Second)? FaceSources) ImprintPiecewiseOperands(Brep first, Brep second,
+        bool mergeAsSheets, double zone, CancellationToken cancellationToken, bool includeFaceSources)
     {
         if (BrepStitcher.ImprintPlanarBooleanPair(first, second, cancellationToken,
                 imprintCoincidentContributors: mergeAsSheets) is { } planar)
             return (planar.First.Body, planar.Second.Body,
                 BrepStitcher.SelectUniquePlanarFragments(planar.First.Body, planar.Second, cancellationToken,
-                    includeEarlierContributors: mergeAsSheets), []);
+                    includeEarlierContributors: mergeAsSheets), [], includeFaceSources
+                    ? (planar.First.Fragments.Select(static fragment => fragment.Source).ToArray(),
+                        planar.Second.Fragments.Select(static fragment => fragment.Source).ToArray())
+                    : null);
 
         var contacts = ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken);
         var graph = contacts.Topology;
@@ -47,6 +51,21 @@ public sealed partial class Brep
                 right.Vertices.TryGetValue(key with { IsSecond = true }, out var mate))
                 pointPairs.Add((vertex, mate));
         }
-        return (left.Body, right.Body, keep, [.. pointPairs]);
+        return (left.Body, right.Body, keep, [.. pointPairs], includeFaceSources
+            ? (ReadPiecewiseFaceSources(contacts.First, left), ReadPiecewiseFaceSources(contacts.Second, right))
+            : null);
+    }
+
+    private static BrepFaceId[] ReadPiecewiseFaceSources(Brep input, ProtoFaceSectionImprint imprint)
+    {
+        var sources = new BrepFaceId[imprint.Body._faces.Length];
+        for (var index = 0; index < sources.Length; index++)
+            sources[index] = new(index < input._faces.Length ? index : -1);
+        foreach (var (source, descendants) in imprint.FaceDescendants)
+            foreach (var descendant in descendants)
+                sources[descendant.Index] = source;
+        if (sources.Any(source => (uint)source.Index >= (uint)input._faces.Length))
+            throw new InvalidOperationException("An imprinted face has no source in its piecewise operand.");
+        return sources;
     }
 }

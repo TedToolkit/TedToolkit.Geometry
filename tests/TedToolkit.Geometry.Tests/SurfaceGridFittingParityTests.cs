@@ -189,6 +189,29 @@ internal sealed class SurfaceGridFittingParityTests
         await Assert.That(() => BSplineSurface.ApproximateGrid(new Point3d[63], 9, 7, 10, 4, 2, 2)).Throws<ArgumentOutOfRangeException>();
     }
 
+    /// <summary>Rejects a valid sample grid whose least-squares basis workspace exceeds the native limit.</summary>
+    [Test]
+    public async Task Should_refuse_grid_approximation_when_the_basis_workspace_exceeds_the_native_limit()
+    {
+        const int countU = 65_539;
+        const int degreeU = 2_047;
+        var points = new Point3d[2 * countU];
+        for (var i = 0; i < countU; i++)
+        {
+            points[2 * i] = new(i, 0, 0);
+            points[2 * i + 1] = new(i, 1, 0);
+        }
+
+        // The native block holds 65,537 rows of 2,048 doubles, one row over 1 GiB.
+        var error = await Assert.That(() => BSplineSurface.ApproximateGrid(points, countU, 2, degreeU + 1, 2, degreeU, 1,
+            SplineInterpolationParameterization.Uniform)).Throws<ArgumentException>();
+        await Assert.That(error?.ParamName).IsEqualTo("points");
+
+        var invalid = await Assert.That(() => BSplineSurface.ApproximateGrid(points, countU, 2, degreeU + 1, 2, degreeU, 1,
+            (SplineInterpolationParameterization)(-1))).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(invalid?.ParamName).IsEqualTo("parameterization");
+    }
+
     private static Point3d[] Grid(int rows, int columns) => Enumerable.Range(0, rows)
         .SelectMany(i => Enumerable.Range(0, columns).Select(j =>
             new Point3d(i + .1 * j, j + .04 * i, .1 * i * i - .08 * j * j + .04 * i * j + .03 * Math.Sin(i + j))))

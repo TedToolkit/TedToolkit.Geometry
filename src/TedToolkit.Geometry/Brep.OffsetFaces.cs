@@ -19,15 +19,19 @@ public sealed partial class Brep
     /// The outer wall of a certified coaxial circular tube can move radially between its stationary annular caps.
     /// The sole face of a certified closed sphere can move radially while retaining its meridian and poles.
     /// A planar cap on a certified spherical cell can move along its normal between the sphere's poles.
+    /// The flat of a certified rounded spherical cell can move with both halves of its constant-radius round.
     /// Moving only part of a partitioned planar support creates walls along the stationary fragments,
     /// including bounded curved partitions inside a convex planar body.
     /// Independent constant-radius rounds on a rectangular solid and a circular round on a moved
     /// cylindrical wall follow the offset.
-    /// The crown of a rectangular solid with four equal, mitred top rounds can move outward as a unit.
+    /// The crown of a rectangular solid with four equal, mitred top rounds can move as a unit.
+    /// An inward move can consume the four straight side walls when the round rails reach the opposite plane together.
+    /// A further inward move can trim the translated round supports at the opposite plane while the crown remains separated from it.
     /// The source snapshot and its face IDs remain valid.</remarks>
     /// <exception cref="ArgumentException">The selection is empty or repeated, or the body is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A face ID, distance or tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">There is no room, no selected face moves, or the result is invalid.</exception>
+    /// <exception cref="BrepOffsetPastSideException">A planar cap moves beyond the proved reach of its spherical side.</exception>
     /// <exception cref="NotSupportedException">The neighboring support cannot be extended by this operation.</exception>
     /// <exception cref="ArithmeticException">The move exceeds the available coordinate precision.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -84,11 +88,22 @@ public sealed partial class Brep
         {
             if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
                 throw new ArgumentException("Offsetting faces requires a valid outward solid.");
-            return CheckDisplacedBoundary(MoveSphericalPlanarCap(spherical, distance, reach));
+            return CheckDisplacedBoundary(MoveSphericalPlanarCap(spherical, faces[0], distance, reach,
+                Tolerance > 0 ? Tolerance : reach));
         }
+
+        if (faces.Length == 1 && TryMoveRoundedSphericalFlat(faces[0], distance, reach, cancellationToken, lineage) is { } roundedFlat)
+            return CheckDisplacedBoundary(roundedFlat);
 
         if (faces.Length == 1 && TryOffsetAnnularCylinderWall(faces[0], distance, reach, cancellationToken, lineage) is { } annular)
             return CheckDisplacedBoundary(annular);
+
+        if (distance < 0 && faces.Length == 1 && TryMoveMitredCrown(faces[0]) is { } inwardCrown)
+        {
+            if (!HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
+                throw new ArgumentException("Offsetting faces requires a valid outward solid.");
+            return CheckDisplacedBoundary(inwardCrown);
+        }
 
         var conic = ReadCappedConic(reach, cancellationToken);
         if (distance < 0)
@@ -111,20 +126,20 @@ public sealed partial class Brep
             lineage?.ReadConic(conic);
         return CheckDisplacedBoundary(moved);
 
-        Brep? TryMoveOutwardEnd(BrepFaceId face)
-        {
-            if (TryOffsetMitredCrown(face, distance, reach, cancellationToken) is { } crown)
-            {
-                // The crown constructor maps copied geometry at each source index and reuses boundary topology.
-                lineage?.Set(Enumerable.Range(0, _faces.Length).Select(i => new[] { i }).ToArray(),
-                    Enumerable.Range(0, _edges.Length).Select(i => new[] { i }).ToArray());
-                return crown;
-            }
-
-            return lineage is null
+        Brep? TryMoveOutwardEnd(BrepFaceId face) =>
+            TryMoveMitredCrown(face) ?? (lineage is null
                 ? TryOffsetCylindricalNotch(face, distance, reach, cancellationToken)
                     ?? TryExtendPlanarEndPastDistantFeatures(face, distance, reach, cancellationToken)
-                : null;
+                : null);
+
+        Brep? TryMoveMitredCrown(BrepFaceId face)
+        {
+            if (TryOffsetMitredCrown(face, distance, reach, cancellationToken) is not { } crown)
+                return distance < 0 ? TryOffsetMitredCrownAtBase(face, distance, reach, cancellationToken, lineage) : null;
+            // The crown constructor maps copied geometry at each source index and reuses boundary topology.
+            lineage?.Set(Enumerable.Range(0, _faces.Length).Select(i => new[] { i }).ToArray(),
+                Enumerable.Range(0, _edges.Length).Select(i => new[] { i }).ToArray());
+            return crown;
         }
 
         Brep CheckDisplacedBoundary(Brep candidate)
@@ -187,13 +202,13 @@ public sealed partial class Brep
         internal void Set(int[][] faces, int[][] edges) => (Faces, Edges) = (faces, edges);
 
         internal void ReadSelection(bool[] keep, Dictionary<BrepEdgeId, BrepEdgeId> edgeMap, int edgeCount,
-            BrepFaceId? temporaryCapSource)
+            BrepFaceId? temporaryCapSource, IEnumerable<BrepEdgeId>? generatedEdges = null)
         {
             Faces = [..Enumerable.Range(0, keep.Length).Where(i => keep[i])
                 .Select(i => new[] { i == keep.Length - 1 && temporaryCapSource is { } source ? source.Index : i })];
             Edges = new int[edgeCount][];
             foreach (var (before, after) in edgeMap)
-                Edges[after.Index] = [before.Index];
+                Edges[after.Index] = generatedEdges?.Contains(before) == true ? [] : [before.Index];
         }
 
         internal SupportOffsetLineage From(SupportOffsetLineage prior) =>
@@ -275,6 +290,7 @@ public sealed partial class Brep
                         if (!perimeter.Remove(use.Edge))
                             perimeter.Add(use.Edge, (face, use));
 
+            var corners = ReadSweepFootprintCorners(perimeter.Keys, cancellationToken);
             var profile = new BSplineCurve[perimeter.Count];
             var index = 0;
             foreach (var (face, use) in perimeter.Values)
@@ -285,8 +301,8 @@ public sealed partial class Brep
                     if (radial.Face != face && Math.Abs(supports[radial.Face.Index].Normal.Dot(axis)) > angularNoise &&
                         !plane.IsCoincidentWith(supports[radial.Face.Index], resolution))
                         throw new NotSupportedException("A neighboring face cannot be continued by a parallel sweep.");
-                var from = GetVertex(edge.StartVertex!.Value).Point;
-                var to = GetVertex(edge.EndVertex!.Value).Point;
+                var from = Corner(edge.StartVertex!.Value);
+                var to = Corner(edge.EndVertex!.Value);
                 profile[index++] = (use.IsReversed ? new LineSegment3d(to, from) : new LineSegment3d(from, to)).ToBSplineCurve();
             }
             // Extrusion closes the gap at each stationary coplanar neighbor and follows the perpendicular supports.
@@ -294,10 +310,83 @@ public sealed partial class Brep
                 .RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
             moved = Boolean(moved, change, distance > 0 ? BrepBooleanOperation.Union : BrepBooleanOperation.Difference,
                 tolerance, cancellationToken);
+
+            Point3d Corner(BrepVertexId id) => corners.TryGetValue(id, out var point) ? point : GetVertex(id).Point;
         }
         var compacted = moved.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
         var unslit = compacted.RemovePlanarOffsetSlits(cancellationToken);
         return ReferenceEquals(compacted, unslit) ? compacted
             : unslit.RemoveRedundantTopologyCore([], [], joinPlanarSplineEdges: true, cancellationToken);
+    }
+
+    private Dictionary<BrepVertexId, Point3d> ReadSweepFootprintCorners(IEnumerable<BrepEdgeId> perimeter,
+        CancellationToken cancellationToken)
+    {
+        var stars = new Dictionary<BrepVertexId, List<BrepEdge>>();
+        foreach (var id in perimeter)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var edge = GetEdge(id);
+            Add(edge.StartVertex!.Value, edge);
+            Add(edge.EndVertex!.Value, edge);
+        }
+        var corners = new Dictionary<BrepVertexId, Point3d>();
+        foreach (var (id, edges) in stars)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (edges.Count != 2 || !TryLine(edges[0], out var first) || !TryLine(edges[1], out var second))
+                continue;
+            var vertex = GetVertex(id);
+            var a = Endpoint(edges[0]);
+            var b = Endpoint(edges[1]);
+            if (a == vertex.Point && b == vertex.Point || !a.IsFinite || !b.IsFinite ||
+                OnLine(vertex.Point, first) && OnLine(vertex.Point, second))
+                continue;
+
+            // At a toleranced corner, a rounded parameter of one edge can miss the other line
+            // by one floating-point step. Retain an actual end on both carriers for the sweep.
+            var useFirst = Accepts(a, b, edges[1].Tolerance);
+            var useSecond = Accepts(b, a, edges[0].Tolerance);
+            if (useFirst != useSecond || a == b && useFirst)
+                corners.Add(id, useFirst ? a : b);
+
+            Point3d Endpoint(BrepEdge edge) =>
+                edge.Curve.Evaluate(edge.StartVertex == id ? edge.Interval.Min : edge.Interval.Max);
+
+            bool Accepts(Point3d point, Point3d other, double edgeTolerance) =>
+                Adjacent(point.X, vertex.Point.X) && Adjacent(point.Y, vertex.Point.Y) && Adjacent(point.Z, vertex.Point.Z) &&
+                point.OffsetFrom(vertex.Point).Length <= vertex.Tolerance && point.OffsetFrom(other).Length <= edgeTolerance &&
+                OnLine(point, first) && OnLine(point, second);
+        }
+        return corners;
+
+        void Add(BrepVertexId id, BrepEdge edge)
+        {
+            if (GetVertex(id).Tolerance <= 0)
+                return;
+            if (!stars.TryGetValue(id, out var edges))
+                stars.Add(id, edges = []);
+            edges.Add(edge);
+        }
+
+        static bool Adjacent(double value, double origin) =>
+            value >= Math.BitDecrement(origin) && value <= Math.BitIncrement(origin);
+
+        static bool TryLine(BrepEdge edge, out LineSegment3d line)
+        {
+            line = edge.Curve switch
+            {
+                LineSegment3d segment => segment,
+                BSplineCurve { Degree: 1, ControlPoints.Length: 2 } spline =>
+                    new(spline.ControlPoints[0], spline.ControlPoints[1]),
+                _ => default,
+            };
+            return line.Start != line.End && line.Start.IsFinite && line.End.IsFinite;
+        }
+
+        static bool OnLine(Point3d p, LineSegment3d line) =>
+            ExactVectorAlignment.HaveSameAffineParameter(p.X, line.Start.X, line.End.X, p.Y, line.Start.Y, line.End.Y) &&
+            ExactVectorAlignment.HaveSameAffineParameter(p.Y, line.Start.Y, line.End.Y, p.Z, line.Start.Z, line.End.Z) &&
+            ExactVectorAlignment.HaveSameAffineParameter(p.Z, line.Start.Z, line.End.Z, p.X, line.Start.X, line.End.X);
     }
 }

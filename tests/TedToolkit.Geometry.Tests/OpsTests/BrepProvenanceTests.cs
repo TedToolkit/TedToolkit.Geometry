@@ -156,6 +156,60 @@ internal sealed class BrepProvenanceTests
         await Assert.That(coincident.GetFace<Tag>(new(1))!.Value).IsEqualTo(55);
     }
 
+    /// <summary>Keeps application values on their original entity IDs when independent placed copies are gathered.</summary>
+    [Test]
+    public async Task Should_transform_and_gather_attributed_components_with_their_original_values()
+    {
+        var body = BrepPrimitives.CreateBox(Frame3d.Identity, 2, 3, 5);
+        var faceId = new BrepFaceId(2);
+        var edgeId = new BrepEdgeId(4);
+        var vertexId = new BrepVertexId(6);
+        var faceTag = new Tag(101);
+        var edgeTag = new Tag(102);
+        var vertexTag = new Tag(103);
+        var source = new BrepProvenance(body).WithFace(faceId, faceTag).WithEdge(edgeId, edgeTag).WithVertex(vertexId, vertexTag);
+        var points = body.Vertices.ToArray().Select(vertex => vertex.Point).ToArray();
+        var translated = Transform3d.Identity.Translate(new(10, 0, 0));
+        var reflected = new Transform3d(new(-10, 0, 0), new(-1, 0, 0), new(0, 2, 0), new(0, 0, 1));
+
+        var first = source.Transform(translated);
+        var second = source.Copy().Transform(reflected);
+        var assembled = BrepProvenance.Gather([first, second]);
+
+        await Assert.That(ReferenceEquals(source.Body, body)).IsTrue();
+        await Assert.That(ReferenceEquals(source, source.Transform(Transform3d.Identity))).IsTrue();
+        await Assert.That(ReferenceEquals(first.Body, second.Body)).IsFalse();
+        await Assert.That(body.Vertices.ToArray().Select(vertex => vertex.Point).SequenceEqual(points)).IsTrue();
+        await Assert.That(first.Body.Vertices.ToArray().Select(vertex => vertex.Point)
+            .SequenceEqual(points.Select(translated.Transform))).IsTrue();
+        await Assert.That(second.Body.Vertices.ToArray().Select(vertex => vertex.Point)
+            .SequenceEqual(points.Select(reflected.Transform))).IsTrue();
+        await Assert.That(second.Body.GetEdge(edgeId).StartVertex).IsEqualTo(body.GetEdge(edgeId).StartVertex);
+        await Assert.That(second.Body.GetEdge(edgeId).EndVertex).IsEqualTo(body.GetEdge(edgeId).EndVertex);
+        await Assert.That(second.Body.CheckOutwardSolid().IsOutward).IsTrue();
+
+        await Assert.That(assembled.Body.Faces.Length).IsEqualTo(2 * body.Faces.Length);
+        await Assert.That(assembled.Body.Edges.Length).IsEqualTo(2 * body.Edges.Length);
+        await Assert.That(assembled.Body.Vertices.Length).IsEqualTo(2 * body.Vertices.Length);
+        await Assert.That(assembled.Body.GetMaterialCensus()).IsEqualTo((2, 0));
+        await Assert.That(assembled.Body.GetVolume()).IsEqualTo(90).Within(1e-8);
+        await Assert.That(assembled.Body.GetVertex(vertexId).Point).IsEqualTo(first.Body.GetVertex(vertexId).Point);
+        await Assert.That(assembled.Body.GetVertex(new(body.Vertices.Length + vertexId.Index)).Point)
+            .IsEqualTo(second.Body.GetVertex(vertexId).Point);
+        await CheckTags(source, 0, 0, 0);
+        await CheckTags(first, 0, 0, 0);
+        await CheckTags(second, 0, 0, 0);
+        await CheckTags(assembled, 0, 0, 0);
+        await CheckTags(assembled, body.Faces.Length, body.Edges.Length, body.Vertices.Length);
+
+        async Task CheckTags(BrepProvenance snapshot, int faceOffset, int edgeOffset, int vertexOffset)
+        {
+            await Assert.That(ReferenceEquals(snapshot.GetFace<Tag>(new(faceOffset + faceId.Index)), faceTag)).IsTrue();
+            await Assert.That(ReferenceEquals(snapshot.GetEdge<Tag>(new(edgeOffset + edgeId.Index)), edgeTag)).IsTrue();
+            await Assert.That(ReferenceEquals(snapshot.GetVertex<Tag>(new(vertexOffset + vertexId.Index)), vertexTag)).IsTrue();
+        }
+    }
+
     [Test]
     [Arguments("vertex-cleanup-1", 1d)]
     [Arguments("vertex-cleanup-2", 2d)]

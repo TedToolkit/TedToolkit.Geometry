@@ -356,7 +356,7 @@ an invalid chart. A separate case checks a cropped and reversed form
 and its Record round trip.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture equal-area-spline-rounds --output .reference/equal_area_spline_rounds.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture equal-area-spline-rounds --output .reference/equal_area_spline_rounds.solidcore.json
 TEDTOOLKIT_EQUAL_AREA_SPLINE_ROUNDS_REFERENCE="$PWD/.reference/equal_area_spline_rounds.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/CertifiedBlendFaceTests/*equal_area_spline_round*'
 ```

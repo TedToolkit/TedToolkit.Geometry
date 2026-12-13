@@ -67,7 +67,10 @@ public static partial class SurfaceIntersections
     /// <param name="torusDomain">The sweep and tube angle intervals in radians, each of at most one turn.</param>
     /// <param name="tolerance">The finite positive model-space bound for either lift.</param>
     /// <returns>Clipped sections and isolated contacts in both rational charts.</returns>
-    /// <remarks>The torus chart starts at the supplied minima and retains the signed radius of a spindle torus.</remarks>
+    /// <remarks>
+    /// The torus chart starts at the supplied minima and retains the signed radius of a spindle torus.
+    /// The coaxial generator intersection uses the sphere's pole-to-pole meridian.
+    /// </remarks>
     /// <exception cref="ArgumentNullException">Either surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A domain, radius, phase, or tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">A section cannot be represented within tolerance.</exception>

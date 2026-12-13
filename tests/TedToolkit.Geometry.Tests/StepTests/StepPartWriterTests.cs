@@ -105,7 +105,10 @@ internal sealed class StepPartWriterTests
         var shapeItems = References(bodyRepresentation.Parameters[1]).ToArray();
         await Assert.That(shapeItems[0]).IsEqualTo(export.Bodies[0].Solids.Single());
         await Assert.That(shapeItems[1]).IsEqualTo(export.Bodies[1].Solids.Single());
-        await Assert.That(StepRepresentationContext.Read(exchange, Referenced(root.Parameters[2])).DistanceUncertaintyMillimeters).IsEqualTo(1e-6);
+        // The pinned reader gives the context-free fixture a 0.001 mm working allowance.
+        // The part writer carries that allowance into the common representation context.
+        await Assert.That(box.Tolerance).IsEqualTo(0.001);
+        await Assert.That(StepRepresentationContext.Read(exchange, Referenced(root.Parameters[2])).DistanceUncertaintyMillimeters).IsEqualTo(0.001);
     }
 
     [Test]

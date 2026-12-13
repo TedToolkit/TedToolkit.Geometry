@@ -47,11 +47,13 @@ public static partial class LegacySurfaceReader
         var swapsSplineAxes = reader.ReadFlag();
         reader.SkipLine();
         reader.SkipLine(); // ASCII generator label.
-        var generator = LegacyCurveReader.ReadGenerator(ref reader, version, depth + 1);
+        var generator = LegacyCurveReader.ReadGenerator(ref reader, version, depth + 1, out var generatorSplineMetadata,
+            onlySpatialSplineMetadata: true);
         reader.SkipLine(); // ASCII polar converter label.
         var (conversion, sweep) = LegacyCurveReader.ReadPolarConversion(ref reader, version, depth, allowOwnedCurve: true);
         var (spline, splineDomain) = ReadSpline(ref reader, version, out var form, out var knotType);
         return (new LegacyRevolutionSurface(kind, frame, stepDomain, radius, radialParameter, insideOut, makesGeneratorSpline,
-            planar, swapsSplineAxes, generator, conversion, sweep, spline, splineDomain, (long)form, (long)knotType), splineDomain);
+            planar, swapsSplineAxes, generator, conversion, sweep, spline, splineDomain, (long)form, (long)knotType,
+            kind == LegacyRevolutionKind.Revolution ? generatorSplineMetadata : null), splineDomain);
     }
 }

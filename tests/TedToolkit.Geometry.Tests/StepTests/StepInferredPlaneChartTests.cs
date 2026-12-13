@@ -68,9 +68,13 @@ internal sealed class StepInferredPlaneChartTests
             #6=FACE('',(#7));#7=FACE_OUTER_BOUND('',#8,{{flag}});#8=POLY_LOOP('',(#9,#10,#11));
             #9=CARTESIAN_POINT('',(0.,0.,0.));#10=CARTESIAN_POINT('',(128.,0.,0.));
             #11=CARTESIAN_POINT('',(127.99999999999999,0.000001,0.));
+            #30=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));
+            #31=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.0000001),#30,'distance_accuracy_value','');
+            #32=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#31))
+                GLOBAL_UNIT_ASSIGNED_CONTEXT((#30)) REPRESENTATION_CONTEXT('',''));
             ENDSEC;END-ISO-10303-21;
             """;
-        var reader = new StepGeometryReader(StepPart21.Parse(text));
+        var reader = new StepGeometryReader(StepPart21.Parse(text), 32);
         // Along the forward second edge, its midpoint is the last raw-distance maximum.
         // The reverse visit reaches P after the tied interior stations.
         var expectedU = new Coordinate3(1, forward ? .0000005 / 128 : 0, 0);

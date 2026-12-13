@@ -31,7 +31,9 @@ public sealed partial class RollingBallSpine3d
         var first = section.FirstContact.OffsetFrom(section.Center);
         var second = section.SecondContact.OffsetFrom(section.Center);
         var radius = Math.Abs(_first.Support.SignedOffset);
-        if (!(major > radius) || !first.TryNormalizeDirection(out var a) || !second.TryNormalizeDirection(out var b))
+        var closed = IsClosed && range.Min == DomainStart && range.Max == DomainEnd;
+        if (!(major > radius || closed && major > _tolerance) ||
+            !first.TryNormalizeDirection(out var a) || !second.TryNormalizeDirection(out var b))
             return false;
         var weight = Math.Sqrt(.5 * (1 + a.Dot(b)));
         if (!(weight is > 1e-6 and < 1 - 1e-12) ||
@@ -42,6 +44,8 @@ public sealed partial class RollingBallSpine3d
         var middle = (a.Add(b)).Scale(radius / (2 * weight * weight));
         Span<Vector3d> sectionControls = [center.Add(a.Scale(radius)), center.Add(middle), center.Add(b.Scale(radius))];
         Span<double> sectionWeights = [1, weight, 1];
+        // Positive rational weights keep the entire meridian in the outward half-plane.
+        // A closed ring can therefore use the regular part of a spindle torus without reaching its fold.
         foreach (var point in sectionControls)
             if (Math.Abs(point.Dot(transverse)) > _tolerance || point.Dot(outward) <= _tolerance)
                 return false;
@@ -88,7 +92,6 @@ public sealed partial class RollingBallSpine3d
         }
         var phase = Math.Atan2(a.Dot(axis), a.Dot(outward));
         var label = new TorusFaceLabel(torusFrame, major, radius, phase);
-        var closed = IsClosed && range.Min == DomainStart && range.Max == DomainEnd;
         if (closed && !SplineClosure.GetClosedAxes(form).U)
             return false;
         sheet = closed ? BrepPrimitives.CreateCircularRoundSheet(form, label) :

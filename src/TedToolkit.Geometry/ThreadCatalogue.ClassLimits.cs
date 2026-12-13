@@ -49,7 +49,8 @@ public static partial class ThreadCatalogue
         var thread = reading.Thread;
         var acceptsMetricClass = reading.IsListed && thread.Item is ThreadCatalogueItem.IsoMetricCoarse or ThreadCatalogueItem.IsoMetricFine;
         if ((!acceptsMetricClass && !GetClasses(reading).Contains(toleranceClass)) ||
-            !TryCalculateClassLimits(thread, toleranceClass, out var calculated) || calculated.Limits.GetIssue() != ThreadSizeLimitIssue.None)
+            !TryCalculateClassLimits(thread, toleranceClass, out var calculated, reading.IsSpecialButtress) ||
+            calculated.Limits.GetIssue() != ThreadSizeLimitIssue.None)
             return false;
 
         var unit = GetItem(thread.Item).Unit;
@@ -62,11 +63,11 @@ public static partial class ThreadCatalogue
     }
 
     private static bool TryCalculateClassLimits(ThreadCatalogueEntry thread, ThreadCatalogueClass toleranceClass,
-        out (ThreadSizeLimits Limits, ThreadLimitProvenance? Provenance) limits)
+        out (ThreadSizeLimits Limits, ThreadLimitProvenance? Provenance) limits, bool specialButtress = false)
     {
         try
         {
-            var calculated = CalculateClassLimits(thread, toleranceClass);
+            var calculated = CalculateClassLimits(thread, toleranceClass, specialButtress);
             limits = calculated.GetValueOrDefault();
             return calculated.HasValue;
         }
@@ -77,7 +78,8 @@ public static partial class ThreadCatalogue
         }
     }
 
-    private static (ThreadSizeLimits Limits, ThreadLimitProvenance? Provenance)? CalculateClassLimits(ThreadCatalogueEntry thread, ThreadCatalogueClass toleranceClass)
+    private static (ThreadSizeLimits Limits, ThreadLimitProvenance? Provenance)? CalculateClassLimits(
+        ThreadCatalogueEntry thread, ThreadCatalogueClass toleranceClass, bool specialButtress)
     {
         var info = GetItem(thread.Item);
         var scale = info.Unit == ThreadCatalogueUnit.Inch ? InchToMillimetres : 1;
@@ -121,9 +123,14 @@ public static partial class ThreadCatalogue
             case ThreadCatalogueFamily.Acme when AcmeThreadClasses.TryParse(name, out var acmeClass):
                 var series = thread.Item == ThreadCatalogueItem.StubAcme ? AcmeThreadSeries.Stub : AcmeThreadSeries.GeneralPurpose;
                 return (AcmeThreadGeometry.GetClassLimits(series, major, count, acmeClass, side).Diameters, null);
-            case ThreadCatalogueFamily.Buttress when ButtressThreadCatalogue.TryParseDesignation(thread.Designation, out var buttress) &&
-                                                     ButtressThreadGeometry.TryParseClass(name, out var buttressClass):
-                var buttressLimits = buttress.GetClassLimits(buttressClass, side);
+            case ThreadCatalogueFamily.Buttress when ButtressThreadGeometry.TryParseClass(name, out var buttressClass):
+                ButtressThreadClassLimits buttressLimits;
+                if (specialButtress)
+                    buttressLimits = ButtressThreadGeometry.GetInchClassLimits(major, count, buttressClass, side);
+                else if (ButtressThreadCatalogue.TryParseDesignation(thread.Designation, out var buttress))
+                    buttressLimits = buttress.GetClassLimits(buttressClass, side);
+                else
+                    return null;
                 return (buttressLimits.Diameters, buttressLimits.Tolerances.IsFromTable ? ThreadLimitProvenance.Table : ThreadLimitProvenance.Formula);
             case ThreadCatalogueFamily.Trapezoidal when TrapezoidalThreadClasses.TryParse(name, out var trapezoidal):
                 var trapezoidalLimits = TrapezoidalThreadGeometry.GetClassLimits(major, pitch, trapezoidal);

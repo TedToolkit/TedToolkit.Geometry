@@ -1,6 +1,6 @@
 use solidcore_record::step::model::{BodyKind, Bound};
 
-pub(super) fn run() {
+pub(super) fn run(record_prefix: &str) {
     let text = include_str!("../../Step/step_voids.stp").replace(
         "ENDSEC;\nEND-ISO-10303-21;",
         &format!("{}ENDSEC;\nEND-ISO-10303-21;", include_str!("../../Step/step_file_topology_addendum.txt")),
@@ -65,7 +65,7 @@ pub(super) fn run() {
     emit("dangling", model.diagnostics.iter().filter_map(|diagnostic|
         Some([diagnostic.step_id?, diagnostic.message.strip_prefix("dangling reference #")?.parse::<u64>().ok()?])).flatten());
     let names: Vec<_> = model.bodies.iter().map(|body| &body.name).collect();
-    println!("topology-names\t{}", serde_json::to_string(&names).unwrap());
+    println!("{record_prefix}topology-names\t{}", serde_json::to_string(&names).unwrap());
     print!("topology-units");
     for body in &model.bodies {
         print!("\t{}\t{:.17e}", body.step_id, body.unit_mm);

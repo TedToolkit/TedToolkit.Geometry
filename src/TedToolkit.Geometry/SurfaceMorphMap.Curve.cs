@@ -48,6 +48,7 @@ public sealed partial class SurfaceMorphMap
             return true;
         }
 
+        var graphFit = PrepareNormalGraphFit(source.ControlPoints, source.Weights);
         const int maximumSites = 65;
         Span<Point3d> samples = stackalloc Point3d[maximumSites];
         Span<double> stations = stackalloc double[maximumSites];
@@ -58,7 +59,7 @@ public sealed partial class SurfaceMorphMap
                 cancellationToken.ThrowIfCancellationRequested();
                 var t = interval.Evaluate(i / (count - 1d));
                 var side = i == count - 1 ? SplineKnotSide.Left : SplineKnotSide.Right;
-                if ((i > 0 && !(t > stations[i - 1])) || !TryMapPoint(source.Evaluate(t, side), out samples[i]))
+                if ((i > 0 && !(t > stations[i - 1])) || !TryMapStation(t, side, out samples[i]))
                     return false;
                 stations[i] = t;
             }
@@ -72,17 +73,22 @@ public sealed partial class SurfaceMorphMap
             {
                 return false;
             }
-            if (!TryCertifyCurveFit(source, candidate, stations[..count], tolerance, cancellationToken, out var proof))
+            if (!TryCertifyCurveFit(source, candidate, stations[..count], tolerance, graphFit, cancellationToken, out var proof))
                 continue;
             curve = candidate;
             deviationBound = proof;
             return true;
         }
         return false;
+
+        bool TryMapStation(double parameter, SplineKnotSide side, out Point3d point) =>
+            TryMapPoint(source.Evaluate(parameter, side), out point) ||
+            graphFit is not null && SurfaceCertification.TryReadGapCurveJet(source, parameter, 0, side, out var jet) &&
+            TryReadGraphFitStation(graphFit, jet.Position, out point);
     }
 
     private bool TryCertifyCurveFit(BSplineCurve source, BSplineCurve candidate, ReadOnlySpan<double> stations,
-        double tolerance, CancellationToken cancellationToken, out double deviationBound)
+        double tolerance, NormalGraph.Fit? graphFit, CancellationToken cancellationToken, out double deviationBound)
     {
         const int spanLimit = 4096;
         const int depthLimit = 10;
@@ -98,7 +104,7 @@ public sealed partial class SurfaceMorphMap
                 return false;
             var span = cell.Span;
             var midpoint = span.Low + (span.High - span.Low) / 2;
-            if (TryBoundFitError(source, candidate, span, midpoint, out var bound, out var sampleGap))
+            if (TryBoundFitError(source, candidate, span, midpoint, graphFit, out var bound, out var sampleGap))
             {
                 if (sampleGap > tolerance)
                     return false;
@@ -117,29 +123,29 @@ public sealed partial class SurfaceMorphMap
     }
 
     private bool TryBoundFitError(BSplineCurve source, BSplineCurve candidate, Interval span, double midpoint,
-        out double bound, out double sampleGap)
+        NormalGraph.Fit? graphFit, out double bound, out double sampleGap)
     {
         bound = double.PositiveInfinity;
         sampleGap = 0;
         if (!SurfaceCertification.TryReadGapCurveJetAcrossSpans(source, midpoint, 0, out var sourceMiddle) ||
             !SurfaceCertification.TryReadGapCurveJetAcrossSpans(candidate, midpoint, 0, out var candidateMiddle) ||
-            !TryEncloseMappedBounds(ToBounds(sourceMiddle.Position), out var mappedMiddle))
+            !TryEncloseFitCenter(sourceMiddle.Position, graphFit, out var mappedMiddle))
             return false;
 
-        var centered = candidateMiddle.Position - ReadBox(mappedMiddle);
+        var centered = candidateMiddle.Position - mappedMiddle;
         sampleGap = centered.ScaledLength().Low;
         if (!SurfaceCertification.TryReadGapCurveJetAcrossSpans(source, span, 1, out var sourceJet) ||
             !SurfaceCertification.TryReadGapCurveJetAcrossSpans(candidate, span, 1, out var candidateJet))
             return false;
 
-        var sourceBounds = ToBounds(sourceJet.Position);
-        if (TryEncloseJacobian(sourceBounds, out var jacobian))
+        var enclosures = EncloseFitCell(sourceJet.Position, graphFit);
+        if (enclosures.Jacobian is { } jacobian)
         {
             var mappedDerivative = ApplyJacobian(jacobian, sourceJet.First);
             bound = (centered + (candidateJet.First - mappedDerivative) * (span - midpoint)).ScaledLength().High;
         }
-        if (TryEncloseMappedBounds(sourceBounds, out var mappedBounds))
-            bound = Math.Min(bound, (candidateJet.Position - ReadBox(mappedBounds)).ScaledLength().High);
+        if (enclosures.Position is { } mappedBounds)
+            bound = Math.Min(bound, (candidateJet.Position - mappedBounds).ScaledLength().High);
         return double.IsFinite(bound);
     }
 }

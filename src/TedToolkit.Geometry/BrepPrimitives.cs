@@ -103,7 +103,9 @@ public static partial class BrepPrimitives
             throw new ArithmeticException("The circular trim frame cannot be represented.");
 
         var circle = new Circle3d(frame, radius);
-        var parameterCircle = new Circle3d(trimFrame, .5 * (radius / halfSide));
+        // create_circle builds this face from its spatial curve. Native face queries
+        // subsequently create the coedge pcurve the managed primitive constructs here.
+        var parameterCircle = Brep.MarkNativeSynthesizedUvTrim(new Circle3d(trimFrame, .5 * (radius / halfSide)));
         var vertex = new BrepVertexId(0);
         var edge = new BrepEdge(circle, new(0, Math.Tau), vertex, vertex);
         return CreateSheet(new(surface, [new(0)]), [new(circle.Evaluate(0))], [edge], [new(new(0), false, parameterCircle)]);

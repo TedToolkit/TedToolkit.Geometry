@@ -51,15 +51,18 @@ internal sealed record BrepImprintEdits(List<BrepProvenanceEdit> Faces, List<Bre
 
 internal sealed partial class ProtoTopologyManager
 {
+    private (Brep Box, TangentBoxEndpointAuthority Geometry)? _positiveTangentImprint;
+
     internal ProtoFaceSectionImprint ImprintFaceSections(Brep source, ReadOnlySpan<ProtoEdgeId> sections,
         CancellationToken cancellationToken = default, bool trackProvenance = false) =>
         ImprintFaceSections(source, sections, new SectionImprintPreparation(this, cancellationToken),
             cancellationToken, trackProvenance);
 
     internal (ProtoFaceSectionImprint First, ProtoFaceSectionImprint Second) ImprintFaceSections(Brep first, Brep second,
-        ReadOnlySpan<ProtoEdgeId> sections, CancellationToken cancellationToken = default, bool trackProvenance = false)
+        ReadOnlySpan<ProtoEdgeId> sections, CancellationToken cancellationToken = default, bool trackProvenance = false,
+        bool resolveLinearDefinitions = false)
     {
-        var preparation = new SectionImprintPreparation(this, cancellationToken);
+        var preparation = new SectionImprintPreparation(this, cancellationToken, resolveLinearDefinitions);
         preparation.Materialize(first, required: true);
         preparation.Materialize(second, required: true);
         return (ImprintFaceSections(first, sections, preparation, cancellationToken, trackProvenance),
@@ -116,9 +119,16 @@ internal sealed partial class ProtoTopologyManager
             }
             var originalCurve = section.Curve;
             var prepared = preparation.ReadSection(id, section, links);
+            // resolve_proto_edge removes a sub-tolerance loop before imprinting.
+            if (preparation.ResolveLinearDefinitions && IsLine(originalCurve) && section.Start == section.End &&
+                prepared.Start is { First: not null, Second: not null } && prepared.Start == prepared.End &&
+                originalCurve.ApproximateLength(5, section.Interval) < 2 * section.Tolerance)
+                continue;
             section = prepared.Edge;
             definition = section.Definition!.Value;
             ICurve3d? label = section.Curve is BSplineCurve spline ? definition.Conic?.ReadLabel(spline) : null;
+            if (label is Circle3d circle && ReadActiveCylinderCapSection(section, links, definition, circle, cancellationToken) is { } active)
+                prepared = prepared with { Edge = section with { Curve = active, PrimaryGeometry = null } };
             if (originalCurve is Line3d or LineSegment3d && section.Curve is BSplineCurve)
                 label = new LineSegment3d(section.Curve.Evaluate(section.Interval.Min),
                     section.Curve.Evaluate(section.Interval.Max, SplineKnotSide.Left));
@@ -195,6 +205,27 @@ internal sealed partial class ProtoTopologyManager
 
             if (contact.Witness.Face is not { } face || trim is not ICurve3d planar || !contact.IsOnFace)
                 throw new InvalidOperationException("A face section requires a face source and an authored UV trim.");
+            // The native face-edge proof walks the face boundary before making a new cut.
+            // Its analytic branch can retain an existing straight edge even when the UV midpoint is interior.
+            if (preparation.ResolveLinearDefinitions && IsLine(section.Curve) && start != end &&
+                body.GetFace(face).Plane is not null)
+            {
+                foreach (var edge in body.GetFaceEdgeIds(face))
+                {
+                    var boundaryEdge = body.GetEdge(edge);
+                    var backwards = boundaryEdge.StartVertex == end && boundaryEdge.EndVertex == start;
+                    if (!IsLine(boundaryEdge.Curve) ||
+                        !backwards && (boundaryEdge.StartVertex != start || boundaryEdge.EndVertex != end) ||
+                        body.GetRadialEdgeUses(edge).ToArray().Count(use => use.Face == face) > 1)
+                        continue;
+                    var limit = Math.Max(body.GetFace(face).Tolerance, tolerance) + Math.Min(body.Tolerance, boundaryEdge.Tolerance);
+                    if (!HaveCertifiedSameRun(section.Guide, new(boundaryEdge.Curve, boundaryEdge.Interval), backwards,
+                            limit, cancellationToken))
+                        continue;
+                    used.Add((id, isSecond), edge);
+                    return;
+                }
+            }
             var incomingRim = KeepDistinctBooleanRims && section.Definition?.Sources is { } sources
                 ? ReadBooleanCapRim(section.Guide, isSecond ? sources.First : sources.Second) : null;
             if (!descendants.TryGetValue(face, out var faces))
@@ -218,9 +249,16 @@ internal sealed partial class ProtoTopologyManager
             if (interiors.Length != 1)
                 throw new InvalidOperationException($"Section {id.Index} does not enter a unique descendant of face {face.Index}.");
             var selected = interiors[0].Face;
+            var tangentEndpointAuthority = _positiveTangentImprint is { } tangent && ReferenceEquals(source, tangent.Box)
+                ? (TangentBoxEndpointAuthority?)tangent.Geometry : null;
+            var heldTangentBaseRim = section.Definition?.HeldTangentBaseRim;
+            if (heldTangentBaseRim is { } held &&
+                (!ReferenceEquals(source, held.RimContact.Body) || face != held.RimContact.Witness.Face))
+                heldTangentBaseRim = null;
             var inserted = body.InsertFaceSection(selected, new(section.Curve, section.Interval, start, end)
                 { Tolerance = tolerance, CurveLabel = label },
-                planar, tolerance, cancellationToken, fitSectionEndpoints: true, mergeEndpointRoundoff: CanMergeEndpointRoundoff());
+                planar, tolerance, cancellationToken, fitSectionEndpoints: true, mergeEndpointRoundoff: CanMergeEndpointRoundoff(),
+                tangentEndpointAuthority: tangentEndpointAuthority, heldTangentBaseRim: heldTangentBaseRim);
             if (inserted.NewFace is { } newFace)
             {
                 faces.Add(newFace);
@@ -289,13 +327,61 @@ internal sealed partial class ProtoTopologyManager
         }
     }
 
+    private static BSplineCurve? ReadActiveCylinderCapSection(ProtoEdge section, ProtoEdgeSources sources,
+        ProtoEdgeDefinitionInfo definition, Circle3d circle, CancellationToken token)
+    {
+        if (section.Curve is not BSplineCurve curve || section.Start == section.End ||
+            sources.First.Witness.Face is not { } firstId || sources.Second.Witness.Face is not { } secondId ||
+            !sources.First.IsOnFace || !sources.Second.IsOnFace ||
+            definition.FirstTrim is not ICurve3d firstTrim || definition.SecondTrim is not ICurve3d secondTrim)
+            return null;
+        var range = section.Interval;
+        var head = ((RoundedInterval)range.Min).TightSubtract(curve.DomainStart);
+        var tail = ((RoundedInterval)curve.DomainEnd).TightSubtract(range.Max);
+        // Some conic intersections retain a numerical continuation past their actual endpoint.
+        // The imprint only owns the active curve, with its original parameter clock and both lifts.
+        var terminalBudget = 8e-12 * (1 + range.MaximumMagnitude);
+        if (!(range.Length > 0 && head.Low >= 0 && tail.Low >= 0 &&
+              Math.Max(head.High, tail.High) > 0 && Math.Max(head.High, tail.High) <= terminalBudget))
+            return null;
+
+        var first = sources.First.Body.GetFace(firstId);
+        var second = sources.Second.Body.GetFace(secondId);
+        if (!IsPlaneAndCylinder(first, second) && !IsPlaneAndCylinder(second, first))
+            return null;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var clipped = curve.Extract(range);
+            if (definition.Conic?.ReadLabel(clipped) is not Circle3d ||
+                !clipped.TryBoundLiftGap(firstTrim, first.Surface, out var firstGap, range, sufficientBound: definition.Tolerance,
+                    cancellationToken: token) || firstGap > definition.Tolerance ||
+                !clipped.TryBoundLiftGap(secondTrim, second.Surface, out var secondGap, range, sufficientBound: definition.Tolerance,
+                    cancellationToken: token) || secondGap > definition.Tolerance)
+                return null;
+            return clipped;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+
+        bool IsPlaneAndCylinder(BrepFace planar, BrepFace wall) => planar.Plane is { } plane &&
+            wall is { SurfaceLabel: CylinderFaceLabel cylinder, ProceduralSweep: null, ProceduralBlend: null } &&
+            Math.Abs(cylinder.Radius - circle.Radius) <= CertifiedGeometry.Gamma(256) * cylinder.Radius &&
+            plane.Normal.Cross(cylinder.Frame.ZAxis).Length <= CertifiedGeometry.Gamma(64) &&
+            circle.Frame.ZAxis.Cross(cylinder.Frame.ZAxis).Length <= CertifiedGeometry.Gamma(64);
+    }
+
     private readonly record struct PreparedSection(ProtoEdge Edge, SectionVertexPair Start, SectionVertexPair End);
 
-    private sealed class SectionImprintPreparation(ProtoTopologyManager owner, CancellationToken cancellationToken)
+    private sealed class SectionImprintPreparation(ProtoTopologyManager owner, CancellationToken cancellationToken,
+        bool resolveLinearDefinitions = false)
     {
         private readonly Dictionary<Brep, ProtoVertexImprint?> _bodies = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<ProtoEdgeId, PreparedSection> _sections = [];
         private Dictionary<ProtoEdgeId, SectionAliasEdges?>? _aliases;
+        internal bool ResolveLinearDefinitions => resolveLinearDefinitions;
 
         internal ProtoVertexImprint? Materialize(Brep body, bool required = false)
         {
@@ -303,7 +389,7 @@ internal sealed partial class ProtoTopologyManager
                 return prepared;
             try
             {
-                prepared = owner.ImprintBoundaryAndFaceVertices(body, cancellationToken);
+                prepared = owner.ImprintBoundaryAndFaceVertices(body, cancellationToken, ResolveLinearDefinitions);
             }
             catch (Exception error) when (!required && error is NotSupportedException or ArithmeticException or InvalidOperationException)
             {

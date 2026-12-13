@@ -36,6 +36,21 @@ public static partial class BrepOperations
         var source = BrepConverter.ToKernel(body);
         rounded = null;
         madeFaces = [];
+        if (!TryBuildBoxCornerRound(body, source, rounds, tolerance, out var result, out var corners))
+            return false;
+
+        var record = BrepConverter.ToRecordWithRadialUses(result);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        rounded = record;
+        madeFaces = corners;
+        return true;
+    }
+
+    private static bool TryBuildBoxCornerRound(BrepRecord body, Brep source, ReadOnlySpan<BrepEdgeRound> rounds,
+        double tolerance, [NotNullWhen(true)] out Brep? rounded, out ImmutableArray<BrepFaceId> madeFaces)
+    {
+        rounded = null;
+        madeFaces = [];
         if (rounds.Length != 3)
             return false;
 
@@ -73,9 +88,7 @@ public static partial class BrepOperations
         if (patch < 0)
             return false;
 
-        var record = BrepConverter.ToRecordWithRadialUses(result);
-        record.ValidateTopology(requireMatchingTrimParameters: true);
-        rounded = record;
+        rounded = result;
         madeFaces = [new(faceForSelection[0]), new(faceForSelection[1]), new(faceForSelection[2]), new(patch)];
         return true;
     }

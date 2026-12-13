@@ -21,7 +21,7 @@ use solidcore_convert::brep::to_record;
 use solidcore_ops::Body;
 use solidcore_record::brep::{Frame, Surface as RecordSurface};
 
-fn main() {
+pub(crate) fn main() {
     let mut k = Kernel { fixes: solidcore::kernel::UpstreamFixes::all(), ..Kernel::default() };
     let plate = create_box(&mut k, Point3::ZERO, 30., 20., 6.).unwrap();
     let tool = create_cylinder(&mut k, Point3::new(15., 10., -1.), 3., 8.).unwrap();

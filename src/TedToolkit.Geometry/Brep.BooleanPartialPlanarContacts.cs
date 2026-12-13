@@ -72,7 +72,8 @@ public sealed partial class Brep
         IReadOnlyCollection<BrepEdgeId> perimeterB, double tolerance, CancellationToken cancellationToken, bool certifyCurves = false,
         (IReadOnlySet<BrepFaceId> First, IReadOnlySet<BrepFaceId> Second)? retainedFaces = null,
         IReadOnlySet<(BrepEdgeId First, BrepEdgeId Second)>? imprintedPairs = null,
-        IReadOnlyDictionary<(BrepEdgeId First, BrepEdgeId Second), double>? roundedSlabMates = null)
+        IReadOnlyDictionary<(BrepEdgeId First, BrepEdgeId Second), double>? roundedSlabMates = null,
+        TangentBoxPerimeter? tangentPerimeter = null)
     {
         if (perimeterA.Count != perimeterB.Count)
             return null;
@@ -103,7 +104,16 @@ public sealed partial class Brep
                     if (imprintedPairs?.Contains((id, candidate)) != true ||
                         !FitsVertexZone(start, reversed ? otherEnd : otherStart) ||
                         !FitsVertexZone(end, reversed ? otherStart : otherEnd))
+                    {
+                        if (forward != reverse && TryProvePositiveTangentMate(tangentPerimeter, left, right,
+                            id, candidate, reversed, tolerance, cancellationToken) is { } positiveMate)
+                        {
+                            if (found.HasValue)
+                                return null;
+                            found = positiveMate;
+                        }
                         continue;
+                    }
                     limit = Math.Max(limit, Math.Max(start.Tolerance + (reversed ? otherEnd : otherStart).Tolerance,
                         end.Tolerance + (reversed ? otherStart : otherEnd).Tolerance));
                 }

@@ -1,4 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-License-Identifier: Apache-2.0
+// Also adapts polynomial_iso_lines and the nested quadrature in mass/integrator/properties.rs.
 // Adapts SmApiFaceComputeArea, SmApiFaceComputeCentroid, and SmFace::ComputePreciseProperties in USD BRep v1.0.2.
 
 namespace TedToolkit.Geometry;
@@ -55,7 +58,6 @@ public sealed partial class Brep
     private sealed partial class FaceIntegration
     {
         private const int AreaIndex = 0;
-        private static readonly double[] InitialStepDivisors = [2, 8, 64, 512, 4096];
         private readonly BSplineSurface _surface;
         private readonly Bounds2d _chart;
         private readonly bool _continueEndSpans;
@@ -69,7 +71,8 @@ public sealed partial class Brep
         private readonly FaceIntegral _integral;
         private readonly double[] _componentScale;
         private readonly CompensatedSum[] _total;
-        private readonly OdeIntegrator _inner;
+        private readonly BoundaryDensity _inner;
+        private readonly PlanarSurface3d? _affinePlane;
         private SplineKnotSide _stripSideU;
         private double _stripU;
         private double _stripStart;
@@ -99,7 +102,8 @@ public sealed partial class Brep
                 _ => [.001],
             };
             _total = new CompensatedSum[_componentScale.Length];
-            _inner = new(EvaluateDensity);
+            _inner = EvaluateDensity;
+            _affinePlane = halfThickness == 0 ? face.Plane : null;
 
             var trims = new List<(BSplineCurve Curve, bool Reversed)>();
             var resolution = Math.Max(double.Epsilon, 1e-12 * Math.Max(_chart.Width, _chart.Height));
@@ -203,12 +207,13 @@ public sealed partial class Brep
             var trace = new CurveOnSurface(_surface, curve, _chart, _continueEndSpans);
             var breaks = trace.GetBreaks();
             var interval = default(ParameterInterval);
+            var polynomial = _affinePlane is not null && curve.Degree == 1 && curve.Weights.IsEmpty;
             BoundaryDensity density = IntegrateBoundarySample;
             Span<double> span = stackalloc double[_total.Length];
             for (var i = 1; i < breaks.Length; i++)
             {
                 interval = new(breaks[i - 1].Parameter, breaks[i].Parameter);
-                IntegrateBoundarySpan(density, span);
+                IntegrateFaceSpan(density, span, polynomial);
                 Accumulate(span);
             }
 
@@ -223,7 +228,7 @@ public sealed partial class Brep
                     derivative.Clear();
                     return;
                 }
-                IntegrateStrip(uv.X, sideU, uv.Y, derivative);
+                IntegrateStrip(uv.X, sideU, uv.Y, Math.Abs(rate), derivative);
                 for (var component = 0; component < derivative.Length; component++)
                     derivative[component] *= rate;
             }
@@ -233,27 +238,26 @@ public sealed partial class Brep
         {
             var knots = ReadKnots(_surface.KnotsU, _chart.U);
             var interval = default(ParameterInterval);
-            var integrator = new OdeIntegrator(IntegrateSample);
+            BoundaryDensity density = IntegrateSample;
             Span<double> span = stackalloc double[_total.Length];
             for (var i = 1; i < knots.Length; i++)
             {
                 interval = new(knots[i - 1], knots[i]);
-                IntegrateUnitSpan(integrator, span);
+                IntegrateFaceSpan(density, span, _affinePlane is not null);
                 Accumulate(span);
             }
 
-            bool IntegrateSample(double fraction, ReadOnlySpan<double> _, Span<double> derivative)
+            void IntegrateSample(double fraction, Span<double> derivative)
             {
                 var u = interval.Evaluate(fraction);
                 var side = u == interval.Max ? SplineKnotSide.Left : SplineKnotSide.Right;
-                IntegrateStrip(u, side, _chart.Max.Y, derivative);
+                IntegrateStrip(u, side, _chart.Max.Y, interval.Length, derivative);
                 for (var component = 0; component < derivative.Length; component++)
                     derivative[component] *= interval.Length;
-                return true;
             }
         }
 
-        private void IntegrateStrip(double u, SplineKnotSide sideU, double v, Span<double> result)
+        private void IntegrateStrip(double u, SplineKnotSide sideU, double v, double outerRate, Span<double> result)
         {
             result.Clear();
             if (v <= _baseV)
@@ -267,7 +271,7 @@ public sealed partial class Brep
                 if (knot <= _stripStart)
                     continue;
                 _stripEnd = Math.Min(v, knot);
-                IntegrateUnitSpan(_inner, span);
+                IntegrateFaceSpan(_inner, span, _affinePlane is not null, outerRate);
                 for (var component = 0; component < result.Length; component++)
                     result[component] += span[component];
                 if (_stripEnd == v)
@@ -276,13 +280,14 @@ public sealed partial class Brep
             }
         }
 
-        private bool EvaluateDensity(double fraction, ReadOnlySpan<double> _, Span<double> derivative)
+        private void EvaluateDensity(double fraction, Span<double> derivative)
         {
             var v = double.Lerp(_stripStart, _stripEnd, fraction);
             var side = v == _stripEnd ? SplineKnotSide.Left : SplineKnotSide.Right;
-            var (position, du, dv) = _continueEndSpans
+            // Keep the plane's constant partials and its constant coordinates exact at every quadrature node.
+            var (position, du, dv) = _affinePlane?.EvaluateWithDerivatives(_stripU, v) ?? (_continueEndSpans
                 ? CertifiedSplinePartials.ContinueBoundary(new(_surface), new(_stripU, v), true, _stripSideU, side)
-                : _surface.EvaluateWithDerivatives(_stripU, v, _stripSideU, side);
+                : _surface.EvaluateWithDerivatives(_stripU, v, _stripSideU, side));
             var normalizedU = du.Divide(_scale);
             var normalizedV = dv.Divide(_scale);
             var width = _stripEnd - _stripStart;
@@ -291,7 +296,7 @@ public sealed partial class Brep
             {
                 case FaceIntegral.OffsetArea:
                     if (!_surface.TryEvaluateNormalDerivatives(_stripU, v, out var jet, _stripSideU, side))
-                        return false;
+                        throw new ArithmeticException("The offset normal derivatives could not be evaluated.");
                     // The offset tangents are S_u +/- h N_u and S_v +/- h N_v.
                     var offsetU = jet.DerivativeU.Scale(_normalizedHalfThickness);
                     var offsetV = jet.DerivativeV.Scale(_normalizedHalfThickness);
@@ -317,7 +322,6 @@ public sealed partial class Brep
                     }
                     break;
             }
-            return true;
         }
 
         private static void EvaluateMassDensity(Vector3d offset, Vector3d normal, Span<double> derivative)
@@ -338,16 +342,29 @@ public sealed partial class Brep
             derivative[10] = x * y * flux;
         }
 
-        private void IntegrateUnitSpan(OdeIntegrator integrator, Span<double> span)
+        private void IntegrateFaceSpan(BoundaryDensity density, Span<double> result, bool polynomial, double outerRate = 1)
         {
-            foreach (var divisor in InitialStepDivisors)
+            if (!polynomial)
             {
-                var status = integrator.IntegrateFromZero(span, 0, 1, _accuracy, 1 / divisor, 0, out var steps,
-                    _componentScale);
-                if (status == OdeIntegrationStatus.Success && steps.WithoutRetry + steps.AfterRetry > 0)
-                    return;
+                IntegrateBoundarySpan(density, result, outerRate);
+                return;
             }
-            throw new ArithmeticException("A face integration span could not reach the requested accuracy.");
+
+            // On an affine plane the iso integral has degree at most three. Its boundary
+            // integrand on a straight nonrational trim has degree at most four.
+            ReadBoundaryDensity(density, .5, result);
+            Span<double> differences = stackalloc double[result.Length];
+            Span<double> sample = stackalloc double[result.Length];
+            differences.Clear();
+            var sideNode = GaussLegendreRule.GetNodes(3)[2];
+            for (var side = -1; side <= 1; side += 2)
+            {
+                ReadBoundaryDensity(density, .5 + side * .5 * sideNode.Location, sample);
+                for (var i = 0; i < result.Length; i++)
+                    differences[i] += sideNode.Weight * (sample[i] - result[i]);
+            }
+            for (var i = 0; i < result.Length; i++)
+                result[i] += .5 * differences[i];
         }
 
         private void Accumulate(ReadOnlySpan<double> form)

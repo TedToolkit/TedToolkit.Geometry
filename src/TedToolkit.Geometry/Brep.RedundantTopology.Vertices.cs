@@ -25,7 +25,7 @@ public sealed partial class Brep
 
     private RedundantTopologyEdit? TryJoinAtVertex(BrepVertexId vertex, HashSet<BrepEdgeId> retainedEdges,
         bool joinPlanarSplineEdges, CancellationToken cancellationToken, bool reuseSplitTrims = false,
-        bool joinSharedCylinderRim = false)
+        bool joinSharedCylinderRim = false, BrepFaceId? joinSharedSplineRim = null, BrepFaceId? joinSharedConicalRim = null)
     {
         if (_vertices[vertex.Index].MassAttribute.HasValue)
             return null;
@@ -64,8 +64,10 @@ public sealed partial class Brep
                 (first, second) = (second, first);
                 (a, b) = (b, a);
             }
-            if ((ReadJoinedEdge(vertex, a, b, joinPlanarSplineEdges, reuseSplitTrims) ??
-                 ReadJoinedIsoEdge(vertex, first, second, joinSharedCylinderRim)) is not { } edge)
+            var ordinary = joinSharedSplineRim is null && joinSharedConicalRim is null
+                ? ReadJoinedEdge(vertex, a, b, joinPlanarSplineEdges, reuseSplitTrims) : null;
+            if ((ordinary ?? ReadJoinedIsoEdge(vertex, first, second, joinSharedCylinderRim, joinSharedSplineRim,
+                    joinSharedConicalRim)) is not { } edge)
                 return null;
             var loops = _loops.ToList();
             var faces = (BrepFace[])_faces.Clone();
@@ -83,7 +85,9 @@ public sealed partial class Brep
                         return null;
                     if (!loop.Edges.ToArray().Any(use => use.Edge == first || use.Edge == second))
                         continue;
-                    if (JoinLoopTrims(loop, face, vertex, first, second, edge, reuseSplitTrims: reuseSplitTrims) is not { } replacement)
+                    if (JoinLoopTrims(loop, face, vertex, first, second, edge, reuseSplitTrims: reuseSplitTrims,
+                            allowSplineRim: joinSharedSplineRim?.Index == faceIndex,
+                            allowConicalRim: joinSharedConicalRim?.Index == faceIndex) is not { } replacement)
                         return null;
                     joined += loop.TrimCount - replacement.TrimCount;
                     loopIds ??= face.Loops.ToArray();
@@ -190,7 +194,8 @@ public sealed partial class Brep
     }
 
     private BrepLoop? JoinLoopTrims(BrepLoop loop, BrepFace face, BrepVertexId vertex, BrepEdgeId first, BrepEdgeId second,
-        BrepEdge edge, BSplineCurve? replacementTrace = null, bool reuseSplitTrims = false)
+        BrepEdge edge, BSplineCurve? replacementTrace = null, bool reuseSplitTrims = false, bool allowSplineRim = false,
+        bool allowConicalRim = false)
     {
         var removed = new bool[loop.TrimCount];
         var replacement = new BrepTrim?[loop.TrimCount];
@@ -214,7 +219,8 @@ public sealed partial class Brep
                 ? (from == first ? a.IsReversed : b.IsReversed)
                 : (a.IsReversed ? start.EndVertex : start.StartVertex) != edge.StartVertex;
             var splitTrace = reuseSplitTrims ? JoinSplitEdgeTrims(face, edge, a, start, b, end) : null;
-            if ((replacementTrace ?? splitTrace ?? ReadTrimForJoinedEdge(face, a, b, edge, vertex, backwards, first)) is not { } uv)
+            if ((replacementTrace ?? splitTrace ?? ReadTrimForJoinedEdge(face, a, b, edge, vertex, backwards, first,
+                    allowSplineRim, allowConicalRim)) is not { } uv)
                 return null;
             replacement[i] = new(first, null, backwards, uv);
             removed[j] = true;
@@ -237,7 +243,7 @@ public sealed partial class Brep
     }
 
     private BSplineCurve? ReadTrimForJoinedEdge(BrepFace face, BrepTrim a, BrepTrim b, BrepEdge edge, BrepVertexId joint,
-        bool backwards, BrepEdgeId id)
+        bool backwards, BrepEdgeId id, bool allowSplineRim, bool allowConicalRim)
     {
         if (ReadPlane(face) is { } plane)
             return ProjectControlBoundary(edge, plane, face.Surface.ActiveSurfaceBounds, id);
@@ -253,8 +259,22 @@ public sealed partial class Brep
         var limit = FaceUvRegion.ReadResolution(face.Surface.ActiveSurfaceBounds);
         if (edge.Curve is BSplineCurve spline)
         {
-            if ((ReadSeamCylinder(face) is null && (!IsAffineJoinTrim(first) || !IsAffineJoinTrim(second))) ||
-                middle.OffsetFrom(after).Length > limit || ReadCircularIso(face, backwards ? to : from, backwards ? from : to) is not { } iso ||
+            if (allowConicalRim && (!TryReadSeamBandChart(face, out var chart, out var swapped) ||
+                !NormalizeConicalRimEndpoint(chart.ActiveSurfaceBounds, swapped, ConicalRimStation(middle, swapped), ref from) ||
+                !NormalizeConicalRimEndpoint(chart.ActiveSurfaceBounds, swapped, ConicalRimStation(middle, swapped), ref to)))
+                return null;
+            if (allowSplineRim)
+            {
+                var domain = face.NurbsForm.ActiveSurfaceBounds;
+                from = SnapSplineRimTrimEndpoint(from, domain);
+                to = SnapSplineRimTrimEndpoint(to, domain);
+            }
+            var useRimCarrier = allowSplineRim || allowConicalRim;
+            if (useRimCarrier && !edge.Interval.HasSameBounds(spline.DomainStart, spline.DomainEnd))
+                spline = spline.Extract(edge.Interval);
+            if ((!useRimCarrier && ReadSeamCylinder(face) is null && (!IsAffineJoinTrim(first) || !IsAffineJoinTrim(second))) ||
+                middle.OffsetFrom(after).Length > limit ||
+                ReadCircularIso(face, backwards ? to : from, backwards ? from : to, out _, useRimCarrier) is not { } iso ||
                 !SameIsoSpline(spline, iso))
                 return null;
             return new LineSegment3d(backwards ? to : from, backwards ? from : to).ToBSplineCurve().Reparameterize(edge.Interval);
@@ -286,7 +306,8 @@ public sealed partial class Brep
     private static bool IsAffineJoinTrim(ICurve3d trim) => IsAffineBooleanEdge(trim) ||
         IsAffineBooleanEdge(BrepCurveGeometry.ToBoundedSpline(trim, new(trim.DomainStart, trim.DomainEnd), 0));
 
-    private BrepEdge? ReadJoinedIsoEdge(BrepVertexId joint, BrepEdgeId first, BrepEdgeId second, bool joinSharedCylinderRim)
+    private BrepEdge? ReadJoinedIsoEdge(BrepVertexId joint, BrepEdgeId first, BrepEdgeId second, bool joinSharedCylinderRim,
+        BrepFaceId? joinSharedSplineRim, BrepFaceId? joinSharedConicalRim)
     {
         var a = GetEdge(first);
         var b = GetEdge(second);
@@ -302,20 +323,33 @@ public sealed partial class Brep
         var sharedRim = usesA.Length == 2;
         var label = a.CurveLabel;
         var mixedLabels = !Equals(label, b.CurveLabel);
-        if (mixedLabels && (!sharedRim || !joinSharedCylinderRim ||
+        var splineRim = joinSharedSplineRim is not null;
+        var conicalRim = joinSharedConicalRim is not null;
+        var focusedRim = joinSharedSplineRim ?? joinSharedConicalRim;
+        BrepEdgeUseReference capA = default, capB = default;
+        if (splineRim && (!sharedRim || label is not null || b.CurveLabel is not null ||
+            a.RayTraversalIsReversed || b.RayTraversalIsReversed || a.IsNativeBareLine is not null || b.IsNativeBareLine is not null))
+            return null;
+        if (conicalRim && (!sharedRim || a.RayTraversalIsReversed || b.RayTraversalIsReversed ||
+            a.IsNativeBareLine == true || b.IsNativeBareLine == true ||
+            label is not (null or Circle3d) || b.CurveLabel is not (null or Circle3d)))
+            return null;
+        if (mixedLabels && (!sharedRim || !joinSharedCylinderRim && !conicalRim ||
             label is not (null or Circle3d) || b.CurveLabel is not (null or Circle3d)))
             return null;
         if (sharedRim)
         {
-            if (!joinSharedCylinderRim || usesA[0].Face == usesA[1].Face || usesB[0].Face == usesB[1].Face)
+            if ((!joinSharedCylinderRim && focusedRim is null) || usesA[0].Face == usesA[1].Face || usesB[0].Face == usesB[1].Face)
                 return null;
-            var index = ReadSeamCylinder(GetFace(left.Face)) is not null ? 0 : 1;
+            var firstIsBand = focusedRim is { } expected ? left.Face == expected : ReadSeamCylinder(GetFace(left.Face)) is not null;
+            var index = firstIsBand ? 0 : 1;
             left = usesA[index];
-            var other = usesA[1 - index];
+            capA = usesA[1 - index];
             var opposite = left.Face == usesB[0].Face ? 0 : 1;
             right = usesB[opposite];
-            if (ReadSeamCylinder(GetFace(left.Face)) is null || ReadJoinPlane(GetFace(other.Face)) is null ||
-                usesB[1 - opposite].Face != other.Face || usesB[1 - opposite].LoopIndex != other.LoopIndex)
+            capB = usesB[1 - opposite];
+            if ((focusedRim is { } focus ? left.Face != focus : ReadSeamCylinder(GetFace(left.Face)) is null) ||
+                ReadJoinPlane(GetFace(capA.Face)) is null || capB.Face != capA.Face || capB.LoopIndex != capA.LoopIndex)
                 return null;
         }
         if (left.Face != right.Face || left.LoopIndex != right.LoopIndex)
@@ -330,6 +364,17 @@ public sealed partial class Brep
         var uvA1 = trimA.Evaluate(trimA.DomainEnd);
         var uvB0 = trimB.Evaluate(trimB.DomainStart);
         var uvB1 = trimB.Evaluate(trimB.DomainEnd);
+        if (conicalRim && !CertifyConicalRimJoin(face, capA, capB, a, b, trimA, trimB, a0 == joint,
+                ref uvA0, ref uvA1, ref uvB0, ref uvB1))
+            return null;
+        if (splineRim)
+        {
+            var domain = face.NurbsForm.ActiveSurfaceBounds;
+            uvA0 = SnapSplineRimTrimEndpoint(uvA0, domain);
+            uvA1 = SnapSplineRimTrimEndpoint(uvA1, domain);
+            uvB0 = SnapSplineRimTrimEndpoint(uvB0, domain);
+            uvB1 = SnapSplineRimTrimEndpoint(uvB1, domain);
+        }
         var (from, to) = a0 == joint ? (b0 == joint ? uvB1 : uvB0, uvA1) : (uvA0, b0 == joint ? uvB1 : uvB0);
         var (start, end) = a0 == joint ? (b0 == joint ? b1 : b0, a1) : (a0, b0 == joint ? b1 : b0);
         if (sharedRim)
@@ -342,10 +387,12 @@ public sealed partial class Brep
                 atA.OffsetFrom(from).Dot(to.OffsetFrom(atA)) <= 0)
                 return null;
         }
+        var useRimCarrier = focusedRim.HasValue;
         if (start == end && (!sharedRim || !IsFullRim(face, from, to)) ||
-            ReadCircularIso(face, uvA0, uvA1) is not { } isoA || ReadCircularIso(face, uvB0, uvB1) is not { } isoB ||
+            ReadCircularIso(face, uvA0, uvA1, out _, useRimCarrier) is not { } isoA ||
+            ReadCircularIso(face, uvB0, uvB1, out _, useRimCarrier) is not { } isoB ||
             !Fits(a, isoA) || !Fits(b, isoB) ||
-            ReadCircularIso(face, from, to) is not { } iso ||
+            ReadCircularIso(face, from, to, out var carrier, useRimCarrier) is not { } iso ||
             ReadRebuiltEdgeTolerance(iso, GetVertex(start), GetVertex(end), Math.Max(a.Tolerance, b.Tolerance)) is not { } tolerance)
             return null;
         // A rim can have a missing label after imprinting or opposed label frames at a removed seam.
@@ -356,9 +403,20 @@ public sealed partial class Brep
                 return null;
             label = certified;
         }
+        if (conicalRim && label is Circle3d circle)
+        {
+            // Record conversion also validates the complete published carrier against its label.
+            if (!HomogeneousBSplineCurve.MatchesConic(iso, circle.Frame, circle.Radius, circle.Radius))
+                return null;
+            if (carrier is not null && !HomogeneousBSplineCurve.MatchesConic(carrier, circle.Frame, circle.Radius, circle.Radius))
+                carrier = null;
+        }
+        // The active span and its endpoints were proved on the extracted view.
+        // Keep the increasing spline rim's raw carrier so a short cut close to a
+        // knot cannot lose the one-sided derivatives of the held support.
         return a with
         {
-            Curve = iso, CurveLabel = label, Interval = new(iso.DomainStart, iso.DomainEnd),
+            Curve = carrier ?? iso, CurveLabel = label, Interval = new(iso.DomainStart, iso.DomainEnd),
             StartVertex = start, EndVertex = end, Tolerance = tolerance,
         };
 
@@ -379,6 +437,17 @@ public sealed partial class Brep
         }
     }
 
+    // An independently solved split clock can land one representable value outside the turned carrier.
+    // The aligned spatial proof still has to pass on the normalized interval.
+    private static Point3d SnapSplineRimTrimEndpoint(Point3d uv, Bounds2d domain)
+    {
+        return new(Snap(uv.X, domain.U), Snap(uv.Y, domain.V), uv.Z);
+
+        static double Snap(double value, ParameterInterval range) =>
+            value == Math.BitDecrement(range.Min) ? range.Min :
+            value == Math.BitIncrement(range.Max) ? range.Max : value;
+    }
+
     private double? ReadRebuiltEdgeTolerance(BSplineCurve curve, BrepVertex start, BrepVertex end, double existing)
     {
         var a = curve.Evaluate(curve.DomainStart, SplineKnotSide.Right).OffsetFrom(start.Point).Length;
@@ -395,24 +464,27 @@ public sealed partial class Brep
         return Math.Max(extra, Math.Min(roundoff, Tolerance));
     }
 
-    private static BSplineCurve? ReadCircularIso(BrepFace face, Point3d from, Point3d to)
+    private static BSplineCurve? ReadCircularIso(BrepFace face, Point3d from, Point3d to, out BSplineCurve? carrier,
+        bool allowSplineRim)
     {
+        carrier = null;
         if (face.ProceduralBlend is not null || face.ProceduralSweep is not null)
             return null;
         var support = face.NurbsForm;
         var bounds = support.ActiveSurfaceBounds;
         var tolerance = FaceUvRegion.ReadResolution(bounds);
-        if (bounds == face.Surface.ActiveSurfaceBounds && ReadSeamCylinder(face) is null)
+        if (!allowSplineRim && bounds == face.Surface.ActiveSurfaceBounds && ReadSeamCylinder(face) is null)
             return null;
         if (Math.Abs(from.Y - to.Y) <= tolerance && Math.Abs(from.X - to.X) > tolerance && support.IsPeriodic(SurfaceParameterAxis.U))
-            return Extract(support.CreateIsoCurveAtV(from.Y), from.X, to.X);
+            return Extract(support.CreateIsoCurveAtV(from.Y), from.X, to.X, allowSplineRim, out carrier);
         if (Math.Abs(from.X - to.X) <= tolerance && Math.Abs(from.Y - to.Y) > tolerance && support.IsPeriodic(SurfaceParameterAxis.V))
-            return Extract(support.CreateIsoCurveAtU(from.X), from.Y, to.Y);
+            return Extract(support.CreateIsoCurveAtU(from.X), from.Y, to.Y, allowSplineRim, out carrier);
         return null;
 
-        static BSplineCurve Extract(BSplineCurve curve, double start, double end)
+        static BSplineCurve Extract(BSplineCurve curve, double start, double end, bool keepCarrier, out BSplineCurve? carrier)
         {
             var segment = curve.Extract(new(Math.Min(start, end), Math.Max(start, end)));
+            carrier = keepCarrier && start < end ? curve : null;
             return start < end ? segment : segment.Reverse();
         }
     }

@@ -55,6 +55,17 @@ public enum DatumFailure
     ChainNotConnected,
 }
 
+/// <summary>The category shared by datum failures with the same kind of refusal.</summary>
+public enum DatumFailureKind
+{
+    /// <summary>The input does not supply the geometry required for this datum.</summary>
+    InvalidInput,
+    /// <summary>The requested parameter is outside the datum's domain.</summary>
+    OutsideDomain,
+    /// <summary>The inputs do not determine a usable construction or its solver did not resolve one.</summary>
+    Degenerate,
+}
+
 /// <summary>An input geometry that cannot define a unique datum.</summary>
 public sealed class DatumConstructionException : InvalidOperationException
 {
@@ -74,6 +85,23 @@ public sealed class DatumConstructionException : InvalidOperationException
 
     /// <summary>The geometric reason that the construction stopped.</summary>
     public DatumFailure Reason { get; }
+
+    /// <summary>The stable category of the failure's reason.</summary>
+    /// <remarks>The portable no-vertex refusal is invalid input. A local projection without a result is degenerate,
+    /// as is an arc-length solve that cannot resolve a result.</remarks>
+    public DatumFailureKind Kind => Reason switch
+    {
+        DatumFailure.PastEnd => DatumFailureKind.OutsideDomain,
+        DatumFailure.NotStraight or DatumFailure.NotCircular or DatumFailure.NoAxis or DatumFailure.NoCenter or
+            DatumFailure.NotAnalytic or DatumFailure.NoPoints or DatumFailure.NoVertex or DatumFailure.ChainNotConnected =>
+            DatumFailureKind.InvalidInput,
+        DatumFailure.ParallelPlanes or DatumFailure.ParallelLines or DatumFailure.LineParallelToPlane or
+            DatumFailure.LineSquareToPlane or DatumFailure.CoincidentPoints or DatumFailure.CollinearPoints or
+            DatumFailure.PointOnAxis or DatumFailure.NotCoplanar or DatumFailure.ReferenceAlongAxis or DatumFailure.BehindApex or
+            DatumFailure.ArcLengthNotSolved or DatumFailure.LengthBelowFloor or DatumFailure.NoDirection or
+            DatumFailure.ProjectionDidNotConverge => DatumFailureKind.Degenerate,
+        _ => throw new InvalidOperationException("The datum failure has an unknown reason."),
+    };
 
     /// <summary>The face associated with the failure, when the query selected a face.</summary>
     public BrepFaceId? Face { get; }

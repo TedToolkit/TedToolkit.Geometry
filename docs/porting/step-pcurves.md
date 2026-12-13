@@ -59,7 +59,7 @@ authored B-rep trims. They verify strict topology, JSON record round trip,
 area and indexed meshing.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-pcurves --output .reference/step_pcurves.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-pcurves --output .reference/step_pcurves.solidcore.json
 TEDTOOLKIT_STEP_PCURVES_SOLIDCORE_REFERENCE="$PWD/.reference/step_pcurves.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/(StepAssociatedRecordReaderTests|StepParameterCurveTests)/*'
 ```

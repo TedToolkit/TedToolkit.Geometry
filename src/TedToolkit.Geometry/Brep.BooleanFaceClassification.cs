@@ -44,8 +44,11 @@ internal sealed record BooleanFaceClassification(BooleanFragmentBody First, Bool
 {
     internal bool HasCoincidentFaces { get; init; }
     internal bool HasGrazingPair { get; init; }
+    internal bool HasOpposedPlanarStrip { get; init; }
     internal bool CanRemovePlanarSectionSpurs { get; init; }
     internal BooleanCapCleanupPair? CapCleanupPair { get; init; }
+    internal TangentBoxEndpointAuthority? PositiveTangentEndpoints { get; init; }
+    internal BooleanOrderedClassification? CommonEdgeOrder { get; init; }
 
     // Material side normals point into their region. Selections carry the result's outward orientation.
     internal (ImmutableArray<BrepFaceUse> First, ImmutableArray<BrepFaceUse> Second) SelectBoundary(BrepBooleanOperation operation)
@@ -83,7 +86,7 @@ internal sealed record BooleanFaceClassification(BooleanFragmentBody First, Bool
 public sealed partial class Brep
 {
     internal static BooleanFaceClassification ClassifyBooleanFaces(ProtoBodyFaceIntersections intersections, double tolerance,
-        CancellationToken cancellationToken = default, bool trackProvenance = false)
+        CancellationToken cancellationToken = default, bool trackProvenance = false, double? planarStripBand = null)
     {
         ArgumentNullException.ThrowIfNull(intersections);
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
@@ -93,21 +96,51 @@ public sealed partial class Brep
             throw new NotSupportedException("This classification stage requires closed manifold operands.");
 
         var graph = intersections.Topology;
-        var (first, second) = graph.ImprintFaceSections(intersections.First, intersections.Second, intersections.Edges.AsSpan(),
-            cancellationToken, trackProvenance);
-        var sidesA = ReadMaterialSides(first.Body);
-        var sidesB = ReadMaterialSides(second.Body);
-        var primary = ClassifyFragments(first, second, intersections.Second, sidesA, sidesB, false);
-        var opposing = ClassifyFragments(second, first, intersections.First, sidesB, sidesA, true);
-        var classified = RelateGrazingFragments(primary, opposing, intersections.Edges.AsSpan(), tolerance, cancellationToken);
+        BooleanFaceClassification classified;
+        if (planarStripBand.HasValue && graph.HasCoincidentLineEdges && TryReadOrderedImprints() is { } ordered)
+            classified = ordered;
+        else
+        {
+            var (first, second) = graph.ImprintFaceSections(intersections.First, intersections.Second, intersections.Edges.AsSpan(),
+                cancellationToken, trackProvenance);
+            var sidesA = ReadMaterialSides(first.Body);
+            var sidesB = ReadMaterialSides(second.Body);
+            var primary = ClassifyFragments(first, second, intersections.Second, sidesA, sidesB, false);
+            var opposing = ClassifyFragments(second, first, intersections.First, sidesB, sidesA, true);
+            var isPlanarStrip = planarStripBand is { } band && primary.Locations.Contains(BooleanFaceLocation.Undetermined) &&
+                opposing.Locations.Contains(BooleanFaceLocation.Undetermined) &&
+                IsShallowPlanarStripContact(intersections.First, intersections.Second, band, cancellationToken,
+                    requireConvexOperands: true);
+            classified = RelateGrazingFragments(primary, opposing, intersections.Edges.AsSpan(), tolerance, isPlanarStrip,
+                cancellationToken);
+        }
         return classified with
         {
             HasCoincidentFaces = classified.HasGrazingPair || !intersections.CoincidentFaces.IsEmpty,
             CapCleanupPair = ReadCapCleanupPair(classified.First, classified.Second),
+            PositiveTangentEndpoints = intersections.HasOutsideTangentCylinderBox ? null : intersections.TangentEndpoints,
             CanRemovePlanarSectionSpurs = !intersections.CoincidentFaces.IsEmpty && !intersections.Edges.IsEmpty &&
                 !intersections.First.HasAuthoredBooleanOuterRetrace(cancellationToken) &&
                 !intersections.Second.HasAuthoredBooleanOuterRetrace(cancellationToken),
         };
+
+        BooleanFaceClassification? TryReadOrderedImprints()
+        {
+            try
+            {
+                var (first, second) = graph.ImprintFaceSections(intersections.First, intersections.Second,
+                    intersections.Edges.AsSpan(), cancellationToken, trackProvenance, resolveLinearDefinitions: true);
+                var a = ReadMaterialSides(first.Body);
+                var b = ReadMaterialSides(second.Body);
+                return TryClassifyByCommonEdgeOrder(intersections, first, second, a, b, cancellationToken) is { } ordered
+                    ? new(ordered.First, ordered.Second) { CommonEdgeOrder = ordered.Order } : null;
+            }
+            catch (Exception error) when (error is ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // This ordered edit needs a complete set of regular linear mates on both operands.
+                return null;
+            }
+        }
 
         BooleanCapCleanupPair? ReadCapCleanupPair(BooleanFragmentBody left, BooleanFragmentBody right)
         {

@@ -8,11 +8,11 @@ namespace TedToolkit.Geometry;
 
 public static partial class ExactRoundBuilder
 {
-    /// <summary>Rounds open edges of a solid with a common radius.</summary>
-    /// <param name="body">The source solid.</param>
+    /// <summary>Rounds open edges of a solid or one supported sheet corner with a common radius.</summary>
+    /// <param name="body">The source solid or two-face orthogonal strip.</param>
     /// <param name="edges">The distinct edges from the source snapshot, in the requested order.</param>
     /// <param name="radius">The finite positive rolling-ball radius in model units.</param>
-    /// <param name="rounded">The new solid on success.</param>
+    /// <param name="rounded">The rounded solid or open sheet on success.</param>
     /// <param name="roundFaces">The first inserted face for each selected edge, in selection order, on success.</param>
     /// <param name="tolerance">The finite positive model distance used to verify the cuts and adjoining trims.</param>
     /// <param name="cancellationToken">Cancels preparation and stops between rounds.</param>
@@ -22,6 +22,7 @@ public static partial class ExactRoundBuilder
     /// Coplanar support divisions at a chain joint can be removed as part of this edit.
     /// A guide with one common round face reports that same ID for each supplied piece. Tangent rollover planning checks the guides together.
     /// A circular guide split by a cylindrical seam can continue through that seam on a temporary chart.
+    /// On a sheet, the only supported selection is one shared ruling of two orthogonal axis-aligned planar walls.
     /// The source snapshot stays intact on refusal.</remarks>
     /// <inheritdoc cref="TryInsertOpenChamfers" path="/exception"/>
     public static bool TryInsertOpenRounds(Brep body, ReadOnlySpan<BrepEdgeId> edges, double radius,
@@ -41,7 +42,11 @@ public static partial class ExactRoundBuilder
     /// <returns>True when all the selected edges can be replaced and any remaining fan vertices can be joined.</returns>
     /// <remarks>Selected edges can touch at a vertex when they belong to separate face fans. After separating the fans,
     /// the edges must have distinct ends and each chamfer must fit with the other cuts. On a convex planar solid,
-    /// supported chamfers can meet across a short unselected edge. The source snapshot stays intact on refusal.</remarks>
+    /// supported chamfers can meet across a short unselected edge or at a complete orthogonal three-edge corner.
+    /// The three-edge corner route takes straight edges with unit intervals and rebuilds their topology.
+    /// A complete rectangular blind pocket perimeter can be chamfered to, short of, or past the floor.
+    /// Three supported tangent guides can carry their chamfers to an existing single-branch cusp.
+    /// The source snapshot stays intact on refusal.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An edge ID, setback, or tolerance is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -50,7 +55,13 @@ public static partial class ExactRoundBuilder
         CancellationToken cancellationToken = default) =>
         TryInsertOpenBlends(body, edges, nameof(edges), setback, nameof(setback), chamfer: true,
             out chamfered, out chamferFaces, tolerance, cancellationToken) ||
-        body.TryInsertCrossingEndChamfers(edges, setback, out chamfered, out chamferFaces, tolerance, cancellationToken);
+        body.TryChamferFullDepthRectangularPocket(edges, setback, tolerance, cancellationToken,
+            out chamfered, out chamferFaces) ||
+        body.TryChamferRectangularPocketStrip(edges, setback, tolerance, cancellationToken,
+            out chamfered, out chamferFaces) ||
+        body.TryInsertTrihedralChamferMitre(edges, setback, out chamfered, out chamferFaces, tolerance, cancellationToken) ||
+        body.TryInsertCrossingEndChamfers(edges, setback, out chamfered, out chamferFaces, tolerance, cancellationToken) ||
+        TryInsertTangentCuspChamferChain(body, edges, setback, tolerance, cancellationToken, out chamfered, out chamferFaces);
 
     private static bool TryInsertOpenBlend(Brep body, BrepEdgeId edge, double size, string sizeParameter, bool chamfer,
         [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace, double tolerance)
@@ -79,13 +90,70 @@ public static partial class ExactRoundBuilder
         cancellationToken.ThrowIfCancellationRequested();
         result = null;
         addedFaces = [];
-        if (selected.IsEmpty || size <= tolerance || !body.IsManifoldSolid)
+        if (selected.IsEmpty || size <= tolerance)
             return false;
+        if (!body.IsManifoldSolid)
+        {
+            if (selected is not [var guide])
+                return false;
+            var built = chamfer
+                ? body.TryChamferOpenSheetRuling(guide, size, tolerance, cancellationToken, out result, out var face)
+                : body.TryRoundOrthogonalOpenSheet(guide, size, tolerance, cancellationToken, out result, out face) ||
+                    body.TryRoundOpenSheetRuling(guide, size, tolerance, cancellationToken, out result, out face);
+            if (!built || result is null)
+                return false;
+            addedFaces = [face];
+            return true;
+        }
 
+        if (!chamfer && selected.Length == 3 && body.Faces.Length == 7 && body.Edges.Length == 12)
+        {
+            var requests = selected.ToArray().Select(edge => new BrepEdgeRound(edge, size)).ToArray();
+            if (TryRoundShortRibMeeting(body, requests, tolerance, cancellationToken, out result, out var refusal))
+            {
+                addedFaces = ShortRibMeetingFaces(requests);
+                return true;
+            }
+            if (refusal.HasValue)
+                return false;
+        }
         if (TryInsertPreparedOpenBlends(body, selected, size, chamfer, tolerance, cancellationToken, out result, out addedFaces))
             return true;
-        return !chamfer && TryRetryOpenRoundsAcrossSeams(body, selected, size, tolerance, cancellationToken, out result, out addedFaces);
+        if (!chamfer &&
+            (TryRetryOpenRoundsAcrossSeams(body, selected, size, tolerance, cancellationToken, out result, out addedFaces) ||
+             TryRoundSealedCavityUprights(body, selected, size, tolerance, cancellationToken, out result, out addedFaces)))
+            return true;
+        if (!chamfer && selected.Length == 3 &&
+            TryRoundUnderBoxCorner(body, selected, size, tolerance, cancellationToken, out result, out var underCornerFaces))
+        {
+            addedFaces = underCornerFaces;
+            return true;
+        }
+        if (!chamfer && selected is [var first, var second, var third, var fourth, var fifth] &&
+            (body.Faces.Length, body.Edges.Length, body.Vertices.Length, body.Loops.Length) == (7, 15, 10, 7))
+        {
+            ReadOnlySpan<BrepEdgeRound> rounds =
+                [new(first, size), new(second, size), new(third, size), new(fourth, size), new(fifth, size)];
+            if (TryRoundShortArcTopPerimeter(body, rounds, tolerance, cancellationToken, out result, out var arcFaces, reportInSelectionOrder: true))
+            {
+                addedFaces = arcFaces;
+                return true;
+            }
+        }
+        if (selected is not [var guideEdge])
+            return false;
+        if (!TryInsertCylinderNotchBlend(body, guideEdge, size, chamfer, tolerance, cancellationToken, out result, out var endFace) &&
+            (chamfer || !TryRoundOpenShaftFlatEnd(body, guideEdge, size, tolerance, out result, out endFace, cancellationToken)))
+            return false;
+        addedFaces = [endFace];
+        return true;
     }
+
+    internal static bool TryInsertCylinderNotchBlend(Brep body, BrepEdgeId guide, double size, bool chamfer, double tolerance,
+        CancellationToken token, [NotNullWhen(true)] out Brep? result, out BrepFaceId face) =>
+        TryInsertSeamAwayCylinderNotchBlend(body, guide, size, chamfer, tolerance, token, out result, out face) ||
+        TryInsertCrossedCylinderNotchBlend(body, guide, size, chamfer, tolerance, token, out result, out face) ||
+        TryInsertSharedRimCylinderNotchBlend(body, guide, size, chamfer, tolerance, token, out result, out face);
 
     private static bool TryInsertPreparedOpenBlends(Brep body, ReadOnlySpan<BrepEdgeId> selected, double size, bool chamfer,
         double tolerance, CancellationToken cancellationToken, [NotNullWhen(true)] out Brep? result,

@@ -174,18 +174,16 @@ internal sealed class SplitLineEdgesAtVerticesTests
     }
 
     [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task Should_join_the_tilted_cubes_as_one_valid_solid(bool swap)
+    public async Task Should_join_the_tilted_cubes_as_one_valid_solid()
     {
         var (first, second, _) = MakeTiltedCubes();
-        if (swap)
-            (first, second) = (second, first);
-        var expected = (await SolidCoreReference.ReadObservations("coincident_line_preclassification",
-            "TEDTOOLKIT_COINCIDENT_LINE_PRECLASSIFICATION_REFERENCE"))["wr619-union"];
+        var (record, observations) = await SolidCoreReference.ReadRecord("coincident_line_preclassification",
+            "TEDTOOLKIT_COINCIDENT_LINE_PRECLASSIFICATION_REFERENCE", "wr619-union");
+        var expected = observations["wr619-union"];
 
         var result = Brep.Boolean(first, second, BrepBooleanOperation.Union, Zone);
 
+        await Assert.That(record.GetProperty("accepted").GetBoolean()).IsTrue();
         await Assert.That(result.IsManifoldSolid).IsTrue();
         await Assert.That(result.CheckBrep(BrepValidationLevel.Full).IsValid).IsEqualTo(expected[0] > 0);
         await Assert.That(result.GetVolume()).IsEqualTo(expected[1]).Within(1e-10);
@@ -193,6 +191,23 @@ internal sealed class SplitLineEdgesAtVerticesTests
         await Assert.That(result.Faces.Length).IsEqualTo((int)expected[3]);
         await Assert.That(result.Vertices.Length).IsEqualTo((int)expected[4]);
         await Assert.That(result.Edges.Length).IsEqualTo((int)expected[5]);
+    }
+
+    [Test]
+    public async Task Should_refuse_the_swapped_tilted_union_for_incorrect_radial_order()
+    {
+        var (first, second, _) = MakeTiltedCubes();
+        var (record, _) = await SolidCoreReference.ReadRecord("coincident_line_preclassification",
+            "TEDTOOLKIT_COINCIDENT_LINE_PRECLASSIFICATION_REFERENCE", "wr619-union-swapped");
+        var refusal = record.GetProperty("refusal");
+        Action union = () => Brep.Boolean(second, first, BrepBooleanOperation.Union, Zone);
+
+        await Assert.That(record.GetProperty("accepted").GetBoolean()).IsFalse();
+        await Assert.That(refusal.GetProperty("kind").GetString()).IsEqualTo("StageFailed");
+        await Assert.That(refusal.GetProperty("status").GetInt32()).IsEqualTo(1001);
+        await Assert.That(refusal.GetProperty("reason").GetString()).Contains("stage: Merge");
+        await Assert.That(union).Throws<InvalidOperationException>()
+            .WithMessageMatching("*placed a face in the wrong radial sector*");
     }
 
     private static ProtoEdgeId FindVerticalSection(ProtoBodyFaceIntersections graph) => graph.Edges.Single(id =>

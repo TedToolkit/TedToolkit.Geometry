@@ -40,8 +40,26 @@ public static partial class ThreadCatalogue
                 ? 9 : buttressCallout.EndsWith("N BUTT", StringComparison.Ordinal) ? 6 : 4;
             var head = buttressCallout[..^suffixLength].Trim().TrimEnd('-').Trim();
             head = RemoveClassSuffix(head, 'A', 'B', out var precedingClass);
-            var className = buttressClass ?? precedingClass;
-            return TryReadInchSize(head, ThreadCatalogueItem.ButtressInch, className?[..1], isLeftHanded, out reading);
+            var className = (buttressClass ?? precedingClass)?[..1];
+            // A preferred H28 pitch keeps the family designation even when the size is unlisted.
+            if (!ButtressThreadCatalogue.TryParseDesignation(head + " BUTT", out var size))
+                return TryReadInchSize(head, ThreadCatalogueItem.ButtressInch, className, isLeftHanded, out reading);
+
+            try
+            {
+                var basic = size.GetBasicDimensions();
+                var designation = size.ToString();
+                var isListed = ListedDesignations.Value.TryGetValue(designation, out var entry);
+                if (!isListed)
+                    entry = Inches(ThreadCatalogueItem.ButtressInch, designation, basic.MajorDiameter, basic.Pitch);
+                reading = new(entry, isListed, isLeftHanded, ClassName: className);
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                reading = default;
+                return false;
+            }
         }
         reading = default;
         return false;
@@ -84,7 +102,7 @@ public static partial class ThreadCatalogue
             designation = AcmeThreadCatalogue.TryFind(series, diameter, countValue, out var size) ? size.ToString()
                 : FormatInchSize(nominal, count, series == AcmeThreadSeries.Stub ? "Stub ACME" : "ACME", hyphenated: false);
         }
-        if (ListedDesignations.Value.TryGetValue(designation, out var listed))
+        if (item != ThreadCatalogueItem.ButtressInch && ListedDesignations.Value.TryGetValue(designation, out var listed))
         {
             reading = new(listed, IsListed: true, isLeftHanded, ClassName: className);
             return true;
@@ -98,7 +116,10 @@ public static partial class ThreadCatalogue
                 ThreadCatalogueItem.ButtressInch => ButtressThreadGeometry.GetInchBasicDimensions(diameter, countValue).Pitch,
                 _ => AcmeThreadGeometry.GetBasicDimensions(item == ThreadCatalogueItem.Acme ? AcmeThreadSeries.GeneralPurpose : AcmeThreadSeries.Stub, diameter, countValue).Pitch,
             };
-            reading = new(Inches(item, designation, diameter, pitch), IsListed: false, isLeftHanded, ClassName: className);
+            reading = new(Inches(item, designation, diameter, pitch), IsListed: false, isLeftHanded, ClassName: className)
+            {
+                IsSpecialButtress = item == ThreadCatalogueItem.ButtressInch,
+            };
             return true;
         }
         catch (ArgumentException)

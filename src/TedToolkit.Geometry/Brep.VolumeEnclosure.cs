@@ -48,7 +48,7 @@ public enum BrepVolumeEnclosureStop
 /// <param name="StopReason">Why the calculation returned this interval.</param>
 /// <param name="FixedGapWidth">The outward width contributed by fixed closure allowances in the selected certificate.</param>
 /// <param name="GapWidthLowerBound">A lower bound on the width achievable by further subdivision of the selected certificate.</param>
-/// <param name="Bisections">The number of face or strip cells split while refining.</param>
+/// <param name="Bisections">The total number of face or strip cells split across the projections tried.</param>
 public readonly record struct BrepVolumeRefinement(BrepVolumeEnclosure Enclosure, BrepVolumeEnclosureStop StopReason,
     double FixedGapWidth, double GapWidthLowerBound, int Bisections);
 
@@ -114,22 +114,44 @@ public sealed partial class Brep
             }
             if (TryReadProjectionBounds(out var bounds, out var signs))
             {
-                var axis = ReadFluxAxis(bounds);
-                var work = new VolumeFluxWork(axis, width, signOnly: false, refineStrips: true, relative: relative);
-                if (TryEncloseProjectedBoundary(VolumeProjection.Cardinal(bounds.Midpoint, axis), null, signs, 0,
-                        out var enclosure, out var result, cancellationToken, work) && result is { } measured)
+                var ordinaryAxis = ReadFluxAxis(bounds);
+                BrepVolumeRefinement? projected;
+                if (!relative && double.IsFinite(width))
                 {
-                    if (direct is not { } baseline || enclosure.Width <= baseline.Width)
+                    var preferredAxis = ReadRefinedVolumeAxis(bounds);
+                    projected = TryRefineAbsolute(bounds, signs, preferredAxis, promote: true, out var changedCutOrder);
+                    if (projected is { } preferred && Reached(preferred.Enclosure))
                     {
-                        refinement = new(enclosure, measured.Stop, measured.FixedWidth, measured.LeastWidth, measured.Bisections);
+                        refinement = preferred;
                         return true;
                     }
-                    bisections = measured.Bisections;
-                    if (measured.Stop == BrepVolumeEnclosureStop.Budget)
-                        fallbackStop = measured.Stop;
+                    if ((preferredAxis != ordinaryAxis || changedCutOrder || projected is null) &&
+                        TryRefineAbsolute(bounds, signs, ordinaryAxis, promote: false, out _) is { } ordinary &&
+                        (projected is not { } previous || ordinary.Enclosure.Width < previous.Enclosure.Width))
+                        projected = ordinary;
+                    // When both rules chose the same axis, an exhausted cell budget says
+                    // nothing about either transverse flux. Compare their uncut bounds
+                    // and refine only the narrower one, reusing its prepared cells.
+                    if (preferredAxis == ordinaryAxis && projected is { StopReason: BrepVolumeEnclosureStop.Budget } spent &&
+                        TryTransverseProjection(bounds, signs, preferredAxis) is { } transverse &&
+                        transverse.Enclosure.Width < spent.Enclosure.Width)
+                        projected = transverse;
                 }
-                else if (direct is null && TryEncloseFastProjectedVolume(bounds, signs, out var projected, cancellationToken))
-                    direct = projected;
+                else
+                    projected = RefineAxis(bounds, signs, ordinaryAxis, promote: false, out _);
+
+                if (projected is { } measured)
+                {
+                    if (direct is not { } baseline || measured.Enclosure.Width <= baseline.Width)
+                    {
+                        refinement = measured with { Bisections = bisections };
+                        return true;
+                    }
+                    if (measured.StopReason == BrepVolumeEnclosureStop.Budget)
+                        fallbackStop = measured.StopReason;
+                }
+                else if (direct is null && TryEncloseFastProjectedVolume(bounds, signs, out var quickProjection, cancellationToken))
+                    direct = quickProjection;
             }
         }
         catch (ArithmeticException)
@@ -144,8 +166,88 @@ public sealed partial class Brep
         bool Reached(BrepVolumeEnclosure enclosure) => enclosure.Width <=
             (relative ? ScaleWidth(width, Math.Max(Math.Abs(enclosure.Lower), Math.Abs(enclosure.Upper))).Low : width);
 
+        BrepVolumeRefinement? RefineAxis(Bounds3d box, int[] signs, int axis, bool promote, out bool changedCutOrder)
+        {
+            var work = new VolumeFluxWork(axis, width, signOnly: false, refineStrips: true, relative: relative,
+                promoteRationalSweeps: promote);
+            try
+            {
+                var success = TryEncloseProjectedBoundary(VolumeProjection.Cardinal(box.Midpoint, axis), null, signs, 0,
+                    out var enclosure, out var result, cancellationToken, work);
+                changedCutOrder = work.ChangedCutOrder;
+                return success && result is { } measured
+                    ? new(enclosure, measured.Stop, measured.FixedWidth, measured.LeastWidth, measured.Bisections) : null;
+            }
+            finally
+            {
+                bisections += work.Bisections;
+            }
+        }
+
+        BrepVolumeRefinement? TryTransverseProjection(Bounds3d box, int[] signs, int spentAxis)
+        {
+            VolumeFluxWork? chosen = null;
+            var narrowest = double.PositiveInfinity;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                if (axis == spentAxis) continue;
+                var work = new VolumeFluxWork(axis, width, signOnly: false, refineStrips: true,
+                    promoteRationalSweeps: true, deferCuts: true);
+                try
+                {
+                    if (TryEncloseProjectedBoundary(VolumeProjection.Cardinal(box.Midpoint, axis), null, signs, 0,
+                            out var initial, out _, cancellationToken, work) && initial.Width < narrowest)
+                    {
+                        narrowest = initial.Width;
+                        chosen = work;
+                    }
+                }
+                catch (ArithmeticException)
+                {
+                    // A projection with unsupported interval arithmetic cannot supply an alternative.
+                }
+            }
+            if (chosen is null) return null;
+            try
+            {
+                if (chosen.RefinePending(cancellationToken) is not { } refined) return null;
+                // A cardinal projection's determinant is exactly one.
+                var enclosure = new BrepVolumeEnclosure(refined.Bounds.Low, refined.Bounds.High, refined.Allowance);
+                return new(enclosure, refined.Stop, refined.FixedWidth, refined.LeastWidth, chosen.Bisections);
+            }
+            catch (ArithmeticException)
+            {
+                return null;
+            }
+            finally
+            {
+                bisections += chosen.Bisections;
+            }
+        }
+
+        BrepVolumeRefinement? TryRefineAbsolute(Bounds3d box, int[] signs, int axis, bool promote, out bool changedCutOrder)
+        {
+            try
+            {
+                return RefineAxis(box, signs, axis, promote, out changedCutOrder);
+            }
+            catch (ArithmeticException)
+            {
+                changedCutOrder = false;
+                return null;
+            }
+        }
+
         static BrepVolumeRefinement DirectResult(BrepVolumeEnclosure enclosure, BrepVolumeEnclosureStop stop, int bisections) =>
             new(enclosure, stop, ((Interval)enclosure.GapAllowance).TightMultiply(2).High, 0, bisections);
+    }
+
+    private static int ReadRefinedVolumeAxis(Bounds3d bounds)
+    {
+        var size = bounds.Size;
+        // The native volume enclosure uses Z unless a transverse direction is
+        // more than twice as short. The equal-ratio case still uses Z.
+        return size.IsFinite && Math.Min(size.X, size.Y) < .5 * size.Z ? (size.X <= size.Y ? 0 : 1) : 2;
     }
 
     private static Interval ScaleWidth(double fraction, double magnitude)
@@ -178,7 +280,8 @@ public sealed partial class Brep
 
     private bool TryEncloseDirectVolume(out BrepVolumeEnclosure enclosure, CancellationToken cancellationToken) =>
         TryEnclosePolynomialVolume(out enclosure, cancellationToken) ||
-        IdentifyCurvedPrimitive() is { } template && TryCertifyOutwardPrimitive(template, out enclosure, cancellationToken);
+        IdentifyCurvedPrimitive() is { } template && TryCertifyOutwardPrimitive(template, out enclosure, cancellationToken) ||
+        TryEncloseAxialTensorVolume(out enclosure, cancellationToken);
 
     private bool TryReadVolumeSenses(out int[] signs)
     {

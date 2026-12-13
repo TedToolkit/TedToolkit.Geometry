@@ -50,7 +50,9 @@ public static partial class ExactRoundBuilder
         var tolerance = definition.ClassificationTolerance;
         if (definition.NetKind is not (ExactRoundNetKind.Revolution or ExactRoundNetKind.Torus or ExactRoundNetKind.BSpline) ||
             form.RecognizeAnalyticSupport(torusClearance: 0) is not TorusSurface3d own ||
-            !TryCreateCircularRound(first, second, definition.ClassificationCenter, Math.PI / 2, out var expected, tolerance))
+            !TryCreateCircularRound(first, second, definition.ClassificationCenter, Math.PI / 2, out var expected, tolerance) &&
+            !TryRecoverConePairCircle(definition, first, second, out expected) &&
+            !TryRecoverPlaneCylinderCircle(definition, first, second, out expected))
             return false;
 
         var orbit = expected.Centerline.Circle;
@@ -63,6 +65,74 @@ public static partial class ExactRoundBuilder
             return false;
         torus = new(orbit.Center, expectedAxis, orbit.Radius, expected.Section.Circle.Radius);
         return true;
+    }
+
+    private static bool TryRecoverPlaneCylinderCircle(ExactRoundFaceLabel definition, RollingBallSupport first,
+        RollingBallSupport second, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CircularRoundPatch? patch)
+    {
+        patch = null;
+        var planeFirst = first.Surface is PlanarSurface3d;
+        var cylinderSupport = planeFirst ? second : first;
+        if ((planeFirst ? first : second).Surface is not PlanarSurface3d plane ||
+            cylinderSupport.Surface is not CylinderSurface3d cylinder ||
+            !TryReadPlaneNormal(plane, out var normal) ||
+            normal.Cross(cylinder.Frame.ZAxis).Length > CertifiedGeometry.Gamma(1024))
+            return false;
+
+        // Independently recovered axes can separate after a rigid placement. Require the
+        // entire original cylinder net to satisfy the cylinder aligned to the cap plane.
+        var contact = planeFirst ? definition.Second : definition.First;
+        var axis = normal.Scale(Math.Sign(normal.Dot(cylinder.Frame.ZAxis)));
+        if (!Frame3d.TryCreateFromStep(cylinder.Frame.Origin, axis, cylinder.Frame.XAxis, out var frame) ||
+            ReadRoundSupportSpline(contact.Form) is not { } form)
+            return false;
+        var aligned = new CylinderSurface3d(frame, cylinder.Radius);
+        if (!form.LiesOnAnalyticSupport(aligned))
+            return false;
+        var recovered = cylinderSupport with { Surface = aligned };
+        return TryCreateCircularRound(planeFirst ? first : recovered, planeFirst ? recovered : second,
+            definition.ClassificationCenter, Math.PI / 2, out patch, definition.ClassificationTolerance);
+    }
+
+    private static bool TryRecoverConePairCircle(ExactRoundFaceLabel definition, RollingBallSupport first,
+        RollingBallSupport second, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CircularRoundPatch? patch)
+    {
+        patch = null;
+        if (first.Surface is not ConeSurface3d a || second.Surface is not ConeSurface3d b)
+            return false;
+        // Narrow sectors can give independently recovered axes that disagree at roundoff.
+        // Use a support's own axis and the original contact to recover each radius. Each
+        // new cone must satisfy the implicit Bernstein test on every span of its original net.
+        var frame = a.Frame;
+        return Recover(a, first, definition.First, out var one) && Recover(b, second, definition.Second, out var two) &&
+            TryCreateCircularRound(one, two, definition.ClassificationCenter, Math.PI / 2, out patch, definition.ClassificationTolerance);
+
+        bool Recover(ConeSurface3d source, RollingBallSupport support, ExactRoundContact contact, out RollingBallSupport recovered)
+        {
+            recovered = default;
+            var axis = frame.ZAxis;
+            var alignment = axis.Dot(source.Frame.ZAxis);
+            if (axis.Cross(source.Frame.ZAxis).Length > CertifiedGeometry.Gamma(1024) ||
+                ReadRoundSupportSpline(contact.Form) is not { } form)
+                return false;
+            var origin = frame.Origin.Along(axis, source.Frame.Origin.OffsetFrom(frame.Origin).Dot(axis));
+            if (!Frame3d.TryCreateFromStep(origin, axis.Scale(Math.Sign(alignment)), frame.XAxis, out var coaxial))
+                return false;
+            var (point, du, dv) = form.EvaluateWithDerivatives(contact.Parameters.X, contact.Parameters.Y);
+            if (!du.Cross(dv).TryNormalizeDirection(out var normal) ||
+                point.Along(normal, contact.CenterOffset).OffsetFrom(definition.ClassificationCenter).Length > definition.ClassificationTolerance)
+                return false;
+            var delta = point.OffsetFrom(origin);
+            var z = delta.Dot(coaxial.ZAxis);
+            var radius = delta.Subtract(coaxial.ZAxis.Scale(z)).Length - z * source.Slope;
+            if (!(radius > 0 && double.IsFinite(radius)))
+                return false;
+            var cone = new ConeSurface3d(coaxial, radius, source.HalfAngleRadians);
+            if (!form.LiesOnAnalyticSupport(cone))
+                return false;
+            recovered = new(cone, support.SignedOffset);
+            return true;
+        }
     }
 
     private static RollingBallSupport? ReadRoundContact(ExactRoundContact contact)
@@ -87,8 +157,11 @@ public static partial class ExactRoundBuilder
             if (!form.ActiveSurfaceBounds.Contains(contact.Parameters))
                 return null;
             support = form.RecognizeAnalyticSupport(torusClearance: 0);
+            if (contact.Kind == BlendSupportKind.Cone && support is CylinderSurface3d)
+                support = form.RecognizeNativeZeroTaperCone();
             if (support is null || (contact.Kind, support) is not ((BlendSupportKind.Cylinder, CylinderSurface3d) or
-                (BlendSupportKind.Cone, ConeSurface3d) or (BlendSupportKind.Sphere, SphereSurface3d) or
+                (BlendSupportKind.Cone, ConeSurface3d or CylinderSurface3d) or
+                (BlendSupportKind.Sphere, SphereSurface3d) or
                 (BlendSupportKind.Torus, TorusSurface3d)))
                 return null;
 

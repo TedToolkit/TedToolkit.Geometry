@@ -23,7 +23,8 @@ public sealed partial class Brep
     private static Brep MergeSweptSheetFragments(Brep primary, Brep sheets, Vector3d direction, double zone,
         CancellationToken cancellationToken)
     {
-        var planar = BrepStitcher.ImprintPlanarBooleanPair(primary, sheets, cancellationToken);
+        var sourceSectors = new BrepStitcher.SweepSourceSectors();
+        var planar = BrepStitcher.ImprintPlanarBooleanPair(primary, sheets, cancellationToken, sweepSectors: sourceSectors);
         if (planar is null)
         {
             if (TryMergeSphericalSweepSheets(primary, sheets, direction, zone, cancellationToken) is { } merged)
@@ -52,9 +53,22 @@ public sealed partial class Brep
 
         // A discarded sheet fragment can cut a cap or wall. Imprint the retained outlines on the primary
         // so its material boundary only carries the cuts that meet the retained sheets.
-        var imprint = BrepStitcher.ImprintPlanarBooleanPair(primary, retained, cancellationToken) is { } linear
-            ? (linear.First.Body, linear.Second.Body)
-            : ImprintCurvedSweepPair(primary, retained, zone, cancellationToken, imprintPrimary: true);
+        var trackPrimaryOwners = !primary.SweepRecordFaceOrder.IsDefaultOrEmpty && sourceSectors.Refused.Count != 0;
+        if (BrepStitcher.ImprintPlanarBooleanPair(primary, retained, cancellationToken, trackOrigins: trackPrimaryOwners,
+                sweepSectors: sourceSectors) is { } linear)
+        {
+            var first = linear.First.Body.WithSweepImprintTrimOwners(linear.First.EdgeSources, cancellationToken);
+            var sewn = BrepStitcher.SewSweepOutline([first, linear.Second.Body], zone).MatchSewnTrimIntervals(0, cancellationToken);
+            if (trackPrimaryOwners && sewn.ReadNativeThroughSweepOrder(primary, sheets, linear.First, linear.Second, direction,
+                    cancellationToken) is { } order &&
+                sewn.TryReadNativeThroughSweepRadial(primary, linear.First, linear.Second, cancellationToken, out var radial, out var starts))
+            {
+                var ordered = sewn.PublishNativeThroughSweepOrder(order, radial, starts, cancellationToken);
+                return ordered.ApplyNativeThroughSweepCarriers(sheets, linear.First.Fragments.Count, cancellationToken) ?? ordered;
+            }
+            return sewn;
+        }
+        var imprint = ImprintCurvedSweepPair(primary, retained, zone, cancellationToken, imprintPrimary: true);
         return BrepStitcher.SewSweepOutline([imprint.Item1, imprint.Item2], zone)
             .MatchSewnTrimIntervals(0, cancellationToken);
     }

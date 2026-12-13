@@ -13,13 +13,10 @@ public static partial class ThreadCatalogueOperations
     public static bool TryGetGroove(string? designation, ThreadSideRecord side, out ThreadGrooveRecord groove,
         out ThreadCatalogueRefusalRecord refusal, ThreadClassRecord? toleranceClass = null)
     {
+        const string OtherSide = "Use a tolerance class for the side being cut.";
         groove = default;
-        refusal = default;
-        if (!ThreadCatalogue.TryReadDesignationAsWritten(designation, out var reading, out var diagnostic))
-        {
-            refusal = ThreadCatalogueConverter.ToRecord(diagnostic);
+        if (!TryReadStrictDesignation(designation, out var reading, out refusal))
             return false;
-        }
         if (side is not (ThreadSideRecord.External or ThreadSideRecord.Internal))
         {
             refusal = new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null, Detail: "Choose an external or internal thread side.");
@@ -31,19 +28,25 @@ public static partial class ThreadCatalogueOperations
             return false;
         }
 
-        var canonical = reading.Thread.Designation;
+        var lookup = reading.IsSpecialButtress ? designation?.Trim() : reading.Thread.Designation;
         var kernelSide = ThreadGrooveConverter.ToKernel(side);
         var kernelClass = toleranceClass is { } requested ? ThreadCatalogueConverter.ToKernel(requested) : (ThreadCatalogueClass?)null;
-        if (ThreadCatalogue.TryGetGroove(canonical, kernelSide, out var result, kernelClass))
+        if (kernelClass is { } familyClass && familyClass.Side != kernelSide &&
+            IsOfferedInchButtressFamilyClass(reading, lookup, familyClass))
+        {
+            refusal = new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null, Detail: OtherSide);
+            return false;
+        }
+        if (ThreadCatalogue.TryGetGroove(lookup, kernelSide, out var result, kernelClass))
         {
             groove = ThreadGrooveConverter.ToRecord(result);
             return true;
         }
-        if (toleranceClass is { } selected && !TryGetClassLimits(canonical, selected, out _, out refusal))
+        if (toleranceClass is { } selected && !TryGetClassLimits(lookup, selected, out _, out refusal))
             return false;
 
         refusal = new(ThreadCatalogueRefusalKindRecord.Invalid, null, null, null,
-            Detail: toleranceClass is { } given && given.Side != side ? "Use a tolerance class for the side being cut." : "The requested thread does not define a cutting groove.");
+            Detail: toleranceClass is { } given && given.Side != side ? OtherSide : "The requested thread does not define a cutting groove.");
         return false;
     }
 

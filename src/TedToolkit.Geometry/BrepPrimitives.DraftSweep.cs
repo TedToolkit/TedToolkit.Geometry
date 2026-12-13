@@ -117,7 +117,12 @@ public static partial class BrepPrimitives
             if (offset.Provenance.Kind == CurveOffsetPieceKind.Segment)
                 segmentUses[offset.Provenance.Source.SegmentIndex]++;
         if (segmentUses.Any(count => count != 1))
+        {
+            if (chain.IsClosed && caps == SweepEndCaps.Both && corner == CurveOffsetCorner.LinearExtension &&
+                side == CurveOffsetSide.Left && TryFindDraftWallMeeting(originals, axis, height, distance, tolerance, out var contact))
+                throw new ExtrusionCornerException(ExtrusionCornerRefusal.WallCloses, contact, closesAcrossProfile: true);
             throw new ArithmeticException("The draft offset requires side-wall intersection and merging.");
+        }
 
         var boundary = new SolidBoundary();
         var baseVertices = new List<(Point3d Point, BrepVertexId Id)>();

@@ -463,35 +463,54 @@ internal static partial class SolidCoreGeometryWriter
     private static void WriteCurve(Utf8JsonWriter json, CurveRecord curve)
     {
         json.WriteStartObject();
-        if (curve is SegmentRecord line)
+        switch (curve)
         {
-            json.WriteString("kind", "line");
-            json.WritePropertyName("start");
-            Point(json, line.Start);
-            json.WritePropertyName("end");
-            Point(json, line.End);
-            json.WriteEndObject();
-            return;
+            case SegmentRecord line:
+                json.WriteString("kind", "line");
+                json.WritePropertyName("start");
+                Point(json, line.Start);
+                json.WritePropertyName("end");
+                Point(json, line.End);
+                break;
+            case PolylineRecord polyline:
+                json.WriteString("kind", "polyline");
+                json.WriteStartArray("points");
+                foreach (var point in polyline.Points)
+                    Point(json, point);
+                json.WriteEndArray();
+                break;
+            case SurfaceIntersectionCurveRecord
+                { FirstSurface: PlaneSurfaceRecord first, SecondSurface: PlaneSurfaceRecord second, Leader: PolylineRecord leader } trace:
+                // solidcore-record/src/brep.rs::Curve::SurfaceIntersection preserves the support order and leader clock.
+                json.WriteString("kind", "surface_intersection");
+                json.WriteStartArray("surfaces");
+                WritePlane(json, first);
+                WritePlane(json, second);
+                json.WriteEndArray();
+                json.WritePropertyName("leader");
+                WriteCurve(json, leader);
+                FloatProperty(json, "tolerance", trace.Tolerance);
+                break;
+            case HomogeneousSplineCurveRecord homogeneous:
+                json.WriteString("kind", "rational_spline");
+                Numbers(json, "knots", homogeneous.Knots.AsSpan());
+                json.WriteStartArray("homogeneous");
+                foreach (var control in homogeneous.Controls)
+                    Point(json, control.Numerator, control.Weight);
+                json.WriteEndArray();
+                break;
+            case SplineCurveRecord spline:
+                var rational = !spline.Weights.IsDefaultOrEmpty;
+                json.WriteString("kind", rational ? "rational_spline" : "spline");
+                Numbers(json, "knots", spline.Knots.AsSpan());
+                json.WriteStartArray(rational ? "homogeneous" : "points");
+                for (var i = 0; i < spline.Controls.Length; i++)
+                    SplineControl(json, spline.Controls[i], rational ? spline.Weights[i] : null);
+                json.WriteEndArray();
+                break;
+            default:
+                throw new NotSupportedException("The curve is outside the native export scope.");
         }
-        if (curve is HomogeneousSplineCurveRecord homogeneous)
-        {
-            json.WriteString("kind", "rational_spline");
-            Numbers(json, "knots", homogeneous.Knots.AsSpan());
-            json.WriteStartArray("homogeneous");
-            foreach (var control in homogeneous.Controls)
-                Point(json, control.Numerator, control.Weight);
-        }
-        else
-        {
-            var spline = (SplineCurveRecord)curve;
-            var rational = !spline.Weights.IsDefaultOrEmpty;
-            json.WriteString("kind", rational ? "rational_spline" : "spline");
-            Numbers(json, "knots", spline.Knots.AsSpan());
-            json.WriteStartArray(rational ? "homogeneous" : "points");
-            for (var i = 0; i < spline.Controls.Length; i++)
-                SplineControl(json, spline.Controls[i], rational ? spline.Weights[i] : null);
-        }
-        json.WriteEndArray();
         json.WriteEndObject();
     }
 

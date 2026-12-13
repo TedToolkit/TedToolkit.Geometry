@@ -8,7 +8,10 @@ public sealed partial class Brep
 {
     private readonly record struct BooleanEdgeMate(BrepEdgeId First, BrepEdgeId Second, bool Reversed, double Gap = 0,
         bool HasIndependentParameterization = false, ICurve3d? SecondTrim = null, double EndpointTolerance = 0,
-        BSplineCurve? SpatialGuide = null, double RoundedSlabVertexReach = 0);
+        BSplineCurve? SpatialGuide = null, double RoundedSlabVertexReach = 0)
+    {
+        internal bool UsesPositiveTangentStation { get; init; }
+    }
 
     private static Brep AssembleBooleanBoundary(BooleanFaceClassification classified, BrepBooleanOperation operation,
         double tolerance, CancellationToken cancellationToken, ShellLineage? lineage = null, BrepBooleanTrace? provenance = null)
@@ -16,6 +19,19 @@ public sealed partial class Brep
         var selected = classified.SelectBoundary(operation);
         var first = classified.First.Body;
         var second = classified.Second.Body;
+        if (operation == BrepBooleanOperation.Union && classified.CommonEdgeOrder is { } ordered &&
+            selected.First.Length == first._faces.Length && selected.Second.Length == second._faces.Length &&
+            first.HasSingleBooleanSolidShell() && second.HasSingleBooleanSolidShell())
+        {
+            var pairedEdges = ordered.CommonEdges.ToHashSet();
+            if (FindBooleanPerimeterMates(first, second, ordered.CommonEdges.Select(pair => pair.First).ToArray(),
+                    ordered.CommonEdges.Select(pair => pair.Second).ToArray(), tolerance, cancellationToken,
+                    certifyCurves: true, imprintedPairs: pairedEdges) is { } merged &&
+                merged.TrueForAll(mate => pairedEdges.Contains((mate.First, mate.Second))))
+                return AssembleBooleanBoundary(first, second, selected.First.AsSpan(), selected.Second.AsSpan(),
+                    merged, tolerance, cancellationToken, matchSplineTrimIntervals: true, lineage: lineage,
+                    provenance: provenance, guardUnionMaterial: true, commonEdgeMerge: (classified.First.Imprint, ordered));
+        }
         if (classified.HasCoincidentFaces)
         {
             var firstPerimeter = OpenEdges(CountSelectedEdges(first, selected.First.AsSpan()));
@@ -25,8 +41,12 @@ public sealed partial class Brep
                 if (!source.IsSecond && classified.Second.Imprint.Edges.TryGetValue((source.Edge, true), out var counterpart))
                     paired.Add((edge, counterpart));
             var retained = (selected.First.Select(side => side.Face).ToHashSet(), selected.Second.Select(side => side.Face).ToHashSet());
+            var tangentPerimeter = operation == BrepBooleanOperation.Union && lineage is null && provenance is null
+                ? ReadPositiveTangentPerimeter(classified.PositiveTangentEndpoints, classified.First.Imprint,
+                    classified.Second.Imprint, retained.Item1, retained.Item2) : null;
             List<BooleanEdgeMate>? Match(BrepEdgeId[] a, BrepEdgeId[] b) => FindBooleanPerimeterMates(first, second, a, b,
-                tolerance, cancellationToken, certifyCurves: true, retainedFaces: retained, imprintedPairs: paired);
+                tolerance, cancellationToken, certifyCurves: true, retainedFaces: retained, imprintedPairs: paired,
+                tangentPerimeter: tangentPerimeter);
             var perimeterMates = Match(firstPerimeter, secondPerimeter);
             Dictionary<(bool Other, BrepEdgeId Edge), ProtoOmittedSection>? dropped = null;
             if (perimeterMates is null)
@@ -40,7 +60,8 @@ public sealed partial class Brep
                 paired.Count != 0 && perimeterMates.Count != 0 && dropped is not { Count: > 0 };
             var trace = trackSpurs ? provenance ?? new BrepBooleanTrace() : provenance;
             var joined = AssembleBooleanBoundary(first, second, selected.First.AsSpan(), selected.Second.AsSpan(),
-                perimeterMates, tolerance, cancellationToken, planarCuts: dropped is { Count: > 0 } ? [] : null,
+                perimeterMates, tolerance, cancellationToken, planarCuts: dropped is { Count: > 0 } ||
+                    classified.HasOpposedPlanarStrip || classified.CommonEdgeOrder is not null ? [] : null,
                 matchSplineTrimIntervals: true, provenance: trace,
                 droppedSections: dropped, guardUnionMaterial: operation == BrepBooleanOperation.Union);
             if (perimeterMates.Count == 0 || dropped is { Count: > 0 })
@@ -63,10 +84,25 @@ public sealed partial class Brep
 
             Brep FinishCorners(Brep result)
             {
+                var usedStation = perimeterMates is { } mated && mated.Any(mate => mate.UsesPositiveTangentStation);
+                if (usedStation && tangentPerimeter is { } held)
+                    result = result.CoverTangentBoxEndpointZones(first, second, perimeterMates!, held.Endpoints, cancellationToken);
                 var placed = result.PlaceBooleanFaceCorners(cancellationToken);
                 if (classified.HasGrazingPair)
-                    placed = placed.FitBooleanEndpointRoundoff(cancellationToken);
-                return operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
+                    placed = placed.FitEndpointRoundoff(cancellationToken);
+                var finished = operation == BrepBooleanOperation.Union ? placed.ComposeBooleanCylinderBridges(cancellationToken) : placed;
+                if (operation == BrepBooleanOperation.Union && finished._faces.Any(f => f.ProceduralBlend is not null))
+                    finished = BooleanBoundaryReturns.Repair(finished, cancellationToken);
+                if (usedStation && !CertifiesPositiveTangentBoundary(finished, cancellationToken))
+                {
+                    if (tangentPerimeter?.Endpoints.CylinderFirst == false)
+                        throw new BoxFirstTangentBoundaryException();
+                    throw new InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
+                }
+                if (classified.HasOpposedPlanarStrip &&
+                    (!finished.IsManifoldSolid || !finished.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid))
+                    throw new InvalidOperationException("The opposed planar strip did not produce a valid solid.");
+                return finished;
             }
         }
 
@@ -152,7 +188,8 @@ public sealed partial class Brep
         IEnumerable<(bool Other, BrepEdgeId Edge)>? planarCuts = null, bool matchSplineTrimIntervals = false,
         bool mergeContinuousSplineBands = false, IReadOnlyList<PeriodicBandDeparture>? movedBands = null, ShellLineage? lineage = null,
         BrepBooleanTrace? provenance = null, IReadOnlyDictionary<(bool Other, BrepEdgeId Edge), ProtoOmittedSection>? droppedSections = null,
-        bool guardUnionMaterial = false)
+        bool guardUnionMaterial = false,
+        (ProtoFaceSectionImprint Primary, BooleanOrderedClassification Order)? commonEdgeMerge = null)
     {
         if (firstSides.IsEmpty && secondSides.IsEmpty)
         {
@@ -266,6 +303,15 @@ public sealed partial class Brep
 
         var boundary = new Brep([.. vertices], [.. edges], [.. loops], [.. faces],
             [new(new(0), [.. exterior])], [new(true, [new(0)])], tolerance).RemoveSharedSlitLoopUses(cancellationToken);
+        if (commonEdgeMerge is { } ordered)
+        {
+            var merged = boundary.MergeCommonEdgeRadialUses(ordered.Primary, second, ordered.Order, edgeIds,
+                firstSides.Length, cancellationToken);
+            lineage?.ReadBoundary(firstSides, secondSides, edgeIds, mates, edges.Count);
+            if (provenance is not null)
+                PublishBoundary(provenance, firstSides, secondSides);
+            return merged;
+        }
         // Contact imprints can temporarily add two uses to an edge that already bounds a solid.
         // The retained oriented boundary uses each curve twice in opposite directions.
         var incidence = new (int Count, int Balance)[edges.Count];
@@ -308,10 +354,15 @@ public sealed partial class Brep
         if (!result.IsManifoldSolid || result.CheckTopology(cancellationToken).Length != 0)
             throw new InvalidOperationException("The selected Boolean boundary did not assemble into a valid manifold solid.");
         if (provenance is not null)
+            PublishBoundary(provenance, firstSides, secondSides);
+        return result;
+
+        void PublishBoundary(BrepBooleanTrace trace, ReadOnlySpan<BrepFaceUse> primarySides,
+            ReadOnlySpan<BrepFaceUse> opposingSides)
         {
             var jointEdges = mates.SelectMany(mate => new[] { (false, mate.First.Index), (true, mate.Second.Index) }).Distinct().ToArray();
-            var faceSources = firstSides.ToArray().Select(side => (false, side.Face.Index))
-                .Concat(secondSides.ToArray().Select(side => (true, side.Face.Index))).ToArray();
+            var faceSources = primarySides.ToArray().Select(side => (false, side.Face.Index))
+                .Concat(opposingSides.ToArray().Select(side => (true, side.Face.Index))).ToArray();
             var edgeSources = new (bool Other, int Index)[edges.Count];
             foreach (var (source, target) in edgeIds)
                 edgeSources[target.Index] = (source.Other, source.Edge.Index);
@@ -319,7 +370,7 @@ public sealed partial class Brep
             foreach (var (root, target) in vertexIds)
                 vertexSources[target.Index] = root < offset ? (false, root) : (true, root - offset);
             var edgeCopies = new List<(int Source, int Target)>();
-            if (provenance.CopyMatedBoundaryValues)
+            if (trace.CopyMatedBoundaryValues)
             {
                 var movedRims = movedBands?.Select(band => band.OtherRim).ToHashSet();
                 foreach (var mate in mates)
@@ -327,7 +378,7 @@ public sealed partial class Brep
                         edgeCopies.Add((mate.Second.Index, edgeIds[(false, mate.First)].Index));
             }
             var vertexCopies = new List<(int Source, int Target)>();
-            if (provenance.CopyMatedBoundaryValues)
+            if (trace.CopyMatedBoundaryValues)
             {
                 var movedVertices = movedBands?.Select(band => band.OtherContactVertex.Index).ToHashSet();
                 foreach (var (other, index) in jointVertices!)
@@ -335,9 +386,8 @@ public sealed partial class Brep
                         vertexIds.TryGetValue(Root(offset + index), out var target))
                         vertexCopies.Add((index, target.Index));
             }
-            provenance.Boundary = new(faceSources, edgeSources, vertexSources, jointEdges, jointVertices!.ToArray(), edgeCopies, vertexCopies);
+            trace.Boundary = new(faceSources, edgeSources, vertexSources, jointEdges, jointVertices!.ToArray(), edgeCopies, vertexCopies);
         }
-        return result;
 
         int Root(int index)
         {

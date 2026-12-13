@@ -70,6 +70,13 @@ public static partial class WeldBeadGeometry
     public static bool TryCreateStraightSolids(LineSegment3d joint, Vector3d firstSupport, Vector3d secondSupport,
         ChamferSize rails, double sagitta, ReadOnlySpan<WeldBeadSpan> spans, WeldBeadEnd startShape, WeldBeadEnd endShape,
         out ImmutableArray<Brep> beads, out StraightWeldBeadFailure failure, double tolerance = Brep.DefaultTolerance,
+        double fitTolerance = .01) =>
+        TryCreateStraightSolidsCore(joint, firstSupport, secondSupport, rails, sagitta, spans, startShape, endShape,
+            out beads, out failure, tolerance, labelFlatFace: true, fitTolerance: fitTolerance);
+
+    internal static bool TryCreateStraightSolidsCore(LineSegment3d joint, Vector3d firstSupport, Vector3d secondSupport,
+        ChamferSize rails, double sagitta, ReadOnlySpan<WeldBeadSpan> spans, WeldBeadEnd startShape, WeldBeadEnd endShape,
+        out ImmutableArray<Brep> beads, out StraightWeldBeadFailure failure, double tolerance, bool labelFlatFace,
         double fitTolerance = .01)
     {
         beads = [];
@@ -149,15 +156,19 @@ public static partial class WeldBeadGeometry
                     failure = new(StraightWeldBeadRefusal.Sweep);
                     return false;
                 }
+                var distance = length * span.Share;
                 var body = BrepPrimitives.CreateLinearSweep(
                     [new LineSegment3d(start, toe1).ToBSplineCurve(), face, new LineSegment3d(toe2, start).ToBSplineCurve()],
-                    direction, length * span.Share, tolerance: tolerance);
+                    direction, distance, tolerance: tolerance);
                 if (!body.IsManifoldSolid)
                 {
                     failure = new(StraightWeldBeadRefusal.Sweep);
                     return false;
                 }
-                built.Add(body);
+                var labelled = labelFlatFace && sagitta == 0
+                    ? body.TryLabelDetachedFlatWeldFace(start, direction.Scale(distance), first, second, chamfer)
+                    : null;
+                built.Add(labelled ?? body);
             }
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or ArithmeticException)

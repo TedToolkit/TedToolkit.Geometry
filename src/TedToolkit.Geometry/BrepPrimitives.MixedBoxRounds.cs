@@ -152,7 +152,12 @@ public static partial class BrepPrimitives
                     var along = Outward(corner, first).Scale(-1);
                     var measuring = Outward(corner, second).Scale(-1);
                     // The diagonal plane equates the distances along the two rounded source edges.
-                    var ellipse = MapProfile(profile, point => point.Along(along, point.OffsetFrom(origin).Dot(measuring)));
+                    // This clamped quarter has one interior control. Its two projected ends are
+                    // the already constructed rail contacts. Use the same points in both curves.
+                    var middle = profile.ControlPoints[1];
+                    var ellipse = new BSplineCurve(profile.Degree,
+                        [boundary.GetPoint(vertices[corner, from]), middle.Along(along, middle.OffsetFrom(origin).Dot(measuring)),
+                         boundary.GetPoint(vertices[corner, to])], profile.Knots, profile.Weights);
                     sections[corner, first] = sections[corner, second] = boundary.AddSplineEdge(ellipse, vertices[corner, from], vertices[corner, to]);
                     break;
                 case 3:
@@ -360,11 +365,14 @@ public static partial class BrepPrimitives
         var d2 = 2 * w1 + w2;
         var u1 = w0 / d1;
         var u2 = 2 * w1 / d2;
+        // A constant V coefficient stays on its exact chart level after degree elevation.
+        var v1 = startV == middleV ? startV : (w0 * startV + 2 * w1 * middleV) / d1;
+        var v2 = middleV == endV ? endV : (2 * w1 * middleV + w2 * endV) / d2;
         ReadOnlySpan<Point3d> controls =
         [
             new(startU, startV, 0),
-            new(startU == 0 ? u1 : 1 - u1, (w0 * startV + 2 * w1 * middleV) / d1, 0),
-            new(startU == 0 ? u2 : 1 - u2, (2 * w1 * middleV + w2 * endV) / d2, 0),
+            new(startU == 0 ? u1 : 1 - u1, v1, 0),
+            new(startU == 0 ? u2 : 1 - u2, v2, 0),
             new(1 - startU, endV, 0),
         ];
         return new(3, controls, [0, 0, 0, 0, 1, 1, 1, 1], [w0, d1 / 3, d2 / 3, w2]);

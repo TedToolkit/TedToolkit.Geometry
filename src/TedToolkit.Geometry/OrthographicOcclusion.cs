@@ -234,6 +234,7 @@ public static class OrthographicOcclusion
             var ray = new Line3d(origin, toward);
             var uncertain = false;
             Span<OrthographicRayRoot> roots = stackalloc OrthographicRayRoot[16];
+            Span<SurfacePointDrop> coneWitnesses = stackalloc SurfacePointDrop[OrthographicConeChart.MaximumWitnessCount];
             foreach (var face in faces)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -287,24 +288,38 @@ public static class OrthographicOcclusion
                             var root = roots[i];
                             var point = origin.Along(toward, root.Depth);
                             var tolerance = Math.Max(precision, 1e-7 * (1 + face.Size));
-                            if (!face.Surface.TryDropPoint(point, out var hit, mode: SurfacePointDropMode.OnSurface,
-                                distanceTolerance: tolerance))
-                                continue;
-                            var uv = hit.Parameters;
-                            if (face.IsNearBoundary(region, uv, hit.Point))
+                            if (face.ConeChart is { } cone)
                             {
-                                uncertain = true;
-                                continue;
+                                if (!cone.TryFindWitnesses(point, tolerance, coneWitnesses, out var witnessCount))
+                                    uncertain = true;
+                                foreach (var candidate in coneWitnesses[..witnessCount])
+                                    if (IsDefiniteHit(candidate))
+                                        return OrthographicVisibility.Hidden;
                             }
-                            var location = region.Classify(uv, out _);
-                            if (location == FaceUvRegion.UvLocation.Outside)
-                                continue;
-                            var grazing = root.Grazing || !face.Surface.TryEvaluateNormal(uv.X, uv.Y, out var normal) ||
-                                Math.Abs(normal.Dot(toward)) < GrazingAngle;
-                            if (location == FaceUvRegion.UvLocation.Boundary || grazing || !own && root.Depth < _near)
-                                uncertain = true;
-                            else
+                            else if (face.Surface.TryDropPoint(point, out var hit, mode: SurfacePointDropMode.OnSurface,
+                                distanceTolerance: tolerance) && IsDefiniteHit(hit))
                                 return OrthographicVisibility.Hidden;
+
+                            bool IsDefiniteHit(SurfacePointDrop candidate)
+                            {
+                                var uv = candidate.Parameters;
+                                if (face.IsNearBoundary(region, uv, candidate.Point))
+                                {
+                                    uncertain = true;
+                                    return false;
+                                }
+                                var location = region.Classify(uv, out _);
+                                if (location == FaceUvRegion.UvLocation.Outside)
+                                    return false;
+                                var grazing = root.Grazing || !face.Surface.TryEvaluateNormal(uv.X, uv.Y, out var normal) ||
+                                    Math.Abs(normal.Dot(toward)) < GrazingAngle;
+                                if (location == FaceUvRegion.UvLocation.Boundary || grazing || !own && root.Depth < _near)
+                                {
+                                    uncertain = true;
+                                    return false;
+                                }
+                                return true;
+                            }
                         }
                         continue;
                     }
@@ -374,11 +389,12 @@ public static class OrthographicOcclusion
 
 internal sealed record OcclusionFace(int Body, BrepFaceId Id, BSplineSurface Surface, FaceUvRegion? Region,
     Bounds3d Bounds, double Size, Plane3d? Plane, double PlaneDeviation, ISurface3d? Analytic, PlacedOrthographicTrims? Trims,
-    AffineSurfaceChart? AffineChart)
+    AffineSurfaceChart? AffineChart, OrthographicConeChart? ConeChart)
 {
     internal bool IsNearBoundary(FaceUvRegion region, Point2d uv, Point3d hit) => Trims?.Faces[Id.Index] is { } boundary
         ? boundary.IsNear(Trims.ToDefinition(hit), 1e-7 * Size)
         : region.IsNearBoundary(uv, hit, 1e-7 * Size);
+
 }
 
 public sealed partial class Brep
@@ -398,6 +414,7 @@ public sealed partial class Brep
             FaceUvRegion? region = null;
             ISurface3d? analytic = null;
             AffineSurfaceChart? affine = null;
+            OrthographicConeChart? coneChart = null;
             try
             {
                 if (face.ProceduralBlend is null)
@@ -406,6 +423,13 @@ public sealed partial class Brep
                         ReadAnalyticFootSupport(face)?.Surface ?? surface.RecognizeAnalyticSupport(torusClearance: 0);
                     if (plane.HasValue || includeFreeform || analytic is not null)
                         region = new(this, face);
+                    if (analytic is ConeSurface3d cone && region is not null &&
+                        !OrthographicConeChart.TryPrepare(surface, cone, region.Domain, out coneChart))
+                    {
+                        analytic = null;
+                        if (!includeFreeform)
+                            region = null;
+                    }
                     if (plane.HasValue && trims?.Faces[i] is not null && AffineSurfaceChart.TryCreate(surface, out var chart))
                         affine = chart;
                 }
@@ -414,7 +438,7 @@ public sealed partial class Brep
             {
                 // An unreadable trim can affect visibility within its support bounds.
             }
-            faces.Add(new(body, id, surface, region, bounds, bounds.Size.Length, plane, deviation, analytic, trims, affine));
+            faces.Add(new(body, id, surface, region, bounds, bounds.Size.Length, plane, deviation, analytic, trims, affine, coneChart));
         }
         return faces;
     }

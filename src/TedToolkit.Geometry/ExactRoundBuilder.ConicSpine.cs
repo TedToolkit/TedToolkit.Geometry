@@ -51,61 +51,98 @@ public static partial class ExactRoundBuilder
         return true;
     }
 
-    private static bool TryReadCanalSection(Plane3d plane, CanalQuadric quadric, out CanalSection section)
+    private static bool TryReadCanalSection(Plane3d plane, CanalQuadric quadric, out CanalSection section) =>
+        TryReadCanalSection(plane, quadric, out section, out _);
+
+    private static bool TryReadCanalSection(Plane3d plane, CanalQuadric quadric, out CanalSection section,
+        out RoundSectionFailure? failure)
     {
         section = default;
-        var origin = quadric.Origin.Along(plane.Normal, plane.Origin.OffsetFrom(quadric.Origin).Dot(plane.Normal));
-        var frame = Frame3d.FromPlane(plane.Normal, 0);
-        var u = frame.XAxis;
-        var v = frame.YAxis;
-        var d = origin.OffsetFrom(quadric.Origin);
-        var a11 = u.Dot(quadric.ApplyQuadratic(u));
-        var a12 = u.Dot(quadric.ApplyQuadratic(v));
-        var a22 = v.Dot(quadric.ApplyQuadratic(v));
-        var halfDifference = .5 * (a11 - a22);
-        var spread = double.Hypot(halfDifference, a12);
-        var average = .5 * (a11 + a22);
-        var high = average + spread;
-        var low = average - spread;
-        var (x, y) = halfDifference >= 0 ? (spread + halfDifference, a12) : (a12, spread - halfDifference);
-        var norm = double.Hypot(x, y);
-        var highAxis = norm > 0 ? u.Scale(x / norm).Add(v.Scale(y / norm)) : u;
-        var lowAxis = plane.Normal.Cross(highAxis);
-        var linear = quadric.ApplyQuadratic(d);
-        var bh = linear.Dot(highAxis);
-        var bl = linear.Dot(lowAxis);
-        var constant = linear.Dot(d) - quadric.Radius * quadric.Radius;
-        var scale = Math.Max(Math.Abs(high), Math.Abs(low));
-        if (!(scale > 0 && double.IsFinite(scale)))
+        failure = null;
+        if (!plane.Origin.IsFinite || !plane.Normal.TryUnitize(out var normal))
             return false;
-
-        var zero = 1e-12 * scale;
-        if (Math.Abs(low) <= zero || Math.Abs(high) <= zero)
+        var axis = quadric.Kind == BlendSupportKind.Sphere ? normal : quadric.Axis;
+        if (!axis.TryUnitize(out axis))
+            return false;
+        var radial = 1d;
+        var axial = quadric.Kind == BlendSupportKind.Cylinder ? 0d : 1d;
+        if (quadric.Kind == BlendSupportKind.Cone)
         {
-            if (Math.Abs(high) <= zero)
-                (high, bh, highAxis, bl, lowAxis) = (low, bl, lowAxis, bh, highAxis);
-            if (!(Math.Abs(bl) > zero))
+            var (sin, cos) = Math.SinCos(quadric.Angle);
+            radial = cos * cos;
+            axial = -sin * sin;
+        }
+        var radiusSquared = quadric.Radius * quadric.Radius;
+        var inPlane = axis.Subtract(normal.Scale(axis.Dot(normal)));
+        var u = inPlane.TryGetLengthAndDirection(out var length, out var direction) && length > Line3d.EffectiveZero
+            ? normal.Cross(direction) : normal.Cross(LeastAlignedAxis(normal));
+        if (!u.TryUnitize(out u) || !normal.Cross(u).TryUnitize(out var v))
+            return false;
+        var s = axis.Dot(v);
+        var t = axis.Dot(normal);
+        var alongV = radial * t * t + axial * s * s;
+        var coupling = (axial - radial) * s * t;
+        var scale = Math.Max(radial, Math.Abs(alongV));
+        var zero = Line3d.EffectiveZero * scale;
+        if (!(radial > zero))
+        {
+            failure = new(RoundSectionRefusal.NoQuadraticForm, scale);
+            return false;
+        }
+        var delta = quadric.Origin.OffsetFrom(plane.Origin);
+        var pn = delta.Dot(normal);
+        // Project the quadric origin onto the plane. This retains coordinates when the supplied
+        // plane origin is translated far along either principal direction.
+        var projected = quadric.Origin.Along(normal, -pn);
+        if (Math.Abs(alongV) <= zero)
+        {
+            var linear = coupling * pn;
+            var constant = (radial * s * s + axial * t * t) * pn * pn - radiusSquared;
+            if (Math.Abs(linear) <= zero * Math.Max(Math.Abs(pn), quadric.Radius))
+            {
+                var discriminant = -4 * radial * constant;
+                if (double.IsFinite(discriminant))
+                    failure = new(discriminant < 0 ? RoundSectionRefusal.Empty : RoundSectionRefusal.Lines,
+                        scale, Discriminant: discriminant);
                 return false;
-            var vertex = origin.Along(highAxis, -bh / high).Along(lowAxis, -(constant - bh * bh / high) / (2 * bl));
-            section = new(CanalSectionKind.Parabola, vertex, lowAxis.Scale(-high / (2 * bl)), highAxis);
+            }
+            var vertex = projected.Along(v, constant / (2 * linear));
+            section = new(CanalSectionKind.Parabola, vertex, v.Scale(radial / (2 * linear)), u);
         }
         else
         {
-            var center = origin.Along(highAxis, -bh / high).Along(lowAxis, -bl / low);
-            var level = bh * (bh / high) + bl * (bl / low) - constant;
-            var alongHigh = level / high;
-            var alongLow = level / low;
-            if (alongHigh > 0 && alongLow > 0)
-                section = new(CanalSectionKind.Ellipse, center, highAxis.Scale(Math.Sqrt(alongHigh)), lowAxis.Scale(Math.Sqrt(alongLow)));
-            else if (alongHigh > 0 && alongLow < 0)
-                section = new(CanalSectionKind.Hyperbola, center, highAxis.Scale(Math.Sqrt(alongHigh)), lowAxis.Scale(Math.Sqrt(-alongLow)));
-            else if (alongLow > 0 && alongHigh < 0)
-                section = new(CanalSectionKind.Hyperbola, center, lowAxis.Scale(Math.Sqrt(alongLow)), highAxis.Scale(Math.Sqrt(-alongHigh)));
+            // The Schur complement avoids subtracting two large squared distances to a shallow cone's apex.
+            var centered = radial * axial * pn * pn / alongV - radiusSquared;
+            var d0 = -centered / radial;
+            var d1 = -centered / alongV;
+            var center = projected.Along(v, coupling * pn / alongV);
+            if (d0 > 0 && d1 > 0)
+                section = new(CanalSectionKind.Ellipse, center, u.Scale(Math.Sqrt(d0)), v.Scale(Math.Sqrt(d1)));
+            else if (d0 > 0 && d1 < 0)
+                section = new(CanalSectionKind.Hyperbola, center, u.Scale(Math.Sqrt(d0)), v.Scale(Math.Sqrt(-d1)));
+            else if (d1 > 0 && d0 < 0)
+                section = new(CanalSectionKind.Hyperbola, center, v.Scale(Math.Sqrt(d1)), u.Scale(Math.Sqrt(-d0)));
             else
+            {
+                if (double.IsFinite(centered))
+                {
+                    var reason = centered != 0 ? RoundSectionRefusal.Empty :
+                        alongV > 0 ? RoundSectionRefusal.Point : RoundSectionRefusal.Lines;
+                    failure = new(reason, scale, CenteredValue: centered);
+                }
                 return false;
+            }
         }
-        return section.Origin.IsFinite && section.First.IsFinite && section.Second.IsFinite &&
-            section.First.Length > 0 && section.Second.Length > 0;
+        var a = section.First.Length;
+        var b = section.Second.Length;
+        return section.Origin.IsFinite && a > 0 && double.IsFinite(a) && b > 0 && double.IsFinite(b);
+
+        static Vector3d LeastAlignedAxis(Vector3d n)
+        {
+            if (Math.Abs(n.X) <= Math.Abs(n.Y) && Math.Abs(n.X) <= Math.Abs(n.Z))
+                return new(1, 0, 0);
+            return Math.Abs(n.Y) <= Math.Abs(n.Z) ? new(0, 1, 0) : new(0, 0, 1);
+        }
     }
 
     private static bool TryBuildCanalSpine(CanalSection section, RollingBallSpineSample start, RollingBallSpineSample middle,

@@ -199,7 +199,7 @@ public static partial class ExactRoundBuilder
         double latitude, BrepVertexId pole, BrepVertexId at, BrepVertexId opposite, BrepEdgeId seamId, BrepEdge shortened,
         int seamIndexA, int seamIndexB, BSplineCurve2d seamA, BSplineCurve2d seamB, FlatSphereGuide first, FlatSphereGuide last,
         BSplineSurface partA, BSplineSurface partB, CircularRoundPatch ring, Point3d oldCenter, double tolerance,
-        CancellationToken token, [NotNullWhen(true)] out Brep? result)
+        CancellationToken token, [NotNullWhen(true)] out Brep? result, double junctionRoundoff = 0)
     {
         result = null;
         var sphere = source.GetFace(sphereId);
@@ -294,8 +294,7 @@ public static partial class ExactRoundBuilder
         faces.Add(new(partB, [loopB], side, surfaceLabel: ring.SurfaceLabel));
         var radial = new BrepEdgeUseReference[]?[edges.Count];
         radial[seamId.Index] = source.GetAuthoredRadialUses(seamId.Index);
-        var candidate = new Brep(vertices.ToArray(), edges.ToArray(), loops.ToArray(), faces.ToArray(), shells,
-            source.Regions.ToArray(), radial, tolerance: source.Tolerance);
+        var candidate = BuildCandidate();
         for (var i = 0; i < edges.Count; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -306,10 +305,32 @@ public static partial class ExactRoundBuilder
                 !candidate.TryBoundEdgeTrimGap(new(i), i == seamId.Index ? Math.Max(tolerance, edge.Tolerance / 2) : tolerance, out _, token))
                 return false;
         }
-        if (!candidate.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid)
-            return false;
+        var validation = candidate.CheckBrep(BrepValidationLevel.Full, cancellationToken: token);
+        if (!validation.IsValid)
+        {
+            if (!(junctionRoundoff > 0) || validation.ToleranceGaps is not { UnmeasuredGapCount: 0 } gaps || gaps.Issues.IsEmpty ||
+                validation.Findings.Any(finding => finding.Severity != BrepValidationSeverity.Warning &&
+                    (finding.Kind != BrepValidationKind.ToleranceGap || finding.Entity != BrepTopologyEntity.Vertex || finding.Index != at.Index)))
+                return false;
+            var largest = 0d;
+            foreach (var issue in gaps.Issues)
+            {
+                if (issue.Vertex != at || !(issue.Distance <= junctionRoundoff))
+                    return false;
+                largest = Math.Max(largest, issue.Distance);
+            }
+            // Full validation compares the actual incident face lifts to half the vertex zone.
+            var junction = vertices[at.Index];
+            vertices[at.Index] = junction with { Tolerance = Math.Max(junction.Tolerance, Math.BitIncrement(2 * largest)) };
+            candidate = BuildCandidate();
+            if (!candidate.CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid)
+                return false;
+        }
         result = candidate;
         return true;
+
+        Brep BuildCandidate() => new(vertices.ToArray(), edges.ToArray(), loops.ToArray(), faces.ToArray(), shells,
+            source.Regions.ToArray(), radial, tolerance: source.Tolerance);
 
         bool SameMeridian(BSplineCurve left, BSplineCurve right) =>
             left.TryBoundCorrespondenceGap(v, right, v, out var gap, cancellationToken: token) && gap <= tolerance / 4;

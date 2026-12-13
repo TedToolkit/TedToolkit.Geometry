@@ -71,7 +71,7 @@ The [Rust probe](../../tests/Reference/SolidCore/src/mesh_sizing.rs) uses
 SolidCore's actual planner.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture mesh-sizing --output .reference/mesh_sizing.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture mesh-sizing --output .reference/mesh_sizing.solidcore.json
 TEDTOOLKIT_MESH_SIZING_SOLIDCORE_REFERENCE="$PWD/.reference/mesh_sizing.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceMeshSizingTests/*'
 ```

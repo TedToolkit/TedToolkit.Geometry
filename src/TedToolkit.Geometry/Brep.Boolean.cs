@@ -41,6 +41,38 @@ public sealed partial class Brep
     private static Brep BooleanCore(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
         CancellationToken cancellationToken, ShellLineage? lineage = null, BrepBooleanTrace? provenance = null)
     {
+        Brep result;
+        try
+        {
+            result = MergeBooleanOperands(first, second, operation, tolerance, cancellationToken, lineage, provenance);
+        }
+        catch (BoxFirstTangentBoundaryException) when (operation == BrepBooleanOperation.Union && lineage is null && provenance is null)
+        {
+            // This proved contact is independent of operand order. The retry keeps
+            // the cylinder guides first and requires a fully checked outward result.
+            Brep? retry = null;
+            try
+            {
+                retry = MergeBooleanOperands(second, first, operation, tolerance, cancellationToken, lineage, provenance);
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // Preserve the original refusal when the alternate assembly fails.
+            }
+            if (retry is null || retry.GetMaterialCensus() != (1, 0) || !CertifiesPositiveTangentBoundary(retry, cancellationToken))
+                throw;
+            result = retry;
+        }
+        result.EnsureBooleanSolidResult(cancellationToken);
+        return result;
+    }
+
+    private sealed class BoxFirstTangentBoundaryException() :
+        InvalidOperationException("The proved tangent perimeter did not produce a valid outward solid.");
+
+    private static Brep MergeBooleanOperands(Brep first, Brep second, BrepBooleanOperation operation, double? tolerance,
+        CancellationToken cancellationToken, ShellLineage? lineage, BrepBooleanTrace? provenance)
+    {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         if (operation is not (BrepBooleanOperation.Union or BrepBooleanOperation.Intersection or BrepBooleanOperation.Difference))
@@ -68,6 +100,17 @@ public sealed partial class Brep
         zone = tolerance ?? Math.Max(first.Tolerance, second.Tolerance);
         if (zone == 0)
             zone = DefaultTolerance;
+        var stripBand = tolerance ?? first.Tolerance + second.Tolerance;
+        if (operation is BrepBooleanOperation.Intersection or BrepBooleanOperation.Difference && lineage is null &&
+            IsShallowPlanarStripContact(first, second, stripBand, cancellationToken,
+                requireConvexOperands: operation == BrepBooleanOperation.Difference))
+        {
+            // Pinned point classification refuses an unresolved contact station before a Boolean can publish material.
+            var prepareZones = !tolerance.HasValue && HasUnzonedPlanarStripEntities(first) && HasUnzonedPlanarStripEntities(second);
+            ValidatePlanarStripEndpoints(prepareZones ? first.WithPlanarStripEntityZones() : first,
+                prepareZones ? second.WithPlanarStripEntityZones() : second, cancellationToken);
+            return operation == BrepBooleanOperation.Intersection ? CreateEmptyBody(zone) : ReadRetainedOperand(first);
+        }
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionSeparatedShells(first, second, zone, cancellationToken) is { } separated)
             return separated;
@@ -88,6 +131,24 @@ public sealed partial class Brep
             return ReadRetainedOperand(splineContact);
         if (TryCombineCoincidentAxialBands(first, second, operation, zone, cancellationToken, lineage) is { } axial)
             return ReadRetainedOperand(axial);
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            TryUnionShortRibFrustum(first, second, zone, cancellationToken) is { } ribbedFrustum)
+            return ribbedFrustum;
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            TryStageRevolvedWedgeStock(first, second, zone, cancellationToken) is { } revolvedWedge)
+            return revolvedWedge;
+        if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null)
+        {
+            if (!tolerance.HasValue && HasUnzonedPlanarStripEntities(first) && HasUnzonedPlanarStripEntities(second) &&
+                IsShallowPlanarStripContact(first, second, stripBand, cancellationToken, requireConvexOperands: true,
+                    maximumDepth: zone))
+            {
+                first = first.WithPlanarStripEntityZones();
+                second = second.WithPlanarStripEntityZones();
+            }
+            if (TryUnionCollapsedPlanarStrip(first, second, stripBand, cancellationToken) is { } collapsed)
+                return collapsed;
+        }
         ProtoBodyFaceIntersections? intersections = null;
         if (operation == BrepBooleanOperation.Union && lineage is null &&
             ProtoTopologyManager.CanTryRoundedSlabContact(first, second))
@@ -95,7 +156,8 @@ public sealed partial class Brep
             try
             {
                 intersections = ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken,
-                    applyBooleanStripRules: true, tryRoundedSlabContact: true);
+                    applyBooleanStripRules: true, tryRoundedSlabContact: true,
+                    tryPositiveTangentCylinderBox: operation == BrepBooleanOperation.Union);
                 if (intersections.Topology.HasRoundedSlabContact)
                 {
                     var paired = intersections;
@@ -125,12 +187,47 @@ public sealed partial class Brep
                 // A failed local pairing leaves the operands available for the ordinary intersection.
             }
         }
-        intersections ??= ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken, applyBooleanStripRules: true);
-        if (!intersections.CoincidentFaces.IsEmpty &&
-            TryCombineMixedPlanarContacts(intersections, operation, zone, cancellationToken, lineage, provenance) is { } planar)
-            return planar;
+        intersections ??= ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken, applyBooleanStripRules: true,
+            tryPositiveTangentCylinderBox: operation == BrepBooleanOperation.Union);
+        if (operation == BrepBooleanOperation.Difference && lineage is null &&
+            intersections.Edges.Length is > 0 and <= 12 && intersections.CoincidentFaces.IsEmpty &&
+            intersections.IsolatedVertices.IsEmpty && first._faces.Length == 3 && second._faces.Length == 3 &&
+            first.ReadCappedConic(zone, cancellationToken) is { } stock && second.ReadCappedConic(zone, cancellationToken) is { } drill)
+            intersections.Topology.PrepareCrossBoreSections(intersections, stock.Wall, drill.Wall, zone, cancellationToken);
+        try
+        {
+            if (!intersections.CoincidentFaces.IsEmpty &&
+                TryCombineMixedPlanarContacts(intersections, operation, zone, cancellationToken, lineage, provenance) is { } planar)
+                return planar;
+        }
+        catch (Exception error) when (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
+            ProtoTopologyManager.CanTryOutsideTangentCylinderBox(first, second) &&
+            (error is InvalidOperationException { Message: "The UV section endpoints do not identify the requested face vertices." } ||
+             error is NotSupportedException { Message: "The section endpoint has no matching boundary sector." }))
+        {
+            // Preserve the established Union result when it succeeds. A failed insertion
+            // can be retried on the original operands with the bounded signed transaction.
+            try
+            {
+                var trial = ProtoTopologyManager.IntersectBodyFaces(first, second, zone, cancellationToken,
+                    applyBooleanStripRules: true, tryOutsideTangentCylinderBox: true);
+                if (trial.HasOutsideTangentCylinderBox && !trial.CoincidentFaces.IsEmpty &&
+                    TryCombineMixedPlanarContacts(trial, operation, zone, cancellationToken) is { } joined &&
+                    (joined.Faces.Length, joined.Edges.Length, joined.Vertices.Length) == (7, 15, 10) &&
+                    joined.IsManifoldSolid && joined.GetMaterialCensus() == (1, 0) &&
+                    joined.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid &&
+                    joined.CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
+                    return joined;
+            }
+            catch (Exception retryError) when (retryError is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+            {
+                // The bounded trial is unpublished. Keep the original refusal.
+            }
+            throw;
+        }
         var classified = ClassifyBooleanFaces(intersections, zone, cancellationToken,
-            trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true);
+            trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true,
+            planarStripBand: operation == BrepBooleanOperation.Union ? stripBand : null);
         if (operation == BrepBooleanOperation.Difference && !intersections.Edges.IsEmpty)
         {
             var selected = classified.SelectBoundary(operation);

@@ -116,6 +116,9 @@ public sealed partial class BSplineSurface
         CancellationToken cancellationToken = default)
     {
         var (range, bounds) = ValidateCurveDrop(curve, tolerance, interval, surfaceDomain);
+        if (TryDropNativePublicClipped(curve, branchSelection, tolerance, range, bounds, keepDistant, curveIsOnSurface,
+                cancellationToken, out var clipped))
+            return clipped;
         var traces = new CurveDropTrace(this, curve, tolerance, bounds, trim: true, cancellationToken, curveIsOnSurface)
             .Run(range, branchSelection);
         return keepDistant ? traces : Array.FindAll(traces, trace => trace.MaximumSampledDistance <= tolerance);
@@ -164,12 +167,12 @@ public sealed partial class BSplineSurface
                     if (knot > cuts[^1] && knot < range.Max)
                         cuts.Add(knot);
             cuts.Add(range.Max);
+            if (branchSelection == SurfaceCurveDropBranchSelection.Closest)
+                return TraceClosest(range, cuts, spline);
+
             var boundary = ReadBoundaryCrossings(range, cuts);
             if (!trim && boundary.ConstantPole is { } constant)
                 return [BuildCollapsedPoleTrace(constant, range)];
-
-            if (branchSelection == SurfaceCurveDropBranchSelection.Closest)
-                return OrderTraces(Trace(cuts, boundary, null));
 
             var seeds = ReadInitialDropSeeds(range, cuts, boundary);
             if (seeds.Length == 0)
@@ -192,6 +195,30 @@ public sealed partial class BSplineSurface
                 }
             }
             return OrderTraces(results);
+        }
+
+        private SurfaceCurveDrop[] TraceClosest(ParameterInterval range, List<double> cuts, BSplineCurve? spline)
+        {
+            List<SurfaceCurveDrop> traces;
+            try
+            {
+                var boundary = ReadBoundaryCrossings(range, cuts);
+                if (!trim && boundary.ConstantPole is { } constant)
+                    return [BuildCollapsedPoleTrace(constant, range)];
+                traces = Trace(cuts, boundary, null);
+            }
+            catch (ArithmeticException)
+            {
+                if (!trim && spline is not null && TryTraceWholeSeam(range, spline) is { } seam)
+                    return OrderTraces(seam);
+                throw;
+            }
+
+            if (!trim && spline is not null && !traces.Exists(part =>
+                    part.Trace.DomainStart == range.Min && part.Trace.DomainEnd == range.Max) &&
+                TryTraceWholeSeam(range, spline) is { } wholeSeam)
+                return OrderTraces(wholeSeam);
+            return OrderTraces(traces);
         }
 
         private Point2d[] ReadInitialDropSeeds(ParameterInterval range, List<double> cuts, BoundaryPartition boundary)
@@ -234,7 +261,8 @@ public sealed partial class BSplineSurface
                 .ThenBy(result => result.Trace.ParameterCurve.ControlPoints[0].X)
                 .ThenBy(result => result.Trace.ParameterCurve.ControlPoints[0].Y).ToArray();
 
-        private List<SurfaceCurveDrop> Trace(List<double> cuts, BoundaryPartition boundary, Point2d? initialSeed)
+        private List<SurfaceCurveDrop> Trace(List<double> cuts, BoundaryPartition boundary, Point2d? initialSeed,
+            Vector2d? wholeSeamUvTolerance = null)
         {
             var spline = curve as BSplineCurve;
             var output = new List<SurfaceCurveDrop>();
@@ -408,21 +436,41 @@ public sealed partial class BSplineSurface
                 }
 
                 var width = end.Parameter - start.Parameter;
+                if (wholeSeamUvTolerance is { } uvTolerance)
+                    FixSeamBoundaryTangents(ref start, ref end, uvTolerance);
                 var a = ToPoint(start.Uv);
                 var d = ToPoint(end.Uv);
-                var b = ToPoint(Clamp(new(start.Uv.X + width / 3 * start.Rate.X, start.Uv.Y + width / 3 * start.Rate.Y)));
-                var c = ToPoint(Clamp(new(end.Uv.X - width / 3 * end.Rate.X, end.Uv.Y - width / 3 * end.Rate.Y)));
+                var firstControl = new Point2d(start.Uv.X + width / 3 * start.Rate.X, start.Uv.Y + width / 3 * start.Rate.Y);
+                var secondControl = new Point2d(end.Uv.X - width / 3 * end.Rate.X, end.Uv.Y - width / 3 * end.Rate.Y);
+                var b = ToPoint(wholeSeamUvTolerance is null ? Clamp(firstControl) : firstControl);
+                var c = ToPoint(wholeSeamUvTolerance is null ? Clamp(secondControl) : secondControl);
                 var deviation = Math.Max(start.Deviation, end.Deviation);
                 var distance = Math.Max(start.Distance, end.Distance);
                 var fitTolerance = tolerance / 4;
                 var acceptable = deviation <= (trim ? fitTolerance : tolerance);
+                if (wholeSeamUvTolerance is not null)
+                {
+                    var startGood = ReadSeamNormal(start.Parameter, start.Uv, SplineKnotSide.Right, out var firstDistance, out var firstDeviation);
+                    var endGood = ReadSeamNormal(end.Parameter, end.Uv, SplineKnotSide.Left, out var lastDistance, out var lastDeviation);
+                    acceptable = startGood && endGood;
+                    distance = Math.Max(firstDistance, lastDistance);
+                    deviation = Math.Max(firstDeviation, lastDeviation);
+                }
                 Sample midpoint = default;
                 for (var i = 1; i <= 3; i++)
                 {
                     var fraction = i / 4d;
                     var parameter = double.Lerp(start.Parameter, end.Parameter, fraction);
+                    var uv = EvaluateCubicUv(a, b, c, d, fraction, clamp: wholeSeamUvTolerance is null);
+                    if (wholeSeamUvTolerance is not null)
+                    {
+                        acceptable &= ReadSeamNormal(parameter, uv, SplineKnotSide.Right, out var normalDistance, out var normalDeviation);
+                        distance = Math.Max(distance, normalDistance);
+                        deviation = Math.Max(deviation, normalDeviation);
+                        continue;
+                    }
+
                     var target = curve.Evaluate(parameter);
-                    var uv = EvaluateCubicUv(a, b, c, d, fraction);
                     var observed = Project(parameter, SplineKnotSide.Right, uv, requireLocal);
                     if (i == 2)
                         midpoint = observed;
@@ -441,6 +489,8 @@ public sealed partial class BSplineSurface
                     maximumDeviation = Math.Max(maximumDeviation, deviation);
                     return;
                 }
+                if (wholeSeamUvTolerance is not null)
+                    midpoint = Project(double.Lerp(start.Parameter, end.Parameter, .5), SplineKnotSide.Right, start.Uv, requireLocal);
                 if (depth == 32 || midpoint.Parameter <= start.Parameter || midpoint.Parameter >= end.Parameter)
                     throw new ArithmeticException("The surface curve projection cannot be fitted within the tolerance.");
                 if (midpoint.Accepted)
@@ -460,14 +510,28 @@ public sealed partial class BSplineSurface
             {
                 if (pieces.Count == 0)
                     return;
-                var isoLine = TryBuildIsoparametricLine(pieces, out var lineDeviation);
+                var lineDeviation = 0d;
+                var isoLine = wholeSeamUvTolerance is null ? TryBuildIsoparametricLine(pieces, out lineDeviation) : null;
                 var uv = isoLine ?? BuildCubicSpline();
                 var deviation = isoLine is null ? maximumDeviation : lineDeviation;
-                output.Add(new(new CurveOnSurface(surface, uv, bounds), maximumDistance, deviation));
-                if (TryGetOppositeSeamTrace(uv, pieces, alongU: true) is { } oppositeU)
-                    output.Add(oppositeU);
-                if (TryGetOppositeSeamTrace(uv, pieces, alongU: false) is { } oppositeV)
-                    output.Add(oppositeV);
+                var trace = new CurveOnSurface(surface, uv, bounds);
+                if (wholeSeamUvTolerance is not null)
+                {
+                    // SolidCore uv_curve_gap remeasures the published spline at 20 normal-drop stations.
+                    var span = new ParameterInterval(trace.DomainStart, trace.DomainEnd);
+                    var gap = trace.EstimateMaximumDeviationTo(curve, span, span,
+                        new(SampleCount: 20, DistanceTolerance: tolerance));
+                    maximumDistance = Math.Max(maximumDistance, Math.Abs(gap.NormalWitness.SignedNormalDistance));
+                    deviation = Math.Max(deviation, gap.LateralWitness.LateralDeviation);
+                }
+                output.Add(new(trace, maximumDistance, deviation));
+                if (wholeSeamUvTolerance is null)
+                {
+                    if (TryGetOppositeSeamTrace(uv, pieces, alongU: true) is { } oppositeU)
+                        output.Add(oppositeU);
+                    if (TryGetOppositeSeamTrace(uv, pieces, alongU: false) is { } oppositeV)
+                        output.Add(oppositeV);
+                }
                 pieces.Clear();
                 maximumDistance = maximumDeviation = 0;
             }
@@ -1010,13 +1074,13 @@ public sealed partial class BSplineSurface
         private double SurfaceSeparation(Point2d first, Point2d second) =>
             surface.Evaluate(first.X, first.Y).OffsetFrom(surface.Evaluate(second.X, second.Y)).Length;
 
-        private Point2d EvaluateCubicUv(Point3d a, Point3d b, Point3d c, Point3d d, double fraction)
+        private Point2d EvaluateCubicUv(Point3d a, Point3d b, Point3d c, Point3d d, double fraction, bool clamp = true)
         {
             var ab = Blend(a, b, fraction);
             var bc = Blend(b, c, fraction);
             var cd = Blend(c, d, fraction);
             var uv = Blend(Blend(ab, bc, fraction), Blend(bc, cd, fraction), fraction);
-            return Clamp(new(uv.X, uv.Y));
+            return clamp ? Clamp(new(uv.X, uv.Y)) : new(uv.X, uv.Y);
         }
 
         private Point2d Clamp(Point2d uv) => new(bounds.U.Clamp(uv.X), bounds.V.Clamp(uv.Y));

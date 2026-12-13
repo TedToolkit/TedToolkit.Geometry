@@ -50,7 +50,7 @@ internal sealed class TryRoundSelectedEdgesBentTubeRimTests
         await Assert.That(result.GetRadialEdgeUses(new(1)).ToArray().SequenceEqual(source.GetRadialEdgeUses(new(1)).ToArray())).IsTrue();
         await Assert.That(JsonSerializer.Serialize(input)).IsEqualTo(before);
 
-        using var rigInput = ReadPinnedFile(Fixture + ".json", "65FE7B723BA807177CC9DBA021974FD790B56ECEC6B63204955818BF12B92AB9");
+        using var rigInput = ReadPinnedFile(Fixture + ".json", "6A7F97294303DB9F6E1FD83EF74DCD7092BB4E360102C7847D06257B0E90F588", isText: true);
         using var rig = JsonDocument.Parse(rigInput);
         var measured = rig.RootElement.GetProperty("rig").GetProperty("measured");
         var counts = (measured.GetProperty("faces").GetInt32(), measured.GetProperty("edges").GetInt32(),
@@ -133,10 +133,11 @@ internal sealed class TryRoundSelectedEdgesBentTubeRimTests
         return BrepConverter.FromSolidCoreRecord(json.RootElement.GetProperty("b2"));
     }
 
-    private static MemoryStream ReadPinnedFile(string file, string hash)
+    private static MemoryStream ReadPinnedFile(string file, string hash, bool isText = false)
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Reference", file));
-        if (System.Convert.ToHexString(SHA256.HashData(bytes)) != hash)
+        var actualHash = isText ? TextFixture.ComputeSha256(bytes) : System.Convert.ToHexString(SHA256.HashData(bytes));
+        if (actualHash != hash)
             throw new InvalidOperationException("The archived bent-tube fixture changed.");
         return new MemoryStream(bytes, writable: false);
     }

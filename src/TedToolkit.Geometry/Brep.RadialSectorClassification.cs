@@ -103,7 +103,13 @@ public sealed partial class Brep
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public bool TryClassifyFaceInRadialSector(BrepEdgeUseReference sectorUse, BrepFaceUse sectorSide, double edgeFraction,
         BrepEdgeUseReference candidateUse, BrepFaceUse candidateSide, out BrepRadialFaceClass classification,
-        Brep? candidateBody = null, CancellationToken cancellationToken = default)
+        Brep? candidateBody = null, CancellationToken cancellationToken = default) =>
+        TryClassifyFaceInRadialSector(sectorUse, sectorSide, edgeFraction, candidateUse, candidateSide, out classification,
+            candidateBody, cancellationToken, useNativeParting: false);
+
+    private bool TryClassifyFaceInRadialSector(BrepEdgeUseReference sectorUse, BrepFaceUse sectorSide, double edgeFraction,
+        BrepEdgeUseReference candidateUse, BrepFaceUse candidateSide, out BrepRadialFaceClass classification,
+        Brep? candidateBody, CancellationToken cancellationToken, bool useNativeParting)
     {
         DirectedFraction(false, edgeFraction);
         candidateBody ??= this;
@@ -149,6 +155,7 @@ public sealed partial class Brep
         var previousSecond = default(BrepEdgeUseBinormal);
         var oldAngles = default(SectorAngles);
         var (previousGap, earlierGap, previousStep, step) = (0d, 0d, 0d, 0d);
+        var lastRoundStep = 0d;
         var (coincidences, round) = (0, 0);
         var (firstLeft, secondLeft, held, inside) = (false, false, false, false);
 
@@ -157,6 +164,7 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             if (!double.IsFinite(step))
                 return false;
+            var roundStep = step;
 
             var first = previousFirst;
             var firstOff = !firstLeft && !TryGetEdgeUseBinormalStepOff(sectorUse, parameter, sectorSide, step, out first,
@@ -184,13 +192,14 @@ public sealed partial class Brep
                 }
             }
 
-            var firstNormal = first.FaceNormal;
-            var secondNormal = second.FaceNormal;
+            var firstNormal = useNativeParting ? first.Tangent.Cross(first.Binormal) : first.FaceNormal;
+            var secondNormal = useNativeParting ? second.Tangent.Cross(second.Binormal) : second.FaceNormal;
+            var thirdNormal = useNativeParting ? third.Tangent.Cross(third.Binormal) : third.FaceNormal;
             var thirdProjected = ProjectAcross(sectionNormal, third.Binormal);
             var thirdProjectedNormal = third.Tangent.Cross(thirdProjected);
             if (round > 0 && (firstOff && !firstLeft || secondOff && !secondLeft || thirdOff))
             {
-                classification = zeroSector ?? ClassWhenLeaving(oldAngles, inside, firstNormal, secondNormal, third.FaceNormal,
+                classification = zeroSector ?? ClassWhenLeaving(oldAngles, inside, firstNormal, secondNormal, thirdNormal,
                     thirdProjectedNormal, thirdProjected);
                 return true;
             }
@@ -209,7 +218,7 @@ public sealed partial class Brep
                 if (lamina)
                 {
                     classification = oldAngles.FirstToCandidate > NearParallel ? BrepRadialFaceClass.Inside :
-                        CoincidentFirst(firstNormal.Dot(third.FaceNormal) > 0);
+                        CoincidentFirst(firstNormal.Dot(thirdNormal) > 0);
                     return true;
                 }
 
@@ -238,7 +247,9 @@ public sealed partial class Brep
                 }
                 round++;
                 done = round == RadialStepLimit;
-                var next = NextFaceStep(round, reach, step, previousStep, gap - previousGap, zeroSector.HasValue || held);
+                var next = useNativeParting
+                    ? NextNativeSweepFaceStep(round, reach, step, lastRoundStep, gap, previousGap, zeroSector.HasValue || held)
+                    : NextFaceStep(round, reach, step, previousStep, gap - previousGap, zeroSector.HasValue || held);
                 if (round > 2)
                     previousStep = step;
                 step = next;
@@ -253,7 +264,7 @@ public sealed partial class Brep
                 var onSecond = angles.OnSecond(CoincidentAngle);
                 if (onFirst && (done || !HoldCoincidence(FirstRelation(), firstGap)))
                 {
-                    classification = CoincidentFirst(firstNormal.Dot(third.FaceNormal) >= 0);
+                    classification = CoincidentFirst(firstNormal.Dot(thirdNormal) >= 0);
                     return true;
                 }
                 if (onSecond && (done || !HoldCoincidence(SecondRelation(), secondGap)))
@@ -266,6 +277,7 @@ public sealed partial class Brep
             if (done || allPlanes)
                 break;
             oldAngles = angles;
+            lastRoundStep = roundStep;
             (earlierGap, previousGap) = (previousGap, gap);
         }
 
@@ -414,6 +426,35 @@ public sealed partial class Brep
             return 2 * step;
         var next = tolerance * ((step - previous) / gapChange);
         return next < 0 ? 2 * step : Math.Clamp(next, step / 3, 3 * step);
+    }
+
+    // query/edge.rs::parting_step fits a parabola through the common edge and the
+    // last two measurements, then picks its first rising intersection with the target gap.
+    private static double NextNativeSweepFaceStep(int round, double tolerance, double step, double previousStep,
+        double gap, double previousGap, bool hold)
+    {
+        if (round == 1)
+            return tolerance;
+        if (round == 2)
+            return tolerance * 2;
+        if (hold)
+            return 3 * step;
+
+        var change = gap - previousGap;
+        if (change < BinormalEffectiveZero || !(step > 0 && previousStep > 0) || step == previousStep)
+            return 2 * step;
+        var b = (gap / step - previousGap / previousStep) / (step - previousStep);
+        var a = previousGap / previousStep - b * previousStep;
+        var topsOut = b < 0 && a > 0;
+        var target = topsOut ? Math.Min(2 * tolerance, .5 * (tolerance - a * a / (4 * b))) : 2 * tolerance;
+        var discriminant = a * a + 4 * b * target;
+        var next = discriminant >= 0 && a + Math.Sqrt(discriminant) > 0
+            ? 2 * target / (a + Math.Sqrt(discriminant)) : topsOut ? -a / (2 * b) : -1;
+        if (next < 0)
+            return 2 * step;
+        if (next > 3 * step)
+            return 3 * step;
+        return next < step / 3 ? step / 3 : next;
     }
 
     private static BrepRadialFaceClass ClassWhenLeaving(SectorAngles angles, bool inside, Vector3d firstNormal, Vector3d secondNormal,

@@ -20,6 +20,17 @@ internal sealed partial class CertifiedFaceTrims
 
     internal Bounds2d OuterBounds { get; }
 
+    // query/contact.rs::piece_on_face keeps cells that meet a trim's box, even when
+    // the certified strip around the curve would prove a tighter exclusion.
+    internal bool ContactTrimBoxOverlaps(Bounds2d rectangle)
+    {
+        foreach (var loop in _loops)
+            foreach (var segment in loop)
+                if (Touches(segment.Bounds, rectangle))
+                    return true;
+        return false;
+    }
+
     internal bool CoversRectangle(Bounds2d rectangle)
     {
         if (_loops.Length != 1 || _loops[0].Length != 4)

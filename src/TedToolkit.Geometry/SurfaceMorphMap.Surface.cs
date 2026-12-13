@@ -47,6 +47,7 @@ public sealed partial class SurfaceMorphMap
         if (TryReuseTargetChart(source, domain, tolerance, out surface, out deviationBound))
             return true;
 
+        var graphFit = PrepareNormalGraphFit(source.ControlPoints, source.Weights);
         const int maximumSites = 65;
         Span<double> stationsU = stackalloc double[maximumSites];
         Span<double> stationsV = stackalloc double[maximumSites];
@@ -61,7 +62,7 @@ public sealed partial class SurfaceMorphMap
             for (var j = 0; j < count; j++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!TryMapPoint(source.Evaluate(us[i], vs[j]), out samples[i * count + j]))
+                if (!TryMapStation(us[i], vs[j], out samples[i * count + j]))
                     return false;
             }
 
@@ -74,13 +75,18 @@ public sealed partial class SurfaceMorphMap
             {
                 return false;
             }
-            if (!TryCertifySurfaceFit(source, candidate, us, vs, tolerance, cancellationToken, out var proof))
+            if (!TryCertifySurfaceFit(source, candidate, us, vs, tolerance, graphFit, cancellationToken, out var proof))
                 continue;
             surface = candidate;
             deviationBound = proof;
             return true;
         }
         return false;
+
+        bool TryMapStation(double u, double v, out Point3d point) =>
+            TryMapPoint(source.Evaluate(u, v), out point) ||
+            graphFit is not null && SurfaceCertification.TryReadGapSurfaceJet(source, u, v, 0, out var jet, useDifferenceNets: true) &&
+            TryReadGraphFitStation(graphFit, jet.Position, out point);
 
         static bool TryFillStations(ParameterInterval axis, Span<double> stations)
         {
@@ -94,16 +100,15 @@ public sealed partial class SurfaceMorphMap
         }
     }
 
-    // When normal projection gives the same normalized parameters everywhere, a full translate
-    // has the target's exact spline representation. Reuse its knots to retain features between samples.
+    // A source chart equal to the base plane has zero signed height everywhere. Full morphs in
+    // either offset mode then have the target's exact spline representation in the matched chart.
     internal bool TryReuseTargetChart(BSplineSurface source, Bounds2d domain, double tolerance,
         [NotNullWhen(true)] out BSplineSurface? target, out double deviationBound)
     {
         target = null;
         deviationBound = 0;
         if (_baseSurface is not PlanarSurface3d plane || _targetSurface is not BSplineSurface spline ||
-            _directional is not null || _options is not { OffsetMode: SurfaceMorphOffsetMode.Translate, Scale: 1,
-                SwapUV: false, FlipU: false, FlipV: false } ||
+            _directional is not null || _options is not { Scale: 1, SwapUV: false, FlipU: false, FlipV: false } ||
             source.DegreeU != 1 || source.DegreeV != 1 || !source.Weights.IsEmpty || source.ControlPoints.Length != 4 ||
             source.ActiveSurfaceBounds != domain || spline.ActiveSurfaceBounds != domain || _targetDomain != domain ||
             !spline.Weights.IsEmpty || spline.DegreeU > 3 || spline.DegreeV > 3 ||
@@ -121,7 +126,9 @@ public sealed partial class SurfaceMorphMap
                 !MatchesCoordinate(point.Z, plane.Origin.Z, plane.AxisU.Z, plane.AxisV.Z, u, v))
                 return false;
         }
-        if (!TryBoundTargetReuseRoundoff(source, spline, plane, domain, out var roundoff) || !(roundoff <= tolerance))
+        // Normal-to-normal still evaluates the target normal even when its height contribution is zero.
+        if ((_options.OffsetMode == SurfaceMorphOffsetMode.NormalToNormal && !ProvesRegularSheetChart(spline)) ||
+            !TryBoundTargetReuseRoundoff(source, spline, plane, domain, out var roundoff) || !(roundoff <= tolerance))
             return false;
         target = spline;
         deviationBound = roundoff;
@@ -212,7 +219,7 @@ public sealed partial class SurfaceMorphMap
     }
 
     private bool TryCertifySurfaceFit(BSplineSurface source, BSplineSurface candidate, ReadOnlySpan<double> us,
-        ReadOnlySpan<double> vs, double tolerance, CancellationToken cancellationToken, out double deviationBound)
+        ReadOnlySpan<double> vs, double tolerance, NormalGraph.Fit? graphFit, CancellationToken cancellationToken, out double deviationBound)
     {
         const int cellLimit = 65536;
         const int depthLimit = 10;
@@ -232,7 +239,7 @@ public sealed partial class SurfaceMorphMap
             var (u, v, depth) = cell;
             var centerU = u.Low + (u.High - u.Low) / 2;
             var centerV = v.Low + (v.High - v.Low) / 2;
-            if (TryBoundSurfaceFitError(source, candidate, u, v, centerU, centerV, out var bound, out var sampleGap))
+            if (TryBoundSurfaceFitError(source, candidate, u, v, centerU, centerV, graphFit, out var bound, out var sampleGap))
             {
                 if (sampleGap > tolerance)
                     return false;
@@ -263,7 +270,7 @@ public sealed partial class SurfaceMorphMap
     }
 
     private bool TryBoundSurfaceFitError(BSplineSurface source, BSplineSurface candidate, Interval u, Interval v,
-        double centerU, double centerV, out double bound, out double sampleGap)
+        double centerU, double centerV, NormalGraph.Fit? graphFit, out double bound, out double sampleGap)
     {
         bound = double.PositiveInfinity;
         sampleGap = 0;
@@ -271,22 +278,22 @@ public sealed partial class SurfaceMorphMap
                 useDifferenceNets: true) ||
             !SurfaceCertification.TryReadGapSurfaceJet(candidate, centerU, centerV, 0, out var candidatePoint,
                 useDifferenceNets: true) ||
-            !TryEncloseMappedBounds(ToBounds(sourcePoint.Position), out var mappedMiddle))
+            !TryEncloseFitCenter(sourcePoint.Position, graphFit, out var mappedMiddle))
             return false;
-        var centered = candidatePoint.Position - ReadBox(mappedMiddle);
+        var centered = candidatePoint.Position - mappedMiddle;
         sampleGap = centered.ScaledLength().Low;
         if (!SurfaceCertification.TryReadGapSurfaceJet(source, u, v, 1, out var sourceJet, useDifferenceNets: true) ||
             !SurfaceCertification.TryReadGapSurfaceJet(candidate, u, v, 1, out var candidateJet, useDifferenceNets: true))
             return false;
-        var sourceBounds = ToBounds(sourceJet.Position);
-        if (TryEncloseJacobian(sourceBounds, out var jacobian))
+        var enclosures = EncloseFitCell(sourceJet.Position, graphFit);
+        if (enclosures.Jacobian is { } jacobian)
         {
             var changeU = (candidateJet.U - ApplyJacobian(jacobian, sourceJet.U)) * (u - centerU);
             var changeV = (candidateJet.V - ApplyJacobian(jacobian, sourceJet.V)) * (v - centerV);
             bound = (centered + changeU + changeV).ScaledLength().High;
         }
-        if (TryEncloseMappedBounds(sourceBounds, out var mappedBounds))
-            bound = Math.Min(bound, (candidateJet.Position - ReadBox(mappedBounds)).ScaledLength().High);
+        if (enclosures.Position is { } mappedBounds)
+            bound = Math.Min(bound, (candidateJet.Position - mappedBounds).ScaledLength().High);
         return double.IsFinite(bound);
     }
 }

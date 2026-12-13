@@ -48,7 +48,7 @@ public sealed partial class StepGeometryReader
         var hasAuthoredParameterCurve = false;
         var support = ReadEdgeSupport(record.CurveId, 0, ref hasAuthoredParameterCurve);
         var sameSense = record.SameSense;
-        var uncertainty = Context.DistanceUncertaintyMillimeters ?? 1e-7;
+        var uncertainty = DistanceToleranceMillimeters;
         var tolerance = Math.Max(uncertainty,
             Math.Max(start.Point.MaximumMagnitude, end.Point.MaximumMagnitude) * 4e-15);
         var edge = support switch
@@ -83,6 +83,9 @@ public sealed partial class StepGeometryReader
 
     private static StepEdgeCurve BoundLine(ulong id, Line3d line, StepVertex start, StepVertex end, bool sameSense)
     {
+        // topology.rs::Builder::edge treats a LINE whose endpoint vertices coincide as closed.
+        if (start.Point == end.Point)
+            throw new StepGeometryException(id, "A closed edge on a line.");
         if (!line.Direction.TryNormalizeDirection(out var direction))
             throw new StepGeometryException(id, "The line edge has an empty interval.");
         var speed = line.Direction.Length;
@@ -94,7 +97,7 @@ public sealed partial class StepGeometryReader
         var interval = new ParameterInterval(t0, t1);
         var span = interval.Length;
         var offset = Math.Max(Math.Abs(t0), Math.Abs(t1)) * speed;
-        if (start.Point == end.Point || !(span * speed > 1e-12 * (1 + offset)))
+        if (!(span * speed > 1e-12 * (1 + offset)))
             throw new StepGeometryException(id, "The line edge has an empty interval.");
 
         var (from, to) = reversed ? (end, start) : (start, end);

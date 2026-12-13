@@ -142,8 +142,10 @@ internal sealed class FittedParameterCurveTests
         var (sine, cosine) = Math.SinCos(epsilon);
         var line = new LineSegment3d(new(.2006 * cosine, -.2006 * sine, 0), new(.2006 * cosine, .2006 * sine, height));
         var edge = new SurfaceBoundaryEdge(line, Unit);
-        await Assert.That(native[0]).IsEqualTo(1d);
-        await Assert.That(native[1]).IsEqualTo(3d);
+        // Current SolidCore STEP assembly resolves these cylinder trims before the fallback provider.
+        // The explicit C# fitter below must still reproduce the resulting skew trim's UV endpoints.
+        await Assert.That(native[0]).IsEqualTo(0d);
+        await Assert.That(native[1]).IsEqualTo(0d);
         await Assert.That(SurfaceParameterCurves.TryRecoverExact(form.Spline, edge, out _, tolerance, form.ModeledDomain)).IsFalse();
         var fitted = Fit(form.Spline, edge, tolerance, form.ModeledDomain);
         var start = fitted.Evaluate(0);

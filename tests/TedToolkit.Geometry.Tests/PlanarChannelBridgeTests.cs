@@ -64,6 +64,7 @@ internal sealed class PlanarChannelBridgeTests
         await Assert.That(bridge.Depth).IsEqualTo(6 - root.Y).Within(1e-9);
     }
 
+    /// <summary>Reports the requested depth and the admissible retry for the native bridge refusal.</summary>
     [Test]
     public async Task Should_cut_at_a_lowered_line_and_report_an_admissible_depth_for_a_refusal()
     {
@@ -75,12 +76,18 @@ internal sealed class PlanarChannelBridgeTests
         await AssertPoint(bridge.LeftToe, new(-2, 4));
         await AssertPoint(bridge.RightToe, new(2, 4));
         await Assert.That(PlanarChannelBridge.TryCreate(a, b, new(0, 1), 5, out _, out var refusal, tolerance)).IsFalse();
-        await Assert.That(refusal.Failure).IsEqualTo(PlanarChannelBridgeFailure.FaceBelowRoot);
-        await Assert.That(refusal.MaximumBelow ?? double.NaN).IsEqualTo(5 - 2 * tolerance).Within(1e-12);
-        await Assert.That(PlanarChannelBridge.TryCreate(a, b, new(0, 1), refusal.MaximumBelow!.Value,
-            out _, out _, tolerance)).IsTrue();
+        var (failure, maximumBelow) = refusal;
+        await Assert.That(failure).IsEqualTo(PlanarChannelBridgeFailure.FaceBelowRoot);
+        await Assert.That(refusal.RequestedBelow ?? double.NaN).IsEqualTo(5d);
+        await Assert.That(maximumBelow ?? double.NaN).IsEqualTo(5 - 2 * tolerance).Within(1e-12);
+        var legacyValue = new PlanarChannelBridgeRefusal(failure, maximumBelow);
+        await Assert.That(legacyValue.RequestedBelow).IsNull();
+        await Assert.That(PlanarChannelBridge.TryCreate(a, b, new(0, 1), maximumBelow!.Value,
+            out _, out var retriedRefusal, tolerance)).IsTrue();
+        await Assert.That(retriedRefusal.RequestedBelow).IsNull();
     }
 
+    /// <summary>Refuses when no line touches both walls and reports no requested-depth payload.</summary>
     [Test]
     public async Task Should_refuse_an_inaccessible_root_or_invalid_wall_pair()
     {
@@ -88,6 +95,7 @@ internal sealed class PlanarChannelBridgeTests
         var b = Round(5, 0, 5);
         await Assert.That(PlanarChannelBridge.TryCreate(a, b, new(0, 1), 0, out _, out var refusal)).IsFalse();
         await Assert.That(refusal.Failure).IsEqualTo(PlanarChannelBridgeFailure.NoTouchingLine);
+        await Assert.That(refusal.RequestedBelow).IsNull();
         await Assert.That(() => PlanarChannelBridge.TryCreate(Round(-4, 0, 5), b, new(0, 1), 0, out _, out _))
             .Throws<ArgumentException>();
         await Assert.That(() => PlanarChannelBridge.TryCreate(a, b, new(double.PositiveInfinity, 1), 0, out _, out _))

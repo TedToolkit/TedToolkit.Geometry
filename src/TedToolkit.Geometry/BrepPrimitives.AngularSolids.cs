@@ -4,6 +4,44 @@
 
 namespace TedToolkit.Geometry;
 
+/// <summary>Represents a partial cone whose modeled side or axis is within the profile tolerance.</summary>
+public sealed class ConeSideTooShortException : ArgumentOutOfRangeException
+{
+    internal ConeSideTooShortException(double length, double minimumLength)
+        : base("height", "The modeled cone side or axis is within the profile tolerance.")
+    {
+        Length = length;
+        MinimumLength = minimumLength;
+    }
+
+    /// <summary>Gets the measured length of the first refused segment, in model units.</summary>
+    public double Length { get; }
+
+    /// <summary>Gets the threshold that the modeled segment must exceed, in model units.</summary>
+    public double MinimumLength { get; }
+}
+
+/// <summary>Represents a partial cone whose modeled radii are both within the profile tolerance.</summary>
+public sealed class ConeHasNoRadiusException : ArgumentOutOfRangeException
+{
+    internal ConeHasNoRadiusException(double baseRadius, double topRadius, double minimumRadius)
+        : base(nameof(topRadius), "Both cone radii are within the profile tolerance.")
+    {
+        BaseRadius = baseRadius;
+        TopRadius = topRadius;
+        MinimumRadius = minimumRadius;
+    }
+
+    /// <summary>Gets the modeled distance of the base rim from the axis, in model units.</summary>
+    public double BaseRadius { get; }
+
+    /// <summary>Gets the modeled distance of the top rim from the axis, in model units.</summary>
+    public double TopRadius { get; }
+
+    /// <summary>Gets the threshold that at least one modeled radius must exceed, in model units.</summary>
+    public double MinimumRadius { get; }
+}
+
 public static partial class BrepPrimitives
 {
     private const double FullSweepThreshold = 359.99999;
@@ -45,6 +83,8 @@ public static partial class BrepPrimitives
     /// <returns>A closed sector or the full conic solid.</returns>
     /// <exception cref="ArgumentException">The frame is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A dimension or angular interval is invalid, or neither radius exceeds 1e-12.</exception>
+    /// <exception cref="ConeSideTooShortException">A partial turn has a usable modeled radius, but its side or axis is within the scaled profile tolerance.</exception>
+    /// <exception cref="ConeHasNoRadiusException">Both modeled radii are within the scaled tolerance for a partial turn with a usable side and axis.</exception>
     /// <exception cref="ArithmeticException">The geometry cannot be represented in double precision.</exception>
     public static Brep CreateCone(Frame3d frame, double baseRadius, double topRadius, double height,
         double startAngleDegrees, double endAngleDegrees)
@@ -53,6 +93,36 @@ public static partial class BrepPrimitives
         if (IsFullTurn(sweep))
             return CreateCone(frame, baseRadius, topRadius, height);
         ValidateFrame(frame);
+        if (sweep < FullSweepThreshold && baseRadius >= 0 && double.IsFinite(baseRadius) &&
+            topRadius >= 0 && double.IsFinite(topRadius))
+        {
+            RequireSolidDimension(height, nameof(height));
+            var axisStart = frame.Origin;
+            var axisEnd = axisStart.Along(frame.ZAxis, height);
+            var radialDirection = RotationFrame(frame, startAngleDegrees % 360).XAxis;
+            var rimStart = axisStart.Along(radialDirection, baseRadius);
+            var rimEnd = axisEnd.Along(radialDirection, topRadius);
+            var minimum = SolidEffectiveZero * (1 + rimEnd.MaximumMagnitude + rimStart.MaximumMagnitude);
+            var sideLength = ProfileDistance(rimEnd, rimStart);
+            var axisLength = ProfileDistance(axisEnd, axisStart);
+            var modeledBase = ProfileDistance(rimStart, axisStart);
+            var modeledTop = ProfileDistance(rimEnd, axisEnd);
+
+            if (double.IsFinite(sideLength) && double.IsFinite(axisLength) &&
+                double.IsFinite(modeledBase) && double.IsFinite(modeledTop))
+            {
+                if (modeledBase > minimum || modeledTop > minimum)
+                {
+                    // SolidCore checks the slanted profile side before the axial segment.
+                    if (sideLength <= minimum)
+                        throw new ConeSideTooShortException(sideLength, minimum);
+                    if (axisLength <= minimum)
+                        throw new ConeSideTooShortException(axisLength, minimum);
+                }
+                else if (sideLength > minimum && axisLength > minimum)
+                    throw new ConeHasNoRadiusException(modeledBase, modeledTop, minimum);
+            }
+        }
         ValidateConeDimensions(baseRadius, topRadius, height);
         if (sweep >= FullSweepThreshold)
         {
@@ -71,6 +141,9 @@ public static partial class BrepPrimitives
             profile.Add(ProfileLine(topRim, topCenter));
         profile.Add(ProfileLine(topCenter, bottomCenter));
         return CreateCappedRevolution(frame, startAngleDegrees, sweep, profile);
+
+        static double ProfileDistance(Point3d first, Point3d second) =>
+            Math.Sqrt(first.OffsetFrom(second).LengthSquared);
     }
 
     /// <summary>Creates a circular cylindrical sector with planar radial faces for a partial turn.</summary>
@@ -82,6 +155,8 @@ public static partial class BrepPrimitives
     /// <returns>A closed sector or the full cylinder.</returns>
     /// <exception cref="ArgumentException">The frame is invalid.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A dimension or angular interval is invalid.</exception>
+    /// <exception cref="ConeSideTooShortException">A partial turn has a usable modeled radius but its modeled height is within the scaled profile tolerance.</exception>
+    /// <exception cref="ConeHasNoRadiusException">The modeled radius is within the scaled profile tolerance for a partial turn with a usable side and axis.</exception>
     /// <exception cref="ArithmeticException">The geometry cannot be represented in double precision.</exception>
     public static Brep CreateCylinder(Frame3d frame, double radius, double height, double startAngleDegrees, double endAngleDegrees)
     {

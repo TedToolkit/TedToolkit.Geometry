@@ -55,14 +55,26 @@ public sealed partial class BSplineSurface
     /// <param name="degreeV">The positive V degree, less than <paramref name="controlCountV"/>.</param>
     /// <param name="parameterization">The rule for assigning common U and V sample sites on the unit square.</param>
     /// <returns>A clamped fit that interpolates the four corner samples.</returns>
-    /// <remarks>Each directional fit holds both endpoints fixed. Two controls use the end samples of that direction.</remarks>
-    /// <exception cref="ArgumentException">The grid, counts, degrees, or parameterization are invalid.</exception>
+    /// <remarks>Each directional fit holds both endpoints fixed. Two controls use the end samples of that direction.
+    /// When either direction uses more than two controls, the basis workspace may hold at most 1 GiB of doubles.
+    /// Its row count is the larger sample count minus two and its column count is the larger degree plus one.</remarks>
+    /// <exception cref="ArgumentException">The grid, counts, degrees, or parameterization are invalid, or the basis workspace exceeds its limit.</exception>
     /// <exception cref="ArithmeticException">The fit is singular or the controls cannot be represented.</exception>
     public static BSplineSurface ApproximateGrid(ReadOnlySpan<Point3d> points, int countU, int countV,
         int controlCountU, int controlCountV, int degreeU, int degreeV,
         SplineInterpolationParameterization parameterization = SplineInterpolationParameterization.ChordLength)
     {
         ValidateSampleGrid(points, countU, countV, controlCountU, controlCountV, degreeU, degreeV);
+        // SolidCore's lst_sq_approx reserves one shared basis block for both directions.
+        const int maximumBasisEntries = (1 << 30) / sizeof(double);
+        var rows = Math.Max(countU, countV) - 2L;
+        var columns = Math.Max(degreeU, degreeV) + 1L;
+        if ((controlCountU > 2 || controlCountV > 2) && checked(rows * columns) > maximumBasisEntries)
+        {
+            ValidateGridParameterization(parameterization);
+            throw new ArgumentException("The least-squares basis workspace exceeds 1 GiB.", nameof(points));
+        }
+
         var (u, v) = GetGridParameters(points, countU, countV, parameterization);
         return FitGrid(points, u, v, controlCountU, controlCountV, degreeU, degreeV, leastSquares: true);
     }
@@ -74,7 +86,8 @@ public sealed partial class BSplineSurface
     /// <param name="degreeU">The positive U degree, less than the U count.</param>
     /// <param name="degreeV">The positive V degree, less than the V count.</param>
     /// <returns>A clamped polynomial surface on the unit square.</returns>
-    /// <exception cref="ArgumentException">The input dimensions, points, or degrees are invalid.</exception>
+    /// <remarks>The basis workspace follows the size limit of <see cref="ApproximateGrid"/>.</remarks>
+    /// <exception cref="ArgumentException">The input dimensions, points, or degrees are invalid, or the basis workspace exceeds its limit.</exception>
     /// <exception cref="ArithmeticException">The parameters or control net cannot be computed.</exception>
     public static BSplineSurface ApproximateOrderedPoints(ReadOnlySpan<Point3d> points, int countU, int countV,
         int degreeU = 3, int degreeV = 3) => ApproximateGrid(points, countU, countV, countU, countV, degreeU, degreeV);

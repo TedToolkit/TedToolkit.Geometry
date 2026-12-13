@@ -4,20 +4,30 @@ public static partial class BrepTessellator
 {
     private sealed partial class Plan
     {
+        private static bool HasFixedBoundaryLimit(BrepFaceRefinementLimit limit) =>
+            (limit.Reason & FaceRefinementLimitReason.FixedBoundary) != 0;
+
         private static bool HasFixedChordResidual(BrepFaceRefinementLimit limit) =>
-            (limit.Reason & FaceRefinementLimitReason.FixedBoundary) != 0 && limit.IsWithinChordTolerance == false;
+            HasFixedBoundaryLimit(limit) && limit.IsWithinChordTolerance == false;
+
+        private static bool HasFixedIntrinsicChordResidual(BrepFaceRefinementLimit limit) =>
+            HasFixedBoundaryLimit(limit) && limit.IsWithinChordTolerance == true && limit.MaximumCriterionRatio > 1;
 
         private (Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> Stations,
             ResidualBoundaryTrial? Residual)? StageSharedBoundarySplits(bool tryFolded, bool tryResidual)
         {
             var residuals = _faceLimits.Where(HasFixedChordResidual).Select(limit => limit.Face).ToHashSet();
-            var spans = ReadSharedBoundarySpans(residuals);
+            var intrinsic = tryResidual ? _faceLimits.Where(HasFixedIntrinsicChordResidual).Select(limit => limit.Face).ToHashSet() : [];
+            var foldFaces = tryFolded ? _faceLimits.Where(HasFixedBoundaryLimit).Select(limit => limit.Face).ToHashSet() : [];
+            var spans = ReadSharedBoundarySpans(tryFolded ? foldFaces : residuals.Concat(intrinsic).ToHashSet());
             if (spans.Count == 0)
                 return null;
 
             var charts = new PeriodicFaceChart?[body.Faces.Length];
             var folded = new HashSet<PlanarTriangulation.Side>();
+            var orientationFolds = new HashSet<PlanarTriangulation.Side>();
             var excessive = tryResidual ? new HashSet<PlanarTriangulation.Side>() : null;
+            var excessiveIntrinsic = new HashSet<PlanarTriangulation.Side>();
             for (var i = 0; i < _triangles.Count; i++)
             {
                 var triangle = _triangles[i];
@@ -31,17 +41,34 @@ public static partial class BrepTessellator
             if (requests.Length > 0)
                 return TryStage(requests) is { } foldStations ? (foldStations, null) : null;
 
-            if (excessive is null || excessive.Where(HasBothOwners).Take(2).ToArray() is not [var only])
+            // A short chord can still support an inverted triangle. Use one proved
+            // station and require an orientation certificate on both owners after replay.
+            if (orientationFolds.Where(HasBothOwners).Take(2).ToArray() is [var fold] &&
+                StageSingle(fold, _ => true, isFold: true) is { } foldedTrial)
+                return foldedTrial;
+            if (excessive is null)
                 return null;
-            var span = spans[only];
-            if (TryStage([new(span.Span, .5)]) is not { } stations)
-                return null;
+            return excessive.Where(HasBothOwners).Take(2).ToArray() switch
+            {
+                [var residual] => StageSingle(residual, HasFixedChordResidual),
+                [] when excessiveIntrinsic.Where(HasBothOwners).Take(2).ToArray() is [var lifted] =>
+                    StageSingle(lifted, HasFixedIntrinsicChordResidual),
+                _ => null,
+            };
 
-            var fractions = Array.ConvertAll(_edges, edge => edge.Fractions);
-            var changed = fractions[span.Span.Edge]!;
-            var middle = double.Lerp(changed[span.Span.Start], changed[span.Span.Start + 1], .5);
-            return (stations, new(span, middle, fractions, _samplingLimits.ToArray(), _shapingLimits.ToArray(),
-                _faceLimits.Where(limit => !span.Owns(limit.Face) || !HasFixedChordResidual(limit)).ToArray()));
+            (Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> Stations,
+                ResidualBoundaryTrial? Residual)? StageSingle(PlanarTriangulation.Side side,
+                    Func<BrepFaceRefinementLimit, bool> isRepairedLimit, bool isFold = false)
+            {
+                var span = spans[side];
+                if (TryStage([new(span.Span, .5)]) is not { } stations)
+                    return null;
+                var fractions = Array.ConvertAll(_edges, edge => edge.Fractions);
+                var changed = fractions[span.Span.Edge]!;
+                var middle = double.Lerp(changed[span.Span.Start], changed[span.Span.Start + 1], .5);
+                var remaining = _faceLimits.Where(limit => !span.Owns(limit.Face) || !isRepairedLimit(limit)).ToArray();
+                return (stations, new(span, middle, fractions, _samplingLimits.ToArray(), _shapingLimits.ToArray(), remaining, isFold));
+            }
 
             bool HasBothOwners(PlanarTriangulation.Side side) => spans[side] is { Uses: 2, Faces: 3 };
 
@@ -64,7 +91,10 @@ public static partial class BrepTessellator
                     return;
                 var owner = face == span.FirstFace ? 1 : face == span.SecondFace ? 2 : 4;
                 spans[side] = span with { Uses = span.Uses + 1, Faces = span.Faces | owner };
-                if (owner == 4 || !residuals.Contains(face) || folded.Contains(side))
+                var readFold = tryFolded && foldFaces.Contains(face) && !folded.Contains(side);
+                var readResidual = residuals.Contains(face) && (tryResidual || readFold);
+                var readIntrinsic = intrinsic.Contains(face);
+                if (owner == 4 || !readFold && !readResidual && !readIntrinsic)
                     return;
                 var entity = body.GetFace(new(face));
                 if (entity.Plane is not null)
@@ -73,15 +103,31 @@ public static partial class BrepTessellator
                 var chart = charts[face] ?? PeriodicFaceChart.FromSurface(surface);
                 charts[face] = chart;
                 var domain = surface.ActiveSurfaceBounds;
-                var midpoint = chart.Wrap(Lerp(uvA, uvB, .5), domain);
                 var heldA = new RoundedVector3d(Position(a));
                 var heldB = new RoundedVector3d(Position(b));
-                if (!domain.Contains(midpoint) || !surface.TryGetPointBounds(midpoint, out var lift) ||
-                    !((ReadBounds(lift) - (heldA + heldB) * .5).ScaledLength().Low > options!.ChordTolerance))
-                    return;
+                var exceedsChord = false;
+                if (readResidual || readIntrinsic)
+                {
+                    var midpoint = chart.Wrap(Lerp(uvA, uvB, .5), domain);
+                    if (domain.Contains(midpoint) && surface.TryGetPointBounds(midpoint, out var lift))
+                    {
+                        exceedsChord = readResidual &&
+                            (ReadBounds(lift) - (heldA + heldB) * .5).ScaledLength().Low > options!.ChordTolerance;
+                        if (exceedsChord)
+                            excessive?.Add(side);
 
-                excessive?.Add(side);
-                if (!tryFolded)
+                        // A report can retain an intrinsic chart residual even when the held facet's
+                        // normal departure fits. Reproduce the chord of the two surface-lifted endpoints.
+                        var first = chart.Wrap(uvA, domain);
+                        var last = chart.Wrap(uvB, domain);
+                        if (readIntrinsic && domain.Contains(first) && domain.Contains(last) &&
+                            surface.TryGetPointBounds(first, out var liftFirst) && surface.TryGetPointBounds(last, out var liftLast) &&
+                            (ReadBounds(lift) - (ReadBounds(liftFirst) + ReadBounds(liftLast)) * .5).ScaledLength().Low >
+                                options!.ChordTolerance)
+                            excessiveIntrinsic.Add(side);
+                    }
+                }
+                if (!readFold)
                     return;
 
                 var center = chart.Wrap(new(uvA.X / 3 + uvB.X / 3 + uvC.X / 3, uvA.Y / 3 + uvB.Y / 3 + uvC.Y / 3), domain);
@@ -103,14 +149,15 @@ public static partial class BrepTessellator
                     surface.TryGetPointBounds(siteA, out var liftA) && surface.TryGetPointBounds(siteB, out var liftB) &&
                     surface.TryGetPointBounds(siteC, out var liftC) &&
                     IsOpposed(ReadBounds(liftA), ReadBounds(liftB), ReadBounds(liftC), normal))
-                    folded.Add(side);
+                    (exceedsChord ? folded : orientationFolds).Add(side);
             }
         }
 
         private bool AcceptResidualBoundaryTrial(ResidualBoundaryTrial trial, int[] orientations)
         {
             // A budget or accuracy report on another face must not be hidden by this retry.
-            if (!_faceLimits.SequenceEqual(trial.RemainingFaceLimits) ||
+            var limitReports = trial.IsFold ? _faceLimits.Where(limit => !trial.Span.Owns(limit.Face)) : _faceLimits;
+            if (!limitReports.SequenceEqual(trial.RemainingFaceLimits) ||
                 !_samplingLimits.SequenceEqual(trial.EdgeLimits) || !_shapingLimits.SequenceEqual(trial.ShapingLimits))
                 return false;
 
@@ -206,7 +253,7 @@ public static partial class BrepTessellator
             }
         }
 
-        private Dictionary<PlanarTriangulation.Side, SharedBoundarySpan> ReadSharedBoundarySpans(HashSet<int> residuals)
+        private Dictionary<PlanarTriangulation.Side, SharedBoundarySpan> ReadSharedBoundarySpans(HashSet<int> faces)
         {
             var spans = new Dictionary<PlanarTriangulation.Side, SharedBoundarySpan>();
             for (var edge = 0; edge < _edges.Length; edge++)
@@ -214,7 +261,7 @@ public static partial class BrepTessellator
                 var sampled = _edges[edge];
                 if (sampled.Vertices.IsDefaultOrEmpty || sampled.Fractions is null ||
                     body.GetRadialEdgeUses(new(edge)) is not [var first, var second] || first.Face == second.Face ||
-                    !(residuals.Contains(first.Face.Index) || residuals.Contains(second.Face.Index)))
+                    !(faces.Contains(first.Face.Index) || faces.Contains(second.Face.Index)))
                     continue;
 
                 var vertices = sampled.Vertices.AsSpan();
@@ -244,6 +291,6 @@ public static partial class BrepTessellator
         }
 
         private sealed record ResidualBoundaryTrial(SharedBoundarySpan Span, double Middle, double[]?[] Fractions,
-            BrepEdgeSamplingLimit[] EdgeLimits, BrepFaceShapingLimit[] ShapingLimits, BrepFaceRefinementLimit[] RemainingFaceLimits);
+            BrepEdgeSamplingLimit[] EdgeLimits, BrepFaceShapingLimit[] ShapingLimits, BrepFaceRefinementLimit[] RemainingFaceLimits, bool IsFold);
     }
 }

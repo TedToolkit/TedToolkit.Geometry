@@ -29,7 +29,7 @@ public sealed partial class BSplineSurface
         SurfaceSweepJet Read(Interval u, Interval v, bool derivatives);
     }
 
-    internal sealed class ProjectedFluxField : ISurfaceSweepField
+    internal sealed partial class ProjectedFluxField : ISurfaceSweepField
     {
         private readonly FluxPolynomial _numerator;
         private readonly FluxPolynomial _weight;
@@ -40,6 +40,7 @@ public sealed partial class BSplineSurface
             double? certifiedMargin = null)
         {
             var rational = Array.Exists(controls, control => control.Weight != (Interval)1);
+            SupportsFourthOrder = rational && degreeU == 2 && degreeV == 2 && powers.IsVolume;
             var patch = OffsetPolynomialPatch.Read(controls, degreeU, degreeV, rational);
             var numerator = patch.Numerator.Z.Multiply(patch.ReadReducedNormal().Z);
             // The rational normal contributes W³. Each factor in the moment

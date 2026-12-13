@@ -25,8 +25,56 @@ internal sealed partial class ProtoTopologyManager
         return new(section, from, to);
 
         SectionVertexPair ReadPair(ProtoVertexId id, bool atStart) =>
-            new(SelectSectionVertex(id, section.Guide, atStart, sources.First, isSecond: false, firstBody),
-                SelectSectionVertex(id, section.Guide, atStart, sources.Second, isSecond: true, secondBody));
+            new(ReadOwner(id, atStart, sources.First, isSecond: false, firstBody),
+                ReadOwner(id, atStart, sources.Second, isSecond: true, secondBody));
+
+        BrepVertexId? ReadOwner(ProtoVertexId id, bool atStart, ProtoBoundaryContact source, bool isSecond, ProtoVertexImprint? imprint)
+        {
+            var parameter = atStart ? section.Interval.Min : section.Interval.Max;
+            if (section.Definition?.HeldTangentBaseRim is not { } held || parameter != held.SectionParameter ||
+                !ReferenceEquals(source.Body, held.RimContact.Body) || source.Witness.Face != held.RimContact.Witness.Face)
+                return SelectSectionVertex(id, section.Guide, atStart, source, isSecond, imprint);
+            return ReadHeldTangentBaseRimOwner(id, held, isSecond, imprint);
+        }
+    }
+
+    private BrepVertexId? ReadHeldTangentBaseRimOwner(ProtoVertexId vertex, HeldTangentBaseRimEndpoint held, bool isSecond,
+        ProtoVertexImprint? imprint)
+    {
+        var source = held.RimContact;
+        if (imprint is null || source.Witness.Face is not { } cap ||
+            source.Witness.Edge is not { } rim || source.Witness.EdgeParameter is not { } clock)
+            return null;
+
+        // This diameter's spatial curve stays on the box, so nearest-world placement can prefer another
+        // definition's cap-interior copy. Use the original rim span at the clock proved for this endpoint.
+        var body = imprint.Body;
+        var rimPieces = imprint.EdgePieces.TryGetValue(rim, out var pieces) ? pieces : [rim];
+        var definitions = GetDefinitions(vertex);
+        BrepVertexId? owner = null;
+        for (var i = 0; i < definitions.Length; i++)
+        {
+            var definition = definitions[i];
+            var candidate = isSecond ? definition.Second : definition.First;
+            if (candidate is not { } contact || !ReferenceEquals(contact.Body, source.Body) ||
+                contact.Witness.Edge != rim || contact.Witness.EdgeParameter is not { } at ||
+                Math.Abs(at - clock) > held.RimClockReach ||
+                ReadMaterializedVertex(vertex, i, contact, source.Body, isSecond, imprint) is not { } placed ||
+                !body.HasVertexUse(cap, placed) ||
+                !CurveGapQueries.TryBoundPointDistance(body.GetVertex(placed).Point, source.Witness.Point, out var gap) ||
+                gap > held.Roundoff ||
+                !Array.Exists(rimPieces, id =>
+                {
+                    var piece = body.GetEdge(id);
+                    return piece.StartVertex == placed && piece.Interval.Min == at ||
+                        piece.EndVertex == placed && piece.Interval.Max == at;
+                }))
+                continue;
+            if (owner is { } prior && prior != placed)
+                return null;
+            owner = placed;
+        }
+        return owner;
     }
 
     internal (Point3d Position, double PoleTolerance)? ResolveSectionFitTarget(ProtoVertexId id, SectionVertexPair chosen,

@@ -18,7 +18,7 @@ public enum BrepHealingFindings
     LargeTolerance = 2,
     /// <summary>A measured gap is at least the reference tolerance.</summary>
     LargeGap = 4,
-    /// <summary>The spatial edge is degenerate at the reference approximation scale.</summary>
+    /// <summary>The edge and its endpoint geometry are certified to fit within the stored edge tolerance of a collapse point.</summary>
     DegenerateEdge = 8,
     /// <summary>The modeled edge interval extends outside the natural curve domain.</summary>
     UncontainedEdge = 16,
@@ -136,7 +136,7 @@ public sealed partial class Brep
             var edges = ImmutableArray.CreateBuilder<BrepHealingEdgeProperties>(body.Edges.Length);
             var longest = 0d;
             double? shortest = null;
-            var average = 0d;
+            var acceptedLength = 0d;
             var measured = 0;
             for (var i = 0; i < body.Edges.Length; i++)
             {
@@ -157,7 +157,7 @@ public sealed partial class Brep
                 longest = Math.Max(longest, finite);
                 shortest = Math.Min(shortest ?? finite, finite);
                 measured++;
-                average += (finite - average) / measured;
+                acceptedLength += finite;
             }
 
             var vertices = ImmutableArray.CreateBuilder<BrepHealingVertexProperties>(body.Vertices.Length);
@@ -169,7 +169,7 @@ public sealed partial class Brep
             }
             return new(edges.MoveToImmutable(), vertices.MoveToImmutable(), faces.MoveToImmutable(),
                 [.. _lengths], [.. _loopGaps], [.. _edgeFaceGaps], [.. _vertexEdgeGaps], [.. _vertexFaceGaps],
-                longest, shortest, average, measured);
+                longest, shortest, measured == 0 ? 0 : acceptedLength / measured, measured);
         }
 
         private void ReadLoop(BrepFaceId id, BrepFace face, int loopIndex, CancellationToken token)
@@ -277,7 +277,7 @@ public sealed partial class Brep
             }
         }
 
-        private static ParameterInterval? ReadEdgeMetadata(BrepEdge edge, CancellationToken token,
+        private ParameterInterval? ReadEdgeMetadata(BrepEdge edge, CancellationToken token,
             ref BrepHealingFindings findings, out double? length)
         {
             length = null;
@@ -293,7 +293,7 @@ public sealed partial class Brep
             try
             {
                 length = MeasureEdgeValidationLength(edge.Interval, curve.Evaluate, token);
-                if (IsHealingDegenerate(curve, edge.Interval, natural, length.Value))
+                if (body.TryReadCertifiedHealingDegenerateEdge(edge, token, out _, out _))
                     findings |= BrepHealingFindings.DegenerateEdge;
             }
             catch (Exception error) when (CannotMeasure(error))
@@ -301,29 +301,6 @@ public sealed partial class Brep
                 findings |= BrepHealingFindings.UnmeasuredCurve;
             }
             return natural;
-        }
-
-        private static bool IsHealingDegenerate(ICurve3d curve, ParameterInterval range, ParameterInterval natural, double length)
-        {
-            const double approximate = DefaultTolerance / 2;
-            if (curve is LineSegment3d or Line3d)
-                return length < approximate;
-            if (range == natural && curve is BSplineCurve spline)
-            {
-                var hull = Bounds3d.Empty;
-                foreach (var point in spline.ControlPoints)
-                    hull = hull.Include(point);
-                return hull.IsPointSized(Math.Max(approximate,
-                    HealingToleranceDelta * (1 + Math.Max(hull.Min.MaximumMagnitude, hull.Max.MaximumMagnitude))));
-            }
-            if (range.Min == range.Max)
-                return true;
-            var start = curve.Evaluate(range.Min);
-            var tolerance = Math.Max(approximate, HealingToleranceDelta * (1 + start.MaximumMagnitude));
-            return curve.Evaluate(range.Max, SplineKnotSide.Left).OffsetFrom(start).Length < tolerance &&
-                curve.EvaluateJet(range.Min, SplineKnotSide.Right).FirstDerivative.Length * range.Length <= tolerance &&
-                curve.EvaluateJet(range.Max, SplineKnotSide.Left).FirstDerivative.Length * range.Length <= tolerance &&
-                curve.EvaluateJet(range.Evaluate(.4567), SplineKnotSide.Right).FirstDerivative.Length * range.Length <= tolerance;
         }
 
         private static BrepHealingFindings Findings(double tolerance, GapPair values)

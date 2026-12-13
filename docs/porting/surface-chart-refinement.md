@@ -441,13 +441,13 @@ clipped profile against pinned Rust. TUnit checks the inverse-transpose
 normal against a closed-form cone normal and checks a rotated axes case.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture mesh-refinement --output .reference/mesh_refinement.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture mesh-refinement --output .reference/mesh_refinement.solidcore.json
 TEDTOOLKIT_MESH_REFINEMENT_SOLIDCORE_REFERENCE="$PWD/.reference/mesh_refinement.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceChartRefinementTests/*'
 TEDTOOLKIT_MESH_REFINEMENT_SOLIDCORE_REFERENCE="$PWD/.reference/mesh_refinement.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/SurfaceTriangleShapingTests/*'
 dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/PoleCapTests/*'
-python tests/Reference/capture_solidcore.py --fixture pole-reach --output .reference/pole_reach.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture pole-reach --output .reference/pole_reach.solidcore.json
 TEDTOOLKIT_POLE_REACH_SOLIDCORE_REFERENCE="$PWD/.reference/pole_reach.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/PoleReachTests/*'
 ```

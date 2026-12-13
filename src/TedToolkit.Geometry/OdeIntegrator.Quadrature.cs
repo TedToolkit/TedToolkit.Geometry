@@ -8,6 +8,13 @@ public sealed partial class OdeIntegrator
 {
     private const double FifthOrderErrorOnMonomial = -1d / 960;
 
+    // mass/integrator.rs::integrate_scalar followed by OdeIntegrator::integrate.
+    internal static bool ScalarIntervalReturnsZero(double start, double end)
+    {
+        var width = end - start;
+        return Math.Abs(width) < EffectiveZero || AreSame(start, end) || AreSame(width / 10, EffectiveZero);
+    }
+
     private static ReadOnlySpan<double> QuadratureErrorWeights =>
     [
         FifthOrderErrorOnMonomial * (-2000d / 63), FifthOrderErrorOnMonomial * (6250d / 27),

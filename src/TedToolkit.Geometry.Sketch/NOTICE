@@ -1,5 +1,9 @@
 TedToolkit.Geometry.Sketch
 
+This distribution as a whole is licensed under LGPL-3.0-only. See LICENSE
+and COPYING. Apache-licensed material retains its original grants and
+notices. See LICENSES/Apache-2.0.txt.
+
 The planar point constraints adapt the constraint definitions and residuals
 in SolidCraft's crates/sketch/src/{model,solver}.rs. The solver's disjoint
 sets draw on crates/sketch/src/union_find.rs. The damped solve and rank

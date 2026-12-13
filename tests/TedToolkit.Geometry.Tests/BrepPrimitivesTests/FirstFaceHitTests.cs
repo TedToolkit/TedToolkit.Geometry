@@ -13,12 +13,16 @@ internal sealed class FirstFaceHitTests
     public async Task Should_match_the_first_trimmed_face_and_witness_from_solidcore(string shape)
     {
         var (source, native) = await SolidCoreReference.ReadRecord("first_face_hit", "TEDTOOLKIT_FIRST_FACE_HIT_REFERENCE", shape);
+        // Rust reopens the same canonical record before the ray query, so tied faces
+        // are selected using the order of the body both implementations receive.
         var record = SolidCoreBrepReference.Read(source);
         var body = BrepConverter.ToKernel(record);
+        var prepared = body.PrepareRayQueries();
         foreach (var (key, origin, direction) in Rays(shape))
         {
             var expected = native[key];
             var actual = body.FindFirstFaceHit(origin, direction);
+            await Assert.That(actual).IsEqualTo(prepared.FindFirstFaceHit(origin, direction)).Because(key);
             await Assert.That(actual).IsEqualTo(BrepOperations.FindFirstFaceHit(record, origin, direction)).Because(key);
             await Assert.That(actual.HasValue).IsEqualTo(expected.Length > 0).Because(key);
             if (actual is not { } hit)
@@ -31,10 +35,10 @@ internal sealed class FirstFaceHitTests
             var surface = body.GetFace(hit.Face).Surface;
             var uv = hit.SurfaceParameters;
             await Assert.That(surface.Evaluate(uv.X, uv.Y).OffsetFrom(point).Length).IsLessThanOrEqualTo(1e-8).Because(key);
-            // The affine disk is reparameterized on import. Both witnesses are compared in model space.
-            if (shape != "disk")
-                await Assert.That(surface.Evaluate(expected[5], expected[6]).OffsetFrom(point).Length)
-                    .IsLessThanOrEqualTo(1e-8).Because(key);
+            await Assert.That(surface.Evaluate(expected[5], expected[6]).OffsetFrom(point).Length)
+                .IsLessThanOrEqualTo(1e-8).Because(key);
+            if (key == "disk-coplanar")
+                await Assert.That(prepared.FindFaceHits(origin, direction)).IsEmpty();
         }
     }
 

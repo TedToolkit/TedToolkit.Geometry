@@ -5,31 +5,67 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace TedToolkit.Geometry;
 
+/// <summary>A diagnosed refusal of a straight open-edge chamfer.</summary>
+public abstract record BrepOpenChamferRefusal
+{
+    private BrepOpenChamferRefusal() { }
+
+    /// <summary>The requested cut would sever a proved solid bridge.</summary>
+    /// <param name="Details">The original edge and verified setback that keeps the bridge.</param>
+    public sealed record CutsThePart(BrepChamferCutsThePartRefusal Details) : BrepOpenChamferRefusal;
+
+    /// <summary>The requested rail extends beyond an original rectangular wall of an open sheet.</summary>
+    /// <param name="Edge">The selected ruling.</param>
+    /// <param name="Support">The narrower incident wall, or its first radial use when both walls have the same width.</param>
+    /// <param name="Boundary">The opposite ruling that gives the wall its width.</param>
+    /// <param name="SupportWidth">The transverse width of the original wall in model units.</param>
+    /// <param name="RetrySetback">A smaller setback proved to build on the original body, when available.</param>
+    public sealed record RailLeavesFace(BrepEdgeId Edge, BrepFaceId Support, BrepEdgeId Boundary, double SupportWidth,
+        double? RetrySetback) : BrepOpenChamferRefusal;
+}
+
 public static partial class ExactRoundBuilder
 {
     /// <summary>Replaces an open sharp edge with a constant-radius round.</summary>
-    /// <param name="body">The source solid.</param>
+    /// <param name="body">The source solid or two-face orthogonal strip.</param>
     /// <param name="edge">The open edge shared by two distinct support faces.</param>
     /// <param name="radius">The finite positive rolling-ball radius in model units.</param>
-    /// <param name="rounded">The solid with the inserted round on success.</param>
+    /// <param name="rounded">The solid or open sheet with the inserted round on success.</param>
     /// <param name="roundFace">The first face of the inserted round in the result.</param>
     /// <param name="tolerance">The finite positive model-space tolerance for the cut and the retained trims.</param>
-    /// <returns>True when the round and its end cuts fit into the original boundary.</returns>
-    /// <remarks>Both endpoints are three-edge vertices. The ordinary straight-edge construction uses planar supports and planar, cylindrical, or conical end faces.
+    /// <returns>True when the round fits its two supports and any required end cuts fit the original boundary.</returns>
+    /// <remarks>On a solid, both endpoints are three-edge vertices. A sheet with two orthogonal axis-aligned planar walls
+    /// can round their shared ruling where both rails fit. Its ends remain open.
+    /// The ordinary straight-edge solid construction uses planar supports and planar, cylindrical, or conical end faces.
     /// A tangent end on a cylinder or cone requires two adjoining isocurves in its chart.
     /// A transverse conical end requires one cut joining the two adjacent boundary edges.
     /// An orthogonal concave circular edge has one planar and one cylindrical support. Its planar end faces can
     /// be tangent to the cylinder or pass through its axis, and the guide can lie on a cylindrical inner loop.
     /// A straight edge along a cylinder ruling can round into a plane, extending an adjacent planar cap
     /// along a circular section of the cylinder when the rail projects outside the cap.
+    /// A convex round across the top of a straight stepped prism can end on the riser beyond its short side.
     /// A round can change supports at one tangent crossing. A straight round between planes or guide-parallel circular cylinders
     /// can also continue onto neighboring supports along its full length. Planar end faces can extend to meet an exterior round section.
     /// The cut must stay within the resulting support faces and clear unrelated faces.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID, radius, or tolerance is invalid.</exception>
     public static bool TryInsertOpenRound(Brep body, BrepEdgeId edge, double radius,
-        [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace, double tolerance = 1e-8) =>
-        TryInsertOpenBlend(body, edge, radius, nameof(radius), chamfer: false, out rounded, out roundFace, tolerance);
+        [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace, double tolerance = 1e-8)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (TryInsertShallowPlanarPrismRound(body, new(edge, radius), tolerance, default, out rounded, out roundFace, out var refusal))
+            return true;
+        if (refusal.HasValue)
+            return false;
+        return TryInsertOpenBlend(body, edge, radius, nameof(radius), chamfer: false, out rounded, out roundFace, tolerance) ||
+            TryRoundPlanarStepEndOverflow(body, edge, radius, tolerance, out rounded, out roundFace) ||
+            TryRoundPlanarPocketHoleEndOverflow(body, edge, radius, tolerance, out rounded, out roundFace) ||
+            TryRoundDPrismArcEnd(body, edge, radius, tolerance, out rounded, out roundFace) ||
+            TryRoundPlanarNotchChordStock(body, edge, radius, tolerance, default, out rounded, out roundFace) ||
+            TryRoundShortRibTop(body, new(edge, radius), tolerance, default, out rounded, out roundFace) ||
+            TryRoundRevolvedWedge(body, new(edge, radius), tolerance, default, out rounded, out roundFace) ||
+            TryRoundThreeEdgeStairFirst(body, new(edge, radius), tolerance, default, out rounded, out roundFace);
+    }
 
     /// <summary>Replaces an open sharp edge with a chamfer of equal setbacks on its two supports.</summary>
     /// <param name="body">The source solid.</param>
@@ -40,12 +76,94 @@ public static partial class ExactRoundBuilder
     /// <param name="tolerance">The finite positive model distance used to verify the cuts and adjoining trims.</param>
     /// <returns>True when both rails and cuts fit in the solid's boundary.</returns>
     /// <remarks>A straight edge uses a planar chamfer. An orthogonal concave circular edge between a plane and
-    /// cylinder with tangent planar ends uses a conical chamfer. Each endpoint has three incident edges.</remarks>
+    /// cylinder with tangent planar ends uses a conical chamfer. Each endpoint has three incident edges.
+    /// A chamfer can continue to the back of an axis-aligned rectangular through-slot while keeping a bridge above it.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The edge ID, setback, or tolerance is invalid.</exception>
     public static bool TryInsertOpenChamfer(Brep body, BrepEdgeId edge, double setback,
         [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, double tolerance = 1e-8) =>
-        TryInsertOpenBlend(body, edge, setback, nameof(setback), chamfer: true, out chamfered, out chamferFace, tolerance);
+        TryInsertOpenChamferCore(body, edge, setback, reportFit: false, out chamfered, out chamferFace, out _, tolerance, default);
+
+    /// <summary>Chamfers one open edge and reports a verified setback when the requested cut would separate a bridge.</summary>
+    /// <param name="body">The source closed solid.</param>
+    /// <param name="edge">The selected edge in the source.</param>
+    /// <param name="setback">The finite positive setback on each support in model units.</param>
+    /// <param name="chamfered">The resulting solid on success, otherwise <see langword="null"/>.</param>
+    /// <param name="chamferFace">The new chamfer face on success.</param>
+    /// <param name="refusal">The cut-through refusal and verified retry setback for a proved bridge, otherwise null.</param>
+    /// <param name="tolerance">The finite positive model distance used to verify cuts and adjoining trims.</param>
+    /// <param name="cancellationToken">Cancels preparation, construction and verification.</param>
+    /// <returns>True when both rails and cuts fit in the solid's boundary.</returns>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The edge ID, setback, or tolerance is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static bool TryInsertOpenChamfer(Brep body, BrepEdgeId edge, double setback,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, out BrepChamferCutsThePartRefusal? refusal,
+        double tolerance = 1e-8, CancellationToken cancellationToken = default) =>
+        TryInsertOpenChamferCore(body, edge, setback, reportFit: true, out chamfered, out chamferFace, out refusal,
+            tolerance, cancellationToken);
+
+    /// <summary>Chamfers one open edge and reports a proved geometric refusal.</summary>
+    /// <param name="body">The source manifold solid or qualifying open sheet.</param>
+    /// <param name="edge">The selected edge in the source body.</param>
+    /// <param name="setback">The finite positive distance along both incident supports.</param>
+    /// <param name="chamfered">The resulting body on success.</param>
+    /// <param name="chamferFace">The new bevel face on success.</param>
+    /// <param name="refusal">The geometric refusal when it can be proved.</param>
+    /// <param name="tolerance">The positive finite model distance used to verify construction.</param>
+    /// <param name="cancellationToken">Cancels construction and verification.</param>
+    /// <returns>True when the chamfer builds.</returns>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The edge, setback, or tolerance is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static bool TryInsertOpenChamferWithRefusal(Brep body, BrepEdgeId edge, double setback,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, out BrepOpenChamferRefusal? refusal,
+        double tolerance = 1e-8, CancellationToken cancellationToken = default)
+    {
+        refusal = null;
+        if (TryInsertOpenChamfer(body, edge, setback, out chamfered, out chamferFace, out var bridge, tolerance, cancellationToken))
+            return true;
+        refusal = bridge is { } details ? new BrepOpenChamferRefusal.CutsThePart(details) :
+            body.ReadOpenSheetChamferWidthRefusal(edge, setback, tolerance, cancellationToken);
+        return false;
+    }
+
+    private static bool TryInsertOpenChamferCore(Brep body, BrepEdgeId edge, double setback, bool reportFit,
+        [NotNullWhen(true)] out Brep? chamfered, out BrepFaceId chamferFace, out BrepChamferCutsThePartRefusal? refusal,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        chamferFace = default;
+        refusal = null;
+        if (TryInsertOpenBlends(body, [edge], nameof(edge), setback, nameof(setback), chamfer: true,
+                out chamfered, out var faces, tolerance, cancellationToken))
+        {
+            chamferFace = faces[0];
+            return true;
+        }
+
+        if (!(setback > tolerance && body.IsManifoldSolid))
+            return false;
+        if (body.TryChamferBridgeOverOpening(edge, setback, tolerance, reportFit, cancellationToken,
+                out chamfered, out chamferFace, out refusal))
+            return true;
+        if (refusal is not null)
+            return false;
+        if (TryChamferPlanarNotchRim(body, edge, setback, tolerance, cancellationToken, out chamfered, out chamferFace))
+            return true;
+        try
+        {
+            if (!TryInsertConvexCircularRimChamfer(body, edge, setback, tolerance, cancellationToken, out chamfered) &&
+                !TryInsertWallConeChamfer(body, edge, setback, tolerance, cancellationToken, out chamfered))
+                return false;
+            chamferFace = new(body.Faces.Length);
+            return true;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+        {
+            chamfered = null;
+            return false;
+        }
+    }
 
     internal static bool TryInsertSelectedPlanarEndedRound(Brep body, BrepEdgeRound round, double tolerance,
         CancellationToken cancellationToken, [NotNullWhen(true)] out Brep? rounded, out BrepFaceId roundFace,
@@ -67,7 +185,7 @@ public static partial class ExactRoundBuilder
 
     private static bool TryInsertOpenBlendCore(Brep body, BrepEdgeId edge, double size, bool chamfer,
         [NotNullWhen(true)] out Brep? rounded, double tolerance, bool certifyPlanarSelection,
-        out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken)
+        out BrepRoundTooSmallRefusal? refusal, CancellationToken cancellationToken, NamedStraightChamfer? namedChamfer = null)
     {
         rounded = null;
         refusal = null;
@@ -79,11 +197,11 @@ public static partial class ExactRoundBuilder
             var origin = body.GetVertex(start).Point;
             var last = body.GetVertex(end).Point;
             if (!FollowsBoxSegment(source, origin, last, tolerance))
-                return !certifyPlanarSelection && TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
+                return namedChamfer is null && !certifyPlanarSelection && TryInsertOpenCircularBlend(body, edge, start, end, size, chamfer, tolerance, out rounded);
             if (!last.OffsetFrom(origin).TryNormalizeDirection(out var axis))
                 return false;
             if (!TryReadTaperFaces(body, tolerance, out var faces))
-                return !certifyPlanarSelection && TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
+                return namedChamfer is null && !certifyPlanarSelection && TryInsertStraightBlendAtCurvedEnds(body, edge, start, end, axis, size, chamfer, tolerance, out rounded);
             if (certifyPlanarSelection && faces.Any(face => body.GetFace(face.Id) is not
                 { SurfaceLabel: null, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null }))
                 return false;
@@ -101,6 +219,12 @@ public static partial class ExactRoundBuilder
 
             var side = ReadOpenRoundSide(first, second, capStart.FirstEnd, capStart.SecondEnd, origin);
             if (side == 0 || ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) != side)
+                return false;
+
+            if (namedChamfer is { } named &&
+                (side != 1 || named.FirstSupport != first.Id && named.FirstSupport != second.Id ||
+                 Math.Abs(first.Inward.Dot(second.Inward)) > AngularRoundoff ||
+                 startOrientation < 1 - AngularRoundoff || endOrientation < 1 - AngularRoundoff))
                 return false;
 
             var clipAuthoredClocks = false;
@@ -125,37 +249,9 @@ public static partial class ExactRoundBuilder
                     return false;
             }
 
-            if (!TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
-                return false;
-            // A cap facing the other way exchanges which side of its original corner is retained.
-            var startCorner = side * startOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
-            var endCorner = side * endOrientation > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
-            var firstCut = CutOpenRoundEnd(section, axis, capStart, origin);
-            var lastCut = CutOpenRoundEnd(section, axis, capEnd, last);
-            if (!FitsOpenRoundEnd(body, capStart, origin, firstCut, startCorner, tolerance) ||
-                !FitsOpenRoundEnd(body, capEnd, last, lastCut, endCorner, tolerance))
-                return false;
-
-            // Both cap arcs are affine projections of the same rational section.
-            // The end-to-end separation is positive over the whole section if it is positive at its controls.
-            var columns = section.ControlPoints.Length;
-            for (var i = 0; i < columns; i++)
-                if (!(lastCut.ControlPoints[i].OffsetFrom(firstCut.ControlPoints[i]).Dot(axis) > tolerance))
-                    return false;
-            var surface = new BSplineSurface(1, section.Degree, [.. firstCut.ControlPoints, .. lastCut.ControlPoints],
-                [0, 0, 1, 1], section.Knots, [.. section.Weights, .. section.Weights]);
-            var firstRail = surface.CreateIsoCurveAtV(surface.DomainV.Start);
-            var secondRail = surface.CreateIsoCurveAtV(surface.DomainV.End);
-            if (!FitsOpenRail(body, first, firstRail, capStart.FirstEdge, capEnd.FirstEdge, tolerance) ||
-                !FitsOpenRail(body, second, secondRail, capStart.SecondEdge, capEnd.SecondEdge, tolerance) ||
-                (label is CylinderFaceLabel cylindrical && !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylindrical.Frame, cylindrical.Radius))) ||
-                !ClearsPlanarFaces(faces, first, second, capStart, capEnd, surface, tolerance, body) ||
-                !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate,
-                    preserveShortenedForms: certifyPlanarSelection, clipAuthoredClocks: clipAuthoredClocks) ||
-                clipAuthoredClocks && !CertifyInnerLPrismRound(body, candidate, edge, capStart, capEnd, tolerance, cancellationToken))
-                return false;
-            rounded = candidate;
-            return true;
+            return TryCompletePlanarOpenBlend(body, edge, start, end, faces, first, second, capStart, capEnd, axis, side, size,
+                chamfer, tolerance, certifyPlanarSelection || namedChamfer.HasValue, clipAuthoredClocks, cancellationToken,
+                out rounded, namedChamfer);
         }
         catch (ArithmeticException)
         {
@@ -165,6 +261,49 @@ public static partial class ExactRoundBuilder
         {
             return false;
         }
+    }
+
+    private static bool TryCompletePlanarOpenBlend(Brep body, BrepEdgeId edge, BrepVertexId start, BrepVertexId end,
+        PlanarTaperFace[] faces, PlanarTaperFace first, PlanarTaperFace second, PlanarTaperCap capStart, PlanarTaperCap capEnd,
+        Vector3d axis, int side, double size, bool chamfer, double tolerance, bool preserveShortenedForms, bool clipAuthoredClocks,
+        CancellationToken cancellationToken, [NotNullWhen(true)] out Brep? rounded, NamedStraightChamfer? namedChamfer = null)
+    {
+        rounded = null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var origin = body.GetVertex(start).Point;
+        var last = body.GetVertex(end).Point;
+        if (!TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label, namedChamfer))
+            return false;
+        // A cap facing the other way exchanges which side of its original corner is retained.
+        var startCorner = side * axis.Dot(capStart.Face.Inward) > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
+        var endCorner = -side * axis.Dot(capEnd.Face.Inward) > 0 ? BrepFacePointLocation.Interior : BrepFacePointLocation.Outside;
+        var firstCut = CutOpenRoundEnd(section, axis, capStart, origin);
+        var lastCut = CutOpenRoundEnd(section, axis, capEnd, last);
+        if (!FitsOpenRoundEnd(body, capStart, origin, firstCut, startCorner, tolerance) ||
+            !FitsOpenRoundEnd(body, capEnd, last, lastCut, endCorner, tolerance))
+            return false;
+
+        // Both cap arcs are affine projections of the same rational section.
+        // The end-to-end separation is positive over the whole section if it is positive at its controls.
+        var columns = section.ControlPoints.Length;
+        for (var i = 0; i < columns; i++)
+            if (!(lastCut.ControlPoints[i].OffsetFrom(firstCut.ControlPoints[i]).Dot(axis) > tolerance))
+                return false;
+        var surface = new BSplineSurface(1, section.Degree, [.. firstCut.ControlPoints, .. lastCut.ControlPoints],
+            [0, 0, 1, 1], section.Knots, [.. section.Weights, .. section.Weights]);
+        var firstRail = surface.CreateIsoCurveAtV(surface.DomainV.Start);
+        var secondRail = surface.CreateIsoCurveAtV(surface.DomainV.End);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!FitsOpenRail(body, first, firstRail, capStart.FirstEdge, capEnd.FirstEdge, tolerance) ||
+            !FitsOpenRail(body, second, secondRail, capStart.SecondEdge, capEnd.SecondEdge, tolerance) ||
+            (label is CylinderFaceLabel cylindrical && !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylindrical.Frame, cylindrical.Radius))) ||
+            !ClearsPlanarFaces(faces, first, second, capStart, capEnd, surface, tolerance, body) ||
+            !TryAssembleOpenRound(body, edge, start, end, first, second, capStart, capEnd, surface, label, out var candidate,
+                preserveShortenedForms, clipAuthoredClocks) ||
+            clipAuthoredClocks && !CertifyInnerLPrismRound(body, candidate, edge, capStart, capEnd, tolerance, cancellationToken))
+            return false;
+        rounded = candidate;
+        return true;
     }
 
     private static bool CanRewriteSelectedPlanarRoundEnds(Brep body, BrepEdge source, BrepVertexId start, BrepVertexId end,
@@ -200,7 +339,7 @@ public static partial class ExactRoundBuilder
 
     private static bool TryBuildStraightBlendSection(PlanarTaperFace first, PlanarTaperFace second, Point3d origin,
         Point3d last, Vector3d axis, int side, double size, bool chamfer, double tolerance,
-        [NotNullWhen(true)] out BSplineCurve? section, out CylinderFaceLabel? label)
+        [NotNullWhen(true)] out BSplineCurve? section, out CylinderFaceLabel? label, NamedStraightChamfer? namedChamfer = null)
     {
         section = null;
         label = null;
@@ -221,8 +360,14 @@ public static partial class ExactRoundBuilder
         var towardSecond = b.Dot(first.Inward);
         if (Math.Abs(towardFirst) <= AngularRoundoff || Math.Abs(towardSecond) <= AngularRoundoff)
             return false;
-        var p = origin.Along(a, Math.CopySign(size, side * towardFirst));
-        var q = origin.Along(b, Math.CopySign(size, side * towardSecond));
+        var firstDistance = size;
+        var secondDistance = size;
+        if (namedChamfer is { } named)
+            (firstDistance, secondDistance) = named.FirstSupport == first.Id
+                ? (named.FirstSetback, named.SecondSetback)
+                : (named.SecondSetback, named.FirstSetback);
+        var p = origin.Along(a, Math.CopySign(firstDistance, side * towardFirst));
+        var q = origin.Along(b, Math.CopySign(secondDistance, side * towardSecond));
         if (q.OffsetFrom(p).Length <= tolerance)
             return false;
         section = new LineSegment3d(p, q).ToBSplineCurve();

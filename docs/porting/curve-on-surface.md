@@ -386,13 +386,13 @@ certification and Record round-trip with a prepared exterior contact.
 [TUnit tests](../../tests/TedToolkit.Geometry.Tests/OffsetSurfaceTests/AnalyticRoundStationTests.cs)
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture offset-lifts --output .reference/offset_lifts.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture analytic-offset-lifts --output .reference/analytic_offset_lifts.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture swept-offset-lifts --output .reference/swept_offset_lifts.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture nested-offset-lifts --output .reference/nested_offset_lifts.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture extended-offset-lifts --output .reference/extended_offset_lifts.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture analytic-offset-extension --output .reference/analytic_offset_extension.solidcore.json
-python tests/Reference/capture_solidcore.py --fixture analytic-round-stations --output .reference/analytic_round_stations.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture offset-lifts --output .reference/offset_lifts.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture analytic-offset-lifts --output .reference/analytic_offset_lifts.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture swept-offset-lifts --output .reference/swept_offset_lifts.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture nested-offset-lifts --output .reference/nested_offset_lifts.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture extended-offset-lifts --output .reference/extended_offset_lifts.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture analytic-offset-extension --output .reference/analytic_offset_extension.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture analytic-round-stations --output .reference/analytic_round_stations.solidcore.json
 TEDTOOLKIT_OFFSET_LIFTS_REFERENCE="$PWD/.reference/offset_lifts.solidcore.json" \
 TEDTOOLKIT_ANALYTIC_OFFSET_LIFTS_REFERENCE="$PWD/.reference/analytic_offset_lifts.solidcore.json" \
 TEDTOOLKIT_SWEPT_OFFSET_LIFTS_REFERENCE="$PWD/.reference/swept_offset_lifts.solidcore.json" \

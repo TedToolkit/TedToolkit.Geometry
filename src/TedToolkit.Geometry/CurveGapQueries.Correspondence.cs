@@ -178,6 +178,51 @@ public static partial class CurveGapQueries
         return true;
     }
 
+    // Compare corresponding cells without repeatedly converting either whole control polygon.
+    // A cut at a positional break would also need its omitted one-sided endpoint value.
+    internal static bool TryProveSplineCorrespondence(BSplineCurve first, BSplineCurve second, ParameterInterval range,
+        double limit, CancellationToken cancellationToken, out double upperBound)
+    {
+        upperBound = 0;
+        if (!(range.Length > 0 && limit >= 0 && double.IsFinite(limit)) ||
+            !IsActiveRange(first, range) || !IsActiveRange(second, range) ||
+            CutsPositionBreak(first, range.Min) || CutsPositionBreak(first, range.Max) ||
+            CutsPositionBreak(second, range.Min) || CutsPositionBreak(second, range.Max))
+            return false;
+
+        var firstControls = CertifiedCurveSegments.ReadCartesianControls(first);
+        var secondControls = CertifiedCurveSegments.ReadCartesianControls(second);
+        var firstKnots = first.Knots;
+        var secondKnots = second.Knots;
+        var firstArguments = new double[first.Degree];
+        var secondArguments = new double[second.Degree];
+        var firstWork = new RoundedSplineControl[first.Degree + 1];
+        var secondWork = new RoundedSplineControl[second.Degree + 1];
+        var bound = 0d;
+        for (var from = range.Min; from < range.Max;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var a = SplineBasis.FindSpan(firstKnots, first.Degree, from);
+            var b = SplineBasis.FindSpan(secondKnots, second.Degree, from);
+            var to = Math.Min(range.Max, Math.Min(firstKnots[a + 1], secondKnots[b + 1]));
+            if (!(to > from))
+                return false;
+            var netA = CertifiedCurveSegments.ExtractSpan(firstControls, firstKnots, a, from, to, firstArguments, firstWork);
+            var netB = CertifiedCurveSegments.ExtractSpan(secondControls, secondKnots, b, from, to, secondArguments, secondWork);
+            if (!TryBoundBezierControls(netA, netB, out var gap) ||
+                (gap > limit && (!TryBoundBezierPair(netA, netB, cancellationToken, out gap) || gap > limit)))
+                return false;
+            bound = Math.Max(bound, gap);
+            from = to;
+        }
+        upperBound = bound;
+        return true;
+
+        static bool CutsPositionBreak(BSplineCurve curve, double parameter) =>
+            curve.DomainStart < parameter && parameter < curve.DomainEnd &&
+            SplineBasis.ReadKnotMultiplicity(curve.Knots, parameter) > curve.Degree;
+    }
+
     private static bool TryBoundBezierPair(RoundedSplineControl[] first, RoundedSplineControl[] second,
         CancellationToken token, out double upperBound)
     {

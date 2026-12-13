@@ -72,13 +72,132 @@ internal sealed class CopyEdgesTests
     }
 
     [Test]
+    [Arguments("detached")]
+    [Arguments("append")]
+    [Arguments("same-snapshot")]
+    public async Task Should_carry_reference_values_to_independent_wire_sites(string target)
+    {
+        // The saved wire-copy selection has a rational edge, an open line twice, and a closed circle.
+        var topology = Source();
+        var source = new BrepProvenance(topology);
+        var edges = Enumerable.Range(0, topology.Edges.Length).Select(i => new WireCopyValue(10 + i)).ToArray();
+        var vertices = Enumerable.Range(0, topology.Vertices.Length).Select(i => new WireCopyValue(20 + i)).ToArray();
+        for (var i = 0; i < edges.Length; i++)
+            source = source.WithEdge(new(i), edges[i]);
+        for (var i = 0; i < vertices.Length; i++)
+            source = source.WithVertex(new(i), vertices[i]);
+
+        var existing = new WireCopyValue(31);
+        var destination = target switch
+        {
+            "append" => new BrepProvenance(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(10, 0, 0)), 2, 2, 3))
+                .WithEdge(new(0), existing).WithVertex(new(0), existing).WithFace(new(0), existing),
+            "same-snapshot" => source,
+            _ => null,
+        };
+        BrepEdgeId[] selection = [new(2), new(0), new(1), new(0)];
+        var (result, copies) = source.CopyEdges(selection, destination);
+        var edgeOffset = destination?.Body.Edges.Length ?? 0;
+        var vertexOffset = destination?.Body.Vertices.Length ?? 0;
+        await Assert.That(copies.Length).IsEqualTo(selection.Length);
+        var sites = new HashSet<BrepVertexId>();
+        for (var i = 0; i < copies.Length; i++)
+        {
+            var original = topology.GetEdge(selection[i]);
+            var copy = result.Body.GetEdge(copies[i]);
+            var start = copy.StartVertex!.Value;
+            var end = copy.EndVertex!.Value;
+            await Assert.That(copies[i].Index).IsEqualTo(edgeOffset + i);
+            await Assert.That(ReferenceEquals(result.GetEdge<WireCopyValue>(copies[i]), edges[selection[i].Index])).IsTrue();
+            await Assert.That(start.Index).IsGreaterThanOrEqualTo(vertexOffset);
+            await Assert.That(sites.Add(start)).IsTrue();
+            await Assert.That(ReferenceEquals(result.GetVertex<WireCopyValue>(start), vertices[original.StartVertex!.Value.Index])).IsTrue();
+            await Assert.That(start == end).IsEqualTo(original.StartVertex == original.EndVertex);
+            if (start != end)
+            {
+                await Assert.That(end.Index).IsGreaterThanOrEqualTo(vertexOffset);
+                await Assert.That(sites.Add(end)).IsTrue();
+                await Assert.That(ReferenceEquals(result.GetVertex<WireCopyValue>(end), vertices[original.EndVertex!.Value.Index])).IsTrue();
+            }
+        }
+        await Assert.That(result.Body.Vertices.Length).IsEqualTo(vertexOffset + sites.Count);
+        BrepConverter.ToRecordWithRadialUses(result.Body).ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(ReferenceEquals(source.Body, topology)).IsTrue();
+        await Assert.That(ReferenceEquals(source.GetEdge<WireCopyValue>(new(0)), edges[0])).IsTrue();
+
+        if (destination is not null)
+        {
+            var expectedEdge = target == "append" ? existing : edges[0];
+            var expectedVertex = target == "append" ? existing : vertices[0];
+            await Assert.That(ReferenceEquals(result.GetEdge<WireCopyValue>(new(0)), expectedEdge)).IsTrue();
+            await Assert.That(ReferenceEquals(result.GetVertex<WireCopyValue>(new(0)), expectedVertex)).IsTrue();
+            await Assert.That(ReferenceEquals(destination.GetEdge<WireCopyValue>(new(0)), expectedEdge)).IsTrue();
+            await Assert.That(ReferenceEquals(destination.GetVertex<WireCopyValue>(new(0)), expectedVertex)).IsTrue();
+            if (target == "append")
+                await Assert.That(ReferenceEquals(result.GetFace<WireCopyValue>(new(0)), existing)).IsTrue();
+            var (unchanged, none) = source.CopyEdges([], destination);
+            await Assert.That(ReferenceEquals(unchanged, destination) && none.IsEmpty).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_carry_end_values_only_when_both_wires_have_distinct_endpoints(bool sourceClosed)
+    {
+        // Build the same short line with different body tolerances to exercise both topology combinations.
+        const double looseTolerance = .001;
+        var open = Wire(new LineSegment3d(default, new(.0001, 0, 0)), new(0, 1));
+        var empty = open.CopyEdges([]).Body;
+        var loose = empty.WithTolerance(looseTolerance);
+        var id = new BrepEdgeId(0);
+        var body = sourceClosed ? open.CopyEdges([id], loose).Body : open;
+        var edge = body.GetEdge(id);
+        await Assert.That(edge.StartVertex == edge.EndVertex).IsEqualTo(sourceClosed);
+        var first = new WireCopyValue(41);
+        var last = new WireCopyValue(42);
+        var edgeValue = new WireCopyValue(43);
+        var source = new BrepProvenance(body).WithEdge(id, edgeValue).WithVertex(edge.StartVertex!.Value, first);
+        if (!sourceClosed)
+            source = source.WithVertex(edge.EndVertex!.Value, last);
+
+        var (result, ids) = source.CopyEdges([id], new(sourceClosed ? empty : loose));
+        var copy = result.Body.GetEdge(ids.Single());
+        await Assert.That(copy.StartVertex == copy.EndVertex).IsEqualTo(!sourceClosed);
+        await Assert.That(ReferenceEquals(result.GetEdge<WireCopyValue>(ids[0]), edgeValue)).IsTrue();
+        await Assert.That(ReferenceEquals(result.GetVertex<WireCopyValue>(copy.StartVertex!.Value), first)).IsTrue();
+        if (sourceClosed)
+            await Assert.That(result.GetVertex<WireCopyValue>(copy.EndVertex!.Value)).IsNull();
+        else
+        {
+            await Assert.That(ReferenceEquals(result.GetVertex<WireCopyValue>(copy.EndVertex!.Value), first)).IsTrue();
+            await Assert.That(ReferenceEquals(source.GetVertex<WireCopyValue>(edge.EndVertex!.Value), last)).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task Should_refuse_invalid_selection_and_cancel_before_copying()
     {
         var source = Source();
         await Assert.That(() => source.CopyEdges([new(0), new(10)])).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => source.CopyEdges([new(0)], cancellationToken: new CancellationToken(canceled: true)))
             .Throws<OperationCanceledException>();
+        var value = new WireCopyValue(51);
+        var attributed = new BrepProvenance(source).WithEdge(new(0), value);
+        await Assert.That(() => attributed.CopyEdges([new(0), new(10)])).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => attributed.CopyEdges([new(0)], cancellationToken: new CancellationToken(canceled: true)))
+            .Throws<OperationCanceledException>();
+        await Assert.That(ReferenceEquals(attributed.GetEdge<WireCopyValue>(new(0)), value)).IsTrue();
         await Assert.That(source.Edges.Length).IsEqualTo(3);
+    }
+
+    private sealed record WireCopyValue(int Value) : IBrepProvenance<WireCopyValue>
+    {
+        public static ulong Id => BrepProvenance.FirstApplicationId + 60;
+
+        public WireCopyValue? Split(WireCopyValue? child) => throw new InvalidOperationException("Unexpected split rule during copy.");
+        public WireCopyValue? Merge(WireCopyValue? survivor) => throw new InvalidOperationException("Unexpected merge rule during copy.");
+        public WireCopyValue? Coincident(WireCopyValue? survivor) => throw new InvalidOperationException("Unexpected coincidence rule during copy.");
     }
 
     private static Brep Source()

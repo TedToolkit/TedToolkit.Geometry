@@ -6,7 +6,7 @@ namespace TedToolkit.Geometry.Convert.Step;
 
 public sealed partial class StepGeometryReader
 {
-    private void DropHairpinFaces(StepFaceDefinition[][] shells, StepFaceTopology topology)
+    private int DropHairpinFaces(StepFaceDefinition[][] shells, StepFaceTopology topology)
     {
         var removed = new HashSet<ulong>();
         var pointEdges = new HashSet<int>();
@@ -30,7 +30,7 @@ public sealed partial class StepGeometryReader
             pointEdges.UnionWith(closed);
         }
         if (removed.Count == 0)
-            return;
+            return 0;
 
         for (var i = 0; i < shells.Length; i++)
         {
@@ -57,6 +57,9 @@ public sealed partial class StepGeometryReader
             }
             shells[i] = [.. retained];
         }
+
+        // The report counts the walls themselves. Their end caps can be removed with them.
+        return removed.Count;
 
         bool IsClosed(FaceBoundaryUse use)
         {

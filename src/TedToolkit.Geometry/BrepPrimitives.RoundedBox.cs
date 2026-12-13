@@ -26,17 +26,17 @@ public static partial class BrepPrimitives
             spans[1] > SolidEffectiveZero && spans[2] > SolidEffectiveZero))
             throw new ArgumentOutOfRangeException(nameof(radius));
 
-        Vector3d[] axes = [frame.XAxis, frame.YAxis, frame.ZAxis];
+        Vector3d[] axes = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
         var boundary = new SolidBoundary();
         var centers = new Point3d[8];
         var contacts = new BrepVertexId[8, 3];
         var sections = new BrepEdgeId[8, 3];
         for (var corner = 0; corner < centers.Length; corner++)
         {
-            var center = frame.ToWorld(new Point3d(
+            var center = new Point3d(
                 (corner & 1) == 0 ? radius : length - radius,
                 (corner & 2) == 0 ? radius : width - radius,
-                (corner & 4) == 0 ? radius : height - radius));
+                (corner & 4) == 0 ? radius : height - radius);
             centers[corner] = center;
             var x = (corner & 1) == 0 ? axes[0].Scale(-1) : axes[0];
             var y = (corner & 2) == 0 ? axes[1].Scale(-1) : axes[1];
@@ -70,7 +70,16 @@ public static partial class BrepPrimitives
             AddSide(axis, upper: false);
             AddSide(axis, upper: true);
         }
-        return boundary.Build();
+        // Assemble shared round and corner boundaries in one frame, then place the complete solid.
+        var box = boundary.Build();
+        if (frame == Frame3d.Identity)
+            return box;
+        var placed = box.Transform(Transform3d.FromFrame(frame));
+        var placedContacts = new HashSet<Point3d>();
+        foreach (var vertex in placed.Vertices)
+            if (!vertex.Point.IsFinite || !placedContacts.Add(vertex.Point))
+                throw new ArithmeticException("A solid corner is nonfinite or collapses at the available coordinate precision.");
+        return placed;
 
         void AddEdgeRound(int axis, int low, int high)
         {

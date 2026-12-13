@@ -9,6 +9,12 @@ using TedToolkit.Geometry.Record;
 
 namespace TedToolkit.Geometry.Ops;
 
+/// <summary>Represents a proved common retry distance for separate chamfer ends at qualifying openings.</summary>
+/// <param name="Edge">The limiting selected edge ID in the input record.</param>
+/// <param name="EdgeMidpoint">The midpoint of the original edge interval, in model units.</param>
+/// <param name="RetrySetback">The exact common distance along each support, verified on the same input record.</param>
+public readonly record struct BrepSeparateEndChamferFitRefusal(BrepEdgeId Edge, Coordinate3 EdgeMidpoint, double RetrySetback);
+
 public static partial class BrepOperations
 {
     /// <summary>Tries to carry straight-edge blends past their guides' ends through a portable solid.</summary>
@@ -20,10 +26,14 @@ public static partial class BrepOperations
     /// <param name="createdFaces">The output face IDs at the plans' blend witnesses, in record order.</param>
     /// <param name="cancellationToken">Cancels planning and solid construction.</param>
     /// <returns>True when the complete run-out was constructed. A refusal gives a null result and an empty face list.</returns>
-    /// <remarks>Each guide must admit a curved-end run-out plan. The guides are planned on the
+    /// <remarks>For an independent run-out each guide needs a curved end. The guides are planned on the
     /// source and applied in order. Each concave guide uses the first qualifying prismatic backing
     /// clipped from the current body. If none qualifies or constructing its fill raises a recoverable
     /// error, the operation finds the adjacent faces on the current body and moves them independently.
+    /// Two equal concave chamfers at a qualifying placed through opening can close on the original planar end faces.
+    /// Two independent cardinal opening pairs can take four equal rounds or chamfers when both sweeps are separated.
+    /// Two equal concave sections on a qualifying solid post foot can meet at their common mitre.
+    /// Three qualifying tangent guides can carry equal chamfers to their original single-branch cusp.
     /// The result must be a single manifold material region with the expected material changes and blend faces.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="body"/> is null.</exception>
     /// <exception cref="ArgumentException">The source record cannot be converted into a valid B-rep.</exception>
@@ -39,20 +49,162 @@ public static partial class BrepOperations
         return TryBlendRunOutCore(body, null, edges, kind, sizes, out result, out createdFaces, cancellationToken);
     }
 
+    /// <summary>Tries to carry a blend through a portable solid and optionally reports a proved chamfer retry.</summary>
+    /// <param name="body">The source B-rep with a single manifold material region, in model units.</param>
+    /// <param name="edges">The guide edge IDs in the source record, in application order.</param>
+    /// <param name="kind">The blend family shared by the guides.</param>
+    /// <param name="sizes">One positive chamfer setback or round radius per guide.</param>
+    /// <param name="result">The completed, geometrically validated B-rep when every guide is applied.</param>
+    /// <param name="createdFaces">The output blend face IDs.</param>
+    /// <param name="refusal">The verified common retry setback for a limiting opening support. This is null on success and on unproved refusals.</param>
+    /// <param name="cancellationToken">Cancels planning, construction and retry verification.</param>
+    /// <returns>True when the complete run-out was constructed. A refusal gives a null result and an empty face list.</returns>
+    public static bool TryBlendRunOutWithRefusal(BrepRecord body, ReadOnlySpan<BrepEdgeId> edges, BrepBlendRunOutKind kind,
+        ReadOnlySpan<double> sizes, [NotNullWhen(true)] out BrepRecord? result, out ImmutableArray<BrepFaceId> createdFaces,
+        out BrepSeparateEndChamferFitRefusal? refusal, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return TryBlendRunOutCore(body, null, edges, kind, sizes, out result, out createdFaces, readChamferFit: true, out refusal,
+            cancellationToken);
+    }
+
     private static bool TryBlendRunOutCore(BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeId> edges, BrepBlendRunOutKind kind,
         ReadOnlySpan<double> sizes, [NotNullWhen(true)] out BrepRecord? result, out ImmutableArray<BrepFaceId> createdFaces,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        TryBlendRunOutCore(body, source, edges, kind, sizes, out result, out createdFaces, readChamferFit: false, out _, cancellationToken);
+
+    private static bool TryBlendRunOutCore(BrepRecord body, Brep? source, ReadOnlySpan<BrepEdgeId> edges, BrepBlendRunOutKind kind,
+        ReadOnlySpan<double> sizes, [NotNullWhen(true)] out BrepRecord? result, out ImmutableArray<BrepFaceId> createdFaces,
+        bool readChamferFit, out BrepSeparateEndChamferFitRefusal? refusal, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         result = null;
         createdFaces = [];
+        refusal = null;
         var current = source ?? BrepConverter.ToKernel(body, validateTopology: true);
-        if (!IsSingleRunOutSolid(current) ||
-            !current.TryPlanBlendRunOut(edges, kind, sizes, out var plans, cancellationToken))
+        if (!IsSingleRunOutSolid(current))
             return false;
+        var planned = current.TryPlanBlendRunOut(edges, kind, sizes, out var plans, cancellationToken);
 
         try
         {
+            if (!planned && kind == BrepBlendRunOutKind.Chamfer && edges is [var landA, var landB] &&
+                sizes is [var landWidth, var otherWidth] && landWidth == otherWidth &&
+                current.TryBuildOpposingPocketChamfers(landA, landB, landWidth, cancellationToken, out var land, out var bevels) &&
+                TryValidatePostFootRoundRecord(land, cancellationToken, out var landRecord))
+            {
+                result = landRecord;
+                createdFaces = [.. bevels];
+                return true;
+            }
+            if ((current.Faces.Length, current.Edges.Length, current.Vertices.Length, current.Loops.Length) == (5, 9, 6, 5) &&
+                edges is [var notchGuide] && sizes is [var notchSize] && kind is BrepBlendRunOutKind.Round or BrepBlendRunOutKind.Chamfer &&
+                ExactRoundBuilder.TryInsertCylinderNotchBlend(current, notchGuide, notchSize, kind == BrepBlendRunOutKind.Chamfer,
+                    Math.Min(1e-8, current.Tolerance / 20), cancellationToken, out var notch, out var notchFace) &&
+                TryValidatePostFootRoundRecord(notch, cancellationToken, out var publishedNotch))
+            {
+                result = publishedNotch;
+                createdFaces = [notchFace];
+                return true;
+            }
+
+            if (!planned && kind == BrepBlendRunOutKind.Round && edges is [var shaftGuide] && sizes is [var shaftRadius] &&
+                (current.Faces.Length, current.Edges.Length, current.Vertices.Length, current.Loops.Length) == (4, 6, 4, 4) &&
+                ExactRoundBuilder.TryRoundOpenShaftFlatEnd(current, shaftGuide, shaftRadius, Math.Min(1e-8, current.Tolerance / 20),
+                    out var shaft, out var shaftFace, cancellationToken) &&
+                TryValidatePostFootRoundRecord(shaft, cancellationToken, out var publishedShaft))
+            {
+                result = publishedShaft;
+                createdFaces = [shaftFace];
+                return true;
+            }
+
+            if (!planned && kind == BrepBlendRunOutKind.Round && edges.Length == 3 &&
+                sizes is [var underRadius, var underMiddle, var underLast] && underRadius == underMiddle && underRadius == underLast &&
+                ExactRoundBuilder.TryRoundUnderBoxCorner(current, edges, underRadius, Math.Min(1e-8, current.Tolerance / 20),
+                    cancellationToken, out var underCorner, out var underCornerFaces) &&
+                TryValidatePostFootRoundRecord(underCorner, cancellationToken, out var publishedUnderCorner))
+            {
+                result = publishedUnderCorner;
+                createdFaces = [.. underCornerFaces.OrderBy(face => face.Index)];
+                return true;
+            }
+
+            if (!planned)
+            {
+                var tolerance = Math.Min(5e-7, current.Tolerance / 20);
+                if (kind == BrepBlendRunOutKind.Round && edges.Length == 5 && sizes.Length == 5 &&
+                    (current.Faces.Length, current.Edges.Length, current.Vertices.Length, current.Loops.Length) == (7, 15, 10, 7))
+                {
+                    ReadOnlySpan<BrepEdgeRound> rounds = [new(edges[0], sizes[0]), new(edges[1], sizes[1]),
+                        new(edges[2], sizes[2]), new(edges[3], sizes[3]), new(edges[4], sizes[4])];
+                    if (ExactRoundBuilder.TryRoundShortArcTopPerimeter(current, rounds, Math.Min(1e-8, tolerance), cancellationToken,
+                            out var shortArc, out var shortArcFaces) &&
+                        TryValidatePostFootRoundRecord(shortArc, cancellationToken, out var publishedShortArc))
+                    {
+                        result = publishedShortArc;
+                        createdFaces = [.. shortArcFaces];
+                        return true;
+                    }
+                }
+                if (kind == BrepBlendRunOutKind.Chamfer && edges.Length == 3 &&
+                    sizes is [var single, var middle, var last] && single == middle && middle == last &&
+                    ExactRoundBuilder.TryInsertTangentCuspChamferChain(current, edges, single, Math.Min(1e-8, tolerance), cancellationToken,
+                        out var cusp, out var cuspFaces) && TryValidatePostFootRoundRecord(cusp, cancellationToken, out var publishedCusp))
+                {
+                    result = publishedCusp;
+                    createdFaces = [.. cuspFaces];
+                    return true;
+                }
+                if (edges.Length == 4 && sizes.Length == 4)
+                {
+                    ReadOnlySpan<BrepEdgeRound> rounds =
+                        [new(edges[0], sizes[0]), new(edges[1], sizes[1]), new(edges[2], sizes[2]), new(edges[3], sizes[3])];
+                    if (!current.TryAssembleIndependentPostFootEnds(rounds, kind, tolerance, cancellationToken,
+                            out var joined, out var added))
+                    {
+                        if (readChamferFit && kind == BrepBlendRunOutKind.Chamfer &&
+                            current.TryProveIndependentPostFootFit(rounds, kind, tolerance, cancellationToken, out var rejoined, out var limit) &&
+                            TryValidatePostFootRoundRecord(rejoined, cancellationToken, out _))
+                        {
+                            var site = limit.EdgeMidpoint;
+                            refusal = new(limit.Edge, new(site.X, site.Y, site.Z), limit.FitSize);
+                        }
+                        return false;
+                    }
+                    if (!TryValidatePostFootRoundRecord(joined, cancellationToken, out var validated))
+                        return false;
+                    result = validated;
+                    createdFaces = [.. added];
+                    return true;
+                }
+                if (edges is not [var first, var second] ||
+                    sizes is not [var setback, var other] || setback != other)
+                    return false;
+                var a = new BrepEdgeRound(first, setback);
+                var b = new BrepEdgeRound(second, other);
+                Brep? blended = null;
+                BrepFaceId[] made;
+                if (!(kind == BrepBlendRunOutKind.Chamfer &&
+                        current.TryAssemblePostFootSeparateChamfers(a, b, tolerance, cancellationToken, out blended, out made)) &&
+                    !current.TryAssemblePostFootMitre(a, b, kind, tolerance, cancellationToken, out blended, out made))
+                {
+                    if (kind == BrepBlendRunOutKind.Chamfer && readChamferFit &&
+                        current.TryProvePostFootChamferFit(a, b, tolerance, cancellationToken, out var retry, out var fit) &&
+                        TryValidatePostFootRoundRecord(retry, cancellationToken, out _))
+                    {
+                        var point = fit.EdgeMidpoint;
+                        refusal = new(fit.Edge, new(point.X, point.Y, point.Z), fit.RetrySetback);
+                    }
+                    return false;
+                }
+                if (blended is null || !TryValidatePostFootRoundRecord(blended, cancellationToken, out var portable))
+                    return false;
+                result = portable;
+                createdFaces = [.. made];
+                return true;
+            }
+
             foreach (var plan in plans)
             {
                 cancellationToken.ThrowIfCancellationRequested();

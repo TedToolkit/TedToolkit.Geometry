@@ -22,14 +22,28 @@ public static partial class SurfaceIntersections
             var scale = Math.Max(_major, _minor);
             var big = _major / scale;
             var small = _minor / scale;
-            var d = _offset / scale;
-            var z = small * _normal.Z;
-            var a = (small - big) * (small + big) * transverse * transverse;
-            Span<double> critical = stackalloc double[8];
-            var count = PolynomialRoots.IsolateBounded([(z - d) * (z + d), 2 * d * big * transverse, a], -1, 1, critical);
             var roots = new List<CircleCut>();
-            foreach (var root in critical[..count])
-                AddCircularRoots(roots, root * transverse, _normal.X, _normal.Y);
+            if (_normal.Z == 0)
+            {
+                // The axial discriminant factors at the signed extremal radii. Use the same
+                // circular equation as a cut at that tube boundary, including its rounding.
+                var inner = _major - _minor;
+                if (inner != 0)
+                    AddCircularRoots(roots, _offset / inner, _normal.X, _normal.Y);
+                var outer = _major + _minor;
+                var outerProjection = double.IsFinite(outer) ? _offset / outer : (_offset / scale) / (big + small);
+                AddCircularRoots(roots, outerProjection, _normal.X, _normal.Y);
+            }
+            else
+            {
+                var d = _offset / scale;
+                var z = small * _normal.Z;
+                var a = (small - big) * (small + big) * transverse * transverse;
+                Span<double> critical = stackalloc double[8];
+                var count = PolynomialRoots.IsolateBounded([(z - d) * (z + d), 2 * d * big * transverse, a], -1, 1, critical);
+                foreach (var root in critical[..count])
+                    AddCircularRoots(roots, root * transverse, _normal.X, _normal.Y);
+            }
             foreach (var root in roots)
                 AddBoth(root.Angle, true);
 

@@ -53,18 +53,24 @@ public sealed partial class Brep
     }
 
     private sealed class VolumeTrimLift(PlanarSurface3d? plane, VolumeProjection projection, VolumeSurfaceCell[] cells,
-        ParameterInterval firstU, ParameterInterval lastU, ParameterInterval firstV, ParameterInterval lastV, int degreeU, int degreeV)
+        ParameterInterval firstU, ParameterInterval lastU, ParameterInterval firstV, ParameterInterval lastV,
+        int degreeU, int degreeV, bool useDenseStrip = false)
     {
         private const double ChartMargin = 1d / (1 << 26);
         // SolidCore's nurbs/knots.rs::MAX_DEGREE.
         private const int MaximumEnclosureDegree = 17;
         private const int MaximumWeightSplits = 4096;
         private const int MaximumWeightDepth = 24;
+        private const int TrimSubdivisionDepth = 52;
+        private const int TrimSubdivisionWork = 4096;
+        private readonly bool _denseUStrip = useDenseStrip && IsSingleUStrip(cells);
         private SweepChart[]? _fluxCharts;
         private SweepChart[]? _areaCharts;
 
+        internal bool UsesDenseTrimPartition => _denseUStrip;
+
         internal static bool TryRead(BrepFace face, Bounds2d extent, VolumeProjection projection, CancellationToken cancellationToken,
-            [NotNullWhen(true)] out VolumeTrimLift? patch)
+            [NotNullWhen(true)] out VolumeTrimLift? patch, bool forVolumeSign = false)
         {
             patch = null;
             if (face.Plane is { } support)
@@ -153,7 +159,18 @@ public sealed partial class Brep
                 if (v.Max == lastV.Max && v.Min > lastV.Min)
                     lastV = v;
             }
-            patch = new(null, projection, cells.ToArray(), firstU, lastU, firstV, lastV, surface.DegreeU, surface.DegreeV);
+            var denseRound = forVolumeSign && face.ProceduralBlend?.Definition is CircularRoundSurface3d &&
+                surface is { DegreeU: 3, DegreeV: 2 } &&
+                (cells.Count >= TrimSubdivisionWork || cells.Count >= TrimSubdivisionWork / 8 && HasPlaneToRuledSplineRound(face));
+            var denseChamfer = forVolumeSign && cells.Count >= TrimSubdivisionWork / 2 && surface is { DegreeU: 3, DegreeV: 1 } &&
+                face.ProceduralBlend is
+                {
+                    HasVerifiedSplineForm: true,
+                    Definition: ChamferSurface3d { First.Surface: PlanarSurface3d, Second.Surface: BSplineSurface { DegreeV: 1 } },
+                };
+            // Dense certified ruled chamfers need the same shared trim partition for flux and lifted traces.
+            patch = new(null, projection, cells.ToArray(), firstU, lastU, firstV, lastV, surface.DegreeU, surface.DegreeV,
+                denseRound || denseChamfer);
             return true;
 
             bool AppendPositiveCells(RoundedSplineControl[] net, Bounds2d domain, int depth)
@@ -288,19 +305,25 @@ public sealed partial class Brep
         }
 
         internal bool AddFluxSweeps(RoundedSplineControl[] uv, int sign, VolumeFluxWork work, CancellationToken cancellationToken) =>
-            AddSweeps(uv, sign, area: false, work.Powers, work.Add, cancellationToken);
+            AddSweeps(uv, sign, area: false, work.Powers, work.Add, cancellationToken, monotoneClipping: work.SignOnly);
 
         internal bool AddAreaSweeps(RoundedSplineControl[] uv, int sign, Func<SurfaceTrimSweep, bool> add,
             CancellationToken cancellationToken) => AddSweeps(uv, sign, area: true, default, add, cancellationToken);
 
         private bool AddSweeps(RoundedSplineControl[] uv, int sign, bool area, BrepMomentPowers powers, Func<SurfaceTrimSweep, bool> add,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, bool monotoneClipping = false)
         {
             if (!ContainsProjectedTrim(uv))
                 return false;
+            // A positive weight hull bounds U at every trim parameter.
+            // A Green sweep makes no contribution outside the cell's U range.
+            var trimU = _denseUStrip ? ReadUHull(uv) : default;
+            if (_denseUStrip && trimU.Low == trimU.High)
+                return true;
             var charts = area ? _areaCharts ??= ReadSweepCharts(area, powers, cancellationToken)
                 : _fluxCharts ??= ReadSweepCharts(area, powers, cancellationToken);
-            foreach (var chart in charts)
+            var relevant = _denseUStrip ? FindSweepCharts(charts, trimU) : charts.AsSpan();
+            foreach (var chart in relevant)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (field, domain) = chart;
@@ -310,10 +333,39 @@ public sealed partial class Brep
                     Normalize(c.X, c.Weight, domain.Min.X, widthU), Normalize(c.Y, c.Weight, domain.Min.Y, widthV), 0, c.Weight));
                 var u = new Interval(domain.Min.X == firstU.Min ? -ChartMargin : 0, domain.Max.X == lastU.Max ? 1 + ChartMargin : 1);
                 var v = new Interval(domain.Min.Y == firstV.Min ? -ChartMargin : 0, domain.Max.Y == lastV.Max ? 1 + ChartMargin : 1);
-                if (!add(new(field, CurveTaylorSpan.OnUnitInterval(converted), u, v, sign)))
+                if (!add(new(field, CurveTaylorSpan.OnUnitInterval(converted), u, v, sign, monotoneClipping)))
                     return false;
             }
             return true;
+        }
+
+        private ReadOnlySpan<SweepChart> FindSweepCharts(SweepChart[] charts, Interval trimU)
+        {
+            // Dense strips have ordered, disjoint U intervals. The first and
+            // last actual cells can also own a short chart continuation.
+            var lo = 0;
+            var hi = charts.Length;
+            while (lo < hi)
+            {
+                var mid = lo + (hi - lo) / 2;
+                var end = charts[mid].Domain.U.Max;
+                if (end != lastU.Max && end <= trimU.Low)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            var first = lo;
+            hi = charts.Length;
+            while (lo < hi)
+            {
+                var mid = lo + (hi - lo) / 2;
+                var start = charts[mid].Domain.U.Min;
+                if (start == firstU.Min || start < trimU.High)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return charts.AsSpan(first, lo - first);
         }
 
         private SweepChart[] ReadSweepCharts(bool area, BrepMomentPowers powers, CancellationToken cancellationToken)
@@ -363,6 +415,8 @@ public sealed partial class Brep
         internal static bool TryReadTrim(ICurve3d? curve, bool pairTrims, [NotNullWhen(true)] out VolumeTrimPiece[]? trim)
         {
             trim = null;
+            if (curve is NormalizedCurveSpan span && BrepCurveGeometry.ReadUnitBezierSpan(span) is { } unit)
+                curve = unit;
             if (curve is null || !TryReadTrimNets(curve, out var pieces))
                 return false;
             if (!pairTrims)
@@ -448,8 +502,10 @@ public sealed partial class Brep
                 return false;
             // Knot crossings need only a bounded bracket. Every patch that can
             // apply inside it must admit continuation over the whole bracket.
-            var remaining = 4096;
-            return Append(piece, 52);
+            if (_denseUStrip)
+                return TryLiftStripPieces(piece, traces, cancellationToken);
+            var remaining = TrimSubdivisionWork;
+            return Append(piece, TrimSubdivisionDepth);
 
             bool Append(VolumeTrimPiece fragment, int depth)
             {
@@ -470,6 +526,133 @@ public sealed partial class Brep
                 return Append(new(left, RestrictVolumeBezier(fragment.Controls, domain, left)), depth - 1) &&
                     Append(new(right, RestrictVolumeBezier(fragment.Controls, domain, right)), depth - 1);
             }
+        }
+
+        private static bool IsSingleUStrip(VolumeSurfaceCell[] patches)
+        {
+            if (patches.Length < 2)
+                return false;
+            for (var i = 1; i < patches.Length; i++)
+                if (patches[i].Domain.V != patches[0].Domain.V || patches[i - 1].Domain.U.Max != patches[i].Domain.U.Min)
+                    return false;
+            return true;
+        }
+
+        private bool TryLiftStripPieces(VolumeTrimPiece piece, List<VolumeEdgePiece> traces, CancellationToken cancellationToken)
+        {
+            var original = piece.Controls;
+            var range = ReadUHull(original);
+            var first = FindUCell(range.Low, includeRightEnd: false);
+            var last = Math.Max(first, FindUCell(range.High, includeRightEnd: true));
+            // A positive rational trim crosses one knot where its numerator
+            // minus knot times weight vanishes. The polynomial degree bounds
+            // the number of isolated incidences per knot. Allow a bounded path
+            // down the subdivision tree on either side of each incidence.
+            var remaining = TrimSubdivisionWork + 2L * TrimSubdivisionDepth * (original.Length - 1) * (last - first);
+            return range.IsFinite && Append(piece.Domain, original, first, last, TrimSubdivisionDepth);
+
+            bool Append(ParameterInterval domain, RoundedSplineControl[] uv, int lower, int upper, int depth)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (--remaining < 0)
+                    return false;
+                if (TryGetStripTrace(uv, lower, upper, out var trace))
+                {
+                    traces.Add(new(domain, trace));
+                    return true;
+                }
+                if (depth == 0)
+                    return false;
+
+                // A split near the middle crossed knot avoids traversing a
+                // deep binary tree just to isolate one double-precision root.
+                // This is a proposal. Only each child's interval hull decides
+                // which chart cells it may actually use.
+                var middle = domain.Midpoint;
+                if (lower < upper)
+                {
+                    var knot = cells[lower + (upper - lower) / 2].Domain.U.Max;
+                    var a = uv[0].Project().X;
+                    var b = uv[^1].Project().X;
+                    var atStart = double.Lerp(a.Low, a.High, .5);
+                    var atEnd = double.Lerp(b.Low, b.High, .5);
+                    var fraction = (knot - atStart) / (atEnd - atStart);
+                    if (fraction is > 0 and < 1)
+                    {
+                        var proposed = domain.Evaluate(fraction);
+                        // Do not repeatedly cut off roundoff at an endpoint.
+                        if (domain.Evaluate(.25) <= proposed && proposed <= domain.Evaluate(.75))
+                            middle = proposed;
+                    }
+                }
+                if (!(domain.Min < middle && middle < domain.Max))
+                    return false;
+
+                return ReadChild(new(domain.Min, middle)) && ReadChild(new(middle, domain.Max));
+
+                bool ReadChild(ParameterInterval child)
+                {
+                    // Restrict the original enclosures rather than accumulating
+                    // coefficient rounding over successive narrow crossings.
+                    var controls = RestrictVolumeBezier(original, piece.Domain, child);
+                    var hull = ReadUHull(controls);
+                    if (!hull.IsFinite)
+                        return false;
+                    var start = FindUCell(hull.Low, includeRightEnd: false);
+                    var end = Math.Max(start, FindUCell(hull.High, includeRightEnd: true));
+                    return Append(child, controls, start, end, depth - 1);
+                }
+            }
+        }
+
+        private bool TryGetStripTrace(RoundedSplineControl[] uv, int first, int last,
+            [NotNullWhen(true)] out ProjectedVolumeTrace? trace)
+        {
+            trace = null;
+            // A closed hull wholly inside one cell may meet one of that
+            // cell's neighbors at an endpoint. TryReadSpans rejects position
+            // breaks, so the contained cell also supplies that endpoint.
+            if (first == last)
+                return ProjectedVolumeTrace.TryCreate(Lift(uv, cells[first]), out trace);
+            if (last != first + 1)
+                return false;
+
+            // The trim may switch charts anywhere in this bracket. Compose
+            // both adjacent polynomial continuations over the whole bracket
+            // in the same homogeneous basis. The union contains their point
+            // and derivative coefficients, with positive weights re-proved
+            // by TryCreate on the composed net.
+            var a = Lift(uv, cells[first], reduceConstantParameters: false, continueAcrossU: true);
+            var b = Lift(uv, cells[last], reduceConstantParameters: false, continueAcrossU: true);
+            if (a is null || b is null)
+                return false;
+            for (var i = 0; i < a.Length; i++)
+                a[i] = new(a[i].X.Hull(b[i].X), a[i].Y.Hull(b[i].Y), a[i].Z.Hull(b[i].Z), a[i].Weight.Hull(b[i].Weight));
+            return ProjectedVolumeTrace.TryCreate(a, out trace, alternatives: true);
+        }
+
+        private int FindUCell(double coordinate, bool includeRightEnd)
+        {
+            var lower = 0;
+            var upper = cells.Length - 1;
+            while (lower < upper)
+            {
+                var middle = lower + (upper - lower) / 2;
+                var end = cells[middle].Domain.U.Max;
+                if (coordinate < end || includeRightEnd && coordinate == end)
+                    upper = middle;
+                else
+                    lower = middle + 1;
+            }
+            return lower;
+        }
+
+        private static Interval ReadUHull(RoundedSplineControl[] controls)
+        {
+            var hull = controls[0].X.TightDivide(controls[0].Weight);
+            foreach (var control in controls.AsSpan(1))
+                hull = hull.Hull(control.X.TightDivide(control.Weight));
+            return hull;
         }
 
         private bool TryGetTrace(RoundedSplineControl[] uv, [NotNullWhen(true)] out ProjectedVolumeTrace? trace)
@@ -527,7 +710,8 @@ public sealed partial class Brep
                 (range.High >= span.Min || span.Min == first.Min) && (range.Low <= span.Max || span.Max == last.Max);
         }
 
-        private RoundedSplineControl[]? Lift(RoundedSplineControl[] uv, VolumeSurfaceCell cell, bool reduceConstantParameters = true)
+        private RoundedSplineControl[]? Lift(RoundedSplineControl[] uv, VolumeSurfaceCell cell, bool reduceConstantParameters = true,
+            bool continueAcrossU = false)
         {
             var alongU = Basis(cell.Domain.U, degreeU, useX: true, out var constantU);
             var alongV = Basis(cell.Domain.V, degreeV, useX: false, out var constantV);
@@ -558,7 +742,10 @@ public sealed partial class Brep
                     var coordinate = useX ? control.X : control.Y;
                     numerator[i] = Normalize(coordinate, control.Weight, span.Min, width);
                     var parameter = numerator[i].TightDivide(control.Weight);
-                    if (!Inside(parameter))
+                    // For an adjacent pair, bound extrapolation by the cell's
+                    // own width before checking composed denominator weights.
+                    // Larger brackets are split before composition.
+                    if (!Inside(parameter) && !(useX && continueAcrossU && parameter.Low >= -1 && parameter.High <= 2))
                         return null;
                     range = i == 0 ? parameter : range.Hull(parameter);
                     complement[i] = control.Weight.TightSubtract(numerator[i]);

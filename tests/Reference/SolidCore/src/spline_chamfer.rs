@@ -10,9 +10,14 @@ use solidcore_convert::brep::{to_kernel_body, to_record};
 use std::error::Error;
 
 #[allow(dead_code)]
+#[path = "high_order_rounds.rs"]
 mod high_order_rounds;
 
 fn main() {
+    run();
+}
+
+pub(crate) fn run() {
     std::thread::Builder::new().stack_size(32 * 1024 * 1024)
         .spawn(|| cases().unwrap()).unwrap().join().unwrap();
 }

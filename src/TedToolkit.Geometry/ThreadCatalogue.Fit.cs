@@ -22,8 +22,13 @@ public static partial class ThreadCatalogue
     {
         CheckCatalogueSide(side);
         span = default;
-        return TryReadDesignation(designation, out var reading) && TryGetBasicDimensions(reading.Thread, out var dimensions) &&
-            TryGetSpan(reading.Thread, dimensions.ToMillimetres(), side, out span);
+        return TryReadDesignation(designation, out var reading) && TryGetSpan(reading.Thread, side, out span);
+    }
+
+    internal static bool TryGetSpan(ThreadCatalogueEntry entry, ThreadSide side, out (double Inner, double Outer) span)
+    {
+        span = default;
+        return TryGetBasicDimensions(entry, out var dimensions) && TryGetSpan(entry, dimensions.ToMillimetres(), side, out span);
     }
 
     /// <summary>Gets the default diameter for drilling a hole before tapping the thread, in millimetres.</summary>
@@ -48,25 +53,47 @@ public static partial class ThreadCatalogue
     public static bool Fits(string? designation, double diameterMillimetres, ThreadSide side)
     {
         CheckCatalogueSide(side);
-        if (!(diameterMillimetres > 0 && double.IsFinite(diameterMillimetres)) || !TryReadDesignation(designation, out var reading) ||
-            !TryGetBasicDimensions(reading.Thread, out var basic))
+        return IsPositiveFinite(diameterMillimetres) && TryReadDesignation(designation, out var reading) &&
+            TryCheckFit(reading.Thread, diameterMillimetres, side, requireInternalSpan: false, out var fits) && fits;
+    }
+
+    internal static bool TryCheckFit(ThreadCatalogueEntry entry, double diameterMillimetres, ThreadSide side, out bool fits) =>
+        TryCheckFit(entry, diameterMillimetres, side, requireInternalSpan: true, out fits);
+
+    private static bool TryCheckFit(ThreadCatalogueEntry entry, double diameterMillimetres, ThreadSide side,
+        bool requireInternalSpan, out bool fits)
+    {
+        fits = false;
+        // Once the designation has resolved, a nonlength is a completed negative fit result.
+        if (!IsPositiveFinite(diameterMillimetres))
+            return true;
+        if (!TryGetBasicDimensions(entry, out var basic))
             return false;
 
         var dimensions = basic.ToMillimetres();
-        var within = side == ThreadSide.External ? Math.Abs(diameterMillimetres - dimensions.MajorDiameter) <= dimensions.Pitch
-            : TryGetSpan(reading.Thread, dimensions, side, out var span) && diameterMillimetres >= 2 * span.Inner - dimensions.Pitch &&
+        bool within;
+        if (side == ThreadSide.External)
+            within = Math.Abs(diameterMillimetres - dimensions.MajorDiameter) <= dimensions.Pitch;
+        else
+        {
+            var hasSpan = TryGetSpan(entry, dimensions, side, out var span);
+            if (requireInternalSpan && !hasSpan)
+                return false;
+            within = hasSpan && diameterMillimetres >= 2 * span.Inner - dimensions.Pitch &&
                 diameterMillimetres <= 2 * span.Outer + dimensions.Pitch;
-        if (within)
-            return true;
-        return TryFit(reading.Thread.Item, diameterMillimetres, side, ThreadCatalogueFitRule.Nominal, reading.Thread, out var best) &&
+        }
+        fits = within || TryFit(entry.Item, diameterMillimetres, side, ThreadCatalogueFitRule.Nominal, entry, out var best) &&
             Math.Abs(best.MajorDiameterMillimetres - dimensions.MajorDiameter) <= MillimetreLookupTolerance;
+        return true;
     }
+
+    private static bool IsPositiveFinite(double value) => value > 0 && double.IsFinite(value);
 
     private static bool TryFit(ThreadCatalogueItem item, double diameter, ThreadSide side, ThreadCatalogueFitRule rule,
         ThreadCatalogueEntry? additional, out ThreadCatalogueEntry thread)
     {
         thread = default;
-        if (!(diameter > 0 && double.IsFinite(diameter)))
+        if (!IsPositiveFinite(diameter))
             return false;
 
         var candidates = FitCandidates(item, diameter, side).ToList();

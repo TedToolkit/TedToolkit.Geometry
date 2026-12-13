@@ -50,7 +50,7 @@ edge and vertex counts, full validation and volume. It also compares plane and
 spline evaluations at the center of each face chart.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture coincident-line-preclassification --output tests/Reference/coincident_line_preclassification.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- current --fixture coincident-line-preclassification --profile release --output .reference/coincident_line_preclassification.solidcore.json
 ```
 
 ## Historical box fixtures

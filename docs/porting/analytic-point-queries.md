@@ -24,6 +24,9 @@ With `SingleResult`, closest, normal, and intersection queries select the
 smallest distance and farthest selects the largest. An exact tie uses the
 lowest parameter. A constant-distance solution, such as the projection of a
 target on a circle axis, uses one range spanning the search interval.
+For a regular `Line3d`, the STEP maximum operation selects the closer
+endpoint. If both distances agree within the distance tolerance, it emits
+the other endpoint first followed by the selected endpoint.
 The parameter units follow the curve. A line segment and elliptical arc
 use their unit-interval parameters. A circle, circular arc, and full
 ellipse use radians. Open conics use their STEP parameters.

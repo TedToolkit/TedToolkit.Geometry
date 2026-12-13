@@ -104,10 +104,18 @@ public sealed partial class Brep
                 var interval = edge.Interval;
                 var parameters = ReadOffsetUv(uv, interval);
                 var allowance = Math.Max(1e-12, Math.Max(Tolerance, edge.Tolerance));
+                double? certifiedGap = null;
                 var spatial = mappedEdges[id.Index] ? (BSplineCurve)edge.Curve : ComposeOffsetEdge(support, parameters, interval);
+                if (!mappedEdges[id.Index] && label is OffsetFaceDefinition && IsLaminaEdge(id) &&
+                    TryCoalesceOffsetEndSpans(spatial, parameters, support, Math.Min(allowance, edge.Tolerance), out var lift) is { } repaired)
+                {
+                    spatial = repaired;
+                    certifiedGap = lift;
+                }
                 var first = Assign(original.StartVertex, spatial.Evaluate(interval.Min), allowance);
                 var last = Assign(original.EndVertex, spatial.Evaluate(interval.Max), allowance);
-                edges[id.Index] = CertifyOffsetEdge(edge with { StartVertex = first, EndVertex = last }, spatial, parameters, support, allowance);
+                edges[id.Index] = CertifyOffsetEdge(edge with { StartVertex = first, EndVertex = last }, spatial, parameters,
+                    support, allowance, certifiedGap);
                 mappedEdges[id.Index] = true;
                 trims[i] = authored == interval ? trim : trim with { ParameterCurve = parameters };
             }
@@ -170,10 +178,11 @@ public sealed partial class Brep
         throw new NotSupportedException("A portable offset requires a finite UV spline.");
 
     private static BrepEdge CertifyOffsetEdge(BrepEdge edge, BSplineCurve spatial, BSplineCurve parameters,
-        BSplineSurface support, double allowance)
+        BSplineSurface support, double allowance, double? certifiedGap = null)
     {
-        if (!spatial.TryBoundLiftGap(parameters, support, out var gap, edge.Interval,
-                resolution: allowance, sufficientBound: allowance) || gap > allowance)
+        var gap = certifiedGap.GetValueOrDefault();
+        if ((certifiedGap is null && !spatial.TryBoundLiftGap(parameters, support, out gap, edge.Interval,
+                resolution: allowance, sufficientBound: allowance)) || !(gap <= allowance))
             throw new ArithmeticException("The offset edge could not be certified against its UV trim.");
         ICurve3d? label = edge.CurveLabel is Circle3d && spatial.TryReadOffsetCircle(allowance, out var circle, out _)
             ? circle : null;
@@ -191,5 +200,62 @@ public sealed partial class Brep
         if (curve.ControlPoints.IndexOfAnyExcept(curve.ControlPoints[0]) < 0)
             throw new NotSupportedException("The offset would collapse a nonrectangular boundary.");
         return curve;
+    }
+
+    private static BSplineCurve? TryCoalesceOffsetEndSpans(BSplineCurve spatial, BSplineCurve parameters, BSplineSurface support,
+        double allowance, out double lift)
+    {
+        lift = default;
+        if (!(allowance > 0 && double.IsFinite(allowance)) || !spatial.IsClamped ||
+            spatial.DomainStart != parameters.DomainStart || spatial.DomainEnd != parameters.DomainEnd)
+            return null;
+
+        var startCut = ReadCut(first: true);
+        var endCut = ReadCut(first: false);
+        if (startCut is null && endCut is null)
+            return null;
+
+        try
+        {
+            var image = support.ComposeLaminaTrimWithoutRoundedEndCuts(parameters, startCut, endCut);
+            if (!image.TryToBSplineCurve(out var repaired) || !repaired.IsClamped || repaired.DomainStart != spatial.DomainStart ||
+                repaired.DomainEnd != spatial.DomainEnd)
+                return null;
+
+            // Keep the held endpoints even where evaluating the adjacent cell rounds differently.
+            if (repaired.ControlPoints[0] != spatial.ControlPoints[0])
+                repaired = repaired.WithControlPoint(0, spatial.ControlPoints[0]);
+            if (repaired.ControlPoints[^1] != spatial.ControlPoints[^1])
+                repaired = repaired.WithControlPoint(repaired.ControlPoints.Length - 1, spatial.ControlPoints[^1]);
+            var range = new ParameterInterval(spatial.DomainStart, spatial.DomainEnd);
+            return repaired.TryBoundLiftGap(parameters, support, out lift, range, resolution: allowance,
+                sufficientBound: allowance) && lift <= allowance ? repaired : null;
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+
+        double? ReadCut(bool first)
+        {
+            var degree = spatial.Degree;
+            var terminal = first ? spatial.DomainStart : spatial.DomainEnd;
+            var cut = first ? spatial.Knots[degree + 1] : spatial.Knots[^(degree + 2)];
+            var span = spatial.DomainEnd - spatial.DomainStart;
+            var clockRoundoff = CertifiedGeometry.Gamma(32) * span;
+            if (!(spatial.DomainStart < cut && cut < spatial.DomainEnd && Math.Abs(cut - terminal) <= clockRoundoff) ||
+                parameters.Knots.Contains(cut) || SplineBasis.ReadKnotMultiplicity(spatial.Knots, cut) < degree)
+                return null;
+
+            // Positive weights put the terminal Bezier span in the hull of these controls.
+            var controls = first ? spatial.ControlPoints[..(degree + 1)] : spatial.ControlPoints[^(degree + 1)..];
+            var anchor = first ? controls[0] : controls[^1];
+            var pointRoundoff = Math.Min(allowance / 64, CertifiedGeometry.Gamma(128) * (1 + anchor.MaximumMagnitude));
+            var reference = new RoundedVector3d(anchor);
+            foreach (var control in controls)
+                if (!((new RoundedVector3d(control) - reference).ScaledLength().High <= pointRoundoff))
+                    return null;
+            return cut;
+        }
     }
 }

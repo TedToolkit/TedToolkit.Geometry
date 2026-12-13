@@ -193,8 +193,8 @@ tolerance balls overlap. The retained vertex's tolerance covers both
 original points. Joins use the edge loop's authored traversal. Reversing
 a bound or face use therefore keeps the same representative vertex, as
 verified against SolidCore at an explicit uncertainty of 1e-7 mm. The
-fallback for a missing uncertainty remains 1e-7 mm in C# and 1e-3 mm in
-SolidCore. An authored edge with spatially distinct endpoints protects
+reader uses SolidCore's 1e-3 mm topology tolerance when the context has
+no uncertainty. An authored edge with spatially distinct endpoints protects
 those endpoints from a join, including when its definition has yet to be
 read. `ReadEdge` exposes the authored vertex references.
 
@@ -446,10 +446,11 @@ tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepPoleReaderTests.cs)
 compare full spheres, a hemisphere, and cones with the pinned STEP reader,
 including a non-quarter meridian and a rounded apex. The tessellation
 comparison uses `BrepTessellationOptions.RefineSurfaceInterior = true` so the
-singular chart boundaries can be triangulated and welded. Without a file
-context, the managed reader retains its 0.0000001 mm default uncertainty. This
-is stricter than SolidCore's 0.001 mm default and produces a different result
-for the rounded-apex fixture.
+singular chart boundaries can be triangulated and welded. The rounded apex
+uses the authored point as the pole at the default 0.001 mm tolerance.
+At the explicit 1e-7 mm tolerance the reader creates an exact apex and
+retains the authored point in its own vertex loop. Its tolerance covers the
+measured projection gap on the analytic cone, as in the pinned Rust reader.
 
 The shared cylinder–dome rim is tested with equatorial, polar, and
 oblique sphere axes. The polar cases verify two pole vertices and
@@ -1069,59 +1070,62 @@ ANCHOR, REFERENCE, and SIGNATURE sections are skipped with quoted values,
 resource identifiers and comments recognized so a literal closing
 keyword does not terminate the section early.
 
-The [SolidCore probe](../../tests/Reference/SolidCore/src/step_exchange.rs)
+The [SolidCore probe](../../tests/Reference/SolidCraftCore/src/step_exchange.rs)
 and [managed geometry
 tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepGeometryReaderTests.cs)
 read the same [STEP fixture](../../tests/Reference/Step/step_analytic.stp).
 The [parser
 tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepExchangeTests.cs)
-use the Rust exchange results for syntax comparisons, including the pinned
-closed-spline cylinder and assembly exchange files.
+use the [current Rust exchange snapshot](../../tests/Reference/step_exchange.solidcore.json)
+for syntax comparisons, including the pinned closed-spline cylinder and
+assembly exchange files. Both files have the same Git blobs at the historical
+and current pins. All 67 observations, including counts, units, samples, and
+refusals, matched the historical capture in the current-pin Rust replay.
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-exchange --output .reference/step_exchange.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- current --fixture step-exchange --output .reference/step_exchange.solidcore.json
 TEDTOOLKIT_STEP_EXCHANGE_SOLIDCORE_REFERENCE="$PWD/.reference/step_exchange.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/Step*Tests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-spline-shell --output .reference/step_spline_shell.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-spline-shell --output .reference/step_spline_shell.solidcore.json
 TEDTOOLKIT_SOLIDCORE_STEP_SPLINE_SHELL_REFERENCE="$PWD/.reference/step_spline_shell.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepSplineShellTests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-spline-seam --output .reference/step_spline_seam.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-spline-seam --output .reference/step_spline_seam.solidcore.json
 TEDTOOLKIT_SOLIDCORE_STEP_SPLINE_SEAM_REFERENCE="$PWD/.reference/step_spline_seam.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepSpline*Tests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-solid --output .reference/step_solid.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-solid --output .reference/step_solid.solidcore.json
 TEDTOOLKIT_STEP_SOLID_SOLIDCORE_REFERENCE="$PWD/.reference/step_solid.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepSolidReaderTests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-voids --output .reference/step_voids.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-voids --output .reference/step_voids.solidcore.json
 TEDTOOLKIT_STEP_VOIDS_SOLIDCORE_REFERENCE="$PWD/.reference/step_voids.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepVoidReaderTests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-faceted --output .reference/step_faceted.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-faceted --output .reference/step_faceted.solidcore.json
 TEDTOOLKIT_STEP_FACETED_SOLIDCORE_REFERENCE="$PWD/.reference/step_faceted.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepFacetedReaderTests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-poles --output .reference/step_poles.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-poles --output .reference/step_poles.solidcore.json
 TEDTOOLKIT_STEP_POLES_SOLIDCORE_REFERENCE="$PWD/.reference/step_poles.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepPoleReaderTests/*'
 ```
 
 ```sh
-python tests/Reference/capture_solidcore.py --fixture step-bands --output .reference/step_bands.solidcore.json
+dotnet run --project build/Geometry.Reference -c Release -- legacy --fixture step-bands --output .reference/step_bands.solidcore.json
 TEDTOOLKIT_STEP_BANDS_SOLIDCORE_REFERENCE="$PWD/.reference/step_bands.solidcore.json" \
   dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter '/*/*/StepBandReaderTests/*'
 ```

@@ -6,6 +6,94 @@ namespace TedToolkit.Geometry;
 
 public static partial class ExactRoundBuilder
 {
+    internal static bool TryReadInnerLPrismRailLimit(Brep body, BrepEdgeRound round, double tolerance,
+        CancellationToken cancellationToken, out (BrepFaceId Support, Point3d Midpoint, double ContactRadius) limit)
+    {
+        limit = default;
+        var guide = body.GetEdge(round.Edge);
+        if (guide.StartVertex is not { } start || guide.EndVertex is not { } end || start == end ||
+            (body.Faces.Length, body.Edges.Length, body.Vertices.Length) != (8, 18, 12))
+            return false;
+
+        try
+        {
+            var origin = body.GetVertex(start).Point;
+            var tip = body.GetVertex(end).Point;
+            var span = tip.OffsetFrom(origin);
+            var guideAxis = ReadCardinalAxis(span);
+            if (guideAxis < 0 || !span.TryNormalizeDirection(out var axis) ||
+                !TryReadTaperFaces(body, tolerance, out var faces) ||
+                faces.Any(face => body.GetFace(face.Id) is not
+                    { SurfaceLabel: null, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null }) ||
+                faces.Where(face => face.Uses.Any(use => use.Edge == round.Edge)).ToArray() is not [var first, var second] ||
+                !TryReadPlanarRoundCap(body, faces, first, second, round.Edge, start, out var near) ||
+                !TryReadPlanarRoundCap(body, faces, first, second, round.Edge, end, out var far) || near.Face.Id == far.Face.Id ||
+                axis.Dot(near.Face.Inward) < 1 - AngularRoundoff || -axis.Dot(far.Face.Inward) < 1 - AngularRoundoff ||
+                ReadOpenRoundSide(first, second, near.FirstEnd, near.SecondEnd, origin) != -1 ||
+                ReadOpenRoundSide(first, second, far.FirstEnd, far.SecondEnd, tip) != -1)
+                return false;
+
+            var firstAxis = ReadCardinalAxis(near.FirstEnd.OffsetFrom(origin));
+            var secondAxis = ReadCardinalAxis(near.SecondEnd.OffsetFrom(origin));
+            if (firstAxis < 0 || secondAxis < 0 || firstAxis == secondAxis || firstAxis == guideAxis || secondAxis == guideAxis ||
+                far.FirstEnd.OffsetFrom(near.FirstEnd) != span || far.SecondEnd.OffsetFrom(near.SecondEnd) != span ||
+                !HasRectangle(first, origin, tip, near.FirstEnd, far.FirstEnd) ||
+                !HasRectangle(second, origin, tip, near.SecondEnd, far.SecondEnd))
+                return false;
+
+            // Both complete support rectangles are perpendicular. A circular section
+            // moves each contact by exactly its radius along the corresponding cap leg.
+            var firstReach = ReadWidth(origin, near.FirstEnd, firstAxis);
+            var secondReach = ReadWidth(origin, near.SecondEnd, secondAxis);
+            var modelZone = Math.Max(tolerance, body.Tolerance);
+            foreach (var edge in body.Edges)
+                modelZone = Math.Max(modelZone, edge.Tolerance);
+            foreach (var vertex in body.Vertices)
+                modelZone = Math.Max(modelZone, vertex.Tolerance);
+            foreach (var face in body.Faces)
+                modelZone = Math.Max(modelZone, face.Tolerance);
+            var firstLimits = firstReach.High < secondReach.High || firstReach.High == secondReach.High && first.Id.Index < second.Id.Index;
+            var reach = firstLimits ? firstReach : secondReach;
+            if (!(((RoundedInterval)round.Radius).TightSubtract(reach).Low > modelZone) ||
+                !CanRoundInnerLPrism(body, round.Edge, start, end, faces, near, far, axis, tolerance, cancellationToken) ||
+                !body.TryBoundEdgeTrimGap(round.Edge, tolerance, out _, cancellationToken))
+                return false;
+
+            var radiusAtContact = firstLimits ? Math.Abs(Coordinate(near.FirstEnd, firstAxis) - Coordinate(origin, firstAxis)) :
+                Math.Abs(Coordinate(near.SecondEnd, secondAxis) - Coordinate(origin, secondAxis));
+            limit = (firstLimits ? first.Id : second.Id, origin.Midpoint(tip), radiusAtContact);
+            return true;
+        }
+        catch (Exception error) when (error is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+
+        static int ReadCardinalAxis(Vector3d step)
+        {
+            if (!step.IsFinite)
+                return -1;
+            if (step.X != 0 && step.Y == 0 && step.Z == 0)
+                return 0;
+            if (step.X == 0 && step.Y != 0 && step.Z == 0)
+                return 1;
+            return step.X == 0 && step.Y == 0 && step.Z != 0 ? 2 : -1;
+        }
+
+        static bool HasRectangle(PlanarTaperFace face, Point3d a, Point3d b, Point3d c, Point3d d) =>
+            face.Corners.Length == 4 && face.Corners.Contains(a) && face.Corners.Contains(b) &&
+            face.Corners.Contains(c) && face.Corners.Contains(d);
+
+        static double Coordinate(Point3d point, int axis) => axis switch { 0 => point.X, 1 => point.Y, _ => point.Z };
+
+        static RoundedInterval ReadWidth(Point3d start, Point3d end, int axis)
+        {
+            var a = Coordinate(start, axis);
+            var b = Coordinate(end, axis);
+            return ((RoundedInterval)Math.Max(a, b)).TightSubtract(Math.Min(a, b));
+        }
+    }
+
     private static bool CanRoundInnerLPrism(Brep body, BrepEdgeId selected, BrepVertexId start, BrepVertexId end,
         PlanarTaperFace[] faces, PlanarTaperCap first, PlanarTaperCap last, Vector3d axis, double tolerance,
         CancellationToken cancellationToken)

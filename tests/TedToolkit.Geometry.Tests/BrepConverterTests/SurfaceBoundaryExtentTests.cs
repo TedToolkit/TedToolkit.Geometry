@@ -98,11 +98,23 @@ internal sealed class SurfaceBoundaryExtentTests
                 await GeometryAssert.Close(box.Width, width, "the two meridians determine the width");
             }
         }
+    }
 
-        var thinSphere = new SphereSurface3d(default, .05);
-        var thin = await Check(thinSphere, [[new(MeridionalCircle(.3, .05), Meridian), new(MeridionalCircle(.9, .05), Meridian, true)]],
-            rust["thin"], .2, "thin sphere", Math.Tau);
-        await GeometryAssert.Close(thin.Width, .6, "a thin sphere still has defined nonpolar azimuths");
+    [Test]
+    [Arguments("thin-exact", 0d, false)]
+    [Arguments("just-outside-band", .0046, false)]
+    [Arguments("just-inside-band", .0048, false)]
+    [Arguments("thin", .2, false)]
+    [Arguments("thin-opposite-side", .2, true)]
+    public async Task Should_measure_a_thin_spherical_lune_on_the_native_branch_at_each_reach(string name, double reach, bool oppositeSide)
+    {
+        var rust = await SolidCoreReference.ReadObservations("thin_sphere_extent", "TEDTOOLKIT_THIN_SPHERE_EXTENT_SOLIDCORE_REFERENCE");
+        const double radius = .05;
+        var sphere = new SphereSurface3d(default, radius);
+        var (first, second) = oppositeSide ? (.9, .3) : (.3, .9);
+        // Compare the selected parameter representative as well as the span from the pinned extent probe.
+        await Check(sphere, [[new(MeridionalCircle(first, radius), Meridian), new(MeridionalCircle(second, radius), Meridian, true)]],
+            rust[name], reach, name, periodU: 0);
     }
 
     [Test]

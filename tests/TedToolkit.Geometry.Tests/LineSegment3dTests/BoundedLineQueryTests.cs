@@ -55,7 +55,7 @@ internal sealed class BoundedLineQueryTests
 
     /// <summary>Checks the existing analytic solver against native bounded STEP point searches.</summary>
     [Test]
-    public async Task Should_report_bounded_normal_hits_and_geometrically_consistent_farthest_endpoints()
+    public async Task Should_report_native_bounded_normal_and_intersection_hits()
     {
         var observations = await ReadReference();
         var line = new Line3d(new(10, -2, 3), new(4, 0, 0));
@@ -76,24 +76,70 @@ internal sealed class BoundedLineQueryTests
                 await Assert.That(solutions[0].Distance).IsEqualTo(expected[2]);
             }
         }
+    }
 
-        var farthestPoint = new Point3d(10, -2, 3);
-        var farthest = line.SolvePoint(farthestPoint, new(CurvePointQuery.Farthest), range).Single();
-        var native = observations["step-farthest"];
-        // The pinned native maximize branch selects the nearer endpoint when the distances differ.
-        await Assert.That(native[1]).IsEqualTo(range.Min);
-        await Assert.That(native[2]).IsEqualTo(line.Evaluate(range.Min).OffsetFrom(farthestPoint).Length);
-        await Assert.That(farthest.Parameters.Min).IsEqualTo(range.Max);
-        await Assert.That(farthest.Distance).IsGreaterThan(native[2]);
-        await Assert.That(farthest.Point.OffsetFrom(farthestPoint).Length).IsEqualTo(farthest.Distance);
+    /// <summary>Replays the STEP line maximum endpoint selection and the native order on a tie.</summary>
+    [Test]
+    [Arguments("step-farthest", 10d, -2d, 3d)]
+    [Arguments("step-farthest-tie", 18d, 1d, 7d)]
+    public async Task Should_match_native_step_line_maximum(string key, double x, double y, double z)
+    {
+        var expected = (await ReadReference())[key];
+        var line = new Line3d(new(10, -2, 3), new(4, 0, 0));
+        var solutions = line.SolvePoint(new(x, y, z), new(CurvePointQuery.Farthest), new(1, 3));
 
-        var tie = line.SolvePoint(new(18, 1, 7), new(CurvePointQuery.Farthest), range);
-        var nativeTie = observations["step-farthest-tie"];
-        await Assert.That(tie.Length).IsEqualTo((int)nativeTie[0]);
-        await Assert.That(tie[0].Parameters.Min).IsEqualTo(range.Min);
-        await Assert.That(tie[1].Parameters.Min).IsEqualTo(range.Max);
-        await Assert.That(tie[0].Distance).IsEqualTo(nativeTie[2]).Within(1e-14);
-        await Assert.That(tie[1].Distance).IsEqualTo(nativeTie[4]).Within(1e-14);
+        await Assert.That(solutions.Length).IsEqualTo((int)expected[0]);
+        for (var i = 0; i < solutions.Length; i++)
+        {
+            var parameter = expected[1 + i * 2];
+            await Assert.That(solutions[i].Parameters).IsEqualTo(new ParameterInterval(parameter));
+            await Assert.That(solutions[i].Point).IsEqualTo(line.Evaluate(parameter));
+            await Assert.That(solutions[i].Distance).IsEqualTo(expected[2 + i * 2]).Within(1e-14);
+        }
+    }
+
+    /// <summary>Checks the inclusive distance tie band and the endpoint chosen from the other side.</summary>
+    [Test]
+    public async Task Should_apply_the_step_line_endpoint_distance_tie_at_its_boundary()
+    {
+        var line = new Line3d(new(10, -2, 3), new(4, 0, 0));
+        var range = new ParameterInterval(1, 3);
+        var options = new CurvePointSearchOptions(CurvePointQuery.Farthest, 2);
+        var boundaryTie = line.SolvePoint(new(17, -2, 3), options, range);
+        await Assert.That(boundaryTie.Length).IsEqualTo(2);
+        await Assert.That(boundaryTie[0].Parameters.Min).IsEqualTo(3);
+        await Assert.That(boundaryTie[0].Distance).IsEqualTo(5);
+        await Assert.That(boundaryTie[1].Parameters.Min).IsEqualTo(1);
+        await Assert.That(boundaryTie[1].Distance).IsEqualTo(3);
+        var single = line.SolvePoint(new(17, -2, 3), options with { SingleResult = true }, range);
+        await Assert.That(single.Single().Parameters.Min).IsEqualTo(3);
+
+        var outsideTie = line.SolvePoint(new(17, -2, 3), options with { DistanceTolerance = Math.BitDecrement(2) }, range);
+        await Assert.That(outsideTie.Single().Parameters.Min).IsEqualTo(1);
+        var reversed = line.SolvePoint(new(26, -2, 3), options, range);
+        await Assert.That(reversed.Single().Parameters.Min).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task Should_apply_the_normalized_step_line_vector_before_its_scale()
+    {
+        var line = new Line3d(default, new(4, 5, 6));
+        var result = line.SolvePoint(default, new(CurvePointQuery.Farthest), new(.1, .2)).Single();
+
+        await Assert.That(result.Parameters.Min).IsEqualTo(.1);
+        await Assert.That(result.Point).IsEqualTo(new Point3d(0.4000000000000001, 0.5000000000000001, 0.6000000000000001));
+        await Assert.That(result.Distance).IsEqualTo(0.8774964387392123);
+    }
+
+    [Test]
+    public async Task Should_keep_the_first_step_endpoint_when_both_squared_distances_overflow()
+    {
+        var line = new Line3d(default, new(1, 0, 0));
+        var result = line.SolvePoint(new(0, 0, 1e155), new(CurvePointQuery.Farthest), new(1, 3)).Single();
+
+        await Assert.That(result.Parameters.Min).IsEqualTo(1);
+        await Assert.That(result.Point).IsEqualTo(new Point3d(1, 0, 0));
+        await Assert.That(result.Distance).IsEqualTo(double.PositiveInfinity);
     }
 
     /// <summary>Checks conservative box rejection for crossing, touching, collinear, parallel, and skew segments.</summary>

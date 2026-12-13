@@ -9,7 +9,21 @@ public sealed partial class Brep
     internal bool FacePlanesSeparate(BrepFaceId first, Plane3d firstPlane, Brep secondBody, BrepFaceId second,
         Plane3d secondPlane, CancellationToken cancellationToken = default)
     {
-        var band = (RoundedInterval)Tolerance + secondBody.Tolerance;
+        var zone = GetFace(first).Tolerance;
+        var otherZone = secondBody.GetFace(second).Tolerance;
+        if (zone == 0)
+            zone = Tolerance;
+        if (otherZone == 0)
+            otherZone = secondBody.Tolerance;
+        var coincidence = Math.Max(DefaultTolerance, Math.Max(zone, otherZone));
+        var bounds = GetFaceBounds(first, modelTolerance: 0).Union(secondBody.GetFaceBounds(second, modelTolerance: 0));
+        var size = bounds.Max.OffsetFrom(bounds.Min);
+        var diagonal = Math.Sqrt(size.X * size.X + size.Y * size.Y + size.Z * size.Z);
+        // If the angle cannot vary the gap across these faces, the offset is tested
+        // at the sum used to intersect their surfaces.
+        var offset = CertifiedPlaneGap.TryCreate(firstPlane, secondPlane, out var gap) &&
+            gap.Sine.High * diagonal <= coincidence;
+        var band = offset ? (RoundedInterval)zone + otherZone : coincidence;
         return HasPlaneSeparation(first, firstPlane, secondPlane, band, cancellationToken) ||
             secondBody.HasPlaneSeparation(second, secondPlane, firstPlane, band, cancellationToken);
     }

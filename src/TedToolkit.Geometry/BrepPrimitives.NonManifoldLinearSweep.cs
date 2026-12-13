@@ -16,9 +16,11 @@ public static partial class BrepPrimitives
     /// <returns>A snapshot containing the source geometry and the generated topological entities.</returns>
     /// <remarks>Faces take precedence over their boundary edges, and edges take precedence over their endpoints.
     /// A stitched face remains as a shared interface between regions. An edge can add a two-sided sheet and a
-    /// vertex can add a wire edge to the exterior shell. This operation preserves overlapping regions.</remarks>
+    /// vertex can add a wire edge to the exterior shell. This operation preserves overlapping regions.
+    /// An exterior planar face of a solid refuses inward travel beyond the source tolerance. An explicitly selected edge
+    /// between two such faces requires an outward component above the source tolerance through at least one plane.</remarks>
     /// <exception cref="ArgumentNullException">The source or selection is null.</exception>
-    /// <exception cref="ArgumentException">The selection belongs to another snapshot, the direction is invalid, or the sweep geometry is degenerate.</exception>
+    /// <exception cref="ArgumentException">The selection or direction is invalid, a selected planar face or edge sweeps onto its body, or the sweep geometry is degenerate.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The distance or tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">The swept geometry or its incidence cannot be represented.</exception>
     public static Brep CreateNonManifoldLinearSweep(Brep source, BrepSweepSelection selection, Vector3d direction,
@@ -36,7 +38,10 @@ public static partial class BrepPrimitives
     /// <param name="cancellationToken">Cancels sweep construction or imprints.</param>
     /// <returns>The source and the generated topology in one immutable snapshot.</returns>
     /// <remarks>Piecewise assembly retains source material and the generated interfaces. When the
-    /// contribution has only rails, its contacts are imprinted and independent rails stay outside the result.</remarks>
+    /// contribution has only rails, its contacts are imprinted and independent rails stay outside the result.
+    /// An exterior planar face of a solid refuses inward travel beyond the source tolerance. An explicitly selected edge
+    /// between two such faces requires an outward component above the source tolerance through at least one plane.</remarks>
+    /// <exception cref="ArgumentException">The selection or direction is invalid, the travel collapses, or a selected planar face or edge sweeps onto its body.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The distance, join mode, or tolerance is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static Brep CreateNonManifoldLinearSweep(Brep source, BrepSweepSelection selection, Vector3d direction,
@@ -61,6 +66,88 @@ public static partial class BrepPrimitives
             (Math.Abs(distance) == 2 * tolerance && (!selection.Faces.IsEmpty || !selection.Edges.IsEmpty)))
             throw new ArgumentException("The sweep distance collapses at the selected tolerance.", nameof(distance));
 
-        return new SelectedTopologySweep(source, unit.Scale(distance), tolerance).Build(selection, join, cancellationToken);
+        var displacement = unit.Scale(distance);
+        CheckSelectedPlanarSweep(selection, displacement, nameof(distance), cancellationToken);
+        return new SelectedTopologySweep(source, displacement, tolerance).Build(selection, join, cancellationToken);
+    }
+
+    private static void CheckSelectedPlanarSweep(BrepSweepSelection selection, Vector3d displacement, string distanceParameter,
+        CancellationToken cancellationToken)
+    {
+        if (selection.Faces.IsEmpty && selection.Edges.IsEmpty)
+            return;
+
+        var source = selection.Source;
+        var present = new byte[source.Faces.Length];
+        var exterior = new byte[source.Faces.Length];
+        foreach (var shell in source.Shells)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var outside = source.GetRegion(shell.Region).IsExterior;
+            foreach (var use in shell.Faces)
+            {
+                var side = use.IsReversed ? (byte)2 : (byte)1;
+                present[use.Face.Index] |= side;
+                if (outside)
+                    exterior[use.Face.Index] = exterior[use.Face.Index] == 0 ? side : (byte)3;
+            }
+        }
+
+        foreach (var id in selection.Faces)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (TryReadOutwardComponent(id, out var along) && along.High < -source.Tolerance)
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"Selected planar face {id.Index} sweeps into its body by {-along.High:R}, beyond the source tolerance {source.Tolerance:R}."),
+                    distanceParameter);
+        }
+
+        foreach (var id in selection.Edges)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var uses = source.GetRadialEdgeUses(id);
+            if (uses.IsEmpty)
+                continue;
+            var first = uses[0].Face;
+            BrepFaceId? second = null;
+            // A repeated trim of one face still represents only one supporting face.
+            foreach (var use in uses[1..])
+            {
+                if (use.Face == first || use.Face == second)
+                    continue;
+                if (second.HasValue)
+                {
+                    second = null;
+                    break;
+                }
+                second = use.Face;
+            }
+            if (second is not { } other || !TryReadOutwardComponent(first, out var firstAlong) ||
+                !TryReadOutwardComponent(other, out var secondAlong))
+                continue;
+            var outward = Math.Max(firstAlong.High, secondAlong.High);
+            if (outward <= source.Tolerance)
+                throw new ArgumentException(FormattableString.Invariant(
+                    $"Selected planar edge {id.Index} sweeps onto its body. Its maximum outward component {outward:R} is within the source tolerance {source.Tolerance:R}."),
+                    distanceParameter);
+        }
+
+        bool TryReadOutwardComponent(BrepFaceId id, out RoundedInterval along)
+        {
+            along = default;
+            // A sheet bounds the exterior on both sides. An internal face bounds it on neither side.
+            var outer = exterior[id.Index];
+            if (present[id.Index] != 3 || outer is not (1 or 2) || source.GetFace(id).Plane is not { } plane ||
+                !plane.AxisU.Cross(plane.AxisV).TryNormalizeDirection(out var normal))
+                return false;
+            if (outer == 2)
+                normal = normal.Scale(-1);
+            along = MultiplyComponent(normal.X, displacement.X).TightAdd(MultiplyComponent(normal.Y, displacement.Y))
+                .TightAdd(MultiplyComponent(normal.Z, displacement.Z));
+            return true;
+        }
+
+        static RoundedInterval MultiplyComponent(double axis, double displacement) => axis == -1
+            ? (RoundedInterval)(-displacement) : ((RoundedInterval)axis).TightMultiply(displacement);
     }
 }

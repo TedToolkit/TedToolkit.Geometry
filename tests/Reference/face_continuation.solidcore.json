@@ -1,5 +1,7 @@
 {
-  "sourceCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
+  "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+  "sourceCommit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1",
   "rustToolchain": "1.99.1",
   "observations": {
     "bore-pairs": [
@@ -322,7 +324,7 @@
   },
   "records": {
     "bore": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -2397,7 +2399,7 @@
       ]
     },
     "plane": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -3218,7 +3220,7 @@
       ]
     },
     "shifted-plane": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -3788,7 +3790,7 @@
       ]
     },
     "cylinder": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -4642,7 +4644,7 @@
       ]
     },
     "swapped": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -5494,7 +5496,7 @@
       ]
     },
     "cone": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -6350,7 +6352,7 @@
       ]
     },
     "sphere": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {
@@ -7361,7 +7363,7 @@
       ]
     },
     "torus": {
-      "version": 4,
+      "version": 5,
       "tolerance": 2e-05,
       "regions": [
         {

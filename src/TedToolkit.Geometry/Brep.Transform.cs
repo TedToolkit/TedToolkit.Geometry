@@ -55,7 +55,22 @@ public sealed partial class Brep
             .WithTolerance(Transform3d.ScaleTolerance(face.Tolerance, stretch)));
         var shells = reverse ? Array.ConvertAll(_shells, ReverseFaceUses) : _shells;
         return new(vertices, edges, _loops, faces, shells, _regions, _authoredRadialUses, reverse,
-            Transform3d.ScaleTolerance(Tolerance, stretch));
+            Transform3d.ScaleTolerance(Tolerance, stretch))
+        {
+            SweepRecordFaceOrder = SweepRecordFaceOrder,
+            SweepRecordScalePlaneCharts = SweepRecordScalePlaneCharts,
+            NativeSweepRadialStarts = reverse ? ReflectNativeSweepRadialStarts() : NativeSweepRadialStarts,
+        };
+    }
+
+    private NativeSweepRadialStart?[]? ReflectNativeSweepRadialStarts()
+    {
+        if (NativeSweepRadialStarts is not { } starts)
+            return null;
+        // topology/brep/p1.rs::reverse_reflection_edgeuses swaps each pair in place.
+        // Its mate retains the same physical trim and reverses the primary coedge's direction.
+        return Array.ConvertAll(starts, static start => start is { } primary
+            ? (NativeSweepRadialStart?)(primary with { CoedgeIncreasing = !primary.CoedgeIncreasing }) : null);
     }
 
     private static LineSegment3d? MapNativeLineBasis(LineSegment3d? basis, Transform3d transform)
@@ -142,6 +157,8 @@ public sealed partial class Brep
                 ? MapOffsetDefinition(offset, form, transform, reverse)
                 : MapFaceLabel(face.SurfaceLabel, transform, reverse);
             result = new(form, loops, firstSideIsReversed, face.MassAttribute, face.ModeledDomain, label);
+            if (label is CylinderFaceLabel { RoundDefinition: not null } cylinder)
+                result = VerifyMappedCylinderDefinition(result, cylinder);
         }
         result = result.WithTolerance(face.Tolerance);
         if (draft is not null)
@@ -151,6 +168,20 @@ public sealed partial class Brep
         if (face.ScrewSweepDefinition?.Follow(result.Surface, transform, reverse) is { } adoptedScrew)
             return result.WithScrewSweepDefinition(adoptedScrew);
         return MapProceduralBlend(face.ProceduralBlend, result, transform, reverse);
+    }
+
+    private static BrepFace VerifyMappedCylinderDefinition(BrepFace face, CylinderFaceLabel cylinder)
+    {
+        try
+        {
+            if (ExactRoundBuilder.CertifyCylindricalRoundDefinition(cylinder, face.Surface))
+                return face;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException)
+        {
+            // The original analytic label can survive independently of the construction charts.
+        }
+        return face.WithSurfaceLabel(cylinder with { RoundDefinition = null });
     }
 
     private static BrepShell ReverseFaceUses(BrepShell shell)

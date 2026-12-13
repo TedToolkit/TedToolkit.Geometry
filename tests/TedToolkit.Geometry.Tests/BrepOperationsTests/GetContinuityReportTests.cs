@@ -12,7 +12,7 @@ internal sealed class GetContinuityReportTests
     public async Task Should_match_native_edge_selection()
     {
         var record = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity, 10, 6, 4));
-        var native = await CurvatureSampleReference.Read();
+        var native = await ReadReference();
         var all = BrepOperations.GetContinuityReport(record, 3, BoxLimits);
         await Assert.That(all.Seams.Length).IsEqualTo((int)native["seam-report-box-all"][0]);
         await Assert.That(all.Unmeasured.Length).IsEqualTo((int)native["seam-report-box-all"][1]);
@@ -34,7 +34,7 @@ internal sealed class GetContinuityReportTests
         var record = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity, 10, 6, 4));
         var report = BrepOperations.GetContinuityReport(record, 5, BoxLimits with { NormalAngleRadians = angleLimit }, [new(0)]);
         var seam = report.Seams.ToArray().Single();
-        var native = (await CurvatureSampleReference.Read())[$"seam-report-box-{name}"];
+        var native = (await ReadReference())[$"seam-report-box-{name}"];
         await CheckMetadata(seam, native);
         var stations = seam.Stations.ToArray();
         for (var i = 0; i < stations.Length; i++)
@@ -50,7 +50,7 @@ internal sealed class GetContinuityReportTests
     public async Task Should_match_varying_cross_seam_curvature_and_the_worst_stations()
     {
         var record = BrepConverter.ToRecord(SeamReportReference.StitchedGraph());
-        var native = await CurvatureSampleReference.Read();
+        var native = await ReadReference();
         var full = new SeamContinuityTolerances(1e-9, .01, 3, 3, 30);
         foreach (var (name, limits) in new[]
         {
@@ -88,7 +88,7 @@ internal sealed class GetContinuityReportTests
         var cylinder = BrepPrimitives.CreateCylinder(Frame3d.Identity, 3, 4);
         var cylinderRecord = BrepConverter.ToRecord(cylinder);
         var periodic = SeamReportReference.PeriodicSelfSeam(cylinder);
-        var expected = (await CurvatureSampleReference.Read())["seam-report-invalid"];
+        var expected = (await ReadReference())["seam-report-invalid"];
         await Assert.That(expected.Take(6).All(flag => flag == 1)).IsTrue();
         Action tooFew = () => BrepOperations.GetContinuityReport(box, 2, BoxLimits);
         Action tooMany = () => BrepOperations.GetContinuityReport(box, 258, BoxLimits);
@@ -103,6 +103,9 @@ internal sealed class GetContinuityReportTests
         await Assert.That(nonfinite).Throws<ArgumentOutOfRangeException>();
         await Assert.That(selfSeam).Throws<ArgumentException>();
     }
+
+    private static Task<IReadOnlyDictionary<string, double[]>> ReadReference() =>
+        SolidCoreReference.ReadObservations("seam_reports_current", "TEDTOOLKIT_SEAM_REPORTS_REFERENCE");
 
     private static async Task CheckMetadata(SeamContinuityReport seam, double[] native)
     {

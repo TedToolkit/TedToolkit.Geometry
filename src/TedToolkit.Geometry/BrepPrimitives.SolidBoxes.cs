@@ -43,6 +43,7 @@ public static partial class BrepPrimitives
         boundary.AddRectangle(x, zAxis, new(0, 0, length, height), new(0), new(1), new(5), new(4));
         boundary.AddRectangle(zAxis, x, new(0, 0, height, length), new(3), new(7), new(6), new(2), firstSideIsReversed: true);
         boundary.SetRayTraversal(x.Add(y).Add(zAxis));
+        boundary.SetBoxEdgeOrder();
         return boundary.Build();
     }
 
@@ -264,6 +265,29 @@ public static partial class BrepPrimitives
                 var chord = GetPoint(edge.EndVertex!.Value).OffsetFrom(GetPoint(edge.StartVertex!.Value));
                 if (chord.TryNormalizeDirection(out var tangent))
                     _edges[i] = edge with { RayTraversalIsReversed = tangent.Dot(direction) < 0 };
+            }
+        }
+
+        public void SetBoxEdgeOrder()
+        {
+            // box_faces stitches distinct face boundaries. Record the surviving
+            // edge order and primary coedges while retaining the managed edge IDs.
+            ReadOnlySpan<(int From, int To, int Face, bool Same)> stitched =
+            [
+                (5, 6, 1, true), (7, 6, 1, false),
+                (0, 3, 2, true), (4, 7, 2, false),
+                (1, 2, 3, true), (2, 6, 3, true),
+                (0, 4, 4, false), (0, 1, 4, true),
+                (1, 5, 4, true), (4, 5, 4, false),
+                (3, 7, 5, false), (3, 2, 5, true),
+            ];
+            for (var i = 0; i < stitched.Length; i++)
+            {
+                var (from, to, face, same) = stitched[i];
+                var forward = _lines.TryGetValue((new(from), new(to)), out var id);
+                if (!forward)
+                    id = _lines[(new(to), new(from))];
+                _edges[id.Index] = _edges[id.Index] with { HeldEdgeOrder = new(i, new(face), same == forward) };
             }
         }
 

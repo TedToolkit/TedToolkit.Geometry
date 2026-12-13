@@ -14,8 +14,15 @@ public static partial class SurfaceIntersections
         PlanarSurface3d plane, Bounds2d planeDomain, bool atStart, bool innerFirst, double tolerance) =>
         new TorusPlaneSection(torus, angles, plane, planeDomain, tolerance).FitInnerEnd(atStart, innerFirst);
 
+    internal static TorusPlaneIntersection FitInnerTangentTorusEndWithChart(TorusFaceLabel torus, Bounds2d angles,
+        PlanarSurface3d plane, Bounds2d planeDomain, bool atStart, double tolerance) =>
+        new TorusPlaneSection(torus, angles, plane, planeDomain, tolerance).FitInnerWallFirstEndWithChart(atStart);
+
     private sealed partial class TorusPlaneSection
     {
+        internal TorusPlaneIntersection FitInnerWallFirstEndWithChart(bool atStart) =>
+            new(_chart, [FitInnerEnd(atStart, innerFirst: true)], []);
+
         public TorusPlaneIntersectionCurve FitInnerEnd(bool atStart, bool innerFirst)
         {
             var inner = _major - _minor;

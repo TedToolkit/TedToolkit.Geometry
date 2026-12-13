@@ -97,7 +97,7 @@ public sealed class SurfaceTessellationPlan
 
     /// <summary>Evaluates the face positions and corner normals and retains the authored edge polylines.</summary>
     /// <param name="cancellationToken">Cancels evaluation.</param>
-    /// <returns>The evaluated mesh. A surface or pole that cannot be evaluated produces an indexed face refusal.</returns>
+    /// <returns>The evaluated mesh. Refusals for surfaces or poles that cannot be evaluated are in plan order.</returns>
     /// <remarks>Triangles with invalid or repeated indices are omitted.</remarks>
     /// <exception cref="OperationCanceledException">Evaluation was canceled.</exception>
     /// <exception cref="ArithmeticException">A placed vertex or normal is outside the finite range.</exception>
@@ -190,7 +190,7 @@ public sealed class SurfaceTessellationPlan
         {
             CornerNormals = normals.ToImmutable(),
             EdgeFaces = [.. _edges.Select(edge => edge.Faces)],
-            UnmeshedFaces = weldFixedNodes ? refusals.ToImmutable() : [.. refusals.OrderBy(face => face.Face)],
+            UnmeshedFaces = refusals.ToImmutable(),
         };
         return weldFixedNodes ? mesh : mesh.TransformRigid(_placement);
 

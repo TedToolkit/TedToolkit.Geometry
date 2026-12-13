@@ -68,7 +68,7 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
     {
         var (version, ascii, body) = await ReadArchive(parameters);
         var encoding = bigEndian ? LegacyDatabaseEncoding.BinaryBigEndian : LegacyDatabaseEncoding.BinaryLittleEndian;
-        var (expected, flagStart, mapStart) = BuildNativeBinary(body, bigEndian);
+        var (expected, flagStart, mapStart) = BuildNativeBinary(body, version, bigEndian);
         var checksum = (parameters, bigEndian) switch
         {
             (true, false) => "72E79CC1C2614CD139AB2ABF86A318E93A80E2999D06E9D2BE974632648989FA",
@@ -128,7 +128,7 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
         var body = row.GetProperty("bytes").EnumerateArray().Select(value => value.GetByte()).ToArray();
         await Assert.That(System.Convert.ToHexString(SHA256.HashData(body)))
             .IsEqualTo("D7E308A334555D65A4E99B1F9ADEBD8BE2E3482F954A960014707FF21BA8958D");
-        var (binary, _, mapStart) = BuildNativeBinary(body, bigEndian);
+        var (binary, _, mapStart) = BuildNativeBinary(body, version, bigEndian);
         var encoding = bigEndian ? LegacyDatabaseEncoding.BinaryBigEndian : LegacyDatabaseEncoding.BinaryLittleEndian;
         await Assert.That(System.Convert.ToHexString(SHA256.HashData(binary))).IsEqualTo(bigEndian
             ? "0F99B8979DDE3D788E97B3E6A9AA2F42D2293D5480E14FFEEEDC1AC063B56057"
@@ -155,34 +155,102 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
         // Insert a complete third affine map from the retained downstream orientation.
         byte[] third = [.. binary.AsSpan(0, nextNextFlag), 1, 0, 0, 0,
             .. binary.AsSpan(orientationType, plainVolumeLength), .. binary.AsSpan(nextNextFlag + sizeof(int))];
-        await Assert.That(() => LegacySurfaceReader.Read(third, version, encoding)).Throws<NotSupportedException>();
+        var (threeMaps, _, thirdRead) = LegacySurfaceReader.Read(third, version, encoding);
+        await Assert.That(thirdRead).IsEqualTo(third.Length);
+        await Assert.That(((SurfaceInVolume3d)threeMaps).Volume.StoredStages.Length).IsEqualTo(3);
 
-        var nonAffine = (byte[])binary.Clone();
+        var unknown = (byte[])binary.Clone();
         if (bigEndian)
-            BinaryPrimitives.WriteInt64BigEndian(nonAffine.AsSpan(nextType), 22011);
+            BinaryPrimitives.WriteInt64BigEndian(unknown.AsSpan(nextType), 22999);
         else
-            BinaryPrimitives.WriteInt64LittleEndian(nonAffine.AsSpan(nextType), 22011);
-        await Assert.That(() => LegacySurfaceReader.Read(nonAffine, version, encoding)).Throws<NotSupportedException>();
+            BinaryPrimitives.WriteInt64LittleEndian(unknown.AsSpan(nextType), 22999);
+        await Assert.That(() => LegacySurfaceReader.Read(unknown, version, encoding)).Throws<NotSupportedException>();
         await Assert.That(() => LegacySurfaceReader.Read(binary[..^1], version, encoding)).Throws<InvalidDataException>();
-        await Assert.That(() => LegacySurfaceWriter.Write(surface, version, encoding)).Throws<NotSupportedException>();
+        await Assert.That(LegacySurfaceWriter.Write(surface, version, encoding).AsSpan().SequenceEqual(binary)).IsTrue();
     }
 
-    /// <summary>Refuses charts or placements absent from the plain volume record.</summary>
+    /// <summary>Replays native binary framing for both map orders, a rational chart, and an analytic plane.</summary>
     [Test]
-    public async Task Should_refuse_unrepresentable_plain_volume_surface_variants()
+    [Arguments(19, false)]
+    [Arguments(19, true)]
+    [Arguments(22, false)]
+    [Arguments(22, true)]
+    [Arguments(23, false)]
+    [Arguments(23, true)]
+    public async Task Should_read_and_write_the_binary_native_volume_chain_and_its_authored_basis(int id, bool bigEndian)
+    {
+        var sourceDigest = id switch
+        {
+            19 => "D6608F0107D687A228054FA7074BC4E14E4D407AFBFD45589A11356386AE0539",
+            22 => "3AF71F2C6BACB9689CC6EC42ED9455A557ECD6C5798F151DE71EB63BB681727C",
+            _ => "5771E33D0A283996EA4F9282ADD8656CD0A92827AC04A67520FD0C46AC122690",
+        };
+        var (version, ascii, original) = await ReadArchive($"seed2857/{id}", sourceDigest);
+        var (bytes, _, mapStart) = BuildNativeBinary(original, version, bigEndian);
+        var binaryDigest = (id, bigEndian) switch
+        {
+            (19, false) => "38F642CD0BD773B732B5B7B8DE5F62CDA086FC4CEAC24EA8C34583FB7EE52258",
+            (19, true) => "A7EF8BFB54F1E190B20352DF6FBC863C8797609365220B35C6B65905B1EA9EDE",
+            (22, false) => "E7691870EC17C0CCF912DAE707757DE2E44D793B4C65D7C073DB39CCD93791AE",
+            (22, true) => "B34E10F1CF426900C6DE134705F4DCAAB3893416364782FDD39E34FA30BE2F3E",
+            (23, false) => "2945746066D1CB32CBB7BAC6010BF939F66A024CD98957F82541207F3A659B82",
+            _ => "25813B08849899E48A7E9DE07D496AD165AB16D96651899C20F405C1F07DF445",
+        };
+        await Assert.That(System.Convert.ToHexString(SHA256.HashData(bytes))).IsEqualTo(binaryDigest);
+        var encoding = bigEndian ? LegacyDatabaseEncoding.BinaryBigEndian : LegacyDatabaseEncoding.BinaryLittleEndian;
+        var (surface, domain, consumed) = LegacySurfaceReader.Read([.. bytes, 0x7e], version, encoding);
+        var embedded = (SurfaceInVolume3d)surface;
+        await Assert.That(consumed).IsEqualTo(bytes.Length);
+        await Assert.That(domain).IsEqualTo(ascii.Domain);
+        await Assert.That(embedded.InputSpace).IsEqualTo(id == 22 ? VolumeInputSpace.Parameters : VolumeInputSpace.Model);
+        await Assert.That(embedded.Source.GetType()).IsEqualTo(ascii.Source.GetType());
+        if (id == 19)
+        {
+            var basis = (BSplineSurface)embedded.Source;
+            await Assert.That(basis.Weights.IsEmpty).IsFalse();
+            await Assert.That(basis.Weights.SequenceEqual(((BSplineSurface)ascii.Source).Weights)).IsTrue();
+        }
+        else if (id == 23)
+            await Assert.That(embedded.Source is PlanarSurface3d && domain == new Bounds2d(-1234567, -1234567, 1234567, 1234567))
+                .IsTrue();
+
+        var stages = embedded.Volume.StoredStages.ToArray();
+        var asciiStages = ascii.Volume.StoredStages.ToArray();
+        await Assert.That(stages.Select(stage => (stage.Map.GetType(), stage.Orientation))
+            .SequenceEqual(asciiStages.Select(stage => (stage.Map.GetType(), stage.Orientation)))).IsTrue();
+        await Assert.That(stages.Length).IsEqualTo(id == 23 ? 3 : 2);
+        await Assert.That(stages.Any(stage => stage.Orientation.HasValue)).IsTrue();
+        var uv = id == 23 ? new Point2d(.25, -.75) : domain.Min;
+        var actual = embedded.EvaluateWithDerivatives(uv.X, uv.Y);
+        await Assert.That(actual).IsEqualTo(ascii.EvaluateWithDerivatives(uv.X, uv.Y));
+        if (id == 19)
+            await Assert.That(actual.Point.OffsetFrom(new(27.623656564941953, 33.80359509892448, 37.71423952355024)).Length)
+                .IsLessThanOrEqualTo(2e-10);
+        if (id == 23)
+            await Assert.That(actual.Point.OffsetFrom(new(11.040362995515359, -.2791703533440768, 5.086982165982004)).Length)
+                .IsLessThanOrEqualTo(2e-9);
+
+        // The writer's established surface-form classifications are 9 for spline bases and 0 for stored plane caches.
+        var (expectedOutput, _, _) = BuildNativeBinary(original, version, bigEndian, useCanonicalForm: true);
+        var written = LegacySurfaceWriter.Write(embedded, version, encoding);
+        await Assert.That(written.AsSpan().SequenceEqual(expectedOutput)).IsTrue();
+        var firstPayload = stages[0].Map is AffineVolume ? 16 * sizeof(double) : 2 * sizeof(double);
+        await Assert.That(written.AsSpan(mapStart + sizeof(long) + firstPayload, sizeof(int)).SequenceEqual(new byte[] { 1, 0, 0, 0 }))
+            .IsTrue();
+        await Assert.That(() => LegacySurfaceReader.Read(bytes[..^1], version, encoding)).Throws<InvalidDataException>();
+        await Assert.That(() => ReadAsBrepFace(bytes, version, encoding)).Throws<NotSupportedException>();
+    }
+
+    /// <summary>Refuses a chart rectangle cropped away from its stored spline basis.</summary>
+    [Test]
+    public async Task Should_refuse_a_cropped_volume_surface_basis()
     {
         var (version, surface, _) = await ReadArchive(parameters: true);
         var domain = surface.Domain;
         var cropped = new SurfaceInVolume3d(surface.Source, new(domain.Min.X, domain.Min.Y, domain.Midpoint.X, domain.Max.Y),
             surface.Volume, surface.InputSpace);
-        var affine = (AffineVolume)surface.Volume;
-        var placed = new SurfaceInVolume3d(surface.Source, domain,
-            new AffineVolume(affine.Transform, Frame3d.Identity.Translate(new(1, 0, 0))), surface.InputSpace);
-
-        await Assert.That(() => LegacySurfaceWriter.Write(cropped, version, LegacyDatabaseEncoding.Ascii))
-            .Throws<NotSupportedException>();
-        await Assert.That(() => LegacySurfaceWriter.Write(placed, version, LegacyDatabaseEncoding.Ascii))
-            .Throws<NotSupportedException>();
+        foreach (var encoding in Enum.GetValues<LegacyDatabaseEncoding>())
+            await Assert.That(() => LegacySurfaceWriter.Write(cropped, version, encoding)).Throws<NotSupportedException>();
     }
 
     private static ISurface3d ReadAsBrepFace(byte[] bytes, ulong version, LegacyDatabaseEncoding encoding)
@@ -192,19 +260,36 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
     }
 
     // Reconstruct the pinned writer's binary replay independently of the managed geometry writer.
-    private static (byte[] Bytes, int FlagStart, int MapStart) BuildNativeBinary(byte[] archived, bool bigEndian)
+    private static (byte[] Bytes, int FlagStart, int MapStart) BuildNativeBinary(byte[] archived, ulong version,
+        bool bigEndian, bool useCanonicalForm = false)
     {
         var rows = Encoding.ASCII.GetString(archived).Split('\n');
         var flag = Array.FindIndex(rows, row => row.Contains(" InParamSpace:", StringComparison.Ordinal));
         using var stream = new MemoryStream();
         WriteLong(15218);
-        WriteLong(15002);
-        foreach (var value in Fields(rows[2]))
+        var basisType = long.Parse(Fields(rows[1])[^1], CultureInfo.InvariantCulture);
+        var surfaceRow = 2;
+        WriteLong(basisType);
+        if (basisType == 15011)
+        {
+            // The native plane writes fifteen doubles, then its held spline without a type header.
+            foreach (var count in new[] { 3, 3, 3, 4, 2 })
+                foreach (var value in Fields(rows[surfaceRow++]).Take(count))
+                    WriteReal(value);
+        }
+        foreach (var value in Fields(rows[surfaceRow++]))
             WriteLong(long.Parse(value, CultureInfo.InvariantCulture));
-        foreach (var value in Fields(rows[3]))
+        foreach (var value in Fields(rows[surfaceRow++]))
             WriteShort(short.Parse(value, CultureInfo.InvariantCulture));
-        WriteShort(short.Parse(rows[4], CultureInfo.InvariantCulture));
-        for (var i = 5; i < flag; i++)
+        WriteShort(short.Parse(rows[surfaceRow++], CultureInfo.InvariantCulture));
+        if (version > 32)
+        {
+            WriteLong(long.Parse(Fields(rows[surfaceRow++])[0], CultureInfo.InvariantCulture));
+            var form = long.Parse(Fields(rows[surfaceRow++])[0], CultureInfo.InvariantCulture);
+            var canonicalForm = basisType == 15011 ? 0 : 9;
+            WriteLong(useCanonicalForm ? canonicalForm : form);
+        }
+        for (var i = surfaceRow; i < flag; i++)
             foreach (var value in Fields(rows[i]))
                 WriteReal(value);
 
@@ -217,10 +302,22 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
 
         void WriteVolume(ref int row)
         {
-            WriteLong(long.Parse(Fields(rows[row++])[^1], CultureInfo.InvariantCulture));
-            for (var i = 0; i < 4; i++)
-                foreach (var value in Fields(rows[row++]).Take(4))
-                    WriteReal(value);
+            var type = long.Parse(Fields(rows[row++])[^1], CultureInfo.InvariantCulture);
+            WriteLong(type);
+            if (type == 22008)
+            {
+                for (var i = 0; i < 4; i++)
+                    foreach (var value in Fields(rows[row++]).Take(4))
+                        WriteReal(value);
+            }
+            else
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    var value = rows[row++];
+                    WriteReal(value[..value.IndexOfAny(['B', 'T', 'U'])]);
+                }
+            }
             if (WriteStoredFlag(rows[row++]))
                 WriteVolume(ref row);
             if (WriteStoredFlag(rows[row++]))
@@ -269,6 +366,11 @@ internal sealed class LegacyAffineVolumeSurfaceWriterTests
         var (name, checksum) = parameters
             ? ("seed2857/7", "FC1DD7F8E1258C6DE9D405DA00CBBA9AF28DB973810863E505B1286CDF8ED0B4")
             : ("seed2857/18", "AF702C395124D2C758DE06977DF40C5F8930EDD3B5DABF07AB68450A7C957F72");
+        return await ReadArchive(name, checksum);
+    }
+
+    private static async Task<(ulong Version, SurfaceInVolume3d Surface, byte[] Body)> ReadArchive(string name, string checksum)
+    {
         var fixture = Path.Combine(AppContext.BaseDirectory, "Reference", "legacy_affine_volume_surfaces.json");
         using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(fixture));
         var row = document.RootElement.EnumerateArray().Single(item => item.GetProperty("name").GetString() == name);

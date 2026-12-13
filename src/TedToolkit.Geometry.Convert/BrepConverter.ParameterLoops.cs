@@ -46,6 +46,10 @@ public static partial class BrepConverter
         double tolerance = 1e-7, Bounds2d? faceDomain = null) =>
         TryBuildParameterLoop(surface, edges, boundary, out loop, tolerance, faceDomain, fitMissing: true);
 
+    internal static bool TryRecoverFittedParameterLoop(SurfaceSplineForm form, IReadOnlyList<EdgeRecord> edges,
+        ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop, double tolerance) =>
+        TryBuildParameterLoop(form.Spline, edges, boundary, out loop, tolerance, form.ModeledDomain, fitMissing: true, analyticForm: form);
+
     internal static bool TryRecoverTrackedSplineParameterLoop(BSplineSurface spline, IReadOnlyList<EdgeRecord> edges,
         ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop, double tolerance)
     {
@@ -163,7 +167,7 @@ public static partial class BrepConverter
 
     private static bool TryBuildParameterLoop(ISurface3d surface, IReadOnlyList<EdgeRecord> edges,
         ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop,
-        double tolerance, Bounds2d? faceDomain, bool fitMissing)
+        double tolerance, Bounds2d? faceDomain, bool fitMissing, SurfaceSplineForm? analyticForm = null)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(edges);
@@ -173,7 +177,9 @@ public static partial class BrepConverter
         var uses = ReadParameterUses(edges, boundary, []);
         loop = null;
         ICurve2d[]? recovered;
-        if (fitMissing)
+        if (analyticForm is not null)
+            SurfaceParameterCurves.TryRecoverFittedLoop(analyticForm, uses, out recovered, tolerance);
+        else if (fitMissing)
             SurfaceParameterCurves.TryRecoverFittedLoop(surface, uses, out recovered, tolerance, faceDomain);
         else
             SurfaceParameterCurves.TryRecoverLoop(surface, uses, out recovered, tolerance, faceDomain);

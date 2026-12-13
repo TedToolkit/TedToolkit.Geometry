@@ -63,6 +63,17 @@ public sealed record CellGridSpecificationRecord(CellGridShapeRecord Shape = Cel
     public double CornerRadius { get; init; }
 }
 
+/// <summary>Stores a sketched cell and its repeating lattice.</summary>
+/// <param name="Profile">One closed profile of lines and circular arcs in cell coordinates.</param>
+/// <param name="PitchX">The distance between cell origins along one row.</param>
+/// <param name="PitchY">The distance between rows.</param>
+/// <param name="Origin">The point to place at each lattice station. An absent value uses the region centroid.</param>
+/// <param name="Stagger">The row shift as a fraction of <paramref name="PitchX"/>.</param>
+/// <param name="CellAngleRadians">The turn of the profile about its own origin before the grid rotation.</param>
+/// <param name="Flip">Whether to reflect cells in the vertical axis when the sum of their indices is odd.</param>
+public sealed record SketchCellRecord(PlanarProfileLoopRecord Profile, double PitchX, double PitchY,
+    Coordinate2? Origin = null, double Stagger = 0, double CellAngleRadians = 0, bool Flip = false);
+
 /// <summary>Stores a complete cell in sketch-plane coordinates.</summary>
 public sealed record WholeGridCellRecord(long I, long J, Coordinate2 Center, PlanarProfileLoopRecord Outline, double Area);
 

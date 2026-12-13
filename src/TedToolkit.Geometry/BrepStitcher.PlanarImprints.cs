@@ -5,8 +5,14 @@ internal sealed record PlanarBooleanImprint(Brep Body, IReadOnlyList<(BrepFaceId
 
 public static partial class BrepStitcher
 {
+    internal sealed class SweepSourceSectors
+    {
+        internal Dictionary<BrepFaceId, List<(PlanarSegment Span, Point2d MissingSector)>> Refused { get; } = [];
+    }
+
     internal static (PlanarBooleanImprint First, PlanarBooleanImprint Second)? ImprintPlanarBooleanPair(Brep first, Brep second,
-        CancellationToken cancellationToken, bool imprintCoincidentContributors = false, bool trackOrigins = false)
+        CancellationToken cancellationToken, bool imprintCoincidentContributors = false, bool trackOrigins = false,
+        SweepSourceSectors? sweepSectors = null)
     {
         if (ReadPatches(first) is not { } left || ReadPatches(second) is not { } right)
             return null;
@@ -30,6 +36,8 @@ public static partial class BrepStitcher
                     AddImprintTraces(a, b);
             }
         }
+        if (sweepSectors is not null && first.Regions is [{ IsExterior: true }] && first.Shells.Length == 1)
+            RemoveSweepCutsWithoutSourceSectors(first, left, sweepSectors, cancellationToken);
         var imprintedLeft = Apply(first, left);
         var imprintedRight = Apply(second, right);
         return imprintedLeft is not null && imprintedRight is not null ? (imprintedLeft, imprintedRight) : null;
@@ -71,6 +79,104 @@ public static partial class BrepStitcher
                 return new(body, sources, trackOrigins ? Enumerable.Range(0, body.Edges.Length).ToArray() : null);
             }
             return BuildPlanarBooleanImprint(body, null, patches, cells, [], trackOrigins, cancellationToken).Imprint;
+        }
+    }
+
+    private static void RemoveSweepCutsWithoutSourceSectors(Brep body, Dictionary<BrepFaceId, PlanarImprintPatch> patches,
+        SweepSourceSectors sectors, CancellationToken cancellationToken)
+    {
+        // topology/proto_topology/p2.rs::imprint_edge_definition_inner resolves coincident sections
+        // at the related edge's vertex. topology/face/p4.rs::find_vertex_sector requires a use on
+        // the target's upward face. Test the two subspans entering the actual incident faces of
+        // that edge before dropping the overlapping definition with no sector at that station.
+        var rejected = new List<(PlanarImprintPatch Patch, PlanarSegment Cut)>();
+        foreach (var (face, patch) in patches)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var cut in patch.Cuts)
+            {
+                // The second C# pass restricts the original operation to retained rail fragments.
+                // A shorter cut reaching an already refused sector is the same rejected definition.
+                if (sectors.Refused.TryGetValue(face, out var refused) && refused.Any(candidate =>
+                    candidate.Span.Contains(cut.Start, patch.Epsilon) && candidate.Span.Contains(cut.End, patch.Epsilon) &&
+                    cut.Contains(candidate.MissingSector, patch.Epsilon)))
+                {
+                    rejected.Add((patch, cut));
+                    continue;
+                }
+                var start = patch.Lift(cut.Start);
+                var end = patch.Lift(cut.End);
+                if (!PlanarArrangement.Segments(patch.Boundary).Any(edge => edge.Contains(cut.Start, patch.Epsilon)) ||
+                    !PlanarArrangement.Segments(patch.Boundary).Any(edge => edge.Contains(cut.End, patch.Epsilon)))
+                    continue;
+
+                if (FindMissingSector(face, patch, cut, start, end) is { } station)
+                {
+                    if (!sectors.Refused.TryGetValue(face, out refused))
+                        sectors.Refused.Add(face, refused = []);
+                    refused.Add((cut, station));
+                    rejected.Add((patch, cut));
+                }
+            }
+        }
+        foreach (var (patch, cut) in rejected)
+            patch.Cuts.Remove(cut);
+
+        Point2d? FindMissingSector(BrepFaceId face, PlanarImprintPatch patch, PlanarSegment cut, Point3d start, Point3d end)
+        {
+            foreach (var (donor, donorPatch) in patches)
+            {
+                if (donor == face || donorPatch.Cuts.Count == 0 || !AreCoplanar(donorPatch, patch))
+                    continue;
+                var epsilon = Math.Max(donorPatch.Epsilon, patch.Epsilon);
+                foreach (var first in donorPatch.Cuts)
+                {
+                    var a = donorPatch.Lift(first.Start);
+                    var b = donorPatch.Lift(first.End);
+                    var station = Near(a, start, epsilon) ? b : Near(b, start, epsilon) ? a : (Point3d?)null;
+                    if (station is not { } point || Near(point, start, epsilon) || Near(point, end, epsilon) ||
+                        !PlanarArrangement.Contains(first.At(.5), donorPatch.Boundary, epsilon, false))
+                        continue;
+                    var uv = patch.Project(point);
+                    if (cut.Contains(uv, epsilon) && PlanarArrangement.Contains(uv, patch.Boundary, epsilon, false) &&
+                        HasAdjacentSourceSpan(body, patches, donor, donorPatch, face, point, end, epsilon))
+                        return uv;
+                }
+            }
+            return null;
+        }
+
+        static bool Near(Point3d a, Point3d b, double tolerance) => a.OffsetFrom(b).Length <= tolerance;
+
+        static bool HasAdjacentSourceSpan(Brep body, Dictionary<BrepFaceId, PlanarImprintPatch> patches,
+            BrepFaceId donor, PlanarImprintPatch donorPatch, BrepFaceId target, Point3d station, Point3d end, double epsilon)
+        {
+            foreach (var edgeId in body.GetFaceEdgeIds(donor))
+            {
+                var edge = body.GetEdge(edgeId);
+                var boundary = new PlanarSegment(donorPatch.Project(EdgePoint(edge, 0)), donorPatch.Project(EdgePoint(edge, 1)));
+                if (!boundary.Contains(donorPatch.Project(station), epsilon))
+                    continue;
+                var uses = body.GetRadialEdgeUses(edgeId);
+                if (uses.Length != 2)
+                    continue;
+                foreach (var use in uses)
+                {
+                    if (use.Face == donor || use.Face == target || !patches.TryGetValue(use.Face, out var next) ||
+                        !AreCoplanar(donorPatch, next))
+                        continue;
+                    var zone = Math.Max(epsilon, next.Epsilon);
+                    foreach (var second in next.Cuts)
+                    {
+                        var a = next.Lift(second.Start);
+                        var b = next.Lift(second.End);
+                        if ((Near(a, station, zone) && Near(b, end, zone) || Near(b, station, zone) && Near(a, end, zone)) &&
+                            PlanarArrangement.Contains(second.At(.5), next.Boundary, zone, false))
+                            return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 
@@ -281,8 +387,13 @@ public static partial class BrepStitcher
                             Near(site, segment.End, patch.Epsilon))
                             continue;
                         var point = patch.Lift(site);
-                        var parameter = Drop(edge, point, .5)?.Parameters.Min ??
-                            throw new ArithmeticException("An imprint vertex could not be located on its boundary edge.");
+                        // A prior cut can leave a segment with a restricted interval. Use the
+                        // original segment clock when it evaluates exactly to this arrangement site.
+                        // Remapping through the shortened interval can move an exact cut by one ulp.
+                        var parameter = edge.Curve is LineSegment3d line &&
+                            line.ClosestPointTo(point) is var foot && foot.Point == point && edge.Interval.Contains(foot.Parameter)
+                            ? foot.Parameter : Drop(edge, point, .5)?.Parameters.Min ??
+                                throw new ArithmeticException("An imprint vertex could not be located on its boundary edge.");
                         if (parameter <= edge.Interval.Min || parameter >= edge.Interval.Max)
                             continue;
                         if (!cuts.TryGetValue(use.Edge, out var locations))
@@ -373,7 +484,8 @@ public static partial class BrepStitcher
                         if (!trims.TryGetValue(key, out var trim))
                         {
                             var edgeId = new BrepEdgeId(edges.Count);
-                            edges.Add(new(new LineSegment3d(patch.Lift(ring[k]), patch.Lift(ring[next])), new(0, 1), start, end));
+                            var line = new LineSegment3d(ImprintEndpoint(start, ring[k]), ImprintEndpoint(end, ring[next]));
+                            edges.Add(new(line, new(0, 1), start, end));
                             var uvStart = patch.ParameterPoint(ring[k]);
                             var uvEnd = patch.ParameterPoint(ring[next]);
                             trim = new(edgeId, null, false, new LineSegment3d(new(uvStart.X, uvStart.Y, 0), new(uvEnd.X, uvEnd.Y, 0)));
@@ -385,6 +497,13 @@ public static partial class BrepStitcher
                 }
                 faces.Add(face.WithLoops(boundaries));
                 fragments?.Add((new(i), patch.Lift(cell.Interior)));
+            }
+
+            Point3d ImprintEndpoint(BrepVertexId id, Point2d location)
+            {
+                // A zero-zone endpoint must equal its vertex exactly. A toleranced vertex can lie off the plane.
+                var vertex = vertices[id.Index];
+                return vertex.Tolerance == 0 ? vertex.Point : patch.Lift(location);
             }
 
             Point2d[] IncludeBoundarySplits(Point2d[] ring)

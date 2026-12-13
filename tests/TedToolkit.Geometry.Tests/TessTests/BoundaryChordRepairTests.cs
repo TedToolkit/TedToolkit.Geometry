@@ -1,3 +1,7 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Record;
 using TedToolkit.Geometry.Tess;
 
@@ -111,6 +115,49 @@ internal sealed class BoundaryChordRepairTests
         await Assert.That(measures.InvalidEdges).IsEqualTo(0);
         await Assert.That(measures.Euler).IsEqualTo(0);
         await Assert.That(measures.Area).IsEqualTo(19.2).Within(1e-12);
+
+        static bool Contains(MeshTriangle t, int index) => t.A == index || t.B == index || t.C == index;
+    }
+
+    [Test]
+    public async Task Should_recover_the_crossing_cap_chords_of_the_pinned_thin_lune_prism()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Reference", "thin_lune_prism.json.gz");
+        var bytes = await File.ReadAllBytesAsync(path);
+        await Assert.That(System.Convert.ToHexString(SHA256.HashData(bytes)))
+            .IsEqualTo("9B66748A3D3E54F3B3D465ECF1EEE5C3B16755B5CF2D27DCB3E44E79B4A56080");
+        using var compressed = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+        using var native = await JsonDocument.ParseAsync(compressed);
+        var record = BrepConverter.FromSolidCoreRecord(native.RootElement);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var body = BrepConverter.ToKernel(record, validateTopology: true);
+        await Assert.That(body.GetVolume(1e-9)).IsEqualTo(.747436617264272).Within(1e-10);
+
+        // The local size field starts the outer arcs with nine samples and the inner arcs with fifteen.
+        var options = new BrepTessellationOptions(.1)
+        {
+            MaximumEdgeLengthAt = p => p.X > .4 && double.Hypot(p.X, p.Y) < 2.44 ? .4 : double.PositiveInfinity,
+        };
+        var mesh = BrepTessellator.TessellateAll(record, options);
+        await Assert.That(mesh.GetFacesWithTriangles(4).All(covered => covered)).IsTrue();
+        foreach (var (edge, initialCount) in new[] { (1, 9), (3, 9), (4, 15), (5, 15) })
+        {
+            var samples = mesh.EdgeVertices[edge];
+            await Assert.That(samples.Length).IsGreaterThan(initialCount);
+            var expected = body.GetRadialEdgeUses(new(edge)).ToArray().Select(use => use.Face.Index).Order().ToArray();
+            for (var i = 1; i < samples.Length; i++)
+            {
+                var (a, b) = (samples[i - 1], samples[i]);
+                var owners = mesh.Triangles.Where(t => Contains(t, a) && Contains(t, b)).Select(t => t.Face).Order();
+                await Assert.That(owners.SequenceEqual(expected)).IsTrue().Because($"arc {edge}, span {i}");
+            }
+        }
+
+        var measures = HollowCylinderTests.MeasureMesh(mesh);
+        await Assert.That(measures.OpenEdges).IsEqualTo(0);
+        await Assert.That(measures.InvalidEdges).IsEqualTo(0);
+        await Assert.That(measures.Euler).IsEqualTo(2);
+        await Assert.That(measures.Volume).IsEqualTo(.747436617264272).Within(.05);
 
         static bool Contains(MeshTriangle t, int index) => t.A == index || t.B == index || t.C == index;
     }

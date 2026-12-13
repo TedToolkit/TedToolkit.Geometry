@@ -16,7 +16,7 @@ internal sealed class ClassifyFaceCurveTests
         var face = new BrepFaceId(0);
         var curve = ReadUvCurve(name);
         var trace = new CurveOnSurface(body.GetFace(face).Surface, curve);
-        var row = (await CurvatureSampleReference.Read())[$"face-curve-classification-{name}"];
+        var row = (await ReadNativeClasses())[$"face-curve-classification-{name}"];
 
         var result = body.ClassifyFaceCurve(face, trace);
 
@@ -27,9 +27,9 @@ internal sealed class ClassifyFaceCurveTests
             var offset = 1 + i * 5;
             await Assert.That(item.Parameters.Min).IsEqualTo(row[offset]).Within(1e-7);
             await Assert.That(item.Parameters.Max).IsEqualTo(row[offset + 1]).Within(1e-7);
-            await Assert.That(item.Start.Classification.Location).IsEqualTo(ReadClass(row[offset + 2]));
-            await Assert.That(item.Midpoint.Classification.Location).IsEqualTo(ReadClass(row[offset + 3]));
-            await Assert.That(item.End.Classification.Location).IsEqualTo(ReadClass(row[offset + 4]));
+            await AssertStation(body, face, item.Start, row[offset + 2]);
+            await AssertStation(body, face, item.Midpoint, row[offset + 3]);
+            await AssertStation(body, face, item.End, row[offset + 4]);
             if (item.Midpoint.Classification.Location == BrepFacePointLocation.Edge)
             {
                 var edge = item.Midpoint.Classification.Edge!.Value;
@@ -50,9 +50,29 @@ internal sealed class ClassifyFaceCurveTests
         }
     }
 
-    // The native query leaves exterior stations unknown on these fully specified face charts.
-    private static BrepFacePointLocation ReadClass(double native) =>
-        native == -1 ? BrepFacePointLocation.Outside : (BrepFacePointLocation)native;
+    internal static Task<IReadOnlyDictionary<string, double[]>> ReadNativeClasses() =>
+        SolidCoreReference.ReadObservations("face_curve_classes", "TEDTOOLKIT_FACE_CURVE_CLASSES_REFERENCE");
+
+    internal static async Task AssertStation(Brep body, BrepFaceId face, BrepFaceCurveStation station, double nativeCode)
+    {
+        // SolidCore point_classify returns Unknown for exterior UV on a successful query.
+        // Use the native discriminant directly to keep Nothing and unrecognized classes distinct.
+        var expected = nativeCode switch
+        {
+            100 => BrepFacePointLocation.Outside,
+            102 => BrepFacePointLocation.Interior,
+            103 => BrepFacePointLocation.Edge,
+            104 => BrepFacePointLocation.Vertex,
+            _ => throw new InvalidDataException($"Unexpected native face-curve class code {nativeCode}."),
+        };
+        await Assert.That(station.Classification.Location).IsEqualTo(expected);
+        if (expected == BrepFacePointLocation.Outside)
+        {
+            await Assert.That(station.Classification.Edge).IsNull();
+            await Assert.That(station.Classification.Vertex).IsNull();
+            await Assert.That(body.ClassifyFaceUv(face, station.SurfaceParameters, 1e-6).Location).IsEqualTo(expected);
+        }
+    }
 
     /// <summary>Keeps a left-side vertex contact even when the right-side UV limit at that parameter lies inside the face.</summary>
     [Test]
@@ -225,7 +245,7 @@ internal sealed class IsCurveOnFaceTests
     {
         var body = TrimmedFaceSilhouetteTests.HoledBowl();
         var spatial = BowlCurve(.2, .5, .8, .5);
-        var reference = (await CurvatureSampleReference.Read())[$"face-spatial-curve-intervals-curved-{fixture}"];
+        var reference = (await ClassifyFaceCurveTests.ReadNativeClasses())[$"face-spatial-curve-intervals-curved-{fixture}"];
 
         var found = body.TryClassifyFaceCurve(new(0), spatial, new(2, 2 + 4 * end), out var result, tolerance: 1e-6);
 
@@ -236,11 +256,9 @@ internal sealed class IsCurveOnFaceTests
         {
             var expectedStart = 2 + 4 * reference[3 * i];
             var expectedEnd = 2 + 4 * reference[3 * i + 1];
-            var nativeClass = reference[3 * i + 2];
-            var expectedLocation = nativeClass == -1 ? BrepFacePointLocation.Outside : (BrepFacePointLocation)nativeClass;
             await Assert.That(intervals[i].Parameters.Min).IsEqualTo(expectedStart).Within(1e-6);
             await Assert.That(intervals[i].Parameters.Max).IsEqualTo(expectedEnd).Within(1e-6);
-            await Assert.That(intervals[i].Midpoint.Classification.Location).IsEqualTo(expectedLocation);
+            await ClassifyFaceCurveTests.AssertStation(body, new(0), intervals[i].Midpoint, reference[3 * i + 2]);
         }
     }
 
