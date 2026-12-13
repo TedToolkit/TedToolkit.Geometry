@@ -37,11 +37,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/setup-dotnet@v4
         id: sdk
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/geometry-dotnet10
         with:
           dotnet-version: 10.0.x
       - name: Build Geometry and Sketch
         env:
-          SDK_VERSION: ${{ steps.sdk.outputs.dotnet-version }}
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
           version_args=()
@@ -49,8 +50,6 @@ jobs:
             : "${RELEASE_VERSION:?The shared release version is required}"
             version_args=(-p:Version="$RELEASE_VERSION" -p:PackageVersion="$RELEASE_VERSION")
           fi
-          jq --arg sdk "$SDK_VERSION" '.sdk = {version: $sdk, rollForward: "disable"}' global.json > "$RUNNER_TEMP/geometry-global.json"
-          mv "$RUNNER_TEMP/geometry-global.json" global.json
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror "${version_args[@]}"
       - name: Discover and schedule Geometry tests
         id: plan
@@ -170,6 +169,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/geometry-dotnet10
         with:
           dotnet-version: ${{ needs.build.outputs.sdk-version }}
       - uses: actions/download-artifact@v4
@@ -178,7 +179,6 @@ jobs:
           path: ${{ runner.temp }}
       - name: Pack the verified Release build
         env:
-          SDK_VERSION: ${{ needs.build.outputs.sdk-version }}
           RELEASE_VERSION: ${{ needs.build.outputs.release-version }}
         run: |
           version_args=()
@@ -187,8 +187,6 @@ jobs:
             version_args=(-p:Version="$RELEASE_VERSION" -p:PackageVersion="$RELEASE_VERSION")
           fi
           tar -xzf "$RUNNER_TEMP/release-build.tar.gz"
-          jq --arg sdk "$SDK_VERSION" '.sdk = {version: $sdk, rollForward: "disable"}' global.json > "$RUNNER_TEMP/geometry-global.json"
-          mv "$RUNNER_TEMP/geometry-global.json" global.json
           dotnet restore TedToolkit.Geometry.slnx "${version_args[@]}"
           dotnet pack TedToolkit.Geometry.slnx -c Release --no-build --output output/nuget "${version_args[@]}"
       - name: Upload packages

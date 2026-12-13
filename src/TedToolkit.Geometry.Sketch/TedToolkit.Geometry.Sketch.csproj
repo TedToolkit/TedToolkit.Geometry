@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.1.0-alpha.1</Version>
     <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

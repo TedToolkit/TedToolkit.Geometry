@@ -3,5 +3,20 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>0.1.0-alpha.2</Version>
+    <Authors>TedToolkit</Authors>
+    <PackageProjectUrl>https://github.com/TedToolkit/TedToolkit.Geometry</PackageProjectUrl>
+    <RepositoryUrl>$(PackageProjectUrl)</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>Icon.jpg</PackageIcon>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)build/Icon.jpg" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 </Project>
