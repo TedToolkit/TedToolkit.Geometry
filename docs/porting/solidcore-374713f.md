@@ -2,7 +2,7 @@
 
 This ledger tracks independently observable behaviors for [Geometry PR #6](https://github.com/TedToolkit/TedToolkit.Geometry/pull/6). The [active pin](../../solidcore-pin.json) identifies the Rust source used to settle numerical, topology and refusal differences. The [main SolidCore ledger](solidcore.md) retains detailed historical evidence.
 
-**Current-pin progress: 15 of 37 identified behaviors verified.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
+**Current-pin progress: 17 of 39 identified behaviors verified.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
 
 | ID | Caller-visible behavior | Rust and managed entry | Status | Evidence or next case |
 | --- | --- | --- | --- | --- |
@@ -18,8 +18,10 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | TOPO-03 | Boolean union at a tube or counterbore rim | Native case `3194`, `Brep.Boolean` and `BrepOperations.Boolean` | Queued | Replay the shared rim and map the retained material, trims and topology. |
 | TOPO-04 | Stitching and healing of close freeform edges | `solidcore-kernel/src/heal`, `solidcore-ops` stitch tests and `ProtoTopologyManager` | Queued | Select updated seam and gap cases and compare repair versus refusal. |
 | DRAFT-01 | Draft support refuses a neutral plane past the cone apex | `offset/draft/definition.rs::cone_draft` and `Brep.TryDraftSurface` / `BrepOperations.TryDraftSurface` | Verified | [TryDraftSurfaceTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/TryDraftSurfaceTests.cs) cover the 10→5 mm × 10 mm frustum. Neutral Z=21 and 25 mm now give `NeutralPlanePastApex`; Z=15 mm succeeds. The 6° cylinder still gives `ConeCloses`; 5° succeeds. The recorded native test excludes the exact apex at Z=20 mm. |
-| DRAFT-02 | Draft a flat cylinder wall beyond its lower rim | Native case `3639`, `solidcore-ops/src/offset/tests.rs` and `Brep.DraftFaces` | Queued | Native `a_cylinder_flat_drafts_past_the_lower_rim` expects one manifold 5-face body, 45053.297035 mm³ ±0.001 at 20°, and 44113.655202 mm³ ±0.001 at 14.78°. Trace stock completion and the closed section through `move_draft_onto`, `draft_rim` and `apply_draft_rim`. |
-| DRAFT-03 | Retain face and edge origins through that draft | Native case `3639` history and the managed draft Ops entry point | Queued | The neutral chord's selected plane must trace to the one original plane. The two top edges must each retain their tested single origin. Depends on the closed section for DRAFT-02. |
+| DRAFT-02 | Draft a flat cylinder wall beyond its lower rim | `solidcore-offset/src/offset/offset_faces.rs::{draft_rim,apply_draft_rim}` and `Brep.DraftFaces` | Verified | [CylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CylinderRimDraftParityTests.cs) use the pinned split cylinder at 14.78°, 14.7826°, 14.7829°, 14.79° and 20°. The closed result has one manifold solid and the Rust volume within 0.001 mm³. The 20° split retains five faces and the test checks kept and removed points. |
+| DRAFT-03 | Retain face and edge origins through that draft | Native local-edit history for case `3639` and `BrepOperations.DraftFacesWithHistory` | Verified | [CylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CylinderRimDraftParityTests.cs) check five one-to-one face origins at 14.79° and 20°, including a two-ULP radius perturbation. The exact split keeps the neutral chord and arcs, resident seam and lower-arc origins. The extruded D keeps its native chord and arc witnesses. Matched trim parameters and planar draft definition survive the portable round trip. |
+| DRAFT-04 | Draft a cylinder flat with a through-bore and refuse breakout | Native `a_cylinder_flat_drafts_past_the_lower_rim` and the separate extruded-D bore case | Queued | The ordinary disjoint bore at y=-6 keeps its face and subtracts 144π mm³ from the retained solid. The ordinary breakout at y=10.2 and the recorded extruded-D bore refusal both require rollback. Match each input's own Rust policy. |
+| DRAFT-05 | Round a neutral rim edge after retaining its draft origin | Native `a_drafted_cylinder_flat_keeps_the_top_edge_for_a_later_fillet` and managed draft and blend Ops | Queued | Replay the downstream blend on the tracked output edge, including the native original-edge pick and resulting round. |
 | OFFSET-01 | Shell a bore on or away from a spline seam | Native offset case `29686` and managed shell Ops | Queued | Compare both bore placements and the retained seam topology. |
 | OFFSET-02 | Offset a wall past a rim notch | Native offset case `26099` and `BrepOperations.OffsetFacesWithHistory` | Queued | Replay the modified wall, unchanged neighbours and their history. |
 | BLEND-01 | Construct an asymmetric chamfer through a notched lip | Native cases `25627` / `25628` and the managed edge-blend entry point | Queued | Map trim endpoints and the affected rim with the native side distances. |
@@ -50,7 +52,8 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | --- | --- | --- |
 | `9715ebd`, predecessor | 52 passed with four saved current-pin captures. | Passed. [Geometry verification](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699948). |
 | First C# integration candidate, manifest `069B6730…FCD72` | 92 passed, 0 failed, 0 skipped. Release build 53.56 s, targeted execution 1.37 s. Pending rechecks 0. | Release receipt records no local unfiltered run. |
-| Second C# integration candidate, manifest `A2200642…47672` | 103 passed, 0 failed, 0 skipped. Release build 33.17 s, targeted execution 1.61 s. Pending rechecks 0. | Full Release verification runs on the pushed Draft PR. |
+| Second C# integration candidate, manifest `A2200642…47672` | 103 passed, 0 failed, 0 skipped. Release build 33.17 s, targeted execution 1.61 s. Pending rechecks 0. | Full Geometry Release and current Rust references passed on `6b28a08`. [Geometry](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49201618484), [SolidCore](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49201618488). |
+| Cylinder rim candidate, manifest `7A900CEB…9FC00` | 99 passed, 0 failed, 0 skipped. Release build 56.23 s, targeted execution 26.09 s. Pending rechecks 0. | Local unfiltered run pending for the new candidate. |
 
 The [current SolidCore parity job](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699820) passed on the predecessor. The feature table assigns credit to behaviors traced to specific assertions.
 
@@ -59,14 +62,14 @@ The [current SolidCore parity job](https://github.com/TedToolkit/TedToolkit.Geom
 - The fixed Rust regressions live under the vendored `solidcore/crates` tree. The [SolidCore pin](../../solidcore-pin.json) records the exact submodule and source tree. Use the pinned numeric thresholds, discrete outcomes and topology identity as the acceptance contract. In particular, the apex witness uses the native test's two clear-side offsets.
 - The four audited input snapshots are bundled under `tests/Reference`: `step_file_import`, `floating_expansion`, `face_loop_containment` and `face_curve_classes`. New bounds, draft and material regressions carry the corresponding source cases inline in TUnit. The predecessor draft probe observed `ConeCloses` at both 21 and 25 mm before the C# repair.
 - Freeze the next candidate and carry any pending filter forward using the [Release batch receipt workflow](README.md#release-batch-receipts). Retain separate targeted and full results. The local evidence for this batch is under `.reference/solidcraft-update-audit-7fce0d9/proof/`; the checked-in tests and fixtures can replay the comparisons on another machine.
-- For DRAFT-02, port stock completion and the closed section before matching IDs in DRAFT-03. The managed open-plane cut supplies section edges. The upstream operation also fills or heals the stock, seals the cut, and restores source attributes and ancestry. The fixed case files are named `3639-draft-split-cylinder-past-the-lower-rim` under `solidcore/crates/solidcore/tests/kernel_cases/booleans/`.
+- The 3639 repair completes the cylinder with one or two stock panels, then takes the retained half of the closed planar slice. The source seam distinguishes the two cylindrical face origins. Continue with the distinct bore fixtures in DRAFT-04 and the tracked-edge fillet in DRAFT-05. The case files are under `solidcore/crates/solidcore/tests/kernel_cases/booleans/`, and the extruded D record is in `solidcore/crates/solidcore-ops/tests/data/`.
 
 ### Replay the new managed cases
 
 From the Geometry root, run the pinned cases bundled with this change.
 
 ```powershell
-$filter = '/*/*/(TryDraftSurfaceTests|Bounds3dMayReachPointTests|StepMaterialParityTests|PlaneIntersectionParityTests|Vector3dLeastTurnTests)/*'
+$filter = '/*/*/(CylinderRimDraftParityTests|DraftFacesTests|TryDraftSurfaceTests|OffAxisBlindBoreDraftTests|ConvertDraftedSurfaceTests|SplitBodyTests|BrepHistoryTests|OffsetHistoryTests)/*'
 dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
 ```
 

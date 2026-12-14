@@ -278,9 +278,10 @@ public static partial class BrepConverter
                 procedural.FormDeviationBound, SurfaceConverter.WriteBlendMap(procedural.ParameterMap))
                 { HasSectionContinuation = procedural.HasSectionContinuation }
             : null;
+        var draft = face.DraftedSurface is { } drafted ? SurfaceConverter.WriteDraftFaceDefinition(drafted) : null;
         return face.Plane is { } plane
             ? FaceRecord.FromPlane(SurfaceConverter.WritePlane(plane), domain!.Value, loops, face.FirstSideIsReversed, mass)
-                with { ProceduralBlend = blend, Tolerance = face.Tolerance }
+                with { ProceduralBlend = blend, Draft = draft, Tolerance = face.Tolerance }
             : new FaceRecord(SurfaceConverter.WriteSpline(face.NurbsForm), loops, face.FirstSideIsReversed, mass)
         {
             ModeledDomain = domain,
@@ -291,7 +292,7 @@ public static partial class BrepConverter
             ProceduralBlend = blend,
             ScrewSweep = ScrewSweepDefinitionConverter.Write(face.ScrewSweepDefinition),
             NativeScrewSweepProvenance = NativeScrewSweepProvenanceConverter.Write(face.NativeScrewProvenance),
-            Draft = face.DraftedSurface is { } draft ? SurfaceConverter.WriteDraftFaceDefinition(draft) : null,
+            Draft = draft,
             Tolerance = face.Tolerance,
         };
     }
