@@ -3,8 +3,8 @@
 ## Migration goal
 
 Port every in-scope geometry, topology, and mesh-producing capability of
-SolidCore to TedToolkit.Geometry. The migration target is the SolidCore mirror
-commit `d8b62e4fedef39826d12e5956c7ebcd4402c23e6` shared with SolidCraft Sketch.
+SolidCore to TedToolkit.Geometry. The [SolidCore pin](../../solidcore-pin.json)
+identifies the active mirror commit shared with SolidCraft Sketch.
 The pinned SolidCraft subtree supplies the Rust algorithms and source
 inventory for feature coverage. Live differential tests use the source
 revision identified by their captured evidence. Deliver the port in five pure C#
@@ -109,6 +109,14 @@ target directory outside the submodule. Save and verify the result JSON
 and its provenance outside that directory. Once all runs using the target
 have finished, delete the temporary target directory. Replay the saved JSON
 in later managed comparisons.
+
+Run `dotnet run --project build/Geometry.Reference -c Release -- inventory --check`
+to verify the pinned Cargo workspace. The inventory follows the vendored Git tree.
+The [archived unit plan](solidcore-units.tsv) records the previous baseline.
+The experimental NURBS grid fixture retains its original capture because the
+pinned workspace removed the prototype crate. Its managed regression replays that fixture.
+The [probe catalogue](../../tests/Reference/SolidCraftCore/README.md) lists the other
+historical probes and the baseline used to recapture them.
 
 The regular [Release workflow](../../.github/workflows/build.yml) replays
 the saved fixtures on Ubuntu. The [reference workflow](../../.github/workflows/solidcore-reference.yml)
@@ -715,8 +723,7 @@ parameter domains and trims for the recorded input.
 ### Overall progress
 
 Run `pwsh -File build/report-solidcore-progress.ps1` for the overall evidence count.
-The denominator counts Rust source paths from the pinned geometry, record,
-conversion, operations, exchange, intersection, and meshing crates. The script
+The denominator counts Rust source paths in the pinned library crates. The script
 reads the pinned Git tree and excludes paths named for tests, fixtures, examples,
 benchmarks, and binaries. Its path-based inventory can include files compiled
 only for tests, such as thread oracles.
@@ -724,7 +731,8 @@ only for tests, such as thread oracles.
 The numerator counts unique source files that a verified ledger row
 unambiguously identifies in the vendored path inventory and for which
 managed evidence cites a native comparison. The count includes historical
-observations. Consult each ledger row for its verified revision and scope.
+observations. A crate move can change the path count. Consult each ledger row
+for its verified revision and scope.
 Use the ledger's remaining gaps to decide when all behavior within a file and
 across the library has been accepted. Pass `-Missing` to list paths without
 credited evidence or `-PassThru` to inspect the inventory and evidence map.

@@ -62,10 +62,11 @@ fn exact_chart() {
     let original = cylinder();
     let eval = EvalSurface::nurbs(original.degree, original.knots, [3, 2], original.controls);
     let w = std::f64::consts::FRAC_1_SQRT_2;
-    let target = KernelVec::new(1.02 * w, 1.02 * w, 1.);
+    let target = Vec3::new(1.02 * w, 1.02 * w, 1.);
     let at = uv::project_with(&eval, &uv::domain(&eval), &uv::Starts::default(), target, None, f64::INFINITY).unwrap();
     let witness = eval.derivs(at[0], at[1]).unwrap().0;
-    row("cylinder-project", at.into_iter().chain(witness.to_array()).chain([target.distance(witness)]));
+    let distance = KernelVec::from_array(xyz(target)).distance(KernelVec::from_array(xyz(witness)));
+    row("cylinder-project", at.into_iter().chain(xyz(witness)).chain([distance]));
 
     let tiny = plane([[0., 1e-15], [0., 1.]], 0.);
     let controls = plane(UNIT, 0.).controls;

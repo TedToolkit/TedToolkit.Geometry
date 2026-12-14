@@ -1,13 +1,19 @@
 # SolidCore port ledger
 
 The [SolidCore pin](../../solidcore-pin.json) defines the source and toolchain.
-The [generated kernel inventory](solidcore-units.tsv) lists every unit declared
-by the pinned SolidCore plan. Its status column describes the Rust upstream.
-The table below tracks managed evidence, including the other four layers.
-The pinned SolidCore revision defines the active scope and comparison baseline.
-Run `pwsh -File build/report-solidcore-progress.ps1` for the full-library count of
-pinned geometry source units with recorded parity evidence. Each ledger
-row scopes the evidence to the geometry and cases it verified.
+The [archived kernel unit plan](solidcore-units.tsv) records the upstream status
+at `d8b62e4f`. Current source inventory follows the pinned Cargo workspace.
+
+The `step-file-import` probe runs the renamed `solidcore-step-export` crate.
+The [STEP file input and topology regressions](../../tests/TedToolkit.Geometry.Tests/StepTests/StepFileTopologyTests.cs)
+compare the managed public reader with the [current Rust capture](../../tests/Reference/step_file_import.solidcore.json).
+At mirror commit `374713f0`, all 55 observation rows and both records match
+the preceding capture. The comparisons cover file order, body and shell
+identity, face and edge orientation, and independent body failures.
+Run `pwsh -File build/report-solidcore-progress.ps1` to count current source paths
+with ledger evidence, including historical comparisons. Each ledger row scopes
+the evidence to its recorded revision, geometry, and cases. Current-pin parity
+requires a comparison captured against the active pin.
 
 The source count also includes two empty pinned geodesic module files and the
 thread oracle files reached only through `#[cfg(test)]`. The empty files carry

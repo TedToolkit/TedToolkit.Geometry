@@ -26,7 +26,7 @@ use solidcore_record::{
 use std::error::Error;
 
 const ARCHIVE: &[u8] = include_bytes!(
-    "../../../../externals/solidcraft/solidcore/crates/solidcore/tests/data/curved_strip_join_kept.smb"
+    "../../../../externals/solidcraft/solidcore/crates/solidcore-kernel/tests/data/curved_strip_join_kept.smb"
 );
 
 fn row(key: &str, data: impl IntoIterator<Item = f64>) {
