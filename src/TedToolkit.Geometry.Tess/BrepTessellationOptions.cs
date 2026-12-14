@@ -65,6 +65,12 @@ public sealed class BrepTessellationOptions
     /// Unsized planar faces use boundary triangulation. Interior refinement and angle shaping take precedence.</remarks>
     public bool UseStructuredFaceGrids { get; init; }
 
+    /// <summary>Gets whether to mesh authored planar faces using their boundary samples alone.</summary>
+    /// <remarks>Disables interior points, structured grids, and triangle shaping for explicit planes.
+    /// A shared edge still takes the side length of its noncompact neighbors and honors
+    /// <see cref="MaximumEdgeLength"/> and the local size field.</remarks>
+    public bool CompactPlanarFaces { get; init; }
+
     /// <summary>Gets whether to refine curved faces and planar faces with a side length target.</summary>
     /// <remarks>Uses constrained Delaunay triangulation in the face chart and retains the shared boundary samples.
     /// A finite face length target enables equilateral lattice seeding where the chart and point budget allow it.</remarks>

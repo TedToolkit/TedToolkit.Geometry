@@ -15,7 +15,8 @@ public static partial class BrepTessellator
     /// <param name="maximumSideLengthAt">An optional model-space size field. Positive finite results tighten the
     /// active side target. The function should return the same result for repeated evaluations at a point.</param>
     /// <returns>A mesh with shared B-rep edge vertices and any approximation or shaping limits encountered.</returns>
-    /// <remarks>Both planar and curved faces are refined against the active targets. Sharp boundary corners can
+    /// <remarks>Faces are refined against the active targets unless the specification uses compact authored planes.
+    /// Sharp boundary corners can
     /// retain angles below the requested minimum. The effective chord error is at least one millionth of a positive model size.
     /// An independently owned wire that cannot be sampled has no nodes and is listed in <see cref="BrepMesh.UnsampledEdges"/>.</remarks>
     /// <exception cref="ArgumentNullException">The record or specification is null.</exception>
@@ -261,6 +262,7 @@ public static partial class BrepTessellator
         {
             UseFaceSizing = true,
             UseQualityMeshSizing = true,
+            CompactPlanarFaces = specification.CompactPlanarFaces,
             MinimumTriangleAngleRadians = specification.MinimumAngleRadians,
             MaximumEdgeLengthAt = maximumSideLengthAt is null ? null : MeasureAt,
             IncludeCornerNormals = includeCornerNormals,

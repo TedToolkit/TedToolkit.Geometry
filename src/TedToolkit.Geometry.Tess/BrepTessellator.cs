@@ -169,7 +169,8 @@ public static partial class BrepTessellator
         private readonly HashSet<Coordinate3> _snapPositions = [];
         private readonly Dictionary<Coordinate3, int> _snapVertices = [];
         private Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> _splitSamples = [];
-        private readonly SurfaceMeshSizing.MeshSizes? _sizes = options is { UseFaceSizing: true } or { UsesFaceRefinement: true }
+        private readonly SurfaceMeshSizing.MeshSizes? _sizes = options is
+            { UseFaceSizing: true } or { UsesFaceRefinement: true } or { CompactPlanarFaces: true }
             ? SurfaceMeshSizing.Measure(body, options, refusals?.Edges.Keys.ToHashSet(), refusals?.Faces.Keys.ToHashSet(),
                 refusals?.EdgeExtentProbes) : null;
         private AdaptiveEdgeRead[]? _strictEdgeReads;
@@ -542,7 +543,13 @@ public static partial class BrepTessellator
             }
             if (options is { UseQualityMeshSizing: true } quality && loops.Length > 1 && face.Plane is null)
                 loops = OmitEmptyPoleLoops(id, face.Surface, loops, quality.ChordTolerance);
-            if (SurfaceMeshSizing.IsPlanar(face))
+            if (options is { CompactPlanarFaces: true } && face.Plane is not null)
+            {
+                FillConstrained(id, loops, reverse, planar: true, refine: false, compact: true);
+                return;
+            }
+            if (SurfaceMeshSizing.IsPlanar(face) &&
+                (options is not { CompactPlanarFaces: true } || face.Plane is not null))
             {
                 var refine = options is { UsesFaceRefinement: true, MaximumEdgeLength: not null } or
                     { MinimumTriangleAngleRadians: not null } or { MaximumEdgeLengthAt: not null };
@@ -605,7 +612,7 @@ public static partial class BrepTessellator
 
         private void FillConstrained(BrepFaceId face, BrepLoopId[] loops, bool reverse, bool planar, bool refine,
             BrepTessellationOptions? fixedSphereSettings = null, PocketSphere? pocketSphere = null,
-            Point3d? fixedVoidSphereCenter = null, SphericalCapChart? fixedSphericalCap = null)
+            Point3d? fixedVoidSphereCenter = null, SphericalCapChart? fixedSphericalCap = null, bool compact = false)
         {
             var surfaceFace = body.GetFace(face);
             var heldBoundarySettings = fixedSphereSettings ?? pocketSphere?.Settings ?? fixedSphericalCap?.Options;
@@ -628,7 +635,7 @@ public static partial class BrepTessellator
             var outgoingVertexParameters = options is not null && !planar && periodic == default && !_readAuthoredGuideTrimParameters
                 ? new Dictionary<BrepVertexId, (Point2d Uv, double LiftLimit)>() : null;
             var singularVertices = outgoingVertexParameters is null ? null : ReadSingularVertices();
-            Dictionary<PlanarTriangulation.Side, ChartSpan>? splitEdges = _requestBoundarySplits ? [] : null;
+            Dictionary<PlanarTriangulation.Side, ChartSpan>? splitEdges = !compact && _requestBoundarySplits ? [] : null;
             var boundary = new Node[loops.Length][];
             var ends = new Point2d[loops.Length];
             var spans = settings is not null ? new ChartSpan?[loops.Length][] : null;
@@ -785,7 +792,12 @@ public static partial class BrepTessellator
             PlanarTriangulation.ChartTriangle[] triangles;
             var reducedFacets = false;
             IReadOnlyList<Point2d> vertexParameters = points;
-            if (refine)
+            if (compact)
+            {
+                triangles = PlanarTriangulation.Triangulate(points, rings)
+                    ?? throw Unsupported(face.Index, "the planar boundary constraints cannot be triangulated");
+            }
+            else if (refine)
             {
                 var held = vertices.Select(index => _vertices[index]).Select(p => new Point3d(p.X, p.Y, p.Z)).ToArray();
                 var result = new SurfaceChartRefinement(surfaceFace, _sizes!.Faces[face.Index], options!, face.Index, periodic)
