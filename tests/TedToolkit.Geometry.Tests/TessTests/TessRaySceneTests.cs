@@ -66,6 +66,57 @@ internal sealed class TessRaySceneTests
         }
     }
 
+    /// <summary>Checks where the same short ray budget stops in fresh and warmed scenes.</summary>
+    [Test]
+    public async Task Should_match_fixed_rust_for_short_cold_and_warm_scene_rays()
+    {
+        var input = TessRaySceneFixture.NativeRayCases().Single(test => test.Name == "interior");
+        var cold = await Prepare("interior-cold-150-scene", input.Scene);
+        await CheckQuery(cold, input.Ray, input.Name, "cold-150");
+
+        var warm = await Prepare(input.Name, input.Scene);
+        await CheckQuery(warm, input.Ray, input.Name, "cold");
+        await CheckQuery(warm, input.Ray, input.Name, "warm");
+        await CheckQuery(warm, input.Ray, input.Name, "warm-zero");
+        await CheckQuery(warm, input.Ray, input.Name, "warm-150");
+    }
+
+    /// <summary>Checks exact entry clip endpoints and a ray that stays within the plane of a box wall.</summary>
+    [Test]
+    public async Task Should_match_fixed_rust_for_clipped_and_coplanar_box_rays()
+    {
+        var input = TessRaySceneFixture.NativeRayCases().Single(test => test.Name == "interior");
+        var scene = await Prepare("box-affine-boundary-scene", input.Scene);
+        await CheckQuery(scene, input.Ray with { Lower = 1, Upper = 1.75 }, "clip-exact-lower", "boundary");
+        await CheckQuery(scene, input.Ray with { Upper = 1 }, "clip-exact-upper", "boundary");
+        var coplanar = new TessRaySceneFixture.RawRay(new(0, 1, 2), new(0, 1, 0), .25, 1.75);
+        await CheckQuery(scene, coplanar, "coplanar-interior", "boundary");
+    }
+
+    /// <summary>Checks rays on both sides of and exactly on the isolated top face's authored trim.</summary>
+    [Test]
+    public async Task Should_match_fixed_rust_for_top_face_trim_rays()
+    {
+        var input = TessRaySceneFixture.NativeRayCases().Single(test => test.Name == "interior");
+        var top = input.Scene.Edited with
+        {
+            Faces = [input.Scene.Edited.Faces[0]],
+            Shells = [],
+            Regions = [],
+        };
+        var scene = await Prepare("box-top-trim-scene", new(top, [0], []));
+        foreach (var (name, y) in new[]
+        {
+            ("top-trim-boundary", 0.0),
+            ("top-trim-interior", .125),
+            ("top-trim-exterior", -.125),
+        })
+        {
+            var ray = new TessRaySceneFixture.RawRay(new(1, y, 6), new(0, 0, -2), 0, 1.75);
+            await CheckQuery(scene, ray, name, "boundary");
+        }
+    }
+
     private static async Task<BrepRayScene<int>> Prepare(string name, TessRaySceneFixture.SceneInput input)
     {
         var expected = Observations.Value[(name, "prepare")];
