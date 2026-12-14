@@ -329,6 +329,11 @@ public sealed partial class Brep
                 throw DraftRimBoreOpening();
             faceSources[^1] = [heldBore.Index];
         }
+        else if (completeMissingSector && !mergeWalls)
+        {
+            var upperRing = new Circle3d(frame.Translate(direction.Scale(height)), radius);
+            result = result.RestrictDraftRimCarriers(cap, upperRing, otherCap, lowerRing, cancellationToken);
+        }
         var retainedEdges = edgeSources.SelectMany(ids => ids).ToHashSet();
         if (Enumerable.Range(0, _edges.Length).Any(i => _edges[i].MassAttribute is not null && !retainedEdges.Contains(i)))
             throw new InvalidOperationException("The drafted cylinder cannot carry an attribute on the removed boundary.");
@@ -348,6 +353,40 @@ public sealed partial class Brep
             if (angle <= angularTolerance || angle >= Math.Tau - angularTolerance || Math.Abs(angle - splitAngle) <= angularTolerance)
                 return null;
             return angle < splitAngle;
+        }
+    }
+
+    private Brep RestrictDraftRimCarriers(BrepFaceId neutral, Circle3d upperRing, BrepFaceId away, Circle3d lowerRing,
+        CancellationToken cancellationToken)
+    {
+        BrepEdge[]? edges = null;
+        Restrict(neutral, upperRing);
+        Restrict(away, lowerRing);
+        return edges is null ? this : new(_vertices, edges, _loops, _faces, _shells, _regions, _authoredRadialUses,
+            tolerance: Tolerance);
+
+        void Restrict(BrepFaceId cap, Circle3d ring)
+        {
+            foreach (var id in GetFaceEdgeIds(cap, outerLoopOnly: true))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var edge = GetEdge(id);
+                if (edge is not { Curve: BSplineCurve { Degree: 2 } original, StartVertex: not null, EndVertex: not null } ||
+                    original.Weights.IsEmpty || edge.IsNativeBareLine == true)
+                    continue;
+
+                var uses = GetRadialEdgeUses(id);
+                if (uses is not [var first, var second] || first.Face != cap && second.Face != cap ||
+                    GetFace(first.Face == cap ? second.Face : first.Face).SurfaceLabel is not CylinderFaceLabel ||
+                    ReadRestrictedCircularCarrier(id, original, cancellationToken) is not { } active ||
+                    ConicSectionForm.FromSpline(ring, active) is null)
+                    continue;
+
+                // The clipped stock can keep an inactive span at a rounded meridian.
+                // Restrict only the circular carrier, leaving its topology, labels and history intact.
+                edges ??= (BrepEdge[])_edges.Clone();
+                edges[id.Index] = (edge with { Curve = active }).WithNativeCarrier(edge.IsNativeBareLine, edge.NativeLineBasis);
+            }
         }
     }
 

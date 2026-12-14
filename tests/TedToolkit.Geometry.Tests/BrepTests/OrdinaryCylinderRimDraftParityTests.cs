@@ -41,6 +41,8 @@ internal sealed class OrdinaryCylinderRimDraftParityTests
         await Assert.That(result.IsManifoldSolid).IsTrue();
         await Assert.That(result.GetMaterialCensus()).IsEqualTo((1, 0));
         await Assert.That(result.CheckTopology()).IsEmpty();
+        if (degrees == 14.78)
+            await Assert.That(result.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
         await Assert.That(result.GetVolume(1e-7)).IsEqualTo(expectedVolume).Within(.001);
         edit.History.ValidateCounts(new(result.Faces.Length, result.Edges.Length), [new(input.Faces.Length, input.Edges.Length)]);
 

@@ -335,6 +335,15 @@ public static partial class BrepOperations
             return true;
         }
 
+        if (rounds is [var chord] && body.Faces is { IsDefault: false, Length: 4 or 5 } &&
+            body.Faces.Any(face => face.Draft is not null) &&
+            TryRoundDraftedCylinderChordSelection(body, chord, cancellationToken) is { } withChord)
+        {
+            rounded = withChord.Body;
+            roundFaces = withChord.Faces;
+            return true;
+        }
+
         if (rounds is [var firstStepRound, var secondStepRound] && firstStepRound.Radius == secondStepRound.Radius &&
             body.Faces is { IsDefault: false, Length: 8 } && body.Edges.Length == 18 &&
             body.Vertices is { IsDefault: false, Length: 12 } && body.Loops is { IsDefault: false, Length: 8 } &&
@@ -698,6 +707,24 @@ public static partial class BrepOperations
             return (portable, [made]);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static (BrepRecord Body, ImmutableArray<BrepFaceId> Faces)? TryRoundDraftedCylinderChordSelection(
+        BrepRecord stock, BrepEdgeRound round, CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var source = BrepConverter.ToKernel(stock, validateTopology: true);
+            if (!ExactRoundBuilder.TryInsertSelectedDraftedCylinderChordRound(source, round, 1e-8, cancellationToken,
+                    out var candidate, out var face) || !TryValidatePostFootRoundRecord(candidate, cancellationToken, out var record))
+                return null;
+            return (record, [face]);
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
         {
             return null;
         }
