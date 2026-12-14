@@ -51,7 +51,8 @@ public readonly record struct BrepRaySceneResult<TOwner>(BrepRaySceneOutcome Out
 /// <summary>Certifies the first material met by a bounded ray in an edited B-rep and its opaque context.</summary>
 /// <typeparam name="TOwner">The value identity used to group edited faces.</typeparam>
 /// <remarks>
-/// Authored planar charts with complete linear trims can certify hits. A face whose geometry or trim cannot be
+/// Authored planar charts with complete linear trims can certify hits. A qualified spline chart supplies conservative bounds.
+/// A face whose geometry or trim cannot be
 /// certified remains a possible blocker. A prepared scene retains immutable records and can serve concurrent rays
 /// with independent work counters.
 /// </remarks>

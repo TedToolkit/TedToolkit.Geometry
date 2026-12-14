@@ -29,7 +29,7 @@ public static partial class BrepConverter
     {
         try
         {
-            var record = new SolidCoreGeometryReader().Read(solid);
+            var record = new SolidCoreGeometryReader().Read(solid, out var nativeRayForms);
             ValidateRecord(record);
             ImmutableArray<FaceRecord>.Builder? faces = null;
             var authoredFaces = solid.GetProperty("faces");
@@ -64,10 +64,14 @@ public static partial class BrepConverter
                     {
                         faces ??= record.Faces.ToBuilder();
                         faces[i] = completed;
+                        nativeRayForms?.Remove(i);
                     }
                 }
             }
-            return faces is null ? record : record with { Faces = faces.ToImmutable() };
+            if (faces is not null)
+                record = record with { Faces = faces.ToImmutable() };
+            RegisterNativeRaySplines(record, nativeRayForms);
+            return record;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or ArithmeticException)
         {

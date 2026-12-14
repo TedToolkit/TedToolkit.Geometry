@@ -16,8 +16,9 @@ internal sealed partial class SolidCoreGeometryReader
     private int _items;
     private ulong _version;
 
-    internal BrepRecord Read(JsonElement document)
+    internal BrepRecord Read(JsonElement document, out Dictionary<int, SurfaceRecord>? nativeRayForms)
     {
+        nativeRayForms = null;
         Fields(document, ["version", "tolerance", "regions", "shells", "faces", "edges", "vertices"]);
         _version = Unsigned(Member(document, "version"));
         Check(IsSupportedGeometryVersion(_version), "The native geometry schema version is invalid.");
@@ -33,7 +34,15 @@ internal sealed partial class SolidCoreGeometryReader
         var vertices = rawVertices.EnumerateArray().Select(Vertex).ToImmutableArray();
         var edges = rawEdges.EnumerateArray().Select(Edge).ToImmutableArray();
         var loops = new List<LoopRecord>();
-        var faces = rawFaces.EnumerateArray().Select(face => Face(face, loops, edges)).ToImmutableArray();
+        var faceBuilder = ImmutableArray.CreateBuilder<FaceRecord>(rawFaces.GetArrayLength());
+        foreach (var value in rawFaces.EnumerateArray())
+        {
+            var face = Face(value, loops, edges, out var nativeRayForm);
+            if (nativeRayForm is not null && face.ProceduralBlend is null)
+                (nativeRayForms ??= []).Add(faceBuilder.Count, nativeRayForm);
+            faceBuilder.Add(face);
+        }
+        var faces = faceBuilder.MoveToImmutable();
         var shells = rawShells.EnumerateArray().Select(Shell).ToImmutableArray();
         var nativeRegions = rawRegions.EnumerateArray().Select(Region).ToImmutableArray();
         var authoredBodyZone = ReadZoneTolerance(Member(document, "tolerance"));
@@ -174,7 +183,8 @@ internal sealed partial class SolidCoreGeometryReader
         };
     }
 
-    private FaceRecord Face(JsonElement face, List<LoopRecord> loops, ImmutableArray<EdgeRecord> edges)
+    private FaceRecord Face(JsonElement face, List<LoopRecord> loops, ImmutableArray<EdgeRecord> edges,
+        out SurfaceRecord? nativeRayForm)
     {
         Fields(face, ["surface", "nurbs", "domain", "loops"]);
         var intervals = Array(Member(face, "domain"), 2);
@@ -194,15 +204,14 @@ internal sealed partial class SolidCoreGeometryReader
         var nativeSupport = Member(face, "surface");
         var authored = Optional(face, "nurbs");
         var kind = Kind(nativeSupport, "kind");
-        if (kind == "sweep")
+        if (kind is "sweep" or "blend")
         {
-            Check(authored.HasValue, "A native sweep face requires an authored spline form.");
-            return ReadScrewSweepFace(nativeSupport, FaceSpline(Surface(authored!.Value)), references, domain);
-        }
-        if (kind == "blend")
-        {
-            Check(authored.HasValue, "A native blend face requires an authored spline form.");
-            return ReadBlendFace(nativeSupport, FaceSpline(Surface(authored!.Value)), references, domain);
+            Check(authored.HasValue, kind == "sweep" ? "A native sweep face requires an authored spline form." :
+                "A native blend face requires an authored spline form.");
+            nativeRayForm = Surface(authored!.Value);
+            var spline = FaceSpline(nativeRayForm);
+            return kind == "sweep" ? ReadScrewSweepFace(nativeSupport, spline, references, domain) :
+                ReadBlendFace(nativeSupport, spline, references, domain);
         }
         if (authored is { } form)
         {
@@ -210,6 +219,7 @@ internal sealed partial class SolidCoreGeometryReader
             Check(label is CylinderSurfaceRecord or ConeSurfaceRecord or SphereSurfaceRecord or TorusSurfaceRecord or
                 PlacedRevolutionSurfaceRecord or BallPatchSurfaceRecord, "The face's support does not admit an authored spline form.");
             var decodedForm = Surface(form);
+            nativeRayForm = decodedForm;
             var spline = FaceSpline(decodedForm);
             if (kind == "cylinder" && label is CylinderSurfaceRecord cylinder &&
                 decodedForm is HomogeneousSplineSurfaceRecord rational && HasOffCylinderCorner(rational, cylinder))
@@ -217,6 +227,7 @@ internal sealed partial class SolidCoreGeometryReader
             return new(spline, references, false, null) { ModeledDomain = domain, SurfaceLabel = label };
         }
         var support = Surface(nativeSupport);
+        nativeRayForm = support is SplineSurfaceRecord or HomogeneousSplineSurfaceRecord ? support : null;
         return support is PlanarSurfaceRecord plane ? FaceRecord.FromPlane(plane, domain, references) :
             new FaceRecord(FaceSpline(support), references, false, null) { ModeledDomain = domain };
     }

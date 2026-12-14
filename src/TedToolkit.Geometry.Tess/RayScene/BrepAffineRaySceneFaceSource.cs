@@ -15,6 +15,8 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
     {
         bounds = default;
         var status = ReadChart(record, face, ref work, out var chart);
+        if (status == BrepRayFaceStatus.Refused)
+            return ReadTensorBounds(record, face, ref work, out bounds);
         if (status != BrepRayFaceStatus.Qualified)
             return status;
         var (a, b, c, d) = chart.Corners();

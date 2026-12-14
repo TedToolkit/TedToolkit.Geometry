@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TedToolkit.Geometry.Convert;
+using TedToolkit.Geometry.Record;
 using TedToolkit.Geometry.Tess;
 
 namespace TedToolkit.Geometry.Tests;
@@ -116,6 +118,58 @@ internal sealed class TessRaySceneTests
             await CheckQuery(scene, ray, name, "boundary");
         }
     }
+
+    /// <summary>Uses a fixed Rust homogeneous net to cull a ray that cannot meet the cylinder.</summary>
+    [Test]
+    public async Task Should_match_fixed_rust_for_a_ray_outside_the_rational_wall_bound()
+    {
+        var referenceFile = Path.Combine(AppContext.BaseDirectory, "Reference", "solidcore-tess-ray-rational-cylinder.jsonl");
+        var expected = File.ReadLines(referenceFile).Skip(1)
+            .Select(line => JsonSerializer.Deserialize<TensorObservation>(line, JsonSerializerOptions.Web)!)
+            .ToDictionary(entry => (entry.Case, entry.Phase));
+        const string outside = "outside-world-slab";
+        var body = TessRaySceneFixture.ReadNativeCylinder();
+        var prepare = expected[(outside, "prepare")];
+        var work = prepare.Initial;
+        var ok = BrepRayScene<int>.TryPrepare(body, [0, null, null], [], ref work, out var scene, out var error);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(error).IsEqualTo(BrepRaySceneError.None);
+        await Assert.That(work).IsEqualTo(prepare.Remaining);
+
+        foreach (var phase in new[] { "cold", "warm" })
+        {
+            var observation = expected[(outside, phase)];
+            work = observation.Initial;
+            ok = scene!.TryFront(new(16, 20, 2.5), new(-2, 0, 0), 0, 8, ref work, out var result, out error);
+            await Assert.That(ok).IsTrue().Because(phase);
+            await Assert.That(error).IsEqualTo(BrepRaySceneError.None).Because(phase);
+            await Assert.That(result.Outcome.ToString()).IsEqualTo(observation.Outcome.Kind).Because(phase);
+            await Assert.That(result.Depth).IsNull().Because(phase);
+            await Assert.That(work).IsEqualTo(observation.Remaining).Because(phase);
+        }
+
+        var inside = expected[("wall-interior", "cold")];
+        await Assert.That(inside.Outcome.Kind).IsEqualTo("Hit");
+        work = inside.Initial;
+        ok = scene!.TryFront(new(16, 8, 2.5), new(-2, 0, 0), 0, 8, ref work, out var possible, out error);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(error).IsEqualTo(BrepRaySceneError.None);
+        await Assert.That(possible.Outcome is BrepRaySceneOutcome.Unresolved or BrepRaySceneOutcome.Hit).IsTrue();
+    }
+
+    /// <summary>Keeps exact native coefficients bound to the imported record identity.</summary>
+    [Test]
+    public async Task Should_keep_weighted_hull_provenance_on_the_original_native_import()
+    {
+        var original = TessRaySceneFixture.ReadNativeCylinder();
+        var duplicate = original with { };
+        await Assert.That(BrepConverter.ReadNativeRaySpline(original, 0) is HomogeneousSplineSurfaceRecord).IsTrue();
+        await Assert.That(BrepConverter.ReadNativeRaySpline(duplicate, 0)).IsNull();
+    }
+
+    private sealed record TensorOutcome(string Kind);
+
+    private sealed record TensorObservation(string Case, string Phase, ulong Initial, ulong Remaining, TensorOutcome Outcome);
 
     private static async Task<BrepRayScene<int>> Prepare(string name, TessRaySceneFixture.SceneInput input)
     {

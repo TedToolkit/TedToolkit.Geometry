@@ -90,6 +90,9 @@ internal static class TessRaySceneFixture
         ];
     }
 
+    internal static BrepRecord ReadNativeCylinder() =>
+        ReadRecord("cylinder_r10_h5", "0660AFA72B6E9CC14DE08F91CE0BE82D49EDF7362BA0C411B5EC5BC0C76A059D");
+
     private static int?[] NativeFaceOwners(BrepRecord record) =>
         Enumerable.Range(0, record.Faces.Length).Select(index => (int?)index).ToArray();
 
