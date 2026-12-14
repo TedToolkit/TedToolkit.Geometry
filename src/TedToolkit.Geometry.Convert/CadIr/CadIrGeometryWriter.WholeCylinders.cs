@@ -12,8 +12,11 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 
 public static partial class CadIrGeometryWriter
 {
-    private sealed record WholeCylinder(int Face, Frame3d Frame, double Radius, TrimRecord?[] Trims)
+    private sealed record WholeCylinder(int Face, Frame3d Frame, double Radius, double Height, int LowerRim, int UpperRim,
+        TrimRecord?[] Trims)
     {
+        internal ImmutableArray<NamedCylinderEnd> NamedEnds { get; init; } = [];
+
         internal JsonObject WriteSurface() => new()
         {
             ["kind"] = "cylinder", ["origin"] = Coordinate(Write(Frame.Origin)), ["axis"] = Coordinate(Write(Frame.ZAxis)),
@@ -82,7 +85,7 @@ public static partial class CadIrGeometryWriter
 
             // The spline rims keep their intrinsic speed and the original cap pcurves. Their wall
             // isoparameters follow a nonlinear angle, so only the two affine meridian links are written.
-            return new(wall.Face, authored, label.Radius,
+            return new(wall.Face, authored, label.Radius, v1, lowerRim, upperRim,
                 [null, AngularMeridian(right, Math.Tau, v0, v1), null, AngularMeridian(left, 0, v0, v1)]);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
@@ -200,6 +203,10 @@ public static partial class CadIrGeometryWriter
         {
             var trial = new DocumentWriter(tolerance);
             new BodyWriter(record, prefix, null, trial, null, wholeCylinder: cylinder).Append(regions, "solid", name);
+            if (cylinder.NamedEnds.Any(end =>
+                    !WritesCarrier(trial.Surfaces, FormattableString.Invariant($"{prefix}:surface#{end.Face}"), "plane") ||
+                    !WritesCarrier(trial.Curves, FormattableString.Invariant($"{prefix}:curve#{end.Edge}"), "circle")))
+                return false;
             var result = CadIrGeometryReader.ReadBodies(trial.Serialize());
             if (!result.Failures.IsEmpty || result.Regions is not [var body] ||
                 body.Record.Faces.Length != 3 || body.Record.Edges.Length != 3 || body.Record.Vertices.Length != 2 ||
@@ -213,5 +220,8 @@ public static partial class CadIrGeometryWriter
         {
             return false;
         }
+
+        static bool WritesCarrier(JsonArray rows, string id, string kind) =>
+            rows.Any(row => row!["id"]!.GetValue<string>() == id && row["geometry"]!["kind"]!.GetValue<string>() == kind);
     }
 }

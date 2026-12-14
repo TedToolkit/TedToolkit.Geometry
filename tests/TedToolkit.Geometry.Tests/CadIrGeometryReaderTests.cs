@@ -2764,13 +2764,37 @@ internal sealed class CadIrGeometryReaderTests
             Enumerable.Repeat(solidShell, 3).Concat(Enumerable.Repeat(sheetShell, 5)))).IsTrue();
 
         var surfaces = Rows("surfaces").ToDictionary(row => Text(row, "id"), row => row["geometry"]!["value"]!);
-        var cylinder = faces.Where(face => Text(face, "shell") == solidShell)
-            .Select(face => surfaces[Text(face, "surface")]).Single(surface => Text(surface, "kind") == "cylinder");
+        var solidFaces = faces.Where(face => Text(face, "shell") == solidShell).ToArray();
+        await Assert.That(solidFaces.Select(face => Text(surfaces[Text(face, "surface")], "kind")).Order()
+            .SequenceEqual(["cylinder", "plane", "plane"])).IsTrue();
+        var cylinderFace = solidFaces.Single(face => Text(surfaces[Text(face, "surface")], "kind") == "cylinder");
+        var cylinder = surfaces[Text(cylinderFace, "surface")];
         await Assert.That(cylinder["radius"]!.GetValue<double>()).IsEqualTo(4).Within(1e-8);
+        var wallLoop = Text(cylinderFace["loops"]!, "outer");
+        var wallCoedges = Rows("coedges").Where(coedge => Text(coedge, "owner_loop") == wallLoop).ToArray();
+        await Assert.That(wallCoedges.Length).IsEqualTo(4);
+        await Assert.That(wallCoedges.All(coedge => coedge["pcurves"]!.AsArray().Count == 0)).IsTrue();
         var rims = Rows("edges").Where(edge => Text(edge["ends"]!, "start") == Text(edge["ends"]!, "end")).ToArray();
         await Assert.That(rims.Length).IsEqualTo(2);
         var curves = Rows("curves").ToDictionary(row => Text(row, "id"), row => row["geometry"]!["value"]!);
-        await Assert.That(rims.All(edge => Text(curves[Text(edge["carrier"]!, "curve")], "kind") is "circle" or "nurbs")).IsTrue();
+        var coedges = Rows("coedges").ToLookup(coedge => Text(coedge, "edge"));
+        foreach (var rim in rims)
+        {
+            var carrier = rim["carrier"]!;
+            var circle = curves[Text(carrier, "curve")];
+            await Assert.That(Text(circle, "kind")).IsEqualTo("circle");
+            await Assert.That(circle["radius"]!.GetValue<double>()).IsEqualTo(4).Within(1e-8);
+            var spatialRange = carrier["param_range"]!.AsArray();
+            await Assert.That(spatialRange[0]!.GetValue<double>()).IsEqualTo(0).Within(1e-8);
+            await Assert.That(spatialRange[1]!.GetValue<double>()).IsEqualTo(Math.Tau).Within(1e-8);
+
+            var uses = coedges[Text(rim, "id")].Select(coedge => coedge["pcurves"]!.AsArray()).ToArray();
+            await Assert.That(uses.Select(pcurves => pcurves.Count).Order().SequenceEqual([0, 1])).IsTrue();
+            var capRange = uses.Single(pcurves => pcurves.Count == 1).Single()!["parameter_range"]!.AsArray();
+            var capParameters = capRange.Select(value => value!.GetValue<double>()).Order().ToArray();
+            await Assert.That(capParameters[0]).IsEqualTo(0).Within(1e-8);
+            await Assert.That(capParameters[1]).IsEqualTo(4 * Math.Tau).Within(1e-8);
+        }
         var vertices = Rows("vertices").ToDictionary(row => Text(row, "id"), row => Text(row, "point"));
         var points = Rows("points").ToDictionary(row => Text(row, "id"), row => row["position"]!);
         var rimHeights = rims.Select(edge => points[vertices[Text(edge["ends"]!, "start")]]["z"]!.GetValue<double>())

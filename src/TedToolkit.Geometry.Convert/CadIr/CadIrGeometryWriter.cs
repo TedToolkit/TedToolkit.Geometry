@@ -137,6 +137,8 @@ public static partial class CadIrGeometryWriter
             ReadWholeCylinderShell(record, materialShell, document.LinearTolerance) is { } mixedCylinder &&
             ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, solids, name, mixedCylinder))
             wholeCylinder = mixedCylinder;
+        if (preferV11Carriers && wholeCylinder is not null)
+            wholeCylinder = PreferNamedCylinderEnds(record, idPrefix, document.LinearTolerance, solids, name, wholeCylinder);
         var wholeCone = kind == "solid" && regions is [[var coneShell]]
             ? ReadWholeCone(record, coneShell, document.LinearTolerance) : null;
         if (wholeCone is not null && !ReadsWholeCone(record, idPrefix, document.LinearTolerance, regions, name, wholeCone))
@@ -326,7 +328,8 @@ public static partial class CadIrGeometryWriter
             }
             else
             {
-                var planar = face.Plane is { } plane ? SurfaceConverter.ReadPlane(plane) : null;
+                var planar = face.Plane is { } plane ? SurfaceConverter.ReadPlane(plane) :
+                    wholeCylinder?.NamedEnds.FirstOrDefault(end => end.Face == use.Face)?.Plane;
                 surfaceGeometry = WriteSurface(face, use.Face, planar, out var chart, out var planeFrame);
                 if (faceTolerance > SurfaceParameterCurves.MaximumTolerance)
                     planeFrame = null;
@@ -395,7 +398,9 @@ public static partial class CadIrGeometryWriter
                 // Synthesized chart trims use their staged carrier clock.
                 TrimIntervalRecord? spatialClock = wholeTorus is null && analyticPatch is null && ReferenceEquals(wireTrim, trim)
                     ? new(record.Edges[edge].Start, record.Edges[edge].End) : null;
-                preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock);
+                var omittedCylinderRim = wireTrim is null && wholeCylinder is { } certified && side.Face == certified.Face &&
+                    certified.NamedEnds.Any(end => end.Edge == edge);
+                preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock, omittedCylinderRim);
                 ring.Add(preceding);
             }
             var boundary = new JsonObject { ["kind"] = "ring", ["coedges"] = ring };
@@ -409,7 +414,8 @@ public static partial class CadIrGeometryWriter
         }
 
         private string WriteCoedge(int edge, string key, string loop, bool reverse, TrimRecord? trim, UvChart chart,
-            Frame3d? planeFrame = null, BSplineSurface? cylinder = null, TrimIntervalRecord? spatialClock = null)
+            Frame3d? planeFrame = null, BSplineSurface? cylinder = null, TrimIntervalRecord? spatialClock = null,
+            bool omittedCylinderRim = false)
         {
             var id = Id("coedge", key);
             var carrier = WriteEdge(edge);
@@ -438,7 +444,7 @@ public static partial class CadIrGeometryWriter
                         _namedLines.Remove(edge);
                 }
             }
-            if (_namedConics.TryGetValue(edge, out var conic) &&
+            if (!omittedCylinderRim && _namedConics.TryGetValue(edge, out var conic) &&
                 !(cylinder is not null
                     ? conic.AcceptsCylindricalCoedge(cylinder, trim, pcurve?.Geometry, carrier)
                     : conic.AcceptsCoedge(planeFrame, trim, pcurve?.Geometry, carrier, reverse)))
@@ -502,9 +508,11 @@ public static partial class CadIrGeometryWriter
             document.Edges.Add(row);
             var written = new WrittenEdge(id, first, last);
             _edges.Add(index, written);
+            var circleEdge = wholeCylinder?.NamedEnds.FirstOrDefault(rim => rim.Edge == index) is { } named
+                ? edge with { CurveLabel = named.Circle } : edge;
             if (TryWriteAffineNamedLine(edge, record.Vertices[start].Point, record.Vertices[end].Point) is { } line)
                 _namedLines.Add(index, new(new(id, line.First, line.Last), line.Geometry, edgeCarrier, curveRow));
-            else if ((TryWriteNamedCircle(edge, record.Vertices[start].Point, record.Vertices[end].Point,
+            else if ((TryWriteNamedCircle(circleEdge, record.Vertices[start].Point, record.Vertices[end].Point,
                           _tolerance, id, edgeCarrier, curveRow) ??
                       TryWriteNamedEllipse(edge, record.Vertices[start].Point, record.Vertices[end].Point,
                           _tolerance, id, edgeCarrier, curveRow)) is { } conic)
