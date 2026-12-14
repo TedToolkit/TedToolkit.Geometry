@@ -53,6 +53,7 @@ public sealed partial class Brep
             groups[second].Clear();
             anyMerge = true;
         }
+        var circularSeamOwners = new bool[_faces.Length];
         var remaining = new List<BrepEdgeId>?[_vertices.Length];
         for (var i = 0; i < adjacent.Length; i++)
         {
@@ -61,9 +62,15 @@ public sealed partial class Brep
             var edge = _edges[i];
             if (first != second && owners[first] == owners[second])
             {
-                if (edge.MassAttribute.HasValue ||
-                    edge.CurveLabel is not null && !CanRemoveCircularSeam(edge, owners[first]))
+                if (edge.MassAttribute.HasValue)
                     return this;
+                if (edge.CurveLabel is not null)
+                {
+                    var owner = owners[first];
+                    if (!CanRemoveCircularSeam(edge, owner))
+                        return this;
+                    circularSeamOwners[owner] = true;
+                }
                 verticesToCheck.Add(edge.StartVertex!.Value);
                 verticesToCheck.Add(edge.EndVertex!.Value);
                 continue;
@@ -169,8 +176,8 @@ public sealed partial class Brep
                 var next = start;
                 var ring = new List<BrepEdgeUse>();
                 var area = 0d;
-                var curved = false;
                 var closedCircle = false;
+                var curved = false;
                 var anchor = plane.GetParameters(GetVertex(start).Point);
                 do
                 {
@@ -209,15 +216,16 @@ public sealed partial class Brep
                     var goesBack = closedCircle ? chain[0].IsReversed : result.StartVertex != vertexMap[from];
                     var cross = (u.X - anchor.X) * (v.Y - anchor.Y) - (u.Y - anchor.Y) * (v.X - anchor.X);
                     area += goesBack ? -cross : cross;
-                    curved |= !IsAffineBooleanEdge(trim);
+                    curved |= circularSeamOwners[i] && !IsAffineBooleanEdge(trim);
                     ring.Add(new(id, goesBack, trim));
                 } while (next != start);
                 if (ring.Count < 3 && !closedCircle)
                     return this;
                 var loop = new BrepLoop(ring.ToArray());
-                if (curved || closedCircle)
+                if (closedCircle || curved)
                 {
-                    // A closed circular trim has no chord area; sign the actual projected boundary.
+                    // Circular seam removal can leave rings whose chord area does not identify the outer loop.
+                    // Sign those projected boundaries without changing the ordinary planar merge path.
                     var winding = ReadLoopOrientation(loop, FaceUvRegion.ReadResolution(bounds), cancellationToken,
                         requireConnected: true, out _);
                     area = winding switch

@@ -51,7 +51,7 @@ public sealed partial class StepGeometryReader
 
     /// <summary>Reads a STEP manifold solid and any authored cavity shells.</summary>
     /// <param name="id">A MANIFOLD_SOLID_BREP, BREP_WITH_VOIDS or FACETED_BREP instance ID.</param>
-    /// <returns>The exterior, one material region and one void region per cavity shell.</returns>
+    /// <returns>The exterior, one material region and one void region per cavity shell, or open facets for exterior doubled voids.</returns>
     /// <remarks>Closed shell directions are made consistent along shared edges. Measurable shell volumes determine
     /// the outward side of the outer shell and the inward side of each cavity. The assembly may collapse a refused
     /// narrow face when it can certify the preserved boundary and shell directions at the reader's tolerance.</remarks>
@@ -61,11 +61,13 @@ public sealed partial class StepGeometryReader
     {
         var shells = ReadSolidDefinitions(id);
         var trace = new StepImportTrace(MaximumFacesPerImport);
-        return ReadWithSliverRepair((reader, attempt) =>
-        {
-            var record = reader.AssembleShells(id, shells, solid: true, attempt);
-            return OrientSolidShells(id, record, certify: attempt.RemovedSlivers.Count > 0);
-        }, ref trace);
+        return ReadWithSliverRepair((reader, attempt) => reader.ReadAssembledSolid(id, shells, attempt), ref trace);
+    }
+
+    private BrepRecord ReadAssembledSolid(ulong id, IReadOnlyList<StepShellDefinition> shells, StepImportTrace trace)
+    {
+        var record = AssembleShells(id, shells, solid: true, trace);
+        return trace.WasReadAsSheets ? record : OrientSolidShells(id, record, certify: trace.RemovedSlivers.Count > 0);
     }
 
     private List<StepShellDefinition> ReadSolidDefinitions(ulong id, bool requireClosed = true)
@@ -128,6 +130,8 @@ public sealed partial class StepGeometryReader
         if (import is not null)
             import.WasReadAsSheets = readAsSheets;
         topology.ApplyVertexJoins(authored.SelectMany(shell => shell).Select(face => face.Bounds));
+        if (solid && recovery is null && repairs is null && ReadExteriorVoidFacets(authored, topology) is { } facets)
+            return AssembleExteriorVoidFacets(id, facets, topology, import);
         var foldedWalls = DropHairpinFaces(authored, topology);
         if (import is not null)
             import.FoldedWallCount = foldedWalls;

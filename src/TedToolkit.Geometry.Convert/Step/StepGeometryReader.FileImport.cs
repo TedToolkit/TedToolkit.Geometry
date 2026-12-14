@@ -202,8 +202,7 @@ public sealed partial class StepGeometryReader
             return AssembleShells(item.EntityId, [ReadShellDefinition(shellId)], solid: false, trace);
         if (_exchange.Entities[item.SourceId].Name == "SHELL_BASED_SURFACE_MODEL")
             return AssembleShells(item.EntityId, ReadSurfaceModelDefinitions(item.SourceId), solid: false, trace);
-        var record = AssembleShells(item.EntityId, ReadSolidDefinitions(item.EntityId), solid: true, trace);
-        return OrientSolidShells(item.EntityId, record, certify: trace.RemovedSlivers.Count > 0);
+        return ReadAssembledSolid(item.EntityId, ReadSolidDefinitions(item.EntityId), trace);
     }
 
     private static IEnumerable<StepImportItem> ReadImportItems(StepExchange exchange, StepEntity source)
@@ -274,6 +273,7 @@ public sealed partial class StepGeometryReader
     {
         internal int Remaining { get; private set; } = remaining;
         internal bool WasReadAsSheets { get; set; }
+        internal bool RecoveredExteriorVoidFacets { get; set; }
         internal ulong? FailedFace { get; set; }
         internal ulong? FaceWithoutPlanarArea { get; set; }
         internal ImmutableArray<StepSliverRequest> SliverRepairs { get; init; } = [];
@@ -292,6 +292,8 @@ public sealed partial class StepGeometryReader
 
         internal ImmutableArray<string> WithGeometryNotes(ImmutableArray<string> notes, double tolerance)
         {
+            if (RecoveredExteriorVoidFacets)
+                notes = notes.Add("doubled void shells outside the outer shell are kept as open surfaces");
             if (FoldedWallCount > 0)
             {
                 // Assembly::finish_as_given prints the selected working tolerance in decimal model units.
