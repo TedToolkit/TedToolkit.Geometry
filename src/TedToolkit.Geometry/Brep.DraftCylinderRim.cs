@@ -123,6 +123,7 @@ public sealed partial class Brep
         var neutralDistance = neutralCenter.OffsetFrom(cut.Origin).Dot(cutNormal);
         if (!(stockReach > tolerance && Math.Abs(neutralDistance) < stockReach - tolerance))
             return null;
+        var awayCapClearsCut = origin.OffsetFrom(cut.Origin).Dot(cutNormal) + stockReach < -tolerance;
         var mergeWalls = false;
         if (bore is { } retainedBore)
         {
@@ -133,12 +134,12 @@ public sealed partial class Brep
                 walls.Count == 1)
                 throw DraftRimBoreOpening();
             // Once the away cap wholly clears the cut, repair joins the two native side panels.
-            var awayDistance = origin.OffsetFrom(cut.Origin).Dot(cutNormal);
-            mergeWalls = awayDistance + stockReach < -tolerance;
+            mergeWalls = awayCapClearsCut;
         }
 
         var seam = direction.Scale(flatNormal.Dot(direction)).Subtract(flatNormal);
         var discardedRadial = seam.Scale(-1);
+        var completeMissingSector = bore is not null;
         BrepEdgeId? oldSeam = null;
         if (walls.Count == 2 && !mergeWalls)
         {
@@ -154,16 +155,20 @@ public sealed partial class Brep
             var relative = firstPoint.OffsetFrom(origin);
             seam = relative.Subtract(direction.Scale(relative.Dot(direction)));
             if (Math.Abs(seam.Length - radius) > tolerance ||
-                (bore is null ? flatNormal.Dot(seam) >= 0 :
-                    firstPoint.OffsetFrom(original.Origin).Dot(flatNormal) >= -tolerance))
+                firstPoint.OffsetFrom(original.Origin).Dot(flatNormal) >= -tolerance)
                 return null;
-            oldSeam = seamId;
+            // An antipodal meridian in retained material would split the neutral rim in a new place.
+            // Complete the clipped sector at the discarded radial instead. If the away cap clears the
+            // cut, join the panels and use the original meridian as the merged wall's self-seam.
+            completeMissingSector |= origin.Along(seam, -1).OffsetFrom(original.Origin).Dot(flatNormal) <= tolerance;
+            mergeWalls = completeMissingSector && awayCapClearsCut;
+            if (!mergeWalls)
+                oldSeam = seamId;
         }
         if (!Frame3d.TryCreateOrthonormal(origin, seam, direction.Cross(seam), out var frame))
             return null;
 
-        // For the bore fallback the second stock seam lies on the discarded side of the original flat.
-        var splitAngle = bore is not null && !mergeWalls ? Angle(discardedRadial) : Math.PI;
+        var splitAngle = completeMissingSector && !mergeWalls ? Angle(discardedRadial) : Math.PI;
         if (Math.Min(splitAngle, Math.Tau - splitAngle) * radius <= tolerance)
             return null;
         var stock = (walls.Count == 1 || mergeWalls ? BrepPrimitives.CreateCylinder(frame, radius, height) :
@@ -175,7 +180,7 @@ public sealed partial class Brep
         if (!window.IsBounded || window.Width <= tolerance || window.Height <= tolerance)
             return null;
         window = window.Expand(16 * tolerance);
-        var halves = bore is not null && !mergeWalls
+        var halves = completeMissingSector && !mergeWalls
             ? stock.SplitByPlanarSheet(CreateSplitTool(tool, window), tool, cancellationToken, window, classifyShallowCaps: true)
             : stock.SplitBody(tool, window, cancellationToken);
         var expectedFaces = _faces.Length - (bore is null ? 0 : 1) - (mergeWalls ? 1 : 0);
