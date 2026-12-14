@@ -1,6 +1,8 @@
 # SolidCore port ledger
 
 The [SolidCore pin](../../solidcore-pin.json) defines the source and toolchain.
+The [feature ledger at 374713f0](solidcore-374713f.md) tracks current-pin work
+and verification for each behavior in the repin.
 The [archived kernel unit plan](solidcore-units.tsv) records the upstream status
 at `d8b62e4f`. Current source inventory follows the pinned Cargo workspace.
 

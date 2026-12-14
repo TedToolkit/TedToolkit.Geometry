@@ -1,14 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts fit_between in SolidCore's solidcore-ops/src/affine.rs.
+// Adapts fit_between and point_may_reach_box in SolidCore's solidcore-ops/src/affine.rs.
 
 using TedToolkit.Geometry.Record;
 
 namespace TedToolkit.Geometry.Ops;
 
-/// <summary>Transformation operations on portable geometric coordinates.</summary>
+/// <summary>Affine operations and spatial checks on portable geometric coordinates.</summary>
 public static class TransformOperations
 {
+    /// <summary>Checks whether a portable point may lie within the requested distance of a box.</summary>
+    /// <param name="min">The box's minimum corner.</param>
+    /// <param name="max">The box's maximum corner.</param>
+    /// <param name="point">The point in the same coordinate system as the box.</param>
+    /// <param name="reach">The distance in model units.</param>
+    /// <returns>Whether the point remains a candidate after the conservative per-axis test.</returns>
+    public static bool PointMayReachBox(Coordinate3 min, Coordinate3 max, Coordinate3 point, double reach) =>
+        new Bounds3d(min.X, min.Y, min.Z, max.X, max.Y, max.Z).MayReachPoint(new(point.X, point.Y, point.Z), reach);
+
     /// <summary>Fits a proper rigid or affine transform to ordered portable point pairs.</summary>
     /// <inheritdoc cref="Transform3d.TryFitPointSets" path="/param|/returns|/remarks"/>
     public static bool TryFitPointSets(ReadOnlySpan<Coordinate3> source, ReadOnlySpan<Coordinate3> target,
