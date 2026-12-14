@@ -29,6 +29,8 @@
     <None Include="../../externals/solidcraft/solidcore/fixtures/blend.fillet_custom_solver/cases.json" Link="Reference/solidcore-custom-fillet-input.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/SolidCoreHistorical/goldens/blend.fillet_custom_solver.jsonl" Link="Reference/solidcore-custom-fillet-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../solidcore-pin.json" Link="Reference/solidcore-pin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/solidcore-cadir-v11-hollow-and-sheet.json" Link="Reference/solidcore-cadir-v11-hollow-and-sheet.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/solidcore-cadir-v11-cylinder-and-sheet.json" Link="Reference/solidcore-cadir-v11-cylinder-and-sheet.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/data/issue_2857_smb_writers/surface.srf_in_volume.json" Link="Reference/legacy_affine_volume_surfaces.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/fixtures/curve.crv_in_volume/upstream.json" Link="Reference/legacy_curve_in_volume.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/ladder/07-fillets/012-variable-into-rounded-corner.bodies.json.gz" Link="Reference/012-variable-into-rounded-corner.bodies.json.gz" CopyToOutputDirectory="PreserveNewest" />

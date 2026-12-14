@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Convert.CadIr;
@@ -2591,45 +2592,7 @@ internal sealed class CadIrGeometryReaderTests
     public async Task Should_write_a_hollow_solid_before_an_open_sheet()
     {
         // Replays solidcore-cadir/src/write/tests.rs::a_hollow_solid_beside_a_sheet_reads_back_with_its_void.
-        var sheet = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(20, 0, 0)), 1, 1, 1));
-        var outer = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);
-        var inner = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(3, 3, 3)), 4, 4, 4);
-        var hollow = BrepConverter.ToRecord(Brep.Boolean(outer, inner, BrepBooleanOperation.Difference));
-        const int openFaceCount = 5;
-        var openFaces = sheet.Faces.Take(openFaceCount).ToArray();
-        var openShell = sheet.Shells[0] with
-        {
-            Faces = [.. sheet.Shells[0].Faces.Where(use => use.Face < openFaceCount)],
-        };
-        var vertices = sheet.Vertices.AddRange(hollow.Vertices);
-        var edges = sheet.Edges.Select(edge => edge with { Uses = null }).Concat(hollow.Edges.Select(edge => edge with
-        {
-            StartVertex = edge.StartVertex + sheet.Vertices.Length,
-            EndVertex = edge.EndVertex + sheet.Vertices.Length,
-            Uses = null,
-        }));
-        var loops = openFaces.Select(face => sheet.Loops[face.Loops.Single()]).Concat(
-            hollow.Loops.Select(loop => loop with
-            {
-                Vertex = loop.Vertex + sheet.Vertices.Length,
-                Trims = [.. loop.Trims.Select(trim => trim with
-                {
-                    Edge = trim.Edge + sheet.Edges.Length,
-                    SingularVertex = trim.SingularVertex + sheet.Vertices.Length,
-                })],
-            }));
-        var faces = openFaces.Select((face, index) => face with { Loops = [index] }).Concat(
-            hollow.Faces.Select(face => face with { Loops = [.. face.Loops.Select(loop => loop + openFaceCount)] }));
-        var shells = hollow.Shells.Select(shell => shell with
-        {
-            Faces = [.. shell.Faces.Select(use => use with { Face = use.Face + openFaceCount })],
-        });
-        var regions = hollow.Regions.Select(region =>
-        {
-            var owned = region.Shells.Select(use => use with { Shell = use.Shell + 1 });
-            return region with { Shells = region.IsExterior ? [new(0, false), .. owned] : [.. owned] };
-        });
-        var source = new BrepRecord(BrepRecord.CurrentVersion, vertices, [.. edges], [.. loops], [.. faces], [openShell, .. shells], [.. regions]);
+        var source = CreateHollowSolidAndSheetRecord();
         source.ValidateTopology(requireMatchingTrimParameters: true);
         await Assert.That(source.Shells.Length).IsEqualTo(3);
         await Assert.That(source.Regions.Single(region => region.IsExterior).Shells.Select(use => use.Shell)
@@ -2672,6 +2635,365 @@ internal sealed class CadIrGeometryReaderTests
                 var id = node!.GetValue<string>();
                 return int.Parse(id.AsSpan(id.LastIndexOf('#') + 1), System.Globalization.CultureInfo.InvariantCulture);
             });
+    }
+
+    /// <summary>Imports the fixed Rust wire with its ordered solid, cavity, and independent sheet.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_read_native_cadir_11_mixed_body_in_canonical_order(bool recovering)
+    {
+        // Replays solidcore-cadir/src/write/tests.rs::a_hollow_solid_beside_a_sheet_reads_back_with_its_void.
+        var bytes = ReadNativeCadir11MixedBody();
+        var import = recovering
+            ? CadIrGeometryReader.ReadBodiesRecoveringFaces(bytes)
+            : CadIrGeometryReader.ReadBodies(bytes);
+        await AssertCadir11MixedBody(bytes, import);
+    }
+
+    /// <summary>Round-trips the managed equivalent through the opt-in CADIR 11 writer.</summary>
+    [Test]
+    public async Task Should_write_cadir_11_with_inverse_owners_and_explicit_edge_ends()
+    {
+        var bytes = CadIrGeometryWriter.WriteBodyV11(CreateHollowSolidAndSheetRecord(), "test:written", "part");
+        await AssertCadir11MixedBody(bytes, CadIrGeometryReader.ReadBodies(bytes));
+    }
+
+    /// <summary>Orders CADIR 11 body arenas by identity while retaining independent topology for each region.</summary>
+    [Test]
+    public async Task Should_write_multiple_cadir_11_bodies_in_identity_order_with_separate_topology()
+    {
+        const string boxBodyId = "test:a:body#0";
+        const string mixedBodyId = "test:z:body#0";
+        const string boxRegionId = "test:a:region#0000000000";
+        const string solidRegionId = "test:z:region#0000000000";
+        const string sheetRegionId = "test:z:region#0000000001";
+        var box = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(40, 0, 0)), 2, 3, 4));
+        var bytes = CadIrGeometryWriter.WriteBodiesV11([new(CreateHollowSolidAndSheetRecord(), "test:z"), new(box, "test:a")]);
+        var geometry = JsonNode.Parse(bytes)!["geometry"]!;
+        await Assert.That(Rows("bodies").Select(body => Text(body, "id")).SequenceEqual([boxBodyId, mixedBodyId])).IsTrue();
+        await Assert.That(Rows("regions").Select(region => (Text(region, "id"), Text(region, "body")))
+            .SequenceEqual([(boxRegionId, boxBodyId), (solidRegionId, mixedBodyId), (sheetRegionId, mixedBodyId)])).IsTrue();
+
+        var shellRegions = Rows("shells").ToDictionary(row => Text(row, "id"), row => Text(row, "region"));
+        var faceRegions = Rows("faces").ToDictionary(row => Text(row, "id"), row => shellRegions[Text(row, "shell")]);
+        var loopRegions = Rows("loops").ToDictionary(row => Text(row, "id"), row => faceRegions[Text(row, "face")]);
+        var coedgesByRegion = Rows("coedges").ToLookup(row => loopRegions[Text(row, "owner_loop")]);
+        var edges = Rows("edges").ToDictionary(row => Text(row, "id"));
+        var vertices = Rows("vertices").Select(row => Text(row, "id")).ToHashSet();
+        var boxEndpoints = ReadEndpoints(boxRegionId);
+        var solidEndpoints = ReadEndpoints(solidRegionId);
+        var sheetEndpoints = ReadEndpoints(sheetRegionId);
+        await Assert.That((boxEndpoints.Count, solidEndpoints.Count, sheetEndpoints.Count)).IsEqualTo((8, 16, 8));
+        await Assert.That(boxEndpoints.All(id => id.StartsWith("test:a:", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(solidEndpoints.Concat(sheetEndpoints).All(id => id.StartsWith("test:z:", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(solidEndpoints.Overlaps(sheetEndpoints)).IsFalse();
+        await Assert.That(boxEndpoints.Concat(solidEndpoints).Concat(sheetEndpoints).All(vertices.Contains)).IsTrue();
+
+        var imported = CadIrGeometryReader.ReadBodies(bytes);
+        await Assert.That(imported.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(imported.Regions.Length).IsEqualTo(3);
+        var byBody = imported.Regions.ToLookup(region => region.BodyId);
+        var restoredBox = byBody[boxBodyId].Single();
+        var restoredSolid = byBody[mixedBodyId].Single(region => region.RegionId == solidRegionId);
+        var restoredSheet = byBody[mixedBodyId].Single(region => region.RegionId == sheetRegionId);
+        await Assert.That(restoredBox.RegionId).IsEqualTo(boxRegionId);
+        foreach (var importedRegion in imported.Regions)
+            importedRegion.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(Counts(restoredBox.Record)).IsEqualTo((1, 6, 12, 8));
+        await Assert.That(Counts(restoredSolid.Record)).IsEqualTo((2, 12, 24, 16));
+        await Assert.That(Counts(restoredSheet.Record)).IsEqualTo((1, 5, 12, 8));
+        await Assert.That(BrepOperations.Measure(restoredBox.Record).Volume).IsEqualTo(24).Within(1e-8);
+        var solidMeasure = BrepOperations.Measure(restoredSolid.Record);
+        await Assert.That(solidMeasure.VoidCount).IsEqualTo(1);
+        await Assert.That(solidMeasure.Volume).IsEqualTo(936).Within(1e-8);
+        var sheetMeasure = BrepOperations.Measure(restoredSheet.Record);
+        await Assert.That(sheetMeasure.SolidCount).IsEqualTo(0);
+        await Assert.That(sheetMeasure.SurfaceArea).IsEqualTo(5).Within(1e-8);
+
+        IEnumerable<JsonNode> Rows(string arena) => geometry[arena]!.AsArray().OfType<JsonNode>();
+
+        HashSet<string> ReadEndpoints(string regionId) => coedgesByRegion[regionId]
+            .Select(row => edges[Text(row, "edge")]["ends"]!)
+            .SelectMany(ends => new[] { Text(ends, "start"), Text(ends, "end") }).ToHashSet(StringComparer.Ordinal);
+
+        static string Text(JsonNode row, string field) => row[field]!.GetValue<string>();
+
+        static (int Shells, int Faces, int Edges, int Vertices) Counts(BrepRecord record) =>
+            (record.Shells.Length, record.Faces.Length, record.Edges.Length, record.Vertices.Length);
+    }
+
+    /// <summary>Imports the fixed Rust cylinder and sheet without changing their regions or shared rim topology.</summary>
+    [Test]
+    public async Task Should_read_native_cadir_11_cylinder_and_sheet()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Reference", "solidcore-cadir-v11-cylinder-and-sheet.json"));
+        await AssertCadir11CylinderAndSheet(bytes, CadIrGeometryReader.ReadBodies(bytes));
+    }
+
+    /// <summary>Writes a mixed curved body through the opt-in CADIR 11 API and reads both regions back.</summary>
+    [Test]
+    public async Task Should_write_cadir_11_cylinder_and_sheet_with_independent_regions()
+    {
+        var source = CreateCylinderAndSheetRecord();
+        source.ValidateTopology(requireMatchingTrimParameters: true);
+        var bytes = CadIrGeometryWriter.WriteBodyV11(source, "test:written", "part");
+        await AssertCadir11CylinderAndSheet(bytes, CadIrGeometryReader.ReadBodies(bytes));
+    }
+
+    private static async Task AssertCadir11CylinderAndSheet(byte[] bytes, CadIrGeometryImport import)
+    {
+        const string bodyId = "test:written:body#0";
+        const string solidId = "test:written:region#0000000000";
+        const string sheetId = "test:written:region#0000000001";
+        const string solidShell = "test:written:shell#1";
+        const string sheetShell = "test:written:shell#0";
+        var document = JsonNode.Parse(bytes)!;
+        await Assert.That(Text(document, "ir_version")).IsEqualTo("11");
+        var geometry = document["geometry"]!;
+        var body = Rows("bodies").Single();
+        await Assert.That(Text(body, "id")).IsEqualTo(bodyId);
+        await Assert.That(Text(body, "kind")).IsEqualTo("general");
+        await Assert.That(body.AsObject().ContainsKey("regions")).IsFalse();
+        var regions = Rows("regions").ToArray();
+        await Assert.That(regions.Select(region => (Text(region, "id"), Text(region, "body"),
+                region["shells"]!.AsArray().Single()!.GetValue<string>()))
+            .SequenceEqual([(solidId, bodyId, solidShell), (sheetId, bodyId, sheetShell)])).IsTrue();
+        var faces = Rows("faces").ToArray();
+        await Assert.That(faces.Select(face => Text(face, "shell")).SequenceEqual(
+            Enumerable.Repeat(solidShell, 3).Concat(Enumerable.Repeat(sheetShell, 5)))).IsTrue();
+
+        var surfaces = Rows("surfaces").ToDictionary(row => Text(row, "id"), row => row["geometry"]!["value"]!);
+        var cylinder = faces.Where(face => Text(face, "shell") == solidShell)
+            .Select(face => surfaces[Text(face, "surface")]).Single(surface => Text(surface, "kind") == "cylinder");
+        await Assert.That(cylinder["radius"]!.GetValue<double>()).IsEqualTo(4).Within(1e-8);
+        var rims = Rows("edges").Where(edge => Text(edge["ends"]!, "start") == Text(edge["ends"]!, "end")).ToArray();
+        await Assert.That(rims.Length).IsEqualTo(2);
+        var curves = Rows("curves").ToDictionary(row => Text(row, "id"), row => row["geometry"]!["value"]!);
+        await Assert.That(rims.All(edge => Text(curves[Text(edge["carrier"]!, "curve")], "kind") is "circle" or "nurbs")).IsTrue();
+        var vertices = Rows("vertices").ToDictionary(row => Text(row, "id"), row => Text(row, "point"));
+        var points = Rows("points").ToDictionary(row => Text(row, "id"), row => row["position"]!);
+        var rimHeights = rims.Select(edge => points[vertices[Text(edge["ends"]!, "start")]]["z"]!.GetValue<double>())
+            .Order().ToArray();
+        await Assert.That(rimHeights[0]).IsEqualTo(0).Within(1e-8);
+        await Assert.That(rimHeights[1]).IsEqualTo(10).Within(1e-8);
+
+        await Assert.That(import.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(import.Regions.Length).IsEqualTo(2);
+        var solid = import.Regions[0];
+        var sheet = import.Regions[1];
+        await Assert.That((solid.BodyId, solid.RegionId)).IsEqualTo((bodyId, solidId));
+        await Assert.That((sheet.BodyId, sheet.RegionId)).IsEqualTo((bodyId, sheetId));
+        await Assert.That(solid.FaceOrigins.SequenceEqual(faces.Take(3).Select(face => Text(face, "id")))).IsTrue();
+        await Assert.That(sheet.FaceOrigins.SequenceEqual(faces.Skip(3).Select(face => Text(face, "id")))).IsTrue();
+        solid.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        sheet.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(Counts(solid.Record)).IsEqualTo((1, 3, 3, 2));
+        await Assert.That(Counts(sheet.Record)).IsEqualTo((1, 5, 12, 8));
+        var support = solid.Record.Faces.Select(face => face.SurfaceLabel).OfType<CylinderSurfaceRecord>().Single();
+        await Assert.That(support.Radius).IsEqualTo(4).Within(1e-8);
+        await Assert.That(BrepConverter.ToKernel(solid.Record, validateTopology: true).IsManifoldSolid).IsTrue();
+        var solidMeasure = BrepOperations.Measure(solid.Record);
+        await Assert.That(solidMeasure.SolidCount).IsEqualTo(1);
+        await Assert.That(solidMeasure.VoidCount).IsEqualTo(0);
+        await Assert.That(solidMeasure.Volume).IsEqualTo(Math.PI * 4 * 4 * 10).Within(1e-8);
+        var sheetMeasure = BrepOperations.Measure(sheet.Record);
+        await Assert.That(sheetMeasure.SolidCount).IsEqualTo(0);
+        await Assert.That(sheetMeasure.SurfaceArea).IsEqualTo(5).Within(1e-8);
+
+        IEnumerable<JsonNode> Rows(string arena) => geometry[arena]!.AsArray().OfType<JsonNode>();
+
+        static string Text(JsonNode row, string field) => row[field]!.GetValue<string>();
+
+        static (int Shells, int Faces, int Edges, int Vertices) Counts(BrepRecord record) =>
+            (record.Shells.Length, record.Faces.Length, record.Edges.Length, record.Vertices.Length);
+    }
+
+    /// <summary>Rejects incomplete envelopes and orphaned face ownership before region conversion.</summary>
+    [Test]
+    [Arguments("scope")]
+    [Arguments("owning shell")]
+    public async Task Should_refuse_malformed_cadir_11_document_ownership(string field)
+    {
+        var document = JsonNode.Parse(ReadNativeCadir11MixedBody())!.AsObject();
+        if (field == "scope")
+            document["scope"] = new JsonArray();
+        else
+            document["geometry"]!["faces"]![0]!["shell"] = "test:written:shell#99";
+        var bytes = Encode(document);
+        await Assert.That(() => CadIrGeometryReader.ReadBodies(bytes)).Throws<JsonException>().WithMessageMatching($"*{field}*");
+        await Assert.That(() => CadIrGeometryReader.ReadBodiesRecoveringFaces(bytes)).Throws<JsonException>().WithMessageMatching($"*{field}*");
+    }
+
+    /// <summary>Rejects a CADIR 11 face arena whose distinct IDs are out of order.</summary>
+    [Test]
+    public async Task Should_refuse_cadir_11_geometry_out_of_canonical_identity_order()
+    {
+        var document = JsonNode.Parse(ReadNativeCadir11MixedBody())!.AsObject();
+        var faces = document["geometry"]!["faces"]!.AsArray();
+        var first = faces[0];
+        faces.RemoveAt(0);
+        faces.Insert(1, first);
+        await Assert.That(() => CadIrGeometryReader.ReadBodies(Encode(document))).Throws<JsonException>()
+            .WithMessageMatching("*faces*canonical identity order*");
+    }
+
+    /// <summary>Keeps the independently owned sheet and the cavity if one outer face's carrier is missing.</summary>
+    [Test]
+    public async Task Should_recover_a_cadir_11_face_without_reordering_the_cavity_or_sheet()
+    {
+        var document = JsonNode.Parse(ReadNativeCadir11MixedBody())!.AsObject();
+        var face = document["geometry"]!["faces"]![0]!;
+        var removed = face["id"]!.GetValue<string>();
+        face["surface"] = "test:written:surface#99";
+        var bytes = Encode(document);
+        var strict = CadIrGeometryReader.ReadBodies(bytes);
+        await Assert.That(strict.Failures.Single().Message).Contains("surface#99");
+        await Assert.That(strict.Regions.Single().RegionId).IsEqualTo("test:written:region#0000000001");
+
+        var recovered = CadIrGeometryReader.ReadBodiesRecoveringFaces(bytes);
+        await Assert.That(recovered.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        var outer = recovered.Regions[0];
+        var sheet = recovered.Regions[1];
+        await Assert.That(outer.RegionId).IsEqualTo("test:written:region#0000000000");
+        await Assert.That(sheet.RegionId).IsEqualTo(strict.Regions[0].RegionId);
+        await Assert.That(outer.OmittedFaces.Single().FaceId).IsEqualTo(removed);
+        await Assert.That(outer.Record.Shells.Length).IsEqualTo(2);
+        await Assert.That(outer.Record.Faces.Length).IsEqualTo(11);
+        var cavity = outer.Record.Regions.Single(region => region.IsVoid);
+        await Assert.That(cavity.Shells.Single().Shell).IsEqualTo(1);
+        outer.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        sheet.Record.ValidateTopology(requireMatchingTrimParameters: true);
+    }
+
+    private static byte[] ReadNativeCadir11MixedBody() =>
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Reference", "solidcore-cadir-v11-hollow-and-sheet.json"));
+
+    private static async Task AssertCadir11MixedBody(byte[] bytes, CadIrGeometryImport import)
+    {
+        const string bodyId = "test:written:body#0";
+        const string solidId = "test:written:region#0000000000";
+        const string sheetId = "test:written:region#0000000001";
+        var document = JsonNode.Parse(bytes)!;
+        await Assert.That(document["ir_version"]!.GetValue<string>()).IsEqualTo("11");
+        var geometry = document["geometry"]!.AsObject();
+        foreach (var (_, arena) in geometry)
+        {
+            var ids = arena!.AsArray().Select(entity => entity!["id"]!.GetValue<string>()).ToArray();
+            await Assert.That(ids.SequenceEqual(ids.Order(StringComparer.Ordinal))).IsTrue();
+        }
+        var body = geometry["bodies"]!.AsArray().Single()!.AsObject();
+        await Assert.That(body["id"]!.GetValue<string>()).IsEqualTo(bodyId);
+        await Assert.That(body["kind"]!.GetValue<string>()).IsEqualTo("general");
+        await Assert.That(body.ContainsKey("regions")).IsFalse();
+        var wireRegions = geometry["regions"]!.AsArray();
+        await Assert.That(wireRegions.Count).IsEqualTo(2);
+        await Assert.That(wireRegions.Select(region => region!["id"]!.GetValue<string>()).SequenceEqual([solidId, sheetId])).IsTrue();
+        await Assert.That(wireRegions.All(region => region!["body"]!.GetValue<string>() == bodyId)).IsTrue();
+        await Assert.That(ReadShellIds(wireRegions[0]!).SequenceEqual(["test:written:shell#1", "test:written:shell#2"])).IsTrue();
+        await Assert.That(ReadShellIds(wireRegions[1]!).SequenceEqual(["test:written:shell#0"])).IsTrue();
+        var wireFaces = geometry["faces"]!.AsArray();
+        await Assert.That(wireFaces.Count).IsEqualTo(17);
+        await Assert.That(wireFaces.Select(face => face!["shell"]!.GetValue<string>()).SequenceEqual(
+            Enumerable.Repeat("test:written:shell#1", 6)
+                .Concat(Enumerable.Repeat("test:written:shell#2", 6))
+                .Concat(Enumerable.Repeat("test:written:shell#0", 5)))).IsTrue();
+
+        var vertexIds = geometry["vertices"]!.AsArray().Select(vertex => vertex!["id"]!.GetValue<string>()).ToHashSet();
+        await Assert.That(geometry["edges"]!.AsArray().All(edge =>
+        {
+            var row = edge!.AsObject();
+            return !row.ContainsKey("start") && !row.ContainsKey("end") && row["ends"] is JsonObject ends &&
+                vertexIds.Contains(ends["start"]!.GetValue<string>()) && vertexIds.Contains(ends["end"]!.GetValue<string>());
+        })).IsTrue();
+
+        await Assert.That(import.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(import.Regions.Length).IsEqualTo(2);
+        var solid = import.Regions[0];
+        var sheet = import.Regions[1];
+        await Assert.That(solid.BodyId).IsEqualTo(bodyId);
+        await Assert.That(sheet.BodyId).IsEqualTo(bodyId);
+        await Assert.That(solid.RegionId).IsEqualTo(solidId);
+        await Assert.That(sheet.RegionId).IsEqualTo(sheetId);
+        var orderedFaces = wireFaces.Select(face => face!["id"]!.GetValue<string>()).ToArray();
+        await Assert.That(orderedFaces.SequenceEqual(Enumerable.Range(0, 17).Select(index =>
+            FormattableString.Invariant($"test:written:face#{index:D10}")))).IsTrue();
+        await Assert.That(solid.FaceOrigins.SequenceEqual(orderedFaces.Take(12))).IsTrue();
+        await Assert.That(sheet.FaceOrigins.SequenceEqual(orderedFaces.Skip(12))).IsTrue();
+        await Assert.That(solid.OmittedFaces.IsEmpty && sheet.OmittedFaces.IsEmpty).IsTrue();
+        await Assert.That(solid.OmittedShellMembers.IsEmpty && sheet.OmittedShellMembers.IsEmpty).IsTrue();
+
+        solid.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        sheet.Record.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That((solid.Record.Shells.Length, solid.Record.Faces.Length, solid.Record.Edges.Length, solid.Record.Vertices.Length))
+            .IsEqualTo((2, 12, 24, 16));
+        await Assert.That((sheet.Record.Shells.Length, sheet.Record.Faces.Length, sheet.Record.Edges.Length, sheet.Record.Vertices.Length))
+            .IsEqualTo((1, 5, 12, 8));
+        var material = solid.Record.Regions.Single(region => !region.IsExterior && !region.IsVoid);
+        var cavity = solid.Record.Regions.Single(region => region.IsVoid);
+        await Assert.That(material.Shells.Select(use => use.Shell).SequenceEqual([0, 1])).IsTrue();
+        await Assert.That(cavity.Shells.Single().Shell).IsEqualTo(1);
+        await Assert.That(sheet.Record.Regions.Single().IsExterior).IsTrue();
+        var solidMeasure = BrepOperations.Measure(solid.Record);
+        var sheetMeasure = BrepOperations.Measure(sheet.Record);
+        await Assert.That(solidMeasure.SolidCount).IsEqualTo(1);
+        await Assert.That(solidMeasure.VoidCount).IsEqualTo(1);
+        await Assert.That(solidMeasure.Volume).IsEqualTo(936).Within(1e-8);
+        await Assert.That(sheetMeasure.SolidCount).IsEqualTo(0);
+        await Assert.That(sheetMeasure.SurfaceArea).IsEqualTo(5).Within(1e-8);
+
+        static IEnumerable<string> ReadShellIds(JsonNode region) =>
+            region["shells"]!.AsArray().Select(id => id!.GetValue<string>());
+    }
+
+    private static BrepRecord CreateHollowSolidAndSheetRecord()
+    {
+        var outer = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);
+        var inner = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(3, 3, 3)), 4, 4, 4);
+        return CreateOpenBoxBesideSolid(BrepConverter.ToRecord(Brep.Boolean(outer, inner, BrepBooleanOperation.Difference)));
+    }
+
+    private static BrepRecord CreateCylinderAndSheetRecord() =>
+        CreateOpenBoxBesideSolid(BrepConverter.ToRecord(BrepPrimitives.CreateCylinder(Frame3d.Identity, 4, 10)));
+
+    private static BrepRecord CreateOpenBoxBesideSolid(BrepRecord solid)
+    {
+        var sheet = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(20, 0, 0)), 1, 1, 1));
+        const int openFaceCount = 5;
+        var openFaces = sheet.Faces.Take(openFaceCount).ToArray();
+        var openShell = sheet.Shells[0] with
+        {
+            Faces = [.. sheet.Shells[0].Faces.Where(use => use.Face < openFaceCount)],
+        };
+        var vertices = sheet.Vertices.AddRange(solid.Vertices);
+        var edges = sheet.Edges.Select(edge => edge with { Uses = null }).Concat(solid.Edges.Select(edge => edge with
+        {
+            StartVertex = edge.StartVertex + sheet.Vertices.Length,
+            EndVertex = edge.EndVertex + sheet.Vertices.Length,
+            Uses = null,
+        }));
+        var loops = openFaces.Select(face => sheet.Loops[face.Loops.Single()]).Concat(
+            solid.Loops.Select(loop => loop with
+            {
+                Vertex = loop.Vertex + sheet.Vertices.Length,
+                Trims = [.. loop.Trims.Select(trim => trim with
+                {
+                    Edge = trim.Edge + sheet.Edges.Length,
+                    SingularVertex = trim.SingularVertex + sheet.Vertices.Length,
+                })],
+            }));
+        var faces = openFaces.Select((face, index) => face with { Loops = [index] }).Concat(
+            solid.Faces.Select(face => face with { Loops = [.. face.Loops.Select(loop => loop + openFaceCount)] }));
+        var shells = solid.Shells.Select(shell => shell with
+        {
+            Faces = [.. shell.Faces.Select(use => use with { Face = use.Face + openFaceCount })],
+        });
+        var regions = solid.Regions.Select(region =>
+        {
+            var owned = region.Shells.Select(use => use with { Shell = use.Shell + 1 });
+            return region with { Shells = region.IsExterior ? [new(0, false), .. owned] : [.. owned] };
+        });
+        return new BrepRecord(BrepRecord.CurrentVersion, vertices, [.. edges], [.. loops], [.. faces], [openShell, .. shells], [.. regions]);
     }
 
     private static void CombineShells(JsonObject model, string first, string second, string kind)

@@ -13,7 +13,7 @@ public static partial class CadIrGeometryReader
 {
     private sealed partial class RegionAssembly
     {
-        private static CurveCarrier ReadImplicitCarrier(JsonElement geometry, Point3d start, Point3d end, string edge, CarrierFit fit,
+        private CurveCarrier ReadImplicitCarrier(JsonElement geometry, Point3d start, Point3d end, string edge, CarrierFit fit,
             double projectionTolerance, int depth = 0, double deviationScale = 1)
         {
             var kind = ReadText(geometry, "kind");

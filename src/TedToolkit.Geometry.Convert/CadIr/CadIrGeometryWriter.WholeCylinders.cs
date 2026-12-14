@@ -21,10 +21,13 @@ public static partial class CadIrGeometryWriter
         };
     }
 
-    private static WholeCylinder? ReadWholeCylinder(BrepRecord record, int shell, double tolerance)
+    private static WholeCylinder? ReadWholeCylinder(BrepRecord record, int shell, double tolerance) =>
+        record is { Faces.Length: 3, Edges.Length: 3, Vertices.Length: 2, Loops.Length: 3 }
+            ? ReadWholeCylinderShell(record, shell, tolerance) : null;
+
+    private static WholeCylinder? ReadWholeCylinderShell(BrepRecord record, int shell, double tolerance)
     {
-        if (record.Faces.Length != 3 || record.Edges.Length != 3 || record.Vertices.Length != 2 || record.Loops.Length != 3 ||
-            record.Shells[shell] is not { Faces: [_, _, _], WireEdges.IsEmpty: true, Vertex: null })
+        if (record.Shells[shell] is not { Faces: [_, _, _], WireEdges.IsEmpty: true, Vertex: null })
             return null;
         var walls = record.Shells[shell].Faces.Where(use => record.Faces[use.Face].SurfaceLabel is CylinderSurfaceRecord).ToArray();
         if (walls is not [var wall] ||

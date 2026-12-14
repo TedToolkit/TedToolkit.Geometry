@@ -18,7 +18,7 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 /// <param name="Name">The optional name written on the body.</param>
 public sealed record CadIrExportBody(BrepRecord Record, string IdPrefix, string? Name = null);
 
-/// <summary>Writes portable B-rep geometry to CADIR version 10.</summary>
+/// <summary>Writes portable B-rep geometry to CADIR.</summary>
 public static partial class CadIrGeometryWriter
 {
     /// <summary>Writes solid and sheet regions of one B-rep as a UTF-8 CADIR geometry document.</summary>
@@ -31,13 +31,16 @@ public static partial class CadIrGeometryWriter
     /// <exception cref="ArgumentNullException">The record or identity prefix is null.</exception>
     /// <exception cref="ArgumentException">The record or the identity prefix is invalid.</exception>
     /// <exception cref="NotSupportedException">A shell, trim, or carrier cannot be represented by this writer.</exception>
-    public static byte[] WriteBody(BrepRecord record, string idPrefix, string? name = null)
+    public static byte[] WriteBody(BrepRecord record, string idPrefix, string? name = null) =>
+        BuildBody(record, idPrefix, name).Serialize();
+
+    private static DocumentWriter BuildBody(BrepRecord record, string idPrefix, string? name, bool preferV11Carriers = false)
     {
         ArgumentNullException.ThrowIfNull(record);
         ValidateIdPrefix(idPrefix);
         var document = new DocumentWriter(ReadBodyTolerance(record));
-        AppendBody(document, record, idPrefix, name);
-        return document.Serialize();
+        AppendBody(document, record, idPrefix, name, preferV11Carriers);
+        return document;
     }
 
     /// <summary>Writes the supplied B-reps as separate bodies in one UTF-8 CADIR geometry document.</summary>
@@ -50,7 +53,10 @@ public static partial class CadIrGeometryWriter
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="documentLinearTolerance"/> is invalid.</exception>
     /// <exception cref="ArgumentException">A body, record, or prefix is invalid, the list is empty, or prefixes repeat.</exception>
     /// <exception cref="NotSupportedException">A shell, trim, or carrier cannot be represented by this writer.</exception>
-    public static byte[] WriteBodies(ReadOnlySpan<CadIrExportBody> bodies, double documentLinearTolerance = Brep.DefaultTolerance)
+    public static byte[] WriteBodies(ReadOnlySpan<CadIrExportBody> bodies, double documentLinearTolerance = Brep.DefaultTolerance) =>
+        BuildBodies(bodies, documentLinearTolerance).Serialize();
+
+    private static DocumentWriter BuildBodies(ReadOnlySpan<CadIrExportBody> bodies, double documentLinearTolerance, bool preferV11Carriers = false)
     {
         if (!(documentLinearTolerance > 0 && double.IsFinite(documentLinearTolerance)))
             throw new ArgumentOutOfRangeException(nameof(documentLinearTolerance));
@@ -69,8 +75,8 @@ public static partial class CadIrGeometryWriter
 
         var document = new DocumentWriter(documentLinearTolerance);
         foreach (var body in bodies)
-            AppendBody(document, body.Record, body.IdPrefix, body.Name);
-        return document.Serialize();
+            AppendBody(document, body.Record, body.IdPrefix, body.Name, preferV11Carriers);
+        return document;
     }
 
     private static void ValidateIdPrefix(string idPrefix)
@@ -85,7 +91,8 @@ public static partial class CadIrGeometryWriter
     private static double ReadBodyTolerance(BrepRecord record) =>
         record.Tolerance is > 0 and var tolerance ? tolerance : Brep.DefaultTolerance;
 
-    private static void AppendBody(DocumentWriter document, BrepRecord record, string idPrefix, string? name)
+    private static void AppendBody(DocumentWriter document, BrepRecord record, string idPrefix, string? name,
+        bool preferV11Carriers)
     {
         var layout = CreateFaceLayout(record);
         if (layout.Bodies.IsEmpty)
@@ -126,6 +133,10 @@ public static partial class CadIrGeometryWriter
             ? ReadWholeCylinder(record, cylinderShell, document.LinearTolerance) : null;
         if (wholeCylinder is not null && !ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, regions, name, wholeCylinder))
             wholeCylinder = null;
+        if (preferV11Carriers && kind == "general" && solids is [[var materialShell]] &&
+            ReadWholeCylinderShell(record, materialShell, document.LinearTolerance) is { } mixedCylinder &&
+            ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, solids, name, mixedCylinder))
+            wholeCylinder = mixedCylinder;
         var wholeCone = kind == "solid" && regions is [[var coneShell]]
             ? ReadWholeCone(record, coneShell, document.LinearTolerance) : null;
         if (wholeCone is not null && !ReadsWholeCone(record, idPrefix, document.LinearTolerance, regions, name, wholeCone))
