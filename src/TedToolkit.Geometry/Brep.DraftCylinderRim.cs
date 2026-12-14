@@ -9,7 +9,7 @@ public sealed partial class Brep
     private (Brep Body, int[][] Faces, int[][] Edges)? TryDraftCylinderRim(
         IReadOnlyDictionary<BrepFaceId, DraftedFaceSurface> drafts, double tolerance, CancellationToken cancellationToken)
     {
-        if (drafts.Count != 1 || _faces.Length is < 4 or > 5)
+        if (drafts.Count != 1 || _faces.Length is < 4 or > 8)
             return null;
         var (flat, draft) = drafts.Single();
         if (draft.Support is not PlanarSurface3d moved || ReadJoinPlane(GetFace(flat)) is not { } original)
@@ -18,6 +18,7 @@ public sealed partial class Brep
         var sides = ReadOutwardSides();
         var flatNormal = draft.UsesOutwardNormal ? original.Normal : original.Normal.Scale(-1);
         var cutNormal = draft.UsesOutwardNormal ? moved.Normal : moved.Normal.Scale(-1);
+        var cut = new Plane3d(moved.Origin, cutNormal);
         var caps = new List<(BrepFaceId Face, PlanarSurface3d Plane)>(2);
         var walls = new List<(BrepFaceId Face, CylinderFaceLabel Wall)>(2);
         for (var i = 0; i < _faces.Length; i++)
@@ -25,7 +26,7 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             var id = new BrepFaceId(i);
             var face = GetFace(id);
-            if (face.Loops.Length != 1 || sides[i] is null || face.DraftedSurface is not null || face.NativeScrewProvenance is not null)
+            if (face.Loops.Length is < 1 or > 2 || sides[i] is null || face.DraftedSurface is not null || face.NativeScrewProvenance is not null)
                 return null;
             if (id == flat)
                 continue;
@@ -42,7 +43,26 @@ public sealed partial class Brep
                 return null;
         }
 
-        if (caps.Count != 2 || walls.Count is < 1 or > 2)
+        if (caps.Count != 2 || walls.Count is < 1 or > 3)
+        {
+            if (DraftRimHasBoreBreakout(flat, original, cut, walls, tolerance))
+                throw DraftRimBoreOpening();
+            return null;
+        }
+        var bore = ReadRetainedBore(caps[0].Face, caps[1].Face);
+        if (bore is { } boreFace)
+        {
+            if (walls.RemoveAll(wall => wall.Face == boreFace) != 1)
+                return null;
+        }
+        else if (caps.Any(cap => GetFace(cap.Face).Loops.Length != 1) || walls.Count > 2)
+        {
+            if (DraftRimHasBoreBreakout(flat, original, cut, walls, tolerance))
+                throw DraftRimBoreOpening();
+            return null;
+        }
+        if (GetFace(flat).Loops.Length != 1 || walls.Count is < 1 or > 2 ||
+            walls.Any(wall => GetFace(wall.Face).Loops.Length != 1))
             return null;
         var reference = walls[0].Wall;
         var axis = reference.Frame.ZAxis;
@@ -69,8 +89,8 @@ public sealed partial class Brep
         var flatEdges = GetFaceEdgeIds(flat).ToArray();
         if (flatEdges.Length != 4)
             return null;
-        var firstCapEdges = GetFaceEdgeIds(caps[0].Face).ToArray();
-        var secondCapEdges = GetFaceEdgeIds(caps[1].Face).ToArray();
+        var firstCapEdges = GetFaceEdgeIds(caps[0].Face, outerLoopOnly: true);
+        var secondCapEdges = GetFaceEdgeIds(caps[1].Face, outerLoopOnly: true);
         var chords0 = firstCapEdges.Intersect(flatEdges).ToArray();
         var chords1 = secondCapEdges.Intersect(flatEdges).ToArray();
         if (firstCapEdges.Length != walls.Count + 1 || secondCapEdges.Length != walls.Count + 1 ||
@@ -80,7 +100,6 @@ public sealed partial class Brep
         if (!DraftRimCapUsesCylinderWalls(firstCapEdges, caps[0].Face, chord0, walls) ||
             !DraftRimCapUsesCylinderWalls(secondCapEdges, caps[1].Face, chord1, walls))
             return null;
-        var cut = new Plane3d(moved.Origin, cutNormal);
         var firstNeutral = DraftRimChordOnPlane(chord0, cut, tolerance);
         var secondNeutral = DraftRimChordOnPlane(chord1, cut, tolerance);
         if (firstNeutral == secondNeutral)
@@ -104,10 +123,24 @@ public sealed partial class Brep
         var neutralDistance = neutralCenter.OffsetFrom(cut.Origin).Dot(cutNormal);
         if (!(stockReach > tolerance && Math.Abs(neutralDistance) < stockReach - tolerance))
             return null;
+        var mergeWalls = false;
+        if (bore is { } retainedBore)
+        {
+            // The disjoint bore preserves the resident cylinder seam for feature repair.
+            // A single clipped wall with a bore has the sketch extrusion's opening refusal.
+            var bounds = GetFaceBounds(retainedBore, BrepBoundsMode.Tight, tolerance);
+            if (!bounds.IsBounded || bounds.GetCorners().Any(p => p.OffsetFrom(cut.Origin).Dot(cutNormal) >= -tolerance) ||
+                walls.Count == 1)
+                throw DraftRimBoreOpening();
+            // Once the away cap wholly clears the cut, repair joins the two native side panels.
+            var awayDistance = origin.OffsetFrom(cut.Origin).Dot(cutNormal);
+            mergeWalls = awayDistance + stockReach < -tolerance;
+        }
 
         var seam = direction.Scale(flatNormal.Dot(direction)).Subtract(flatNormal);
+        var discardedRadial = seam.Scale(-1);
         BrepEdgeId? oldSeam = null;
-        if (walls.Count == 2)
+        if (walls.Count == 2 && !mergeWalls)
         {
             var common = GetFaceEdgeIds(walls[0].Face).Intersect(GetFaceEdgeIds(walls[1].Face)).ToArray();
             if (common is not [var seamId] || GetEdge(seamId) is not { StartVertex: { } start, EndVertex: { } end })
@@ -120,28 +153,38 @@ public sealed partial class Brep
                 return null;
             var relative = firstPoint.OffsetFrom(origin);
             seam = relative.Subtract(direction.Scale(relative.Dot(direction)));
-            if (Math.Abs(seam.Length - radius) > tolerance || flatNormal.Dot(seam) >= 0)
+            if (Math.Abs(seam.Length - radius) > tolerance ||
+                (bore is null ? flatNormal.Dot(seam) >= 0 :
+                    firstPoint.OffsetFrom(original.Origin).Dot(flatNormal) >= -tolerance))
                 return null;
             oldSeam = seamId;
         }
         if (!Frame3d.TryCreateOrthonormal(origin, seam, direction.Cross(seam), out var frame))
             return null;
 
-        var stock = (walls.Count == 1 ? BrepPrimitives.CreateCylinder(frame, radius, height) :
-            BrepPrimitives.CreateSplitDraftCylinder(frame, radius, height)).WithTolerance(tolerance);
+        // For the bore fallback the second stock seam lies on the discarded side of the original flat.
+        var splitAngle = bore is not null && !mergeWalls ? Angle(discardedRadial) : Math.PI;
+        if (Math.Min(splitAngle, Math.Tau - splitAngle) * radius <= tolerance)
+            return null;
+        var stock = (walls.Count == 1 || mergeWalls ? BrepPrimitives.CreateCylinder(frame, radius, height) :
+            BrepPrimitives.CreateSplitDraftCylinder(frame, radius, height, splitAngle)).WithTolerance(tolerance);
         var tool = draft.UsesOutwardNormal ? moved : new PlanarSurface3d(moved.Origin, moved.AxisV, moved.AxisU);
         var window = Bounds2d.Empty;
         foreach (var corner in stock.GetBounds(modelTolerance: tolerance).GetCorners())
             window = window.Include(tool.GetParameters(corner));
         if (!window.IsBounded || window.Width <= tolerance || window.Height <= tolerance)
             return null;
-        var halves = stock.SplitBody(tool, window.Expand(16 * tolerance), cancellationToken);
+        window = window.Expand(16 * tolerance);
+        var halves = bore is not null && !mergeWalls
+            ? stock.SplitByPlanarSheet(CreateSplitTool(tool, window), tool, cancellationToken, window, classifyShallowCaps: true)
+            : stock.SplitBody(tool, window, cancellationToken);
+        var expectedFaces = _faces.Length - (bore is null ? 0 : 1) - (mergeWalls ? 1 : 0);
         if (halves is not { Negative: { } result } || ReferenceEquals(result, stock) ||
-            result.Faces.Length != _faces.Length || !result.IsManifoldSolid)
+            result.Faces.Length != expectedFaces || !result.IsManifoldSolid)
             throw new InvalidOperationException("The drafted cylinder rim could not be closed.");
 
-        var faceSources = new int[result._faces.Length][];
-        var edgeSources = new int[result._edges.Length][];
+        var faceSources = new int[result._faces.Length + (bore is null ? 0 : 1)][];
+        var edgeSources = new int[result._edges.Length + (bore is { } boreId ? GetFaceEdgeIds(boreId).Length : 0)][];
         var faceUsed = new HashSet<BrepFaceId>();
         BrepFaceId? newNeutral = null;
         BrepFaceId? newAway = null;
@@ -182,19 +225,28 @@ public sealed partial class Brep
             else if (face.SurfaceLabel is CylinderFaceLabel)
             {
                 source = walls[0].Face;
+                if (mergeWalls)
+                {
+                    var sources = walls.Select(wall => wall.Face).ToArray();
+                    if (sources.Any(id => !faceUsed.Add(id)) || sources.Any(id =>
+                        _faces[id.Index].MassAttribute != _faces[source.Index].MassAttribute))
+                        throw new InvalidOperationException("The merged cylindrical walls could not retain their source attributes.");
+                    faceSources[i] = sources.Select(id => id.Index).ToArray();
+                    result._faces[i] = face.WithMassAttribute(_faces[source.Index].MassAttribute);
+                    continue;
+                }
                 if (walls.Count == 2)
                 {
                     if (!TryGetFaceInteriorPoint(walls[0].Face, out var firstWall) ||
                         !TryGetFaceInteriorPoint(walls[1].Face, out var secondWall) ||
                         !result.TryGetFaceInteriorPoint(id, out var sample))
                         throw new InvalidOperationException("The cylindrical wall origins could not be resolved.");
-                    var a = firstWall.Point.OffsetFrom(origin).Dot(frame.YAxis);
-                    var b = secondWall.Point.OffsetFrom(origin).Dot(frame.YAxis);
-                    var s = sample.Point.OffsetFrom(origin).Dot(frame.YAxis);
-                    if (Math.Abs(a) <= tolerance || Math.Abs(b) <= tolerance || Math.Abs(s) <= tolerance ||
-                        Math.Sign(a) == Math.Sign(b))
+                    var a = DraftRimPanel(firstWall.Point);
+                    var b = DraftRimPanel(secondWall.Point);
+                    var s = DraftRimPanel(sample.Point);
+                    if (a is null || b is null || s is null || a == b)
                         throw new InvalidOperationException("The cylindrical wall origins could not be separated at the original seam.");
-                    source = Math.Sign(a) == Math.Sign(s) ? walls[0].Face : walls[1].Face;
+                    source = a == s ? walls[0].Face : walls[1].Face;
                 }
             }
             else
@@ -227,14 +279,15 @@ public sealed partial class Brep
             var carriers = result.GetRadialEdgeUses(rim).ToArray().Where(use => use.Face != cap).ToArray();
             if (carriers is not [{ Face: var outputWall }] || result.GetFace(outputWall).SurfaceLabel is not CylinderFaceLabel)
                 throw new InvalidOperationException("The neutral cap rim does not meet a cylindrical wall.");
-            var originWall = faceSources[outputWall.Index][0];
-            var sources = oldRims.Where(old => GetRadialEdgeUses(old).ToArray().Any(use => use.Face.Index == originWall))
-                .ToArray();
+            var originWalls = faceSources[outputWall.Index];
             var ring = new Circle3d(frame.Translate(direction.Scale(height)), radius);
-            if (sources is not [var source] || !DraftRimContainsArc(ring, GetEdge(source), edge, tolerance))
+            var sources = oldRims.Where(old => GetRadialEdgeUses(old).ToArray().Any(use => originWalls.Contains(use.Face.Index)) &&
+                (mergeWalls ? DraftRimArcOverlaps(ring, GetEdge(old), edge, tolerance) :
+                    DraftRimContainsArc(ring, GetEdge(old), edge, tolerance))).ToArray();
+            if (sources.Length == 0 || sources.Any(id => GetEdge(id).MassAttribute != GetEdge(sources[0]).MassAttribute))
                 throw new InvalidOperationException("The neutral cap rim does not follow its original circular edge.");
-            edgeSources[rim.Index] = [source.Index];
-            result._edges[rim.Index] = edge with { MassAttribute = GetEdge(source).MassAttribute };
+            edgeSources[rim.Index] = sources.Select(id => id.Index).ToArray();
+            result._edges[rim.Index] = edge with { MassAttribute = GetEdge(sources[0]).MassAttribute };
         }
 
         var awayRims = firstNeutral ? secondCapEdges : firstCapEdges;
@@ -245,8 +298,8 @@ public sealed partial class Brep
             var carriers = result.GetRadialEdgeUses(rim).ToArray().Where(use => use.Face != otherCap).ToArray();
             if (carriers is not [{ Face: var outputWall }] || result.GetFace(outputWall).SurfaceLabel is not CylinderFaceLabel)
                 continue;
-            var sourceWall = faceSources[outputWall.Index][0];
-            var sources = awayRims.Where(id => GetRadialEdgeUses(id).ToArray().Any(use => use.Face.Index == sourceWall)).ToArray();
+            var sourceWalls = faceSources[outputWall.Index];
+            var sources = awayRims.Where(id => GetRadialEdgeUses(id).ToArray().Any(use => sourceWalls.Contains(use.Face.Index))).ToArray();
             var edge = result.GetEdge(rim);
             if (sources is not [var source] || !DraftRimContainsArc(lowerRing, edge, GetEdge(source), tolerance))
                 continue;
@@ -265,11 +318,32 @@ public sealed partial class Brep
             edgeSources[kept.Index] = [held.Index];
             result._edges[kept.Index] = result.GetEdge(kept) with { MassAttribute = GetEdge(held).MassAttribute };
         }
+        if (bore is { } heldBore)
+        {
+            result = AttachDraftRimBore(result, heldBore, neutral, cap, away, otherCap, sides, edgeSources, cancellationToken) ??
+                throw DraftRimBoreOpening();
+            faceSources[^1] = [heldBore.Index];
+        }
         var retainedEdges = edgeSources.SelectMany(ids => ids).ToHashSet();
         if (Enumerable.Range(0, _edges.Length).Any(i => _edges[i].MassAttribute is not null && !retainedEdges.Contains(i)))
             throw new InvalidOperationException("The drafted cylinder cannot carry an attribute on the removed boundary.");
 
         return (result, faceSources, edgeSources);
+
+        double Angle(Vector3d radialVector)
+        {
+            var angle = Math.Atan2(radialVector.Dot(frame.YAxis), radialVector.Dot(frame.XAxis));
+            return angle < 0 ? angle + Math.Tau : angle;
+        }
+
+        bool? DraftRimPanel(Point3d point)
+        {
+            var angle = Angle(point.OffsetFrom(origin));
+            var angularTolerance = tolerance / radius;
+            if (angle <= angularTolerance || angle >= Math.Tau - angularTolerance || Math.Abs(angle - splitAngle) <= angularTolerance)
+                return null;
+            return angle < splitAngle;
+        }
     }
 
     private bool DraftRimCapUsesCylinderWalls(BrepEdgeId[] edges, BrepFaceId cap, BrepEdgeId chord,
@@ -319,5 +393,15 @@ public sealed partial class Brep
         var unwrap = Math.Round((outer.Angles.Midpoint - inner.Angles.Midpoint) / Math.Tau) * Math.Tau;
         return inner.Angles.Min + unwrap >= outer.Angles.Min - angular &&
             inner.Angles.Max + unwrap <= outer.Angles.Max + angular;
+    }
+
+    private static bool DraftRimArcOverlaps(Circle3d ring, BrepEdge first, BrepEdge second, double tolerance)
+    {
+        if (ConicSectionForm.FromSpline(ring, BrepCurveGeometry.ToBoundedSpline(first, 0)) is not { } a ||
+            ConicSectionForm.FromSpline(ring, BrepCurveGeometry.ToBoundedSpline(second, 0)) is not { } b)
+            return false;
+        var unwrap = Math.Round((a.Angles.Midpoint - b.Angles.Midpoint) / Math.Tau) * Math.Tau;
+        return Math.Min(a.Angles.Max, b.Angles.Max + unwrap) - Math.Max(a.Angles.Min, b.Angles.Min + unwrap) >
+            tolerance / ring.Radius;
     }
 }

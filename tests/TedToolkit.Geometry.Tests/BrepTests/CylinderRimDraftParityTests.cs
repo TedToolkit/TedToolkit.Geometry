@@ -4,6 +4,7 @@
 
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
@@ -16,7 +17,7 @@ internal sealed class CylinderRimDraftParityTests
     private const string SplitArchive = "3639-draft-split-cylinder-past-the-lower-rim.bodies.json.gz";
     private const string SplitHash = "59BB57A7E9E53603FAEB1856F1084E0291349C0EBF4BE6E58CEADF8AC0F34286";
     private const string ExtrudedRecord = "issue_3639_extruded_d_trace.record.json";
-    private const string ExtrudedHash = "1701E1FF17FAFB183E0E67D2A06AE5907764600BA23452F6637AFBD9B1FA2F76";
+    private const string ExtrudedHash = "9747D9CB80D612EBA14BEE11CE3D1F05C292C5FB4401D01548B181CCB031CFAF";
 
     [Test]
     [Arguments(14.78, 44_113.655_202)]
@@ -108,6 +109,105 @@ internal sealed class CylinderRimDraftParityTests
         await CheckRetainedEdge(edit.History, source, result, new(12.3, -16.4, 36));
     }
 
+    // Pinned a_cylinder_flat_drafts_past_the_lower_rim drills a disjoint radius-2 hole through 36 mm of stock.
+    [Test]
+    [Arguments(14.78, 44_113.655_202)]
+    [Arguments(14.7826, 44_114.283_430)]
+    [Arguments(14.7829, 44_114.355_904)]
+    [Arguments(14.79, 44_116.070_287)]
+    [Arguments(15d, 44_166.059_856)]
+    [Arguments(18d, 44_755.735_525)]
+    [Arguments(20d, 45_053.297_035)]
+    public async Task Should_retain_the_disjoint_through_bore_when_drafting_the_ordinary_cylinder(
+        double degrees, double plainVolume)
+    {
+        var source = Drill(OrdinaryFlatCylinder(), -6, -2, 40);
+        var input = BrepConverter.ToRecordWithRadialUses(source);
+        var flat = FindFlat(source);
+        var bore = Enumerable.Range(0, source.Faces.Length).Select(index => new BrepFaceId(index)).Single(id =>
+            source.GetFace(id).SurfaceLabel is CylinderFaceLabel cylinder &&
+            Math.Abs(cylinder.Radius - 2) < 1e-8 && Math.Abs(cylinder.Frame.Origin.Y + 6) < 1e-8);
+        var edit = BrepOperations.DraftFacesWithHistory(input, [flat], SurfaceConverter.ToRecord(Draft(degrees)));
+        edit.Body.ValidateTopology(requireMatchingTrimParameters: true);
+        var result = BrepConverter.ToKernel(edit.Body, validateTopology: true);
+
+        await CheckSolid(result, plainVolume - 144 * Math.PI);
+        edit.History.ValidateCounts(new(result.Faces.Length, result.Edges.Length), [new(input.Faces.Length, input.Edges.Length)]);
+        await CheckRecordedDraft(edit, result, flat.Index, degrees);
+        var boreOrigin = BrepHistoryFaceOrigin.Face(0, bore.Index);
+        await Assert.That(edit.History.Faces.Count(face => face is
+            { Change: BrepHistoryChange.Kept, Origins: [var origin] } && origin == boreOrigin)).IsEqualTo(1);
+        if (degrees > 14.7826)
+        {
+            var flatOrigin = BrepHistoryFaceOrigin.Face(0, flat.Index);
+            await Assert.That(edit.History.Faces.Count(face => face is { Change: BrepHistoryChange.Merged, Origins.Length: 2 } &&
+                !face.Origins.Contains(flatOrigin))).IsEqualTo(1);
+        }
+        await Assert.That(result.ClassifyPoint(new(0, -6, 18), includeBoundary: false).Region)
+            .IsEqualTo(new BrepRegionId(0));
+        await Assert.That(result.ClassifyPoint(new(3, -6, 18), includeBoundary: false).Region)
+            .IsEqualTo(new BrepRegionId(1));
+    }
+
+    [Test]
+    public async Task Should_refuse_the_ordinary_bore_breakout_without_changing_the_body()
+    {
+        var source = Drill(OrdinaryFlatCylinder(), 10.2, -2, 40);
+
+        await CheckBoreRefusal(source);
+    }
+
+    [Test]
+    public async Task Should_report_the_extruded_d_opening_and_roll_back_its_draft()
+    {
+        // The separate pinned extruded_d_with_bore_reports_opening_and_rolls_back test uses a shorter drill.
+        var stock = BrepConverter.ToKernel(ReadInput(ExtrudedRecord, ExtrudedHash, compressed: false), validateTopology: true);
+        var source = Drill(stock, -6, -1, 38);
+
+        await CheckBoreRefusal(source, "could not be extended to close the opening");
+    }
+
+    private static Brep OrdinaryFlatCylinder()
+    {
+        var cylinder = BrepPrimitives.CreateCylinder(Frame3d.Identity, 20.5, 36);
+        var cutter = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(-30, 11, -5)), 60, 20, 50);
+        return Brep.Boolean(cylinder, cutter, BrepBooleanOperation.Difference);
+    }
+
+    private static Brep Drill(Brep stock, double y, double z, double height)
+    {
+        var tool = BrepPrimitives.CreateCylinder(Frame3d.Identity.Translate(new(0, y, z)), 2, height);
+        return Brep.Boolean(stock, tool, BrepBooleanOperation.Difference);
+    }
+
+    private static BrepFaceId FindFlat(Brep body) =>
+        Enumerable.Range(0, body.Faces.Length).Select(index => new BrepFaceId(index)).First(id =>
+        {
+            var bounds = body.GetFaceBounds(id, BrepBoundsMode.Tight);
+            return Math.Abs(bounds.Min.Y - 11) < 1e-8 && Math.Abs(bounds.Max.Y - 11) < 1e-8;
+        });
+
+    private static async Task CheckBoreRefusal(Brep source, string? message = null)
+    {
+        await Assert.That(source.IsManifoldSolid).IsTrue();
+        var flat = FindFlat(source);
+        var input = BrepConverter.ToRecordWithRadialUses(source);
+        var before = JsonSerializer.Serialize(input);
+        var draft = SurfaceConverter.ToRecord(Draft(20));
+
+        var kernelRefusal = await Assert.That(() => source.DraftFaces([flat], Draft(20))).Throws<InvalidOperationException>();
+        await Assert.That(JsonSerializer.Serialize(BrepConverter.ToRecordWithRadialUses(source))).IsEqualTo(before);
+        var recordRefusal = await Assert.That(() => BrepOperations.DraftFacesWithHistory(input, [flat], draft))
+            .Throws<InvalidOperationException>();
+        if (message is not null)
+        {
+            await Assert.That(kernelRefusal!.Message).Contains(message);
+            await Assert.That(recordRefusal!.Message).Contains(message);
+        }
+        await Assert.That(JsonSerializer.Serialize(input)).IsEqualTo(before);
+        await Assert.That(source.CheckTopology()).IsEmpty();
+    }
+
     private static SurfaceDraft Draft(double degrees) =>
         new(new(new(0, 0, 36), new(0, 0, 1)), new(0, 0, 1), degrees * Math.PI / 180);
 
@@ -146,10 +246,13 @@ internal sealed class CylinderRimDraftParityTests
 
     private static BrepRecord ReadInput(string name, string hash, bool compressed)
     {
-        using var input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Reference", name));
-        if (System.Convert.ToHexString(SHA256.HashData(input)) != hash)
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Reference", name));
+        // Git can check the plain JSON out as CRLF. Compare its canonical LF bytes.
+        if (!compressed)
+            bytes = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\r\n", "\n", StringComparison.Ordinal));
+        if (System.Convert.ToHexString(SHA256.HashData(bytes)) != hash)
             throw new InvalidDataException($"The saved #3639 fixture {name} differs from the pin.");
-        input.Position = 0;
+        using var input = new MemoryStream(bytes, writable: false);
         using var gzip = compressed ? new GZipStream(input, CompressionMode.Decompress, leaveOpen: true) : null;
         using var document = JsonDocument.Parse(gzip is null ? input : gzip);
         return BrepConverter.FromSolidCoreRecord(compressed ? document.RootElement.GetProperty("b1") : document.RootElement);

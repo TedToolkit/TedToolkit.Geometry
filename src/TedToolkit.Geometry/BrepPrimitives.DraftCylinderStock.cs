@@ -6,12 +6,28 @@ namespace TedToolkit.Geometry;
 public static partial class BrepPrimitives
 {
     // Complete the cylinder with separate wall panels so a section can retain the original seam.
-    internal static Brep CreateSplitDraftCylinder(Frame3d frame, double radius, double height)
+    internal static Brep CreateSplitDraftCylinder(Frame3d frame, double radius, double height, double splitAngle)
     {
         var surface = SurfaceOfRevolution3d.CreateBoundedCylinder(frame, radius, height).ToBSplineSurface();
         var (u0, u2) = surface.DomainU;
-        var u1 = u0 + (u2 - u0) / 2;
         var (v0, v1) = surface.DomainV;
+        var u1 = u0 + (u2 - u0) / 2;
+        if (splitAngle != Math.PI)
+        {
+            // The stock is rationally parameterized, so find the meridian in model space.
+            var lowParameter = u0;
+            var highParameter = u2;
+            for (var i = 0; i < 52; i++)
+            {
+                u1 = lowParameter + (highParameter - lowParameter) / 2;
+                var radial = surface.Evaluate(u1, v0).OffsetFrom(frame.Origin);
+                var angle = Math.Atan2(radial.Dot(frame.YAxis), radial.Dot(frame.XAxis));
+                if ((angle < 0 ? angle + Math.Tau : angle) < splitAngle)
+                    lowParameter = u1;
+                else
+                    highParameter = u1;
+            }
+        }
         var boundary = new SolidBoundary();
         var bottom = new[] { boundary.AddVertex(surface.Evaluate(u0, v0)), boundary.AddVertex(surface.Evaluate(u1, v0)) };
         var top = new[] { boundary.AddVertex(surface.Evaluate(u0, v1)), boundary.AddVertex(surface.Evaluate(u1, v1)) };
