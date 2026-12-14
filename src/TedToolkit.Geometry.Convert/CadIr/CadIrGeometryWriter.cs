@@ -129,21 +129,27 @@ public static partial class CadIrGeometryWriter
             ReadWholeTorus(record, shell, document.LinearTolerance) : null;
         if (wholeTorus is not null && !ReadsWholeTorus(record, idPrefix, document.LinearTolerance, regions, name, wholeTorus))
             wholeTorus = null;
-        var wholeCylinder = kind == "solid" && regions is [[var cylinderShell]]
-            ? ReadWholeCylinder(record, cylinderShell, document.LinearTolerance) : null;
-        if (wholeCylinder is not null && !ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, regions, name, wholeCylinder))
-            wholeCylinder = null;
-        if (preferV11Carriers && kind == "general" && solids is [[var materialShell]] &&
-            ReadWholeCylinderShell(record, materialShell, document.LinearTolerance) is { } mixedCylinder &&
-            ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, solids, name, mixedCylinder))
-            wholeCylinder = mixedCylinder;
-        if (preferV11Carriers && wholeCylinder is not null)
-            wholeCylinder = PreferNamedCylinderEnds(record, idPrefix, document.LinearTolerance, solids, name, wholeCylinder);
+        var wholeCylinders = ImmutableArray.CreateBuilder<WholeCylinder>();
+        if (preferV11Carriers)
+        {
+            foreach (var solid in solids)
+            {
+                if (solid is [var materialShell] &&
+                    ReadWholeCylinderShell(record, materialShell, document.LinearTolerance) is { } cylinder &&
+                    ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, [solid], name, cylinder))
+                    wholeCylinders.Add(PreferNamedCylinderEnds(record, idPrefix, document.LinearTolerance, [solid], name, cylinder));
+            }
+        }
+        else if (kind == "solid" && regions is [[var cylinderShell]] &&
+            ReadWholeCylinder(record, cylinderShell, document.LinearTolerance) is { } legacyCylinder &&
+            ReadsWholeCylinder(record, idPrefix, document.LinearTolerance, regions, name, legacyCylinder))
+            wholeCylinders.Add(legacyCylinder);
         var wholeCone = kind == "solid" && regions is [[var coneShell]]
             ? ReadWholeCone(record, coneShell, document.LinearTolerance) : null;
         if (wholeCone is not null && !ReadsWholeCone(record, idPrefix, document.LinearTolerance, regions, name, wholeCone))
             wholeCone = null;
-        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus, wholeCylinder, wholeCone).Append(regions, kind, name);
+        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus, wholeCylinders.ToImmutable(), wholeCone)
+            .Append(regions, kind, name);
     }
 
     private static StepBrepExportModel CreateFaceLayout(BrepRecord record)
@@ -204,8 +210,15 @@ public static partial class CadIrGeometryWriter
     }
 
     private sealed partial class BodyWriter(BrepRecord record, string prefix, double[]? screwBounds, DocumentWriter document,
-        AnalyticPatch? analyticPatch, WholeTorus? wholeTorus = null, WholeCylinder? wholeCylinder = null, WholeCone? wholeCone = null)
+        AnalyticPatch? analyticPatch, WholeTorus? wholeTorus = null, ImmutableArray<WholeCylinder> wholeCylinders = default,
+        WholeCone? wholeCone = null)
     {
+        private readonly Dictionary<int, WholeCylinder> _cylinderWalls = wholeCylinders.IsDefaultOrEmpty
+            ? [] : wholeCylinders.ToDictionary(cylinder => cylinder.Face);
+        private readonly Dictionary<int, NamedCylinderEnd> _cylinderCaps = wholeCylinders.IsDefaultOrEmpty
+            ? [] : wholeCylinders.SelectMany(cylinder => cylinder.NamedEnds).ToDictionary(end => end.Face);
+        private readonly Dictionary<int, NamedCylinderEnd> _cylinderRims = wholeCylinders.IsDefaultOrEmpty
+            ? [] : wholeCylinders.SelectMany(cylinder => cylinder.NamedEnds).ToDictionary(end => end.Edge);
         private readonly HashSet<int> _vertices = [];
         private readonly Dictionary<int, WrittenEdge> _edges = [];
         private readonly Dictionary<int, NamedLineCandidate> _namedLines = [];
@@ -307,7 +320,7 @@ public static partial class CadIrGeometryWriter
                 var poleLoop = WritePointLoop(Id("loop", FormattableString.Invariant($"{use.Face}.1")), id, cap.Pole);
                 faceLoops = new() { ["classification"] = "classified", ["outer"] = rimLoop, ["inner"] = new JsonArray(poleLoop) };
             }
-            else if (wholeCylinder is { } cylinder && use.Face == cylinder.Face)
+            else if (_cylinderWalls.TryGetValue(use.Face, out var cylinder))
             {
                 surfaceGeometry = cylinder.WriteSurface();
                 var outer = WriteRing(use, 0, face.Loops[0], id, new(1, 0, 0, 1), null);
@@ -329,7 +342,7 @@ public static partial class CadIrGeometryWriter
             else
             {
                 var planar = face.Plane is { } plane ? SurfaceConverter.ReadPlane(plane) :
-                    wholeCylinder?.NamedEnds.FirstOrDefault(end => end.Face == use.Face)?.Plane;
+                    _cylinderCaps.GetValueOrDefault(use.Face)?.Plane;
                 surfaceGeometry = WriteSurface(face, use.Face, planar, out var chart, out var planeFrame);
                 if (faceTolerance > SurfaceParameterCurves.MaximumTolerance)
                     planeFrame = null;
@@ -371,6 +384,7 @@ public static partial class CadIrGeometryWriter
             var ring = new JsonArray();
             var anchors = new JsonArray();
             var anchored = new HashSet<(string After, int Vertex)>();
+            _cylinderWalls.TryGetValue(side.Face, out var cylinderWall);
             for (var i = 0; i < loop.Trims.Length; i++)
             {
                 var position = TrimPosition(i);
@@ -388,7 +402,7 @@ public static partial class CadIrGeometryWriter
                     wireTrim = wholeTorus.Trims[position];
                 else if (analyticPatch is not null)
                     wireTrim = analyticPatch.Sides[edge].Trim;
-                else if (wholeCylinder is { } cylinderWall && side.Face == cylinderWall.Face)
+                else if (cylinderWall is not null)
                     wireTrim = cylinderWall.Trims[position];
                 else if (wholeCone is { } coneWall && side.Face == coneWall.Face)
                     wireTrim = coneWall.Trims[position];
@@ -398,8 +412,7 @@ public static partial class CadIrGeometryWriter
                 // Synthesized chart trims use their staged carrier clock.
                 TrimIntervalRecord? spatialClock = wholeTorus is null && analyticPatch is null && ReferenceEquals(wireTrim, trim)
                     ? new(record.Edges[edge].Start, record.Edges[edge].End) : null;
-                var omittedCylinderRim = wireTrim is null && wholeCylinder is { } certified && side.Face == certified.Face &&
-                    certified.NamedEnds.Any(end => end.Edge == edge);
+                var omittedCylinderRim = wireTrim is null && cylinderWall is not null && _cylinderRims.ContainsKey(edge);
                 preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock, omittedCylinderRim);
                 ring.Add(preceding);
             }
@@ -508,7 +521,7 @@ public static partial class CadIrGeometryWriter
             document.Edges.Add(row);
             var written = new WrittenEdge(id, first, last);
             _edges.Add(index, written);
-            var circleEdge = wholeCylinder?.NamedEnds.FirstOrDefault(rim => rim.Edge == index) is { } named
+            var circleEdge = _cylinderRims.TryGetValue(index, out var named)
                 ? edge with { CurveLabel = named.Circle } : edge;
             if (TryWriteAffineNamedLine(edge, record.Vertices[start].Point, record.Vertices[end].Point) is { } line)
                 _namedLines.Add(index, new(new(id, line.First, line.Last), line.Geometry, edgeCarrier, curveRow));

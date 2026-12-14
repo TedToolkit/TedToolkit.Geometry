@@ -2833,6 +2833,112 @@ internal sealed class CadIrGeometryReaderTests
             (record.Shells.Length, record.Faces.Length, record.Edges.Length, record.Vertices.Length);
     }
 
+    /// <summary>Writes two solids and an open sheet with either a named cylinder or its exact tensor wall.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_write_cadir_11_cylinder_box_and_sheet_with_separate_regions(bool useTensorWall)
+    {
+        const string bodyId = "test:written:body#0";
+        const string cylinderRegion = "test:written:region#0000000000";
+        const string boxRegion = "test:written:region#0000000001";
+        const string sheetRegion = "test:written:region#0000000002";
+        const string cylinderShell = "test:written:shell#1";
+        const string boxShell = "test:written:shell#2";
+        const string sheetShell = "test:written:shell#0";
+
+        var source = useTensorWall ? CreateTensorCylinderBoxAndSheetRecord() : CreateCylinderBoxAndSheetRecord();
+        source.ValidateTopology(requireMatchingTrimParameters: true);
+        var bytes = CadIrGeometryWriter.WriteBodyV11(source, "test:written", "part");
+        var geometry = JsonNode.Parse(bytes)!["geometry"]!;
+        var body = Rows("bodies").Single();
+        await Assert.That(Text(body, "id")).IsEqualTo(bodyId);
+        await Assert.That(Text(body, "kind")).IsEqualTo("general");
+        await Assert.That(body.AsObject().ContainsKey("regions")).IsFalse();
+        await Assert.That(Rows("regions").Select(row => (Text(row, "id"), Text(row, "body"),
+                row["shells"]!.AsArray().Single()!.GetValue<string>()))
+            .SequenceEqual([(cylinderRegion, bodyId, cylinderShell), (boxRegion, bodyId, boxShell),
+                (sheetRegion, bodyId, sheetShell)])).IsTrue();
+
+        var faces = Rows("faces").ToArray();
+        await Assert.That(faces.Select(face => Text(face, "shell")).SequenceEqual(Enumerable.Repeat(cylinderShell, 3)
+            .Concat(Enumerable.Repeat(boxShell, 6)).Concat(Enumerable.Repeat(sheetShell, 5)))).IsTrue();
+        var carriers = Rows("surfaces").ToDictionary(row => Text(row, "id"), row => row["geometry"]!["value"]!);
+        var cylinderCarriers = faces.Take(3).Select(face => carriers[Text(face, "surface")]).ToArray();
+        if (useTensorWall)
+        {
+            await Assert.That(cylinderCarriers.All(surface => Text(surface, "kind") is "nurbs" or "plane")).IsTrue();
+            var wall = cylinderCarriers.Single(surface => Text(surface, "kind") == "nurbs" &&
+                surface["u_degree"]!.GetValue<int>() == 2);
+            await Assert.That(wall["v_degree"]!.GetValue<int>()).IsEqualTo(1);
+            await Assert.That(Text(wall["poles"]!, "kind")).IsEqualTo("rational");
+            await Assert.That(wall["normal_reversed"]!.GetValue<bool>()).IsFalse();
+        }
+        else
+        {
+            await Assert.That(cylinderCarriers.Select(surface => Text(surface, "kind")).Order()
+                .SequenceEqual(["cylinder", "plane", "plane"])).IsTrue();
+            var cylinder = cylinderCarriers.Single(surface => Text(surface, "kind") == "cylinder");
+            await Assert.That(cylinder["radius"]!.GetValue<double>()).IsEqualTo(4).Within(1e-8);
+        }
+        await Assert.That(faces.Skip(3).All(face => Text(carriers[Text(face, "surface")], "kind") == "plane")).IsTrue();
+
+        var import = CadIrGeometryReader.ReadBodies(bytes);
+        await Assert.That(import.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(import.Regions.Select(region => (region.RegionId, region.BodyId))
+            .SequenceEqual([(cylinderRegion, bodyId), (boxRegion, bodyId), (sheetRegion, bodyId)])).IsTrue();
+        var cylinderPart = import.Regions[0];
+        var boxPart = import.Regions[1];
+        var sheetPart = import.Regions[2];
+        await Assert.That(cylinderPart.FaceOrigins.SequenceEqual(faces.Take(3).Select(face => Text(face, "id")))).IsTrue();
+        await Assert.That(boxPart.FaceOrigins.SequenceEqual(faces.Skip(3).Take(6).Select(face => Text(face, "id")))).IsTrue();
+        await Assert.That(sheetPart.FaceOrigins.SequenceEqual(faces.Skip(9).Select(face => Text(face, "id")))).IsTrue();
+        await Assert.That(Counts(cylinderPart.Record)).IsEqualTo((1, 3, 3, 2));
+        await Assert.That(Counts(boxPart.Record)).IsEqualTo((1, 6, 12, 8));
+        await Assert.That(Counts(sheetPart.Record)).IsEqualTo((1, 5, 12, 8));
+        await Assert.That(cylinderPart.Record.Faces.Count(face => face.SurfaceLabel is CylinderSurfaceRecord))
+            .IsEqualTo(useTensorWall ? 0 : 1);
+        await CheckRegion(cylinderPart.Record, true, 160 * Math.PI);
+        await CheckRegion(boxPart.Record, true, 24);
+        await CheckRegion(sheetPart.Record, false, 5);
+
+        IEnumerable<JsonNode> Rows(string arena) => geometry[arena]!.AsArray().OfType<JsonNode>();
+
+        static string Text(JsonNode row, string field) => row[field]!.GetValue<string>();
+
+        static (int Shells, int Faces, int Edges, int Vertices) Counts(BrepRecord record) =>
+            (record.Shells.Length, record.Faces.Length, record.Edges.Length, record.Vertices.Length);
+
+        static async Task CheckRegion(BrepRecord record, bool isSolid, double measure)
+        {
+            record.ValidateTopology(requireMatchingTrimParameters: true);
+            var kernel = BrepConverter.ToKernel(record, validateTopology: true);
+            await Assert.That(kernel.IsManifoldSolid).IsEqualTo(isSolid);
+            var properties = BrepOperations.Measure(record);
+            await Assert.That(properties.SolidCount).IsEqualTo(isSolid ? 1 : 0);
+            await Assert.That(properties.VoidCount).IsEqualTo(0);
+            await Assert.That(isSolid ? properties.Volume : properties.SurfaceArea).IsEqualTo(measure).Within(1e-8);
+        }
+    }
+
+    private static BrepRecord CreateCylinderBoxAndSheetRecord() => BuildCylinderBoxAndSheetRecord(useTensorWall: false);
+
+    private static BrepRecord CreateTensorCylinderBoxAndSheetRecord() => BuildCylinderBoxAndSheetRecord(useTensorWall: true);
+
+    private static BrepRecord BuildCylinderBoxAndSheetRecord(bool useTensorWall)
+    {
+        var cylinder = BrepConverter.ToRecord(BrepPrimitives.CreateCylinder(Frame3d.Identity, 4, 10));
+        if (useTensorWall)
+        {
+            var wall = cylinder.Faces.Single(face => face.SurfaceLabel is CylinderSurfaceRecord);
+            cylinder = cylinder with { Faces = cylinder.Faces.SetItem(cylinder.Faces.IndexOf(wall), wall with { SurfaceLabel = null }) };
+        }
+
+        var box = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(40, 0, 0)), 2, 3, 4));
+        var compound = BrepRecord.CreateMaterialCompound([cylinder, box]).Record;
+        return CreateOpenBoxBesideSolid(compound);
+    }
+
     /// <summary>Rejects incomplete envelopes and orphaned face ownership before region conversion.</summary>
     [Test]
     [Arguments("scope")]

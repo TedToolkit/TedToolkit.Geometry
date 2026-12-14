@@ -12,7 +12,7 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 public static partial class CadIrGeometryWriter
 {
     /// <summary>Writes the solid and sheet regions of a B-rep to CADIR version 11.</summary>
-    /// <param name="record">The B-rep in millimeters with planar, bilinear spline, or certified cylindrical faces and explicit edge endpoints.</param>
+    /// <param name="record">The B-rep in millimeters with planar, spline, or certified cylindrical faces and explicit edge endpoints.</param>
     /// <param name="idPrefix">Two nonempty, colon-separated CADIR identity components with a lowercase alphanumeric format.</param>
     /// <param name="name">The optional body name.</param>
     /// <returns>A UTF-8 CADIR geometry document with a document root and identity-sorted arenas.</returns>
@@ -91,13 +91,13 @@ public static partial class CadIrGeometryWriter
                     case "plane":
                     case "cylinder":
                         break;
-                    case "nurbs" when geometry["u_degree"]!.GetValue<int>() == 1 && geometry["v_degree"]!.GetValue<int>() == 1:
+                    case "nurbs":
                         WriteKindTag(geometry["poles"]!.AsObject(), "form");
                         // The spline net keeps its authored UV normal. Face sense carries the shell orientation.
                         geometry["normal_reversed"] = false;
                         break;
                     default:
-                        throw new NotSupportedException("CADIR 11 export currently supports planes, cylinders, and bilinear spline face carriers.");
+                        throw new NotSupportedException("CADIR 11 export currently supports planes, cylinders, and NURBS face carriers.");
                 }
                 WrapSolved(surface, geometry);
             }

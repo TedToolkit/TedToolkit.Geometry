@@ -202,7 +202,7 @@ public static partial class CadIrGeometryWriter
         try
         {
             var trial = new DocumentWriter(tolerance);
-            new BodyWriter(record, prefix, null, trial, null, wholeCylinder: cylinder).Append(regions, "solid", name);
+            new BodyWriter(record, prefix, null, trial, null, wholeCylinders: [cylinder]).Append(regions, "solid", name);
             if (cylinder.NamedEnds.Any(end =>
                     !WritesCarrier(trial.Surfaces, FormattableString.Invariant($"{prefix}:surface#{end.Face}"), "plane") ||
                     !WritesCarrier(trial.Curves, FormattableString.Invariant($"{prefix}:curve#{end.Edge}"), "circle")))
