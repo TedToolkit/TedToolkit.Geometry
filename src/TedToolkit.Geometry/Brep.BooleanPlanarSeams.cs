@@ -61,7 +61,8 @@ public sealed partial class Brep
             var edge = _edges[i];
             if (first != second && owners[first] == owners[second])
             {
-                if (edge.MassAttribute.HasValue || edge.CurveLabel is not null)
+                if (edge.MassAttribute.HasValue ||
+                    edge.CurveLabel is not null && !CanRemoveCircularSeam(edge, owners[first]))
                     return this;
                 verticesToCheck.Add(edge.StartVertex!.Value);
                 verticesToCheck.Add(edge.EndVertex!.Value);
@@ -168,6 +169,8 @@ public sealed partial class Brep
                 var next = start;
                 var ring = new List<BrepEdgeUse>();
                 var area = 0d;
+                var curved = false;
+                var closedCircle = false;
                 var anchor = plane.GetParameters(GetVertex(start).Point);
                 do
                 {
@@ -180,7 +183,14 @@ public sealed partial class Brep
                         chain.Add(use);
                         next = End(use);
                     } while (removedVertices.Contains(next));
-                    if (from == next || !TryCopyEdge(chain, from, next, out var id))
+                    if (from == next)
+                    {
+                        closedCircle = ring.Count == 0 && chain is [var circleUse] &&
+                            GetEdge(circleUse.Edge).CurveLabel is Circle3d;
+                        if (!closedCircle)
+                            return this;
+                    }
+                    if (!TryCopyEdge(chain, from, next, out var id))
                         return this;
 
                     var result = edges[id.Index];
@@ -196,14 +206,30 @@ public sealed partial class Brep
                     var u = trim.Evaluate(trim.DomainStart);
                     var v = trim.Evaluate(trim.DomainEnd);
                     bounds = bounds.Include(new(u.X, u.Y)).Include(new(v.X, v.Y));
-                    var goesBack = result.StartVertex != vertexMap[from];
+                    var goesBack = closedCircle ? chain[0].IsReversed : result.StartVertex != vertexMap[from];
                     var cross = (u.X - anchor.X) * (v.Y - anchor.Y) - (u.Y - anchor.Y) * (v.X - anchor.X);
                     area += goesBack ? -cross : cross;
+                    curved |= !IsAffineBooleanEdge(trim);
                     ring.Add(new(id, goesBack, trim));
                 } while (next != start);
-                if (ring.Count < 3 || !double.IsFinite(area) || area == 0)
+                if (ring.Count < 3 && !closedCircle)
                     return this;
-                rings.Add((new(ring.ToArray()), area));
+                var loop = new BrepLoop(ring.ToArray());
+                if (curved || closedCircle)
+                {
+                    // A closed circular trim has no chord area; sign the actual projected boundary.
+                    var winding = ReadLoopOrientation(loop, FaceUvRegion.ReadResolution(bounds), cancellationToken,
+                        requireConnected: true, out _);
+                    area = winding switch
+                    {
+                        BrepLoopOrientation.Counterclockwise => 1,
+                        BrepLoopOrientation.Clockwise => -1,
+                        _ => 0,
+                    };
+                }
+                if (!double.IsFinite(area) || area == 0)
+                    return this;
+                rings.Add((loop, area));
             }
             if (rings.Count(ring => ring.Area > 0) != 1)
                 return this;
@@ -227,6 +253,34 @@ public sealed partial class Brep
             provenance!.PlanarCleanup = new(groups.Where(group => group.Count != 0).ToArray(), edgeGroups, vertexSources, joins);
         }
         return new([.. vertices], [.. edges], [.. loops], [.. faces], [new(new(0), [.. exterior])], [new(true, [new(0)])], Tolerance);
+
+        bool CanRemoveCircularSeam(BrepEdge edge, int cover)
+        {
+            if (edge.CurveLabel is not Circle3d || edge.HeldEdgeOrder is not null ||
+                planes[cover] is not { } plane || !TryGetNormal(plane, sides[cover].IsReversed, out var normal))
+                return false;
+            BSplineCurve? spline;
+            try
+            {
+                spline = BrepCurveGeometry.ReadExactAffineSpline(edge.Curve, edge.Interval);
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                return false;
+            }
+            if (spline is null)
+                return false;
+            foreach (var weight in spline.Weights)
+                if (!(weight > 0 && double.IsFinite(weight)))
+                    return false;
+            var origin = new RoundedVector3d(plane.Origin);
+            var direction = new RoundedVector3d(normal);
+            var limit = Tolerance * .0005;
+            foreach (var point in spline.ControlPoints)
+                if (!((new RoundedVector3d(point) - origin).Dot(direction).Magnitude <= limit))
+                    return false;
+            return true;
+        }
 
         bool CanRemoveSeam(int first, int second)
         {
