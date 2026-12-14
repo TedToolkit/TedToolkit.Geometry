@@ -130,6 +130,33 @@ internal sealed class ClassifyFaceCurveTests
 
 internal sealed class TryClassifyFaceCurveTests
 {
+    [Test]
+    [Arguments(-.001, .002)]
+    [Arguments(.002, -.001)]
+    public async Task Should_use_one_trim_station_for_a_tangent_to_the_chart_boundary(double start, double end)
+    {
+        const double radius = 10;
+        var body = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 1);
+        var face = Enumerable.Range(0, body.Faces.Length).Select(i => new BrepFaceId(i))
+            .Single(id => body.GetFace(id).Plane is { } plane && plane.Origin.Z == 1 &&
+                plane.AxisU.Z == 0 && plane.AxisV.Z == 0);
+        var weight = Math.Cos((end - start) / 2);
+        var arc = BSplineCurve.FromControlNet(2,
+            [Point(start, radius), Point((start + end) / 2, radius / weight), Point(end, radius)],
+            [0d, 0d, 0d, 1d, 1d, 1d], [1d, weight, 1d]);
+
+        await Assert.That(body.TryClassifyFaceCurve(face, arc, new(0, 1), out var result, 4e-5)).IsTrue();
+        await Assert.That(result!.Intervals.Length).IsEqualTo(2);
+        await Assert.That(result.Intervals[0].End.Classification.Location).IsEqualTo(BrepFacePointLocation.Edge);
+        await Assert.That(result.Intervals[0].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+        await Assert.That(result.Intervals[1].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+        await Assert.That(arc.Evaluate(result.Intervals[0].End.Parameter).X).IsEqualTo(5).Within(1e-6);
+        await Assert.That(result.IsolatedContacts.IsEmpty).IsTrue();
+
+        static Point3d Point(double angle, double r) =>
+            new(5 + r * Math.Sin(angle), 10 - r * Math.Cos(angle), 1);
+    }
+
     /// <summary>Checks that a projected spatial line keeps its own chart, including portions outside the support.</summary>
     [Test]
     public async Task Should_project_an_affine_face_trace_without_renormalizing_it()

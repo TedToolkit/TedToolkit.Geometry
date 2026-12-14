@@ -240,7 +240,8 @@ public sealed partial class Brep
         // A rollover uses trim contacts. Extending the chart sides to infinite lines would split a rail
         // that circles the face without touching it. A restricted trace chart still limits its membership.
         var chartCuts = splitAtChartBounds || chart != face.Surface.ActiveSurfaceBounds ? chart : (Bounds2d?)null;
-        var cuts = region.FindCurveCuts(curve, out _, cancellationToken, chartCuts);
+        var cuts = region.FindCurveCuts(curve, out _, cancellationToken, chartCuts,
+            preferTrimContacts: chartCuts == face.Surface.ActiveSurfaceBounds);
         var intervals = new BrepFaceCurveInterval[cuts.Length - 1];
         for (var i = 0; i < intervals.Length; i++)
         {
