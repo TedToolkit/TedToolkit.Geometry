@@ -280,6 +280,8 @@ public sealed partial class StepGeometryReader
         internal List<ulong> RemovedSlivers { get; } = [];
         internal ImmutableArray<ulong>.Builder FaceOrigins { get; } = ImmutableArray.CreateBuilder<ulong>();
         internal int FoldedWallCount { get; set; }
+        internal int RebuiltWallCount { get; set; }
+        internal double HighestRebuiltWall { get; set; }
         internal int JoinedLoopCount { get; set; }
         private (ulong Face, Coordinate3 Witness)? _firstUnjoined;
         private int _facesWithUnjoinedLoops;
@@ -302,6 +304,9 @@ public sealed partial class StepGeometryReader
                 var note = FormattableString.Invariant($"{FoldedWallCount} walls no wider than {workingTolerance} mm left out (an outline running out and back along itself)");
                 notes = notes.Insert(RemovedSlivers.Count == 0 ? 0 : notes.Length, note);
             }
+            if (RebuiltWallCount > 0)
+                notes = notes.Add(FormattableString.Invariant(
+                    $"{RebuiltWallCount} walls of steps up to {HighestRebuiltWall:F3} mm deep built again (the file bounds each step's floor by the edges of the face above it)"));
             if (JoinedLoopCount > 0)
                 notes = notes.Add(FormattableString.Invariant($"{JoinedLoopCount} touching loops joined their neighboring face bounds."));
             if (_firstUnjoined is not { } first)
