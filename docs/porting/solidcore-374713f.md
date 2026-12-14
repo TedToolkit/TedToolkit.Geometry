@@ -2,7 +2,7 @@
 
 This ledger tracks independently observable behaviors for [Geometry PR #6](https://github.com/TedToolkit/TedToolkit.Geometry/pull/6). The [active pin](../../solidcore-pin.json) identifies the Rust source used to settle numerical, topology and refusal differences. The [main SolidCore ledger](solidcore.md) retains detailed historical evidence.
 
-**Current-pin progress: 12 of 36 identified behaviors verified.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
+**Current-pin progress: 15 of 37 identified behaviors verified.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
 
 | ID | Caller-visible behavior | Rust and managed entry | Status | Evidence or next case |
 | --- | --- | --- | --- | --- |
@@ -10,8 +10,9 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | KERN-02 | Conservative point reach of an axis-aligned bound | `extent3d.rs::may_reach_point`, `affine.rs::point_may_reach_box`, `Bounds3d.MayReachPoint` and `TransformOperations.PointMayReachBox` | Verified | [Bounds3dMayReachPointTests](../../tests/TedToolkit.Geometry.Tests/Bounds3dMayReachPointTests.cs) port the pinned near-boundary and conservative fallback cases through Kernel and Ops. |
 | KERN-03 | Tangent curve contacts and signed contact intervals | `cad-geom` contact predicates and `BrepIntersections` | Queued | Select a new tangent case and audit interval ordering and endpoint tolerance. |
 | KERN-04 | Bounded spline surface intersections | `solidcore-ssi`, `SurfaceIntersections` and `BrepOperations.IntersectBoundary` | Queued | Map the new seed and termination cases to managed public input ranges. |
-| KERN-05 | Intersect a line with two planes and three planes at one point | `geom/plane_height.rs::{line_planes_meet,three_planes_meet}` and `solidcore-ops/src/cap.rs` | Queued | Port native tests for cardinal intersections, dependent planes, parallel and noncrossing cases, and a degenerate line. |
-| KERN-06 | Compute the least unsigned turn between vectors | `geom/vector3d.rs::least_turn_to` and `affine.rs::turn_between` | Queued | Port axis, unsigned angle and deterministic fallback for parallel and opposing vectors. |
+| KERN-05 | Intersect an infinite line with a set of planes | `plane_height.rs::line_planes_meet`, `cap.rs::line_planes_points` and `Plane3d.IntersectLineWithPlanes` / `BrepOperations.IntersectLineWithPlanes` | Verified | [PlaneIntersectionParityTests](../../tests/TedToolkit.Geometry.Tests/PlaneIntersectionParityTests.cs) reproduce the native crossing and degenerate line, plus negative line parameters, unsigned distance, duplicate hits, input order and the inclusive near-parallel threshold. |
+| KERN-06 | Compute the least unsigned turn between vectors | `vector3d.rs::least_turn_to`, `affine.rs::turn_between` and `Vector3d.TryGetLeastTurnTo` / `TransformOperations.TryGetTurnBetween` | Verified | [Vector3dLeastTurnTests](../../tests/TedToolkit.Geometry.Tests/Vector3dLeastTurnTests.cs) cover the native cross axis, fallback axis and refusals. Two pinned arithmetic witnesses compare exact bits in the regular and ratio-extreme `atan2` branches. |
+| KERN-07 | Find an isolated point shared by three planes | `plane_height.rs::three_planes_meet`, `cap.rs::three_planes_point` and `Plane3d.IntersectThreePlanes` / `BrepOperations.IntersectThreePlanes` | Verified | [PlaneIntersectionParityTests](../../tests/TedToolkit.Geometry.Tests/PlaneIntersectionParityTests.cs) cover the native box corner and shared ridge, plus the 1e-9 determinant cutoff, invalid normals and a nonfinite point. |
 | TOPO-01 | Trim loop roles, winding and parent assignment | `FaceProps::set_props_stage3_mut` and `Brep.TryClassifyFaceLoops` | Verified | `BrepFaceLoopContainmentTests` with `face-loop-containment`. Covers nested loops, disjoint clocks and a boundary-touch refusal. |
 | TOPO-02 | Trimmed face curve intervals and isolated contacts | Native typed face-curve classification and `Brep.ClassifyFaceCurve` / `TryClassifyFaceCurve` | Verified | `ClassifyFaceCurveTests` and `TryClassifyFaceCurveTests` with `face-curve-classes`. Includes interval endpoints, hole crossings and vertex contacts. |
 | TOPO-03 | Boolean union at a tube or counterbore rim | Native case `3194`, `Brep.Boolean` and `BrepOperations.Boolean` | Queued | Replay the shared rim and map the retained material, trims and topology. |
@@ -40,15 +41,16 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | STEP-09 | Keep doubled zero-volume faceted shells as open surfaces | `solidcore-step/src/assembly/exterior_voids.rs` and `StepGeometryReader` assembly import | Queued | Replay the zero-volume shell cases and check ownership and openness. |
 | CADIR-01 | Write mixed solid and sheet data with per-region shells | `solidcore-cadir/src/write.rs` and `CadIrGeometryWriter` | Queued | Compare canonical material-region shell assignment and supported record types. |
 | TESS-01 | Compact planar faces without disconnecting curved neighbours | `solidcore-tess::PlanarFaces::Compact` and `BrepTessellator` | Queued | Native cases cover box triangle count, a disk, shaped splines and shared boundary edges. |
-| TESS-02 | Certify the first face hit against competing ray candidates | `solidcore-tess/src/ray.rs::Prepared::front` and the managed first-face query path | Queued | Compare the visible owner, obstruction ordering and insufficient-certificate refusal. |
+| TESS-02 | Certify the first face hit against competing ray candidates | `solidcore-tess/src/ray.rs::Scene::front` and the managed first-face query path | Queued | Compare the visible owner, obstruction ordering and insufficient-certificate refusal. |
 | TESS-03 | Subdivide UV regions while preserving trim loops | `solidcore-tess` lazy UV division and `PlanarTriangulation` | Queued | Map the changed subdivision and work-limit cases with trim-preserving mesh output. |
 
 ## Release evidence
 
 | Candidate | Targeted | Full suite |
 | --- | --- | --- |
-| `9715ebd`, predecessor | 52 passed with four saved current-pin captures. | [Geometry verification](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699948). |
+| `9715ebd`, predecessor | 52 passed with four saved current-pin captures. | Passed. [Geometry verification](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699948). |
 | First C# integration candidate, manifest `069B6730…FCD72` | 92 passed, 0 failed, 0 skipped. Release build 53.56 s, targeted execution 1.37 s. Pending rechecks 0. | Release receipt records no local unfiltered run. |
+| Second C# integration candidate, manifest `A2200642…47672` | 103 passed, 0 failed, 0 skipped. Release build 33.17 s, targeted execution 1.61 s. Pending rechecks 0. | Full Release verification runs on the pushed Draft PR. |
 
 The [current SolidCore parity job](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699820) passed on the predecessor. The feature table assigns credit to behaviors traced to specific assertions.
 
@@ -58,3 +60,14 @@ The [current SolidCore parity job](https://github.com/TedToolkit/TedToolkit.Geom
 - The four audited input snapshots are bundled under `tests/Reference`: `step_file_import`, `floating_expansion`, `face_loop_containment` and `face_curve_classes`. New bounds, draft and material regressions carry the corresponding source cases inline in TUnit. The predecessor draft probe observed `ConeCloses` at both 21 and 25 mm before the C# repair.
 - Freeze the next candidate and carry any pending filter forward using the [Release batch receipt workflow](README.md#release-batch-receipts). Retain separate targeted and full results. The local evidence for this batch is under `.reference/solidcraft-update-audit-7fce0d9/proof/`; the checked-in tests and fixtures can replay the comparisons on another machine.
 - For DRAFT-02, port stock completion and the closed section before matching IDs in DRAFT-03. The managed open-plane cut supplies section edges. The upstream operation also fills or heals the stock, seals the cut, and restores source attributes and ancestry. The fixed case files are named `3639-draft-split-cylinder-past-the-lower-rim` under `solidcore/crates/solidcore/tests/kernel_cases/booleans/`.
+
+### Replay the new managed cases
+
+From the Geometry root, run the pinned cases bundled with this change.
+
+```powershell
+$filter = '/*/*/(TryDraftSurfaceTests|Bounds3dMayReachPointTests|StepMaterialParityTests|PlaneIntersectionParityTests|Vector3dLeastTurnTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+For least-turn audits, the input from `(1, 0, 0)` toward `(1, 0.015411376953125, 0)` yields angle bits `0x3F8F8F5C42EB1403`. The original platform call yielded `0x3F8F8F5C42EB1402` on Windows. The exact tests also cover the extreme negative-X quadrant's low-part correction.
