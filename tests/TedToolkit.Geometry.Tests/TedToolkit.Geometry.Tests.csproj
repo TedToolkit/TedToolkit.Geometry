@@ -33,6 +33,7 @@
     <None Include="../Reference/solidcore-cadir-v11-cylinder-and-sheet.json" Link="Reference/solidcore-cadir-v11-cylinder-and-sheet.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/solidcore-tess-ray-scene.jsonl" Link="Reference/solidcore-tess-ray-scene.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/solidcore-tess-ray-rational-cylinder.jsonl" Link="Reference/solidcore-tess-ray-rational-cylinder.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Reference/solidcore-kern-03-tangent-radius-3_75.json.gz" Link="Reference/solidcore-kern-03-tangent-radius-3_75.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore-tess/tests/data/cylinder_r10_h5.json.gz" Link="Reference/cylinder_r10_h5.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore-tess/tests/data/box_2x3x4.json.gz" Link="Reference/box_2x3x4.json.gz" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore-tess/tests/data/box_2x3x4_placed.json.gz" Link="Reference/box_2x3x4_placed.json.gz" CopyToOutputDirectory="PreserveNewest" />
