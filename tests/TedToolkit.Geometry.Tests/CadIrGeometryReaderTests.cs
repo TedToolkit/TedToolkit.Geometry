@@ -2586,6 +2586,94 @@ internal sealed class CadIrGeometryReaderTests
         await Assert.That(BrepOperations.Measure(restored).SurfaceArea).IsEqualTo(4).Within(1e-8);
     }
 
+    /// <summary>Writes the outer shell and its cavity before an independently owned open shell.</summary>
+    [Test]
+    public async Task Should_write_a_hollow_solid_before_an_open_sheet()
+    {
+        // Replays solidcore-cadir/src/write/tests.rs::a_hollow_solid_beside_a_sheet_reads_back_with_its_void.
+        var sheet = BrepConverter.ToRecord(BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(20, 0, 0)), 1, 1, 1));
+        var outer = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);
+        var inner = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(3, 3, 3)), 4, 4, 4);
+        var hollow = BrepConverter.ToRecord(Brep.Boolean(outer, inner, BrepBooleanOperation.Difference));
+        const int openFaceCount = 5;
+        var openFaces = sheet.Faces.Take(openFaceCount).ToArray();
+        var openShell = sheet.Shells[0] with
+        {
+            Faces = [.. sheet.Shells[0].Faces.Where(use => use.Face < openFaceCount)],
+        };
+        var vertices = sheet.Vertices.AddRange(hollow.Vertices);
+        var edges = sheet.Edges.Select(edge => edge with { Uses = null }).Concat(hollow.Edges.Select(edge => edge with
+        {
+            StartVertex = edge.StartVertex + sheet.Vertices.Length,
+            EndVertex = edge.EndVertex + sheet.Vertices.Length,
+            Uses = null,
+        }));
+        var loops = openFaces.Select(face => sheet.Loops[face.Loops.Single()]).Concat(
+            hollow.Loops.Select(loop => loop with
+            {
+                Vertex = loop.Vertex + sheet.Vertices.Length,
+                Trims = [.. loop.Trims.Select(trim => trim with
+                {
+                    Edge = trim.Edge + sheet.Edges.Length,
+                    SingularVertex = trim.SingularVertex + sheet.Vertices.Length,
+                })],
+            }));
+        var faces = openFaces.Select((face, index) => face with { Loops = [index] }).Concat(
+            hollow.Faces.Select(face => face with { Loops = [.. face.Loops.Select(loop => loop + openFaceCount)] }));
+        var shells = hollow.Shells.Select(shell => shell with
+        {
+            Faces = [.. shell.Faces.Select(use => use with { Face = use.Face + openFaceCount })],
+        });
+        var regions = hollow.Regions.Select(region =>
+        {
+            var owned = region.Shells.Select(use => use with { Shell = use.Shell + 1 });
+            return region with { Shells = region.IsExterior ? [new(0, false), .. owned] : [.. owned] };
+        });
+        var source = new BrepRecord(BrepRecord.CurrentVersion, vertices, [.. edges], [.. loops], [.. faces], [openShell, .. shells], [.. regions]);
+        source.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That(source.Shells.Length).IsEqualTo(3);
+        await Assert.That(source.Regions.Single(region => region.IsExterior).Shells.Select(use => use.Shell)
+            .SequenceEqual([0, 1])).IsTrue();
+        await Assert.That(source.Regions.Single(region => !region.IsExterior && !region.IsVoid).Shells.Select(use => use.Shell)
+            .SequenceEqual([1, 2])).IsTrue();
+        await Assert.That(source.Regions.Single(region => region.IsVoid).Shells.Select(use => use.Shell)
+            .SequenceEqual([2])).IsTrue();
+
+        var bytes = CadIrGeometryWriter.WriteBody(source, "toolkit:hollow-and-sheet");
+        var wire = JsonNode.Parse(bytes)!["model"]!;
+        await Assert.That(wire["bodies"]!.AsArray().Single()!["kind"]!.GetValue<string>()).IsEqualTo("general");
+        var exportedRegions = wire["regions"]!.AsArray();
+        await Assert.That(exportedRegions.Count).IsEqualTo(2);
+        await Assert.That(ReadShellOrdinals(exportedRegions[0]!).SequenceEqual([1, 2])).IsTrue();
+        await Assert.That(ReadShellOrdinals(exportedRegions[1]!).SequenceEqual([0])).IsTrue();
+
+        var restored = CadIrGeometryReader.ReadBodies(bytes);
+        await Assert.That(restored.Failures.Select(failure => failure.Message).ToArray()).IsEmpty();
+        await Assert.That(restored.Regions.Length).IsEqualTo(2);
+        var restoredSolid = restored.Regions[0].Record;
+        var restoredSheet = restored.Regions[1].Record;
+        restoredSolid.ValidateTopology(requireMatchingTrimParameters: true);
+        restoredSheet.ValidateTopology(requireMatchingTrimParameters: true);
+        await Assert.That((restoredSolid.Shells.Length, restoredSolid.Faces.Length,
+            restoredSolid.Edges.Length, restoredSolid.Vertices.Length)).IsEqualTo((2, 12, 24, 16));
+        await Assert.That((restoredSheet.Shells.Length, restoredSheet.Faces.Length,
+            restoredSheet.Edges.Length, restoredSheet.Vertices.Length)).IsEqualTo((1, 5, 12, 8));
+        var solid = BrepOperations.Measure(restoredSolid);
+        var open = BrepOperations.Measure(restoredSheet);
+        await Assert.That(solid.SolidCount).IsEqualTo(1);
+        await Assert.That(solid.VoidCount).IsEqualTo(1);
+        await Assert.That(solid.Volume).IsEqualTo(936).Within(1e-8);
+        await Assert.That(open.SolidCount).IsEqualTo(0);
+        await Assert.That(open.SurfaceArea).IsEqualTo(5).Within(1e-8);
+
+        static IEnumerable<int> ReadShellOrdinals(JsonNode region) =>
+            region["shells"]!.AsArray().Select(node =>
+            {
+                var id = node!.GetValue<string>();
+                return int.Parse(id.AsSpan(id.LastIndexOf('#') + 1), System.Globalization.CultureInfo.InvariantCulture);
+            });
+    }
+
     private static void CombineShells(JsonObject model, string first, string second, string kind)
     {
         model["bodies"]![0]!["kind"] = kind;
