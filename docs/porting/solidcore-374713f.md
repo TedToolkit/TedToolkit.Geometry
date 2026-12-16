@@ -2,7 +2,7 @@
 
 This ledger tracks independently observable behaviors for [Geometry PR #6](https://github.com/TedToolkit/TedToolkit.Geometry/pull/6). The [active pin](../../solidcore-pin.json) identifies the Rust source used to settle numerical, topology and refusal differences. The [main SolidCore ledger](solidcore.md) retains detailed historical evidence.
 
-**Current-pin progress: 24 of 39 identified behaviors verified.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
+**24/39 identified behaviors verified (61.5%), 4 partially verified and 11 queued.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
 
 | ID | Caller-visible behavior | Rust and managed entry | Status | Evidence or next case |
 | --- | --- | --- | --- | --- |
@@ -26,10 +26,10 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | OFFSET-02 | Offset a wall past a rim notch | Native offset case `26099` and `BrepOperations.OffsetFacesWithHistory` | Queued | Replay the modified wall, unchanged neighbours and their history. |
 | BLEND-01 | Construct an asymmetric chamfer through a notched lip | Native cases `25627` / `25628` and the managed edge-blend entry point | Queued | Map trim endpoints and the affected rim with the native side distances. |
 | BLEND-02 | Carry a round across near-tangent line and arc supports | Native tangent-rollover regressions and `ExactRoundBuilder` | Queued | Compare the propagated chain, blend faces and refusal case. |
-| SWEEP-01 | Transport a profile with controlled sweep framing | `solidcore-ops/tests/controlled_sweep.rs` and `BrepOperations` controlled sweep | Queued | Compare frame transport, wall ownership and cap orientation on changed cases. |
+| SWEEP-01 | Transport a profile with controlled sweep framing | `solidcore-ops/tests/controlled_sweep.rs` and `BrepOperations` controlled sweep | Partial | [ControlledSweepParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/ControlledSweepParityTests.cs) check scale, guide, shuffled wall IDs, cap orientation, twist in both directions and refusals through `BrepOperations.SweepControlled`. Next compare the two cylinder subtractions, including the arc in contact with the cylinder. |
 | SWEEP-02 | Loft across a long rim with matched rails | Native case `29124` and `BrepPrimitives` loft | Queued | Compare paired stations, section winding and loft end frames. |
 | SWEEP-03 | Sweep a complete body along translational motion | `solidcore-ops/src/swept_volume.rs::swept_volume_along` | Queued | The pinned round-corner end-mill test uses two slides and two turns and expects 52,629.69032070691 mm³ of plate to remain. The oblique-box diagnostic expects 812 mm³. The C# nonmerged sweep gives one manifold solid with 12 faces, 24 edges, 14 vertices, and exactly that volume. The merged C# form reports one void. Start with the single-slide construction in `Brep.TrySweepBody` and preserve the Ops material and refusal contract. The native comparisons for this row are queued. |
-| QUERY-01 | Scan wall thickness and classify missing material | `solidcore-ops/src/wall_scan.rs::wall_scan` | Queued | Map the managed query contract, hit order and wall verdicts. |
+| QUERY-01 | Scan wall thickness and classify missing material | `solidcore-ops/src/wall_scan.rs::wall_scan` and `BrepOperations.ScanWall` | Partial | [WallScanParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/WallScanParityTests.cs) check refusals, the taper cutoff, a drilled plate, a stiffener, scan runs and the ray budget. An unrounded tube checks the far exit. Next compare sloped walls, rounded sections, multiple faces, protrusions and line independence. |
 | SHEET-01 | Separate developed sheet zones and cuts | `solidcore-develop/src/flat.rs` and managed sheet development Ops | Queued | Identify current native observations for zones, cut contours and orientation. |
 | THREAD-01 | Build a rounded tilted thread without losing its end topology | Native offset case `31237` and `ThreadGrooveOperations` | Queued | Replay the thread-end and cap consistency case and compare the resulting body. |
 | STEP-01 | Read ordered STEP bodies and keep independent import failures | `solidcore-step/src/topology.rs` and `StepGeometryReader` file import | Verified | `StepFileImportTests` with `step-file-import`. Existing body ordering, topology assertions, tolerance retry and failure isolation pass. |
@@ -50,6 +50,8 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 
 | Candidate | Targeted | Full suite |
 | --- | --- | --- |
+| Controlled sweep and wall scan, manifest `8EADF2AB…07925` | 70 passed, 0 failed, 0 skipped. Incremental Release build 22.89 s, targeted run 8.79 s. | No local unfiltered run on this candidate. |
+| `0041981` with tangent fix `07b4676` | 46 passed on the frozen tangent candidate. | [Geometry](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49261378760) and [SolidCore](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49261378778) passed on `0041981`. |
 | `9715ebd`, predecessor | 52 passed with four saved current-pin captures. | Passed. [Geometry verification](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699948). |
 | First C# integration candidate, manifest `069B6730…FCD72` | 92 passed, 0 failed, 0 skipped. Release build 53.56 s, targeted execution 1.37 s. Pending rechecks 0. | Release receipt records no local unfiltered run. |
 | Second C# integration candidate, manifest `A2200642…47672` | 103 passed, 0 failed, 0 skipped. Release build 33.17 s, targeted execution 1.61 s. Pending rechecks 0. | Full Geometry Release and current Rust references passed on `6b28a08`. [Geometry](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49201618484), [SolidCore](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49201618488). |
@@ -197,6 +199,21 @@ The managed probe is under `proof/kern-native-signed-intervals`. The frozen Geom
 The C# chart cut now uses the existing trim intersection when a straight contacted trim lies exactly on an unrestricted chart side and covers the curve's transverse hull. The full public call keeps one tangent contact station and two intervals in both parameter directions. The existing narrower-chart and positional-break checks pass. Merging shallow spatial contacts and assigning their edge zones still need the bounded model-space solver behavior.
 
 The frozen Release candidate in `proof/kern-chart-trim-contacts-a` passed 46 targeted tests, including both tangent directions, with 0 failures and 0 skips. Build wall time was 4 min 31.88 s, targeted wall time was 2.93 s, and all 984 files matched their pre-run hashes. The manifest SHA-256 is `C5C93A2FFBCFDEFD6FCD96C00131588EFC6BFBE90D8DCAE7E0C6BE08CA143861`. The targeted report and full-suite lane remain separate.
+
+The two pinned Rust Release tests `p9::tests::a_tangential_touch_is_the_point_of_closest_approach` and `p3::tests::cleanup_degenerate_interval_keeps_matched_partner_end` passed in `proof/kern-native-signed-intervals/native.log`. The build and both replays took 3,699.33 s. The #30044 managed comparison still needs both operand orders and the matched partner's UV and entity identity.
+
+### Controlled sweep and wall scan
+
+The pinned Ops replay in `proof/ops-sweep-wall-native` passed 9/9 tests in `tests/controlled_sweep.rs` (391.18 s) and 17/17 in `src/wall_scan_tests.rs` (4.41 s). The standalone test drivers linked the cached Rust 1.99.1 Release libraries for this pin. The wall driver redirects crate imports and the fix preset to the exported Ops crate and the same native test helper. Assertions and geometry inputs are unchanged. Total wall time with driver preparation was 410.56 s.
+
+- SWEEP-01 has 13 new managed cases. The quarter-turn test checks both ends of each source wall so a symmetric cap cannot mask a missed rotation. The triangle and radius-6 arc tools run at ±30° and ±343.8°. Both directions must give a Full-valid solid, the rotated inner corner and equal tool volumes. The native tests also subtract those tools from cylinders. Repeat the subtractions in C# and compare the resulting solids and volumes before closing this row.
+- QUERY-01 has six managed cases. Five replay the native taper threshold, invalid queries, hole, stiffener and two-hole scan with fewer than 900 rays. One adds an unrounded tube with a parallel-axis control. Continue with `a_tapered_flange_is_flat_with_taper` at slopes 0.08 and 0.20, then the radius, protrusion, multiple-face and independent-line fixtures. The native total includes cases outside this managed subset.
+- The first Release candidate `ops-sweep-wall-a` passed 68/70. Two arc cases stopped before Ops because the record converter cannot write a `CircularArc3d` directly. The replay now uses its exact rational quadratic spline. Candidate `ops-sweep-wall-b` passed the same 70 cases including both arc inputs, with zero skips, zero pending rechecks and 979 frozen files verified. Manifest SHA-256 `8EADF2AB887C2C61367034EBE0B6CBC1D01C00F693BAE12466634A4658607925`. The local unfiltered lane was not run for this candidate.
+
+```powershell
+$filter = '/*/*/(ControlledSweepTests|ControlledSweepParityTests|WallScanParityTests|CylinderRimDraftParityTests|OrdinaryCylinderRimDraftParityTests|ClassifyFaceCurveTests|TryClassifyFaceCurveTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
 
 ### Replay the new managed cases
 

@@ -1,0 +1,191 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-License-Identifier: Apache-2.0
+// Adapts solidcore-ops/tests/controlled_sweep.rs at 374713f0 through the portable Ops entry.
+
+using TedToolkit.Geometry.Convert;
+using TedToolkit.Geometry.Ops;
+using TedToolkit.Geometry.Record;
+
+namespace TedToolkit.Geometry.Tests.BrepOperationsTests;
+
+internal sealed class ControlledSweepParityTests
+{
+    private const double Length = 10;
+    private static readonly Coordinate3 Normal = new(0, 0, 1);
+    private static readonly SweepStationPath Up = new([new(new LineSegment3d(default, new(0, 0, Length)))]);
+
+    /// <summary>Checks the native frustum law, including a guide whose distance grows from four to five.</summary>
+    [Test]
+    [Arguments(1d, false)]
+    [Arguments(.5, false)]
+    [Arguments(2d, false)]
+    [Arguments(3d, false)]
+    [Arguments(1.25, true)]
+    public async Task Should_scale_the_square_along_the_straight_path(double scale, bool guided)
+    {
+        var options = guided
+            ? new ControlledSweepOptionsRecord(Rails: [CurveConverter.ToRecord(new LineSegment3d(new(4, 0, 0), new(5, 0, Length)))])
+            : new ControlledSweepOptionsRecord(EndScale: scale);
+        var result = Sweep(Square(), options);
+        var volume = ReadSolid(result).GetVolume(1e-10);
+        var expected = 4 * Length * (1 + scale + scale * scale) / 3;
+        await Assert.That(volume).IsEqualTo(expected).Within(1e-9 * expected);
+    }
+
+    /// <summary>Traces the caps and walls to the authored lines even after reordering and reversing a side.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_preserve_wall_sources_and_outward_caps(bool shuffled)
+    {
+        var profile = Square();
+        if (shuffled)
+        {
+            (profile[0], profile[2]) = (profile[2], profile[0]);
+            (profile[1], profile[3]) = (profile[3], profile[1]);
+            var line = (LineSegment3d)profile[1];
+            profile[1] = new LineSegment3d(line.End, line.Start);
+        }
+        var result = Sweep(profile, new());
+        var body = ReadSolid(result);
+        await Assert.That(body.Faces.Length).IsEqualTo(6);
+        await Assert.That(result.Walls.Length).IsEqualTo(4);
+        var start = result.StartCaps.Single();
+        var end = result.EndCaps.Single();
+        await Assert.That(Points(body, start).All(p => Math.Abs(p.Z) < 1e-12)).IsTrue();
+        await Assert.That(Points(body, end).All(p => Math.Abs(p.Z - Length) < 1e-12)).IsTrue();
+        var exterior = body.Shells.ToArray().Single(shell => body.GetRegion(shell.Region).IsExterior);
+        foreach (var cap in new[] { start, end })
+        {
+            var reversed = exterior.Faces.ToArray().Single(side => side.Face == cap).IsReversed;
+            var plane = body.GetFace(cap).Plane!;
+            var outward = reversed ? -plane.Normal.Z : plane.Normal.Z;
+            await Assert.That(outward).IsEqualTo(cap == start ? -1d : 1d).Within(1e-12);
+        }
+        for (var i = 0; i < profile.Length; i++)
+        {
+            var wall = result.Walls.Single(w => w.ProfileCurveIndex == i);
+            var line = (LineSegment3d)profile[i];
+            var points = Points(body, wall.Face);
+            await Assert.That(Has(points, line.Start) && Has(points, line.End)).IsTrue();
+            await Assert.That(Has(points, new(line.Start.X, line.Start.Y, Length))).IsTrue();
+        }
+    }
+
+    /// <summary>Checks the quarter turn on each source wall so a symmetric end cap cannot hide a missing rotation.</summary>
+    [Test]
+    public async Task Should_turn_and_scale_each_corner_at_the_far_end()
+    {
+        var profile = Square();
+        var result = Sweep(profile, new(TwistRadians: Math.PI / 2, EndScale: 2));
+        var body = ReadSolid(result);
+        var end = Points(body, result.EndCaps.Single());
+        for (var i = 0; i < profile.Length; i++)
+        {
+            var line = (LineSegment3d)profile[i];
+            var wall = result.Walls.Single(w => w.ProfileCurveIndex == i);
+            var points = Points(body, wall.Face);
+            foreach (var corner in new[] { line.Start, line.End })
+            {
+                var expected = new Point3d(-2 * corner.Y, 2 * corner.X, Length);
+                await Assert.That(Has(end, expected)).IsTrue();
+                await Assert.That(Has(points, expected)).IsTrue();
+            }
+        }
+    }
+
+    /// <summary>Replays the tool portion of opposite_twist_cuts for the interior triangle and the radius-six flute.</summary>
+    [Test]
+    [Arguments(30d, false)]
+    [Arguments(343.8, false)]
+    [Arguments(30d, true)]
+    [Arguments(343.8, true)]
+    public async Task Should_mirror_the_inner_corner_and_preserve_tool_volume(double degrees, bool touchesCylinder)
+    {
+        const double halfAngle = Math.PI / 9;
+        var inner = new Point3d(touchesCylinder ? 4 : 1, 0, 0);
+        var lower = touchesCylinder ? new Point3d(6 * Math.Cos(halfAngle), -6 * Math.Sin(halfAngle), 0) : new Point3d(2, -.5, 0);
+        var upper = new Point3d(lower.X, -lower.Y, 0);
+        ICurve3d[] profile =
+        [
+            new LineSegment3d(inner, lower),
+            touchesCylinder
+                ? new CircularArc3d(new(Frame3d.Identity, 6), -halfAngle, halfAngle).ToBSplineCurve()
+                : new LineSegment3d(lower, upper),
+            new LineSegment3d(upper, inner),
+        ];
+        var radians = degrees * (Math.PI / 180);
+        var positive = await Measure(radians);
+        var negative = await Measure(-radians);
+        await Assert.That(positive.Angle * negative.Angle).IsLessThan(0d);
+        await Assert.That(negative.Volume).IsEqualTo(positive.Volume).Within(1e-7 * positive.Volume);
+
+        async Task<(double Angle, double Volume)> Measure(double twist)
+        {
+            var result = Sweep(profile, new(TwistRadians: twist));
+            var tool = ReadSolid(result);
+            await Assert.That(tool.IsManifoldSolid).IsTrue();
+            await Assert.That(tool.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+            var corner = Points(tool, result.EndCaps.Single()).Single(p => Math.Abs(double.Hypot(p.X, p.Y) - inner.X) < 1e-8);
+            await Assert.That(Math.Abs(corner.Z - Length)).IsLessThan(1e-9);
+            var angle = Math.Atan2(corner.Y, corner.X);
+            await Assert.That(Math.Abs(Math.IEEERemainder(angle - twist, Math.Tau))).IsLessThan(1e-9);
+            var volume = tool.GetVolume(1e-8);
+            await Assert.That(volume).IsGreaterThan(0d);
+            await Assert.That(volume).IsLessThan(Math.PI * 36 * Length);
+            return (angle, volume);
+        }
+    }
+
+    /// <summary>Distinguishes unsupported path constructions from laws refused by the SolidCraft limits.</summary>
+    [Test]
+    public async Task Should_name_unsupported_paths_and_refuse_out_of_range_laws()
+    {
+        var profile = Square().Select(CurveConverter.ToRecord).ToArray();
+        var corner = new SweepStationPath([new(new LineSegment3d(default, new(0, 0, Length))),
+            new(new LineSegment3d(new(0, 0, Length), new(Length, 0, Length)))]);
+        var closed = new SweepStationPath([new(new SweepPathRotation(default, new(-20, 0, 0), new(0, 1, 0), Math.Tau))]);
+        await Assert.That(() => BrepOperations.SweepControlled(profile, Normal, corner))
+            .Throws<NotSupportedException>().WithMessageMatching("*corners*");
+        await Assert.That(() => BrepOperations.SweepControlled(profile, Normal, closed))
+            .Throws<NotSupportedException>().WithMessageMatching("*closed*");
+        await Assert.That(() => BrepOperations.SweepControlled(profile, Normal, Up, new(TwistRadians: 5 * Math.Tau)))
+            .Throws<ArgumentException>();
+        foreach (var scale in new[] { .005, 200d })
+            await Assert.That(() => BrepOperations.SweepControlled(profile, Normal, Up, new(EndScale: scale)))
+                .Throws<ArgumentException>();
+    }
+
+    private static ControlledSweepRecordResult Sweep(ICurve3d[] profile, ControlledSweepOptionsRecord options) =>
+        BrepOperations.SweepControlled(profile.Select(CurveConverter.ToRecord).ToArray(), Normal, Up, options);
+
+    private static Brep ReadSolid(ControlledSweepRecordResult result)
+    {
+        result.Body.ValidateTopology(requireMatchingTrimParameters: true);
+        return BrepConverter.ToKernel(result.Body, validateTopology: true);
+    }
+
+    private static ICurve3d[] Square()
+    {
+        Point3d[] corners = [new(-1, -1, 0), new(1, -1, 0), new(1, 1, 0), new(-1, 1, 0)];
+        return [.. Enumerable.Range(0, 4).Select(i => (ICurve3d)new LineSegment3d(corners[i], corners[(i + 1) % 4]))];
+    }
+
+    private static Point3d[] Points(Brep body, BrepFaceId face)
+    {
+        var ids = new HashSet<BrepVertexId>();
+        foreach (var loop in body.GetFace(face).Loops)
+        foreach (var use in body.GetLoop(loop).Edges)
+        {
+            var edge = body.GetEdge(use.Edge);
+            if (edge.StartVertex is { } start)
+                ids.Add(start);
+            if (edge.EndVertex is { } end)
+                ids.Add(end);
+        }
+        return [.. ids.Select(id => body.GetVertex(id).Point)];
+    }
+
+    private static bool Has(Point3d[] points, Point3d target) => points.Any(p =>
+        Math.Abs(p.X - target.X) < 1e-9 && Math.Abs(p.Y - target.Y) < 1e-9 && Math.Abs(p.Z - target.Z) < 1e-9);
+}
