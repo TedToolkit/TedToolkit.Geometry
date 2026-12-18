@@ -43,6 +43,21 @@ and circular sheets with oriented topology and parameter-space trims.
 [Solid boxes](porting/solid-boxes.md) construct closed rectangular solids,
 annular sectors, and full hollow cylinders with shared B-rep edges.
 
+`BrepOperations.SweptVolume` returns the volume occupied by a solid as
+it translates along a segment. Supply a single outward convex polyhedron
+with planar polygon faces and at most 4096 straight edges. The result
+keeps the walls swept by the silhouette edges, even where a wall shares
+a plane with an original face. For example, translating a 10 × 6 × 4 box
+by (8, 5, 0) produces a solid of volume 632 with 12 faces.
+The [slide tests](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumeParityTests.cs)
+include the near-tangent cases where a face's motion cannot be resolved.
+For a long slide or a tight model tolerance, the operation can require
+an exactly representable translation of the line segments and planes.
+Convexity is checked at the size of the source solid. The
+[plate examples](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumePlateTests.cs)
+use the returned body as the second operand of
+`BrepOperations.Boolean` with `BrepBooleanOperation.Difference`.
+
 [Uniform rounded boxes](porting/rounded-boxes.md) combine planar sides,
 cylindrical edge rounds, and spherical vertices in one closed solid.
 
@@ -86,6 +101,13 @@ sections to both charts. They also cover bounded cylinder pairs,
 cylinder-cone pairs, cone pairs, torus-cylinder and torus-cone
 sections, torus pairs in general placements, and bounded spline pairs.
 The results include corresponding parameters and lift error information.
+`SurfaceIntersections.IntersectSplines` can return just the two end
+rims of matching closed polygonal tubes. This requires the same complete
+bilinear chart, a common translation, constant weights along each ruling,
+and a strictly convex projection along the rulings. The spatial endpoints
+of each rim coincide. The UV curves preserve both sides of the seam.
+The direct check covers up to 512 sides and falls back to the general
+solver if it cannot establish closure or resolve the UV lifts.
 Extrusion-plane sections preserve exact cap splines and clip their
 coincident regions to the plane window. A folded coincident band returns
 its outer boundary when the sweep covers the clipped window across the band.
@@ -165,15 +187,57 @@ vertex hit and classifies the region on the origin side of that contact.
 [B-rep ray and point intersections](porting/brep-ray-intersection.md)
 return incident face UV coordinates, world positions, and outward normals.
 
+`BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
+per face and optional opaque context bodies. Call `TryFront` with a raw ray
+parameter interval and a work counter. For example, a direction of (−2, 0, 0)
+travels 10 model units at t=5. A successful query can still return
+`Unresolved` if another face could hide the first hit. An exhausted counter
+returns `false` with `ProofWorkExhausted`. Retry with a fresh budget.
+The [scene tests](../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs)
+cover planes and clamped polynomial and rational spline patches. The
+scene isolates Bézier spans of the surface and its UV trims. For example,
+a ray inside the bounding square of a [circular cap](../tests/TedToolkit.Geometry.Tests/TessTests/TessRayCurvedTrimTests.cs)
+can miss the disk. A ray on its rim can remain unresolved.
+For imported rational faces, keep the original homogeneous controls
+in the portable record. A kernel round trip retains them on unchanged
+splines when their projections match the stored surface.
+
+`BrepConverter.FromSolidCoreRecord` accepts a native `Nurbs.plane`
+placement on an exact round's plane support when the spline is a single
+clamped span in each direction with equal weights. The frame and signed
+UV scales must reproduce the spline's affine parameter map. The portable
+record keeps the spline for contact evaluation. It omits the redundant
+placement. See the [plane support import tests](../tests/TedToolkit.Geometry.Tests/BrepConverterTests/NativePlaneSupportImportTests.cs).
+
+`SurfaceGridSubdivision.Divide` reuses sampled points along a split line
+and at shared anchors within one call. Check `ReachedLimit` before relying
+on the requested refinement. The line cap includes both endpoints.
+With `UseStructuredFaceGrids`, the tessellator can refine an aligned
+boundary directly and share the other direction's subdivision across
+layouts. A sufficiently dense grid still needs both directions to
+determine whether to thin it.
+
+`SheetDevelopmentOperations.Develop` returns bend zones and trims separately.
+Set `StartRelief` or `EndRelief` on a bend to
+`new SheetBendReliefRecord.Obround(2, 1)` for a two-unit slot with a
+one-unit relief depth. The cut follows a semicircle at the panel end when
+there is room for a straight side. A shorter slot stays rectangular.
+Use the trim region for the cut profile. The tangent segment still joins
+the original two corners of the rectangular slot.
+
 [B-rep closest points](porting/brep-closest-point.md) project to
 vertices, edges, and trimmed faces and retain tied topology witnesses.
 `BrepOperations.Meets` and `MeetsEach` test material contact and boundary
 proximity on portable records. `GetBoundaryDistance` returns a certified
 distance bracket with both witness points.
-`BrepOperations.Gather` assembles records while keeping their topology
-separate. `Stitch` and `Sew` join matching boundaries and report whether
-they enclose a manifold solid. `GetOpenEdges` returns the edge IDs with
-one face occurrence in record order.
+`BrepOperations.Gather` keeps the input topology separate. When all body
+tolerances are positive it takes the smallest one, preserving each face,
+edge and vertex tolerance. `Stitch` and `Sew` join matching boundaries and
+report whether they enclose a manifold solid. After sewing, if the largest
+entity tolerance reaches 1,000 times the body tolerance, the body and any
+smaller entity tolerances rise to 1.01 times that largest value divided
+by 1,000. `GetOpenEdges` returns the edge IDs with one face occurrence
+in record order.
 `BrepOperations.MergeFaces` removes redundant face boundaries on supported
 charts, with an option to retain selected input edges.
 

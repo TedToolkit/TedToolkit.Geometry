@@ -79,12 +79,16 @@ public sealed partial class Brep
     /// <param name="curve">The spatial curve to classify.</param>
     /// <param name="interval">A finite interval of positive width in the curve's original chart.</param>
     /// <param name="classification">The interval and boundary classifications on success, or null.</param>
-    /// <param name="tolerance">The finite nonnegative model-space distance for projection and vertex matching.</param>
+    /// <param name="tolerance">The finite nonnegative model-space distance for projection, edge runs and vertex matching.</param>
     /// <param name="cancellationToken">Cancels projection and classification.</param>
     /// <returns>True when the full interval can be classified using the face chart.</returns>
     /// <remarks>The classification retains the original curve parameterization, including intervals outside the face trims.
     /// On affine faces, the UV projection can also extend outside the support rectangle. Fitting a trace on a curved support
-    /// requires a positive tolerance. When several projections qualify, the result uses the first in UV order.</remarks>
+    /// requires a positive tolerance. When several projections qualify, the result uses the first in UV order.
+    /// On a planar face, two crossings of one straight edge by a spatial circular spline can describe a
+    /// single contact within the model's contact tolerance. Its station retains the source curve's unclamped UV.
+    /// An arc interval at a contact can lie on the edge when its entire extent is certified within the
+    /// supplied tolerance plus the stored edge tolerance. A supplied UV trace keeps its own trim crossings.</remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The face ID, interval, or tolerance is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -140,7 +144,8 @@ public sealed partial class Brep
         {
             foreach (var trace in ReadFaceTraces(entity, curve, interval, tolerance, testMembership, cancellationToken))
             {
-                var candidate = ClassifyFaceTrace(entity, trace, tolerance, cancellationToken, splitAtChartBounds: splitAtChartBounds);
+                var candidate = ClassifyFaceTrace(entity, trace, tolerance, cancellationToken, splitAtChartBounds: splitAtChartBounds,
+                    spatialSource: !testMembership && splitAtChartBounds ? curve as BSplineCurve : null);
                 if (testMembership && !HasOnlyRetainedIntervals(candidate))
                     continue;
                 classification = candidate;
@@ -232,7 +237,8 @@ public sealed partial class Brep
         part.Midpoint.Classification.Location is BrepFacePointLocation.Interior or BrepFacePointLocation.Edge;
 
     private BrepFaceCurveClassification ClassifyFaceTrace(BrepFace face, CurveOnSurface trace, double vertexTolerance,
-        CancellationToken cancellationToken, FaceUvRegion? region = null, bool splitAtChartBounds = true)
+        CancellationToken cancellationToken, FaceUvRegion? region = null, bool splitAtChartBounds = true,
+        BSplineCurve? spatialSource = null)
     {
         region ??= new FaceUvRegion(this, face);
         var curve = trace.ParameterCurve;
@@ -250,6 +256,27 @@ public sealed partial class Brep
             var end = ReadStation(cuts[i + 1], SplineKnotSide.Left, endpoint: true);
             var middle = ReadStation(double.Lerp(start.Parameter, end.Parameter, .5), SplineKnotSide.Right, endpoint: false);
             intervals[i] = new(start, middle, end);
+        }
+
+        if (spatialSource is not null && face.Plane is { } plane && chart == face.Surface.ActiveSurfaceBounds &&
+            ReadSpatialArcContact(plane, spatialSource, intervals, vertexTolerance, cancellationToken) is { } touch)
+        {
+            if (touch.MergedParameter is { } t)
+            {
+                var start = intervals[0].Start;
+                var end = intervals[^1].End;
+                var left = ReadStation(double.Lerp(start.Parameter, t, .5), SplineKnotSide.Right, endpoint: false);
+                var right = ReadStation(double.Lerp(t, end.Parameter, .5), SplineKnotSide.Right, endpoint: false);
+                if (left.Classification.Location != BrepFacePointLocation.Interior ||
+                    right.Classification.Location != BrepFacePointLocation.Interior)
+                    return new(intervals, []);
+                var station = new BrepFaceCurveStation(t, SplineKnotSide.Left, trace.EvaluateUv(t),
+                    new(BrepFacePointLocation.Edge, touch.Edge));
+                intervals = [new(start, left, station), new(station with { Side = SplineKnotSide.Right }, right, end)];
+            }
+            ClassifySpatialArcRuns(spatialSource, intervals, touch.Edge, vertexTolerance, cancellationToken);
+            // Both outer intervals meet the interior or the contacted edge. Neither cut can be isolated.
+            return new(intervals, []);
         }
 
         var isolated = new List<BrepFaceCurveStation>();

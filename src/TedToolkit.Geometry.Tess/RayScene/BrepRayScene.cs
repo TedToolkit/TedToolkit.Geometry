@@ -51,10 +51,11 @@ public readonly record struct BrepRaySceneResult<TOwner>(BrepRaySceneOutcome Out
 /// <summary>Certifies the first material met by a bounded ray in an edited B-rep and its opaque context.</summary>
 /// <typeparam name="TOwner">The value identity used to group edited faces.</typeparam>
 /// <remarks>
-/// Authored planar charts with complete linear trims can certify hits. A qualified spline chart supplies conservative bounds.
-/// A face whose geometry or trim cannot be
-/// certified remains a possible blocker. A prepared scene retains immutable records and can serve concurrent rays
-/// with independent work counters.
+/// Planes and polynomial or rational tensor charts with qualified spline trims can certify hits.
+/// The scene uses interval knot insertion within the modeled domain. A gap between neighboring trims
+/// needs a certified lift at their shared vertex. Qualified spline bounds
+/// still apply when a face cannot be proved. Such a face remains a possible blocker within its depth band.
+/// A prepared scene retains immutable records and can serve concurrent rays with independent work counters.
 /// </remarks>
 public sealed class BrepRayScene<TOwner> where TOwner : struct
 {

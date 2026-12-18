@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts native plane preparation and one-span trim qualification in solidcore-tess/src/ray/face.rs.
+// Adapts native face preparation and spline trim qualification in solidcore-tess/src/ray/face.rs.
 
 using TedToolkit.Geometry.Record;
 
@@ -29,6 +29,9 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
     {
         prepared = null;
         var status = ReadChart(record, face, ref work, out var chart);
+        TensorChart? tensor = null;
+        if (status == BrepRayFaceStatus.Refused)
+            status = ReadTensorChart(record, face, ref work, out tensor);
         if (status != BrepRayFaceStatus.Qualified)
             return status;
         var entry = record.Faces[face.Index];
@@ -41,6 +44,7 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
             var pieces = new List<TrimPiece>();
             var joins = new List<EnclosedPoint>();
             var count = 0;
+            var controlCount = 0;
             foreach (var id in entry.Loops)
             {
                 if ((uint)id >= (uint)record.Loops.Length || record.Loops[id] is not { Vertex: null } loop ||
@@ -51,28 +55,38 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
                 TrimEnd? previous = null;
                 foreach (var trim in loop.Trims)
                 {
-                    status = ReadTrim(record, trim, ref work, out var start, out var end);
+                    status = ReadTrim(record, trim, ref work, out var start, out var end, out var spans);
                     if (status != BrepRayFaceStatus.Qualified)
                         return status;
                     if (previous is { } tail)
                     {
-                        status = Join(record, chart, tail, start, pieces, joins, ref work);
+                        status = Join(record, chart, tensor, tail, start, pieces, joins, ref controlCount, ref work);
                         if (status != BrepRayFaceStatus.Qualified)
                             return status;
                     }
                     first ??= start;
                     previous = end;
-                    pieces.Add(new(start.Uv, end.Uv));
+                    foreach (var span in spans)
+                    {
+                        controlCount += span.Controls.Length;
+                        if (controlCount > MaximumTensorControls)
+                            return BrepRayFaceStatus.Refused;
+                        pieces.Add(span);
+                    }
                 }
                 if (previous is not { } final || first is not { } initial)
                     return BrepRayFaceStatus.Refused;
-                status = Join(record, chart, final, initial, pieces, joins, ref work);
+                status = Join(record, chart, tensor, final, initial, pieces, joins, ref controlCount, ref work);
                 if (status != BrepRayFaceStatus.Qualified)
                     return status;
             }
 
-            prepared = new PreparedFace(chart, pieces.ToArray(), joins.ToArray());
+            prepared = new PreparedFace(chart, tensor, pieces.ToArray(), joins.ToArray());
             return BrepRayFaceStatus.Qualified;
+        }
+        catch (WorkStopped)
+        {
+            return BrepRayFaceStatus.WorkExhausted;
         }
         catch (OutOfMemoryException)
         {
@@ -107,82 +121,12 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
         return BrepRaySceneWork.TrySpend(ref work, 64) ? BrepRayFaceStatus.Qualified : BrepRayFaceStatus.WorkExhausted;
     }
 
-    private static BrepRayFaceStatus ReadTrim(BrepRecord record, TrimRecord trim, ref ulong work, out TrimEnd start, out TrimEnd end)
-    {
-        start = default;
-        end = default;
-        if (!BrepRaySceneWork.TrySpend(ref work, 1))
-            return BrepRayFaceStatus.WorkExhausted;
-        if (trim is not { Edge: { } index, SingularVertex: null } || (uint)index >= (uint)record.Edges.Length ||
-            record.Edges[index] is not { StartVertex: { } first, EndVertex: { } last } edge ||
-            (uint)first >= (uint)record.Vertices.Length || (uint)last >= (uint)record.Vertices.Length ||
-            !double.IsFinite(edge.Start) || !double.IsFinite(edge.End) || !(edge.Start < edge.End))
-            return BrepRayFaceStatus.Refused;
-
-        // Native walks the spatial edge's intrinsic interval. Only a complete
-        // polynomial degree-one span is supported here, so no knot insertion is needed.
-        if (!TryReadLinearTrim(trim.ParameterCurve, out var p, out var q, out var knots))
-            return BrepRayFaceStatus.Refused;
-        var (low, low2, high, high2) = knots;
-        if (!BrepRaySceneWork.TrySpend(ref work, 4))
-            return BrepRayFaceStatus.WorkExhausted;
-        if (!double.IsFinite(low) || !double.IsFinite(high) || !(low < high) || low != low2 || high != high2)
-            return BrepRayFaceStatus.Refused;
-        var clampedStart = Math.Clamp(edge.Start, low, high);
-        var clampedEnd = Math.Clamp(edge.End, low, high);
-        if (!BrepRaySceneWork.TrySpend(ref work, 8))
-            return BrepRayFaceStatus.WorkExhausted;
-        if (!p.IsFinite || !q.IsFinite || clampedStart != low || clampedEnd != high ||
-            trim.ParameterInterval is { } interval && (interval.Start != low || interval.End != high))
-            return BrepRayFaceStatus.Refused;
-
-        // Axis::spans scans the four knots twice and copies its two retained controls.
-        if (!BrepRaySceneWork.TrySpend(ref work, 4) || !BrepRaySceneWork.TrySpend(ref work, 4) ||
-            !BrepRaySceneWork.TrySpend(ref work, 2))
-            return BrepRayFaceStatus.WorkExhausted;
-        var startUse = new TrimEnd(first, p, edge.Tolerance);
-        var endUse = new TrimEnd(last, q, edge.Tolerance);
-        (start, end) = trim.IsReversed ? (endUse, startUse) : (startUse, endUse);
-        return BrepRayFaceStatus.Qualified;
-    }
-
-    private static bool TryReadLinearTrim(CurveRecord curve, out UvPoint start, out UvPoint end,
-        out (double Low, double LowRepeat, double High, double HighRepeat) knots)
-    {
-        start = default;
-        end = default;
-        knots = default;
-        switch (curve)
-        {
-            case SplineCurve2dRecord { Degree: 1 } uv when
-                uv.Controls.AsSpan() is [var first, var last] && uv.Knots.AsSpan() is [var low, var low2, var high, var high2]:
-                start = UvPoint.At(first);
-                end = UvPoint.At(last);
-                knots = (low, low2, high, high2);
-                return true;
-            case SplineCurveRecord { Degree: 1, Weights.IsDefaultOrEmpty: true } spatial when
-                spatial.Controls.AsSpan() is [{ Z: 0 } a, { Z: 0 } b] &&
-                spatial.Knots.AsSpan() is [var min, var min2, var max, var max2]:
-                start = UvPoint.At(new(a.X, a.Y));
-                end = UvPoint.At(new(b.X, b.Y));
-                knots = (min, min2, max, max2);
-                return true;
-            case SegmentRecord { Start: { Z: 0 } lineStart, End: { Z: 0 } lineEnd }:
-                start = UvPoint.At(new(lineStart.X, lineStart.Y));
-                end = UvPoint.At(new(lineEnd.X, lineEnd.Y));
-                knots = (0, 0, 1, 1);
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    private static BrepRayFaceStatus Join(BrepRecord record, PlaneChart chart, TrimEnd end, TrimEnd start,
-        List<TrimPiece> pieces, List<EnclosedPoint> joins, ref ulong work)
+    private static BrepRayFaceStatus Join(BrepRecord record, PlaneChart chart, TensorChart? tensor, TrimEnd end, TrimEnd start,
+        List<TrimPiece> pieces, List<EnclosedPoint> joins, ref int controlCount, ref ulong work)
     {
         if (end.Vertex != start.Vertex)
             return BrepRayFaceStatus.Refused;
-        if (end.Uv == start.Uv)
+        if (SameTrimEndpoint(end.Point, start.Point))
             return BrepRayFaceStatus.Qualified;
         if (!BrepRaySceneWork.TrySpend(ref work, 96))
             return BrepRayFaceStatus.WorkExhausted;
@@ -197,27 +141,40 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
         var edgeBand = I.Point(Math.Max(end.Zone, start.Zone) * 2);
         var radius = vertexBand + edgeBand.Scale(2);
         var squared = radius * radius;
-        if (!center.IsFinite || !radius.IsFinite || radius.Low < 0 || !squared.IsFinite ||
-            !FitsBall(end.Uv) || !FitsBall(start.Uv))
+        if (!center.IsFinite || !radius.IsFinite || radius.Low < 0 || !squared.IsFinite)
+            return BrepRayFaceStatus.Refused;
+
+        var from = ProjectTrim(end.Point);
+        var to = ProjectTrim(start.Point);
+        if (tensor is null)
+        {
+            if (!FitsBall(chart.At(from)) || !FitsBall(chart.At(to)))
+                return BrepRayFaceStatus.Refused;
+        }
+        else if (LiftTensorJoin(tensor, from, to, ref work) is not { } lift || !FitsBall(lift))
             return BrepRayFaceStatus.Refused;
 
         var extent = new I(-radius.High, radius.High);
         var band = center + new EnclosedPoint(extent, extent, extent);
         if (!band.IsFinite)
             return BrepRayFaceStatus.Refused;
-        pieces.Add(new(end.Uv, start.Uv));
+        controlCount += 2;
+        if (controlCount > MaximumTensorControls)
+            return BrepRayFaceStatus.Refused;
+        pieces.Add(new([end.Point, start.Point]));
         joins.Add(band);
         return BrepRayFaceStatus.Qualified;
 
-        bool FitsBall(UvPoint uv)
+        bool FitsBall(EnclosedPoint point)
         {
-            var delta = chart.At(uv) - center;
+            var delta = point - center;
             var distance = delta.X * delta.X + delta.Y * delta.Y + delta.Z * delta.Z;
             return distance.IsFinite && distance.High <= squared.Low;
         }
     }
 
-    private sealed class PreparedFace(PlaneChart chart, TrimPiece[] pieces, EnclosedPoint[] joins) : IBrepPreparedRaySceneFace
+    private sealed partial class PreparedFace(PlaneChart chart, TensorChart? tensor, TrimPiece[] pieces, EnclosedPoint[] joins)
+        : IBrepPreparedRaySceneFace
     {
         public BrepRayFaceStatus Prove(Point3d origin, Vector3d direction, BrepRaySceneInterval depth, ref ulong work,
             out BrepRayFaceProof proof)
@@ -226,12 +183,16 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
             if (!origin.IsFinite || !direction.IsFinite || direction == default ||
                 !depth.IsFiniteOrdered || depth.Lower < 0 || !(depth.Lower < depth.Upper))
                 return BrepRayFaceStatus.InvalidRay;
-            if (!BrepRaySceneWork.TrySpend(ref work, 4))
-                return BrepRayFaceStatus.WorkExhausted;
-
             try
             {
-                var tile = PlaneTile.Prove(chart, origin, direction, new(depth.Lower, depth.Upper), ref work);
+                var segment = new I(depth.Lower, depth.Upper);
+                if (tensor is not null)
+                {
+                    proof = ProveTensor(tensor, origin, direction, segment, ref work);
+                    return BrepRayFaceStatus.Qualified;
+                }
+                RequireWork(ref work, 4);
+                var tile = TensorTile.Prove(chart, origin, direction, segment, ref work);
                 if (tile.Outcome == BrepRayFaceOutcome.Miss)
                     proof = new(BrepRayFaceOutcome.Miss);
                 else if (tile.Outcome == BrepRayFaceOutcome.Unique &&
@@ -286,41 +247,6 @@ internal sealed partial class BrepAffineRaySceneFaceSource : IBrepRaySceneFaceSo
         internal UvPoint ToRaw(UvPoint unit) =>
             new(I.Point(Domain.UStart) + (I.Point(Domain.UEnd) - I.Point(Domain.UStart)) * unit.U,
                 I.Point(Domain.VStart) + (I.Point(Domain.VEnd) - I.Point(Domain.VStart)) * unit.V);
-    }
-
-    private readonly record struct TrimEnd(int Vertex, UvPoint Uv, double Zone);
-    private readonly record struct TrimPiece(UvPoint Start, UvPoint End)
-    {
-        internal bool? Parity(UvPoint query, Point2d at, int axis, int levels, ref ulong work)
-        {
-            RequireWork(ref work, 16);
-            var bounds = Start.Hull(End);
-            if (!bounds.IsFinite)
-                return null;
-            if (!bounds.Overlaps(query))
-            {
-                var bx = axis == 0 ? bounds.U : bounds.V;
-                var by = axis == 0 ? bounds.V : bounds.U;
-                var ax = axis == 0 ? at.X : at.Y;
-                var ay = axis == 0 ? at.Y : at.X;
-                if (bx.High < ax || by.High <= ay || by.Low > ay)
-                    return false;
-                if (bx.Low > ax &&
-                    Above(axis == 0 ? Start.V : Start.U, ay) is { } a &&
-                    Above(axis == 0 ? End.V : End.U, ay) is { } b)
-                    return a != b;
-            }
-            if (levels == 0)
-                return null;
-            RequireWork(ref work, 32);
-            var middle = Start.Blend(End, I.Half);
-            if (new TrimPiece(Start, middle).Parity(query, at, axis, levels - 1, ref work) is not { } left)
-                return null;
-            return new TrimPiece(middle, End).Parity(query, at, axis, levels - 1, ref work) is { } right ? left ^ right : null;
-
-            static bool? Above(I range, double ordinate) =>
-                range.Low > ordinate ? true : range.High <= ordinate ? false : null;
-        }
     }
 
     private sealed class WorkStopped : Exception { }

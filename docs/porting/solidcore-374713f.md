@@ -2,36 +2,36 @@
 
 This ledger tracks independently observable behaviors for [Geometry PR #6](https://github.com/TedToolkit/TedToolkit.Geometry/pull/6). The [active pin](../../solidcore-pin.json) identifies the Rust source used to settle numerical, topology and refusal differences. The [main SolidCore ledger](solidcore.md) retains detailed historical evidence.
 
-**24/39 identified behaviors verified (61.5%), 4 partially verified and 11 queued.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
+**25/39 identified behaviors verified (64.1%), 8 partially verified and 6 queued.** The inventory covers the upstream delta mapped so far. Expand it as additional changes are traced to public behavior. Every verified row specifies the covered inputs or regressions.
 
 | ID | Caller-visible behavior | Rust and managed entry | Status | Evidence or next case |
 | --- | --- | --- | --- | --- |
 | KERN-01 | Expansion arithmetic, sign and out-of-range refusal | `solidcore-kernel/src/geom/expansion.rs` and `FloatingPointExpansion` | Verified | `FloatingPointExpansionTests` with `floating-expansion`. Exact terms, estimate, signs and fallback on the recorded vectors. |
 | KERN-02 | Conservative point reach of an axis-aligned bound | `extent3d.rs::may_reach_point`, `affine.rs::point_may_reach_box`, `Bounds3d.MayReachPoint` and `TransformOperations.PointMayReachBox` | Verified | [Bounds3dMayReachPointTests](../../tests/TedToolkit.Geometry.Tests/Bounds3dMayReachPointTests.cs) port the pinned near-boundary and conservative fallback cases through Kernel and Ops. |
-| KERN-03 | Tangent curve contacts and signed contact intervals | `solidcore-kernel/src/intersect/curve_class` and `BrepOperations.Boolean` | Partial | The [radius-3.75 tangent regression](../../tests/TedToolkit.Geometry.Tests/BrepTests/TangentCurveContactParityTests.cs) matches the Full-valid, outward Rust body, 6/12/8 topology and removed volume within 1e-5 mm³. The public #26813 quadratic reaches its edge only at t=1. The frozen Release replay confirms one tangent station in both curve directions. Spatial shallow-lens contact merging and paired interval stations remain open. |
-| KERN-04 | Bounded spline surface intersections | `solidcore-ssi`, `SurfaceIntersections` and `BrepOperations.IntersectBoundary` | Queued | Map the new seed and termination cases to managed public input ranges. |
+| KERN-03 | Tangent curve contacts and signed contact intervals | `solidcore-kernel/src/intersect/curve_class` and `BrepOperations.Boolean` | Partial | The [radius-3.75 tangent regression](../../tests/TedToolkit.Geometry.Tests/BrepTests/TangentCurveContactParityTests.cs) matches the Full-valid, outward Rust body, 6/12/8 topology and removed volume within 1e-5 mm³. The public #26813 quadratic reaches its edge only at t=1. The frozen Release replay confirms one tangent station in both curve directions. Six spatial lenses now collapse to one edge station. The deeper interval locations match on edges with the same stored tolerance. Exact managed box edges have a narrower zone. Paired endpoints remain open. |
+| KERN-04 | Bounded spline surface intersections | `solidcore-ssi/src/lib.rs`, `SurfaceIntersections` and `BrepOperations.IntersectBoundary` | Partial | [Fitted and translated sections](../../tests/TedToolkit.Geometry.Tests/SurfaceIntersectionsTests/PinnedSplineIntersectionTests.cs) preserve shallow crossings, true tangency, plane overlaps and all four sides of a tiny translated square. [Coincident rims](#sewn-tolerances-periodic-rims-and-face-layouts) cover a cubic wave, a narrow strip and ordinary and weighted square tubes. Seed, termination and general wavy-patch cases remain open. |
 | KERN-05 | Intersect an infinite line with a set of planes | `plane_height.rs::line_planes_meet`, `cap.rs::line_planes_points` and `Plane3d.IntersectLineWithPlanes` / `BrepOperations.IntersectLineWithPlanes` | Verified | [PlaneIntersectionParityTests](../../tests/TedToolkit.Geometry.Tests/PlaneIntersectionParityTests.cs) reproduce the native crossing and degenerate line, plus negative line parameters, unsigned distance, duplicate hits, input order and the inclusive near-parallel threshold. |
 | KERN-06 | Compute the least unsigned turn between vectors | `vector3d.rs::least_turn_to`, `affine.rs::turn_between` and `Vector3d.TryGetLeastTurnTo` / `TransformOperations.TryGetTurnBetween` | Verified | [Vector3dLeastTurnTests](../../tests/TedToolkit.Geometry.Tests/Vector3dLeastTurnTests.cs) cover the native cross axis, fallback axis and refusals. Two pinned arithmetic witnesses compare exact bits in the regular and ratio-extreme `atan2` branches. |
 | KERN-07 | Find an isolated point shared by three planes | `plane_height.rs::three_planes_meet`, `cap.rs::three_planes_point` and `Plane3d.IntersectThreePlanes` / `BrepOperations.IntersectThreePlanes` | Verified | [PlaneIntersectionParityTests](../../tests/TedToolkit.Geometry.Tests/PlaneIntersectionParityTests.cs) cover the native box corner and shared ridge, plus the 1e-9 determinant cutoff, invalid normals and a nonfinite point. |
 | TOPO-01 | Trim loop roles, winding and parent assignment | `FaceProps::set_props_stage3_mut` and `Brep.TryClassifyFaceLoops` | Verified | `BrepFaceLoopContainmentTests` with `face-loop-containment`. Covers nested loops, disjoint clocks and a boundary-touch refusal. |
 | TOPO-02 | Trimmed face curve intervals and isolated contacts | Native typed face-curve classification and `Brep.ClassifyFaceCurve` / `TryClassifyFaceCurve` | Verified | `ClassifyFaceCurveTests` and `TryClassifyFaceCurveTests` with `face-curve-classes`. Includes interval endpoints, hole crossings and vertex contacts. |
 | TOPO-03 | Boolean union at a tube or counterbore rim | `solidcore-ops/tests/kernel_cases.rs::boolean_tagged`, `Brep.Boolean` and `BrepOperations.Boolean` | Verified | [TubeRimBooleanParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/TubeRimBooleanParityTests.cs) replay the three pinned #3194 unions. Each produces one manifold solid with the native face/edge/vertex counts and volume within 0.001 mm³ after strict JSON Record exchange. The on-axis cap keeps its bore and outer circular edges while removing their internal coplanar seams. |
-| TOPO-04 | Stitching and healing of close freeform edges | `solidcore-kernel/src/heal`, `solidcore-ops` stitch tests and `ProtoTopologyManager` | Queued | Select updated seam and gap cases and compare repair versus refusal. |
+| TOPO-04 | Stitching and healing of close freeform edges | `solidcore-ops/src/stitch.rs`, `BrepOperations.Gather` and `Sew` | Partial | [Mixed tolerances and wide gaps](#sewn-tolerances-periodic-rims-and-face-layouts) pass on planar sheets. Extend the joined-face proof to split and freeform edges. |
 | DRAFT-01 | Draft support refuses a neutral plane past the cone apex | `offset/draft/definition.rs::cone_draft` and `Brep.TryDraftSurface` / `BrepOperations.TryDraftSurface` | Verified | [TryDraftSurfaceTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/TryDraftSurfaceTests.cs) cover the 10→5 mm × 10 mm frustum. Neutral Z=21 and 25 mm now give `NeutralPlanePastApex`; Z=15 mm succeeds. The 6° cylinder still gives `ConeCloses`; 5° succeeds. The recorded native test excludes the exact apex at Z=20 mm. |
 | DRAFT-02 | Draft a flat cylinder wall beyond its lower rim | `solidcore-offset/src/offset/offset_faces.rs::{draft_rim,apply_draft_rim}` and `Brep.DraftFaces` | Verified | [CylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CylinderRimDraftParityTests.cs) use the pinned split cylinder at 14.78°, 14.7826°, 14.7829°, 14.79° and 20°. The closed result has one manifold solid and the Rust volume within 0.001 mm³. The 20° split retains five faces and the test checks kept and removed points. [OrdinaryCylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/OrdinaryCylinderRimDraftParityTests.cs) extend coverage to all seven unbored cylinder-minus-box angles, including the near-tangent pair. Beyond 14.7826° the merged wall has exactly the two source wall origins. |
 | DRAFT-03 | Retain face and edge origins through that draft | Native local-edit history for case `3639` and `BrepOperations.DraftFacesWithHistory` | Verified | [CylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CylinderRimDraftParityTests.cs) check five one-to-one face origins at 14.79° and 20°, including a two-ULP radius perturbation. The exact split keeps the neutral chord and arcs, resident seam and lower-arc origins. The extruded D keeps its native chord and arc witnesses. Matched trim parameters and planar draft definition survive the portable round trip. |
 | DRAFT-04 | Draft a cylinder flat with a through-bore and refuse breakout | `solidcore-ops/src/offset/tests.rs::{a_cylinder_flat_drafts_past_the_lower_rim,extruded_d_with_bore_reports_opening_and_rolls_back}` and `Brep.DraftFaces` / `BrepOperations.DraftFacesWithHistory` | Verified | [CylinderRimDraftParityTests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CylinderRimDraftParityTests.cs) cover the radius-2 mm bore at y=-6 mm at 14.78°, 14.7826°, 14.7829°, 14.79°, 15°, 18° and 20°. The bore remains open and keeps its face origin, the volume agrees with Rust within 0.001 mm³ after subtracting 144π mm³, and one wall merges the two outer origins beyond 14.7826°. At 20° the ordinary y=10.2 mm breakout and the separately pinned extruded-D through-bore refuse without changing the input record. The extruded-D refusal identifies the opening. |
 | DRAFT-05 | Round a neutral rim edge after retaining its draft origin | `solidcore-ops/src/offset/tests.rs::a_drafted_cylinder_flat_keeps_the_top_edge_for_a_later_fillet` and `BrepOperations.{DraftFacesWithHistory,TryRoundSelectedEdgesWithRefusal}` | Verified | [Chord replay](../../tests/TedToolkit.Geometry.Tests/BrepTests/TrackedCylinderDraftChordRoundTests.cs) and [arc replay](../../tests/TedToolkit.Geometry.Tests/BrepTests/TrackedCylinderDraftArcRoundTests.cs) reproduce the separate 0.25 mm rounds after JSON reopen at 14.78°, 14.79°, and 20°. Both picks retain reciprocal edge origins. The arc includes its unpicked continuation and matches the native face/edge/vertex counts, volume within 0.001 mm³, and the retained seam geometry. |
-| OFFSET-01 | Shell a bore on or away from a spline seam | Native offset case `29686` and managed shell Ops | Queued | Compare both bore placements and the retained seam topology. |
-| OFFSET-02 | Offset a wall past a rim notch | Native offset case `26099` and `BrepOperations.OffsetFacesWithHistory` | Queued | Replay the modified wall, unchanged neighbours and their history. |
-| BLEND-01 | Construct an asymmetric chamfer through a notched lip | Native cases `25627` / `25628` and the managed edge-blend entry point | Queued | Map trim endpoints and the affected rim with the native side distances. |
-| BLEND-02 | Carry a round across near-tangent line and arc supports | Native tangent-rollover regressions and `ExactRoundBuilder` | Queued | Compare the propagated chain, blend faces and refusal case. |
-| SWEEP-01 | Transport a profile with controlled sweep framing | `solidcore-ops/tests/controlled_sweep.rs` and `BrepOperations` controlled sweep | Partial | [ControlledSweepParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/ControlledSweepParityTests.cs) check scale, guide, shuffled wall IDs, cap orientation, twist in both directions and refusals through `BrepOperations.SweepControlled`. Next compare the two cylinder subtractions, including the arc in contact with the cylinder. |
-| SWEEP-02 | Loft across a long rim with matched rails | Native case `29124` and `BrepPrimitives` loft | Queued | Compare paired stations, section winding and loft end frames. |
-| SWEEP-03 | Sweep a complete body along translational motion | `solidcore-ops/src/swept_volume.rs::swept_volume_along` | Queued | The pinned round-corner end-mill test uses two slides and two turns and expects 52,629.69032070691 mm³ of plate to remain. The oblique-box diagnostic expects 812 mm³. The C# nonmerged sweep gives one manifold solid with 12 faces, 24 edges, 14 vertices, and exactly that volume. The merged C# form reports one void. Start with the single-slide construction in `Brep.TrySweepBody` and preserve the Ops material and refusal contract. The native comparisons for this row are queued. |
-| QUERY-01 | Scan wall thickness and classify missing material | `solidcore-ops/src/wall_scan.rs::wall_scan` and `BrepOperations.ScanWall` | Partial | [WallScanParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/WallScanParityTests.cs) check refusals, the taper cutoff, a drilled plate, a stiffener, scan runs and the ray budget. An unrounded tube checks the far exit. Next compare sloped walls, rounded sections, multiple faces, protrusions and line independence. |
-| SHEET-01 | Separate developed sheet zones and cuts | `solidcore-develop/src/flat.rs` and managed sheet development Ops | Queued | Identify current native observations for zones, cut contours and orientation. |
-| THREAD-01 | Build a rounded tilted thread without losing its end topology | Native offset case `31237` and `ThreadGrooveOperations` | Queued | Replay the thread-end and cap consistency case and compare the resulting body. |
+| OFFSET-01 | Shell a blind bore breaking through a periodic spline | Native case `29686` and `BrepOperations.Shell` | Queued | [Both chart placements](#shell-and-thickening-predecessors) import. Both thicknesses still reach the planar fallback. |
+| OFFSET-02 | Offset a wall past a rim notch | Native offset case `26099` and `BrepOperations.OffsetFacesWithHistory` | Queued | Both [notch cases](#wall-offset-predecessor) reach an unsupported planar fallback. The cylindrical move and history remain open. |
+| BLEND-01 | Construct an asymmetric chamfer through a notched lip | `solidcore-ops/tests/blend_chamfer_corner.rs` #25628 and `BrepOperations.TryChamferSplineNotchRim` | Queued | [The saved input](#notched-rim-predecessors) fails procedural spline certification before picking. Seven selections are required. #25627 measures a completed cut. |
+| BLEND-02 | Carry a round across near-tangent line and arc supports | `solidcore-ops/tests/blend.rs` #30357 and `BrepOperations.TryRoundSelectedEdgesWithRefusal` | Queued | [All 27 U-channel cuts](#near-tangent-round-predecessor) still return false, including the tangent controls. |
+| SWEEP-01 | Transport a profile with controlled sweep framing | `solidcore-ops/tests/controlled_sweep.rs` and `BrepOperations.SweepControlled` / `Boolean` | Partial | [ControlledSweepParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/ControlledSweepParityTests.cs) check scale, guide, shuffled wall IDs, cap orientation, opposite twists and refusals. The four interior triangle cuts pass full validation and the native volume comparisons. The arc touching the cylinder still needs the subtraction comparison. |
+| SWEEP-02 | Thicken an existing circle-to-rectangle loft sheet | Native case `29124` and `BrepOperations.ThickenSheet` | Queued | [The supplied four-face sheet](#shell-and-thickening-predecessors) imports, then reaches the unsupported multi-face branch. |
+| SWEEP-03 | Sweep a complete body along translational motion | `solidcore-ops/src/swept_volume.rs::{swept_volume,swept_volume_along}` | Partial | [Single-slide tests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumeParityTests.cs) cover the 812 and 632 mm³ boxes, a triangular prism and nearly tangent motion. The [two plate cuts](#plate-cuts-and-translation-precision) preserve the pinned volume and area through a JSON round trip. The round-corner end mill needs two slides and two turns with 52,629.69032070691 mm³ of plate remaining. |
+| QUERY-01 | Scan wall thickness and classify missing material | `solidcore-ops/src/wall_scan.rs::wall_scan` and [BrepOperations.ScanWall](../../src/TedToolkit.Geometry.Ops/BrepOperations.WallScan.cs) | Verified | [WallScanParityTests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/WallScanParityTests.cs) cover all 17 native query cases, including slope, root and corner radii, multiple faces, protrusions, openings, exit depth, refusal, independent lines and the channel and drilled-plate ray limits. |
+| SHEET-01 | Separate developed sheet zones and cuts | SolidCraft `crates/feature-sheet-metal/src/flat/layout.rs` and `SheetDevelopmentOperations.Develop` | Partial | [SheetReliefTests](../../tests/TedToolkit.Geometry.Tests/OpsTests/SheetReliefTests.cs) compare flat bend zones, narrow slot tails, obround cuts, corner orientation and slanted end geometry. The current source moved outside the SolidCore tree. Outline ends and a current native capture remain open. |
+| THREAD-01 | Offset existing tilted thread faces with a fixed or moving cap | Native offset case `31237` and `BrepOperations.OffsetFaces` | Queued | All five [original inputs](#plane-supports-on-threaded-bodies) import. The offset still refuses non-linear edges. Restore the two lands, separator, cap and circular round on the existing body. |
 | STEP-01 | Read ordered STEP bodies and keep independent import failures | `solidcore-step/src/topology.rs` and `StepGeometryReader` file import | Verified | `StepFileImportTests` with `step-file-import`. Existing body ordering, topology assertions, tolerance retry and failure isolation pass. |
 | STEP-02 | Preserve STEP shell incidence and edge-use orientation | `solidcore-step-export/src/map.rs` and `StepGeometryReader` file topology | Verified | `StepFileTopologyTests` with `step-file-import`. Body graph, oriented uses, face names and dangling references. |
 | STEP-03 | Apply STEP units and preserve signed parameter trims | `solidcore-step-export/src/map.rs` and `StepGeometryReader` file units | Verified | `StepFileUnitsAndParameterCurvesTests` with `step-file-import`. Unit contexts, signed trims and per-curve diagnostics. |
@@ -43,13 +43,19 @@ This ledger tracks independently observable behaviors for [Geometry PR #6](https
 | STEP-09 | Keep doubled zero-volume faceted shells as open surfaces | `solidcore-step/src/assembly/exterior_voids.rs` and `StepGeometryReader.ReadSolid` / `ReadSolids` | Verified | [StepExteriorVoidTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepExteriorVoidTests.cs) replay all three pinned tetrahedron cases through direct and whole-file import. The resulting single exterior region owns 5 or 6 independent open shells, with 15 or 18 distinct edges and vertices. The cases preserve the exterior facet, omit a separate inner facet, and retain an inner-bounds facet connected by a complete edge. Surface area matches Rust within 1e-10 mm². |
 | CADIR-01 | Write mixed solid and sheet data with per-region shells | `solidcore-cadir/src/write.rs` and `CadIrGeometryWriter` | Verified | [CADIR 11 mixed-body tests](../../tests/TedToolkit.Geometry.Tests/CadIrGeometryReaderTests.cs) match the pinned cavity-plus-sheet export and round-trip a cylinder plus sheet in both directions. A cylinder, second closed region and open sheet retain three owners with either named cylinder and rims or the exact degree-(2,1) rational wall. Shell order, inverse owners, endpoint links, trim intervals, topology and measured geometry have fixed Rust readback. |
 | TESS-01 | Compact planar faces without disconnecting curved neighbours | `solidcore-tess::PlanarFaces::Compact`, `BrepMeshSpecification.CompactPlanarFaces` and `BrepTessellationOptions.CompactPlanarFaces` | Verified | [CompactPlanarFacesTests](../../tests/TedToolkit.Geometry.Tests/TessTests/BrepTessellatorTests/CompactPlanarFacesTests.cs) replay the four pinned Rust contracts. The box uses 12 triangles and 8 vertices, disk caps use shared rim samples and n−2 triangles, an authored flat spline still gets shaped, and the sunk-ball plate keeps the curved-face count and shared sample coordinates on a closed mesh. A fifth test confirms the explicit adaptive edge length cap still subdivides boundaries without inserting interior planar points. |
-| TESS-02 | Certify the first face hit against competing ray candidates | `solidcore-tess/src/ray.rs::Scene::front` and `BrepRayScene<TOwner>` | Partial | [Scene replays](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs) match all seven fixed box and placed-box rays, including owners, endpoint bits and work. Invalid input, empty scenes, short warm retries, exact depth endpoints and trim-boundary rays match their native outcomes and work. The fixed rational cylinder now rejects the exterior ray with the native work debit. Interior tensor roots, general trim proofs, retained raw charts through portable JSON, and low-budget ordering for larger tie groups remain open. |
-| TESS-03 | Subdivide UV regions while preserving trim loops | `solidcore-tess` lazy UV division and `PlanarTriangulation` | Queued | Map the changed subdivision and work-limit cases with trim-preserving mesh output. |
+| TESS-02 | Certify the first face hit against competing ray candidates | `solidcore-tess/src/ray.rs::Scene::front` and `BrepRayScene<TOwner>` | Partial | [Scene replays](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs) match all seven fixed box and placed-box rays, including owners, endpoint bits and work. Invalid input, empty scenes, short warm retries, exact depth endpoints and trim-boundary rays match their native outcomes and work. The fixed rational cylinder now matches the interior hit, exterior miss, owner, raw depth bits and work before and after JSON exchange. Additional comparisons cover knot insertion, [curved trims and joins](#curved-trims-and-uv-sampling). Trim clocks that disagree with the native edge interval and short-budget ordering for larger tie groups remain open. |
+| TESS-03 | Subdivide UV regions while preserving trim loops | `solidcore-tess/src/mesher/uv.rs` and `SurfaceGridSubdivision.Divide` | Partial | [Line reuse](#curved-trims-and-uv-sampling) matches the pinned cylinder test. [Face layouts](#sewn-tolerances-periodic-rims-and-face-layouts) retain sampled rims and grid limits on a quarter cylinder. Reconcile the maximum-line contract and additional trimmed layouts. |
 
 ## Release evidence
 
 | Candidate | Targeted | Full suite |
 | --- | --- | --- |
+| Plane support import, manifest `47B41D46…8EEFE` | 982 passed, 0 failed, 0 skipped. Release build 121.96 s, targeted run 242.21 s. | 17,873 passed, 0 failed, 0 skipped in 2,567.57 s. See [integration evidence](#integration-evidence). |
+| Plate cuts and translation precision, manifest `8217F22E…9CC2D` | 865 passed, 0 failed, 0 skipped. Release build 132.51 s, targeted run 87.42 s. | 17,860 passed, 0 failed, 0 skipped in 2,684.15 s. |
+| Sewn tolerances, periodic rims and face layouts, manifest `C11EC83E…A6614` | 854 passed, 0 failed, 0 skipped. Release build 171.29 s, targeted run 124.60 s. | Targeted candidate. See the integration run separately. |
+| Curved trims, UV sampling and cylinder round trip, manifest `867F1E76…7A692` | 609 passed, 0 failed, 0 skipped. Release build 84.74 s, targeted run 203.47 s. Includes the original boss-round regression. | Targeted candidate. See the integration run separately. |
+| Translation, spline boundaries, edge zones and knot insertion, manifest `A9114EEF…1E9CC` | 534 passed, 0 failed, 0 skipped. Release build 56.84 s, targeted run 66.71 s. | 17,789 passed, 1 failed, 0 skipped in 2,763.32 s. E passed the same boss-round case. See [integration evidence](#integration-evidence). |
+| Wall sections, interior cylinder cuts and portable ray bounds, manifest `97922134…1FF61` | 122 passed, 0 failed, 0 skipped. Release build 97.29 s, targeted run 12.46 s. | Targeted candidate. See the integration run separately. |
 | Controlled sweep and wall scan, manifest `8EADF2AB…07925` | 70 passed, 0 failed, 0 skipped. Incremental Release build 22.89 s, targeted run 8.79 s. | No local unfiltered run on this candidate. |
 | `0041981` with tangent fix `07b4676` | 46 passed on the frozen tangent candidate. | [Geometry](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49261378760) and [SolidCore](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49261378778) passed on `0041981`. |
 | `9715ebd`, predecessor | 52 passed with four saved current-pin captures. | Passed. [Geometry verification](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/49198699948). |
@@ -164,11 +170,11 @@ The extended scene checks preserve all 45 initial observations and add 11. A fre
 
 The extended frozen receipt `proof/tess-ray-affine-boundaries-b/batch-receipt.json` passed 35 targeted tests with zero failures, skips or pending rechecks. Build took 43.37 s and targeted verification took 3.62 s. Freeze manifest SHA-256 is `99C5EB53D962FEBC1AC38B509A5F4C41011D5C228D54BBDDAA74FAD421103CFB`. The targeted snapshot records the full lane as `NotRun`. The chronological handoff at `proof/tess-ray-affine-boundaries-b/with-arc-full-receipt/batch-receipt.json` includes the older 17,644-case pass and carries zero pending rechecks. The later unfiltered execution of this same frozen ray-boundary candidate passed 17,668 Windows Release TUnit cases with zero failures or skips in 2 h 05 min 38.48 s. The receipt verified all 976 frozen files and reported zero pending rechecks.
 
-Next retain the native authored parameter chart and qualify its conservative bounds, then attach polynomial and rational tensor and trim proofs. Validated native curved faces use their authored NURBS for scene parameters. The pinned `cylinder_r10_h5.json.gz` near-wall ray provides an original rational net and linear trims before expanding to curved trims. Large equal-lower-bound groups still need a native short-work ordering comparison. The next independent kernel investigation is KERN-03. The radius-3.75 flat tangent cut and the precise #26813 endpoint witness are mapped in `port-drafts/kern-03-curve-contact/HANDOFF.md`.
+The [tensor comparison](#tensor-hits-and-obround-cuts) below extends the affine scene to the original rational net and linear trims. Large equal-lower-bound groups still need a native short-work ordering comparison.
 
 ### Rational cylinder bounds comparison
 
-The [fixed rational cylinder observations](../../tests/Reference/solidcore-tess-ray-rational-cylinder.jsonl) use `cylinder_r10_h5.json.gz`, direction `(-2,0,0)` and raw depth `[0,8]`. The frozen predecessor reported `Unresolved` for both rays and used 131 work units in preparation. For the exterior ray from `(16,20,2.5)`, the managed port now uses exactly 363 units in preparation and returns `Miss` with 24 query units in both cold and warm runs, matching Rust. The wall ray from `(16,8,2.5)` still reports `Unresolved` in C#. Rust certifies owner 0 at raw t=5. The matching bounds cover the whole clamped homogeneous net. The converter associates the raw coefficient grid with its original validated import, so an edited or detached record gets its own qualification.
+The [fixed rational cylinder observations](../../tests/Reference/solidcore-tess-ray-rational-cylinder.jsonl) use `cylinder_r10_h5.json.gz`, direction `(-2,0,0)` and raw depth `[0,8]`. The frozen predecessor reported `Unresolved` for both rays and used 131 work units in preparation. For the exterior ray from `(16,20,2.5)`, the managed port now uses exactly 363 units in preparation and returns `Miss` with 24 query units in both cold and warm runs, matching Rust. At this stage the wall ray from `(16,8,2.5)` still reported `Unresolved` in C#. Rust certifies owner 0 at raw t=5. The matching bounds cover the whole clamped homogeneous net. The converter associates the raw coefficient grid with its original validated import, so an edited or detached record gets its own qualification.
 
 The [Rust probe](../../tests/Reference/solidcore-tess-ray-rational-cylinder.rs) linked against the exact pinned libraries recorded by the affine scene package. Link and launch preparation took 32.68 s, and the frozen C# differential took 2.98 s. The targeted receipt `proof/tess-ray-tensor-bounds-c/batch-receipt.json` verifies 107 cases with zero failures, skips or pending rechecks. Release build took 437.11 s and tests took 30.87 s. The 978-file manifest SHA-256 is `3F13042A3893D80A9E9C5D15F5C58552FF50B9EF56E999E01A1EA082BF899258`. Its full lane is `NotRun`. The targeted group includes native import and screw provenance regressions as well as the ray proofs.
 
@@ -196,7 +202,7 @@ Reproduce with a 10 × 10 × 1 Rust box at the origin and the public classifier 
 
 The managed probe is under `proof/kern-native-signed-intervals`. The frozen Geometry assembly SHA-256 is `870F1A3A13A6AF76B56E6105540F95038B886BB688BF106AF20C886815C7F43A`.
 
-The C# chart cut now uses the existing trim intersection when a straight contacted trim lies exactly on an unrestricted chart side and covers the curve's transverse hull. The full public call keeps one tangent contact station and two intervals in both parameter directions. The existing narrower-chart and positional-break checks pass. Merging shallow spatial contacts and assigning their edge zones still need the bounded model-space solver behavior.
+The C# chart cut now uses the existing trim intersection when a straight contacted trim lies exactly on an unrestricted chart side and covers the curve's transverse hull. The full public call keeps one tangent contact station and two intervals in both parameter directions. The existing narrower-chart and positional-break checks pass. The later [spatial contact batch](#spatial-contacts-bend-tails-and-cancellation) extends this comparison to shallow lenses.
 
 The frozen Release candidate in `proof/kern-chart-trim-contacts-a` passed 46 targeted tests, including both tangent directions, with 0 failures and 0 skips. Build wall time was 4 min 31.88 s, targeted wall time was 2.93 s, and all 984 files matched their pre-run hashes. The manifest SHA-256 is `C5C93A2FFBCFDEFD6FCD96C00131588EFC6BFBE90D8DCAE7E0C6BE08CA143861`. The targeted report and full-suite lane remain separate.
 
@@ -206,14 +212,575 @@ The two pinned Rust Release tests `p9::tests::a_tangential_touch_is_the_point_of
 
 The pinned Ops replay in `proof/ops-sweep-wall-native` passed 9/9 tests in `tests/controlled_sweep.rs` (391.18 s) and 17/17 in `src/wall_scan_tests.rs` (4.41 s). The standalone test drivers linked the cached Rust 1.99.1 Release libraries for this pin. The wall driver redirects crate imports and the fix preset to the exported Ops crate and the same native test helper. Assertions and geometry inputs are unchanged. Total wall time with driver preparation was 410.56 s.
 
-- SWEEP-01 has 13 new managed cases. The quarter-turn test checks both ends of each source wall so a symmetric cap cannot mask a missed rotation. The triangle and radius-6 arc tools run at ±30° and ±343.8°. Both directions must give a Full-valid solid, the rotated inner corner and equal tool volumes. The native tests also subtract those tools from cylinders. Repeat the subtractions in C# and compare the resulting solids and volumes before closing this row.
-- QUERY-01 has six managed cases. Five replay the native taper threshold, invalid queries, hole, stiffener and two-hole scan with fewer than 900 rays. One adds an unrounded tube with a parallel-axis control. Continue with `a_tapered_flange_is_flat_with_taper` at slopes 0.08 and 0.20, then the radius, protrusion, multiple-face and independent-line fixtures. The native total includes cases outside this managed subset.
+- SWEEP-01 has 13 new managed cases. The quarter-turn test checks both ends of each source wall so a symmetric cap cannot mask a missed rotation. The triangle and radius-6 arc tools run at ±30° and ±343.8°. Both directions must give a Full-valid solid, the rotated inner corner and equal tool volumes. The native tests also subtract those tools from cylinders. The next batch below covers the triangular subtractions.
+- QUERY-01 initially had six managed cases. Five replay the native taper threshold, invalid queries, hole, stiffener and two-hole scan with fewer than 900 rays. One adds an unrounded tube with a parallel-axis control. The next batch below extends coverage to all 17 native tests.
 - The first Release candidate `ops-sweep-wall-a` passed 68/70. Two arc cases stopped before Ops because the record converter cannot write a `CircularArc3d` directly. The replay now uses its exact rational quadratic spline. Candidate `ops-sweep-wall-b` passed the same 70 cases including both arc inputs, with zero skips, zero pending rechecks and 979 frozen files verified. Manifest SHA-256 `8EADF2AB887C2C61367034EBE0B6CBC1D01C00F693BAE12466634A4658607925`. The local unfiltered lane was not run for this candidate.
 
 ```powershell
 $filter = '/*/*/(ControlledSweepTests|ControlledSweepParityTests|WallScanParityTests|CylinderRimDraftParityTests|OrdinaryCylinderRimDraftParityTests|ClassifyFaceCurveTests|TryClassifyFaceCurveTests)/*'
 dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
 ```
+
+### Wall sections, cylinder cuts and rational ray bounds
+
+This batch starts at `985e87d` and uses the pinned Rust replays above and the
+[rational cylinder capture](../../tests/Reference/solidcore-tess-ray-rational-cylinder.jsonl).
+The managed tests read the bundled files with no reference overrides. This
+batch made no new native captures.
+
+- QUERY-01 replays the assertions from all 17 functions in `solidcore-ops/src/wall_scan_tests.rs`.
+  The 17 managed cases group three I-section flange queries together, split
+  the 8% and 20% slopes, and retain the unrounded tube control. The I-section
+  and channel use the equivalent line and circular-arc cross sections extruded
+  along Y. This comparison covers scanning the resulting radii. It does not
+  exercise the multi-edge blend that constructs them in Rust. The channel
+  uses fewer than 1,900 rays and the two-hole plate fewer than 900. An open
+  window on the first line leaves the second line's complete runs unchanged.
+- SWEEP-01 replays `solidcore-ops/tests/controlled_sweep.rs::opposite_twist_cuts`
+  through `SweepControlled` and `Boolean` with the cylinder first. For the
+  triangle at ±30° and ±343.8° the cuts are manifold, pass Full validation
+  and retain about 1125.97335529 mm³. Both signs agree within the native
+  relative limit of 1e-7 at integration accuracy 1e-8. The sum of removed
+  and retained material also matches the cylinder. The radius-six arc tools
+  pass their separate sweep checks. On `985e87d`, the +30° and +343.8°
+  subtractions stopped at an unresolved singular spline intersection cell
+  after 27 min 35 s and 24 min 38 s respectively. The two negative
+  directions were still in spline intersection when the diagnostic
+  stopped at 55 min 58 s. Neither has a completed subtraction result.
+- TESS-02 uses the raw `cylinder_r10_h5.json.gz` from `solidcore-tess/tests/data`,
+  SHA-256 `0660AFA72B6E9CC14DE08F91CE0BE82D49EDF7362BA0C411B5EC5BC0C76A059D`.
+  At `985e87d` a JSON round trip changed the exterior ray from `Miss` to
+  `Unresolved`, spending 131 preparation units instead of 363.
+  [BrepConverter.FromSolidCoreRecord](../../src/TedToolkit.Geometry.Convert/BrepConverter.SolidCore.cs)
+  retains the authored homogeneous grid in `FaceRecord.NativeRationalForm`.
+  [ReadTensorBounds](../../src/TedToolkit.Geometry.Tess/RayScene/BrepAffineRaySceneFaceSource.TensorBounds.cs)
+  checks it against the current spline after bounding and charging the work.
+  Two adjacent numerators divide to the same projected X and keep distinct
+  bits through JSON. Missing or mismatched grids keep the possible blocker.
+  Both cold and warm misses now cost 24 units after the same 363-unit
+  preparation. The [subsequent batch](#tensor-hits-and-obround-cuts) adds the interior root and trim proof.
+
+Run the grouped selection with the test project in Release. The local
+`.reference/port-verification/pr6-1218-a` receipt verifies 978 files, 122
+passes, zero skips and zero pending rechecks. Manifest SHA-256
+`97922134ACB3E3A64BD35804EF6353DD7E2A729EC01EBFD08411E4951901FF61`.
+
+```powershell
+$filter = '/*/*/(WallScanParityTests|ControlledSweepParityTests|ControlledSweepTests|PlanarSkinWallTests|TessRaySceneTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Spatial contacts, bend tails and cancellation
+
+- KERN-03 uses the spatial circular arc and line predicate in
+  `solidcore-kernel/src/curve/ellipse/p2.rs::intersect_with_line`,
+  `geom/geom_utility/p1.rs` and `geom/tol.rs`. The
+  [public classifier](../../src/TedToolkit.Geometry/Brep.FaceCurveAnalyticContacts.cs)
+  retains the native distinction between spatial and authored UV input.
+  The six spatial lenses from 2e-7 through 1e-5 mm in the earlier
+  [Rust probe](#directed-tangent-intervals) changed from three intervals
+  to two interior intervals meeting at one edge station at t=0.5.
+  The two deeper lenses retain their two roots. Their managed midpoint
+  locations remain interior, outside, interior, while Rust classifies all
+  three on the edge. The asymmetric h=0 midpoint zones and #30044 also
+  remain open. The new tests include a tilted control, a finite edge,
+  asymmetric clocks, scaled zero and a separate UV route.
+- SHEET-01 follows SolidCraft `7fce0d9`, `crates/feature-sheet-metal/src/flat/layout.rs::add_zone`
+  and the bracket, torn end and corner tests in `flat/tests.rs`.
+  The current `solidcore-develop/src/develop/flat.rs::certify_flat` covers
+  curvature certification. It does not generate these bend bands.
+  At the start of a 20–80 mm bend on a 100 × 60 mm blank, a slot of
+  width 30 or 20 mm changes the band start from 20 to −96.61903789690601 mm.
+  At 19.999999 mm it stays at 20 mm. The cut itself uses a separate
+  strict comparison on each end. The tests keep the historical JSON
+  comparison and check the new band separately. The new narrow-tail
+  and orientation checks come from the pinned source, without a new
+  native observation file.
+- The controlled-sweep investigation also exposed a missing cancellation
+  handoff into recursive spline-pair intersection. The preparation,
+  trace and stationary paths now propagate the caller's token.
+  [Regression tests](../../tests/TedToolkit.Geometry.Tests/SplinePairCancellationTests.cs)
+  check cancellation identity, retry and independent use of a returned
+  trim map. A separate diagnostic requested cancellation during the two
+  positive arc cuts at 5 s. The predecessor kept searching past 407 s.
+  The updated public Boolean calls raised `OperationCanceledException`
+  at 5.15 and 5.42 s inside the spline trace. These are observations,
+  not test time limits or successful subtractions.
+
+The initial test build used an unavailable TUnit context property. After
+switching to injected tokens, the incremental Release build took 54.69 s and
+the targeted lane took 36.81 s. The local run
+`.reference/port-verification/pr6-1218-b1` passed 225/225 with zero skips or
+pending rechecks. All 978 frozen files matched manifest SHA-256
+`0868ED124F55E1637E12DE9E1D7B19CD9A8150B5582E73CBA25BBA4854DBC1E6`.
+
+```powershell
+$filter = '/*/*/(SplinePairCancellationTests|IntersectFacePairTests|BrepFaceSurfaceIntersectionTests|BooleanIndependentSectionMateTests|FindSplineStationaryContactsTests|RegularSplineTraceIntersectionTests|IntersectSplinesTests|TryClassifyFaceCurveTests|ClassifyFaceCurveTests|IsCurveOnFaceTests|TangentCurveContactParityTests|SheetReliefTests|SheetLayoutTests|ControlledSweepParityTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Tensor hits and obround cuts
+
+The [rational cylinder test](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs)
+replays all eight observations from the pinned [Rust capture](../../tests/Reference/solidcore-tess-ray-rational-cylinder.jsonl)
+on the original import and again after portable JSON exchange. Each origin
+gets a new scene and the same sequence of cold, warm and zero-work queries.
+The wall has four quadratic-by-linear spans. The direction is (−2, 0, 0)
+and the depth range is [0, 8]. Both engines spend 363 units preparing it.
+
+| Origin | Cold and warm results | Work per query |
+| --- | --- | ---: |
+| (16, 8, 2.5) | Owner 0 at t=5 with endpoint bits `4013FFFFFFFFFFE7` and `401400000000001D` | 6328 |
+| (16, 20, 2.5) | Miss | 24 |
+
+The zero-work calls return `ProofWorkExhausted`. Additional managed tests
+cover a partially affordable grid, the first tile debit, final arbitration,
+overrunning a knot domain and clipping exactly at the root. Bilinear and
+quartic square nets both certify the same depth. These additional cases
+use source-derived expectations. They have no separate native capture.
+
+[Tensor preparation](../../src/TedToolkit.Geometry.Tess/RayScene/BrepAffineRaySceneFaceSource.Tensor.cs)
+uses the native U-fast order after transposition. The [proof](../../src/TedToolkit.Geometry.Tess/RayScene/BrepAffineRaySceneFaceSource.Tile.cs)
+uses homogeneous intervals, ordered subdivision and a trim parity check.
+At this stage the supported tensor domains had existing full-multiplicity boundaries
+and exactly joined, complete linear trims. An unproved patch can still
+block another candidate. The next batch covers knot insertion. Tensor
+corner lifts and curved trim proofs remain open.
+
+For SHEET-01, `SheetBendReliefRecord.Obround` and its kernel counterpart
+carry the width and depth through the `obround` JSON tag. The rounded end
+passes through the deepest point on the selected panel. A short cut keeps
+its rectangular end. The recorded tangent joins the original two corners.
+The [relief tests](../../tests/TedToolkit.Geometry.Tests/OpsTests/SheetReliefTests.cs)
+also exercise `band_extent` in the pinned SolidCraft layout. Multiplying
+before dividing during straight-edge clipping changes the two borderline
+starts for widths 10.1000001 and 8.3000003 mm from (20, −80.4987562112089)
+to (−80.4987562112089, 20) mm. These checks use the fixed source and
+preserve the older fixtures.
+
+The local Release run `.reference/port-verification/pr6-1218-c` built in
+143.08 s. All 206 targeted cases passed in 5.95 s, with zero skips and
+zero pending rechecks. The 978-file manifest SHA-256 is
+`B3A61D6B3E3677F407EE4F710C4A3F485241D2BD18016A245D53A40D92E4535A`.
+
+```powershell
+$filter = '/*/*/(TessRaySceneTests|FirstFaceHitTests|FindFirstFaceHitTests|MeshRayIndexTests|OrthographicAnalyticRayTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests|SheetReliefTests|SheetLayoutTests|SheetFoldTests|SheetPanelDevelopmentTests|SheetCornerTailTests|SheetOrientationTests|SheetFlatContactsTests|SheetRipTests|SheetRipLapTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Translation, spline boundaries, edge zones and knot insertion
+
+- SWEEP-03 follows `solidcore-ops/src/swept_volume.rs::{sort,assemble}`
+  and the slide predicates in `solidcore-sweep/src/sweep/swept_volume.rs`.
+  The earlier `TrySweepBody` returns a zero-volume, nonmanifold boundary for
+  the 10 × 6 × 4 box translated by (8, 5, 0). Its separate topology
+  contract is unchanged. [SweptVolume](../../src/TedToolkit.Geometry/Brep.SweptVolume.cs)
+  retains back and along faces at the initial station, moves front faces,
+  and connects each separating edge with a wall. Coplanar walls keep
+  independent face identities. [Portable tests](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumeParityTests.cs)
+  replay the pinned `a_box_slid_aslant` and `a_box_slid_along_its_face`
+  measurements after JSON exchange and Full validation.
+
+  | Displacement | Faces | Volume | Surface area |
+  | --- | ---: | ---: | ---: |
+  | (8, 5, 3) | 12 | 812 | 542.6189318971692 |
+  | (8, 5, 0) | 12 | 632 | 519.4718490564528 |
+
+  The first input has a native 12-face assertion. The second face count
+  follows from six original faces and six walls. A reverse slide, a
+  triangular prism and the two near-tangent thresholds give additional
+  controls. A separate local diagnostic repeated the box measurement
+  for 26 sign and zero combinations of (8, 5, 3), in the original frame
+  and a rotated, translated frame. All 52 JSON round trips retained a
+  Full-valid, outward manifold solid. Maximum absolute errors were
+  4.55e-13 mm³ and 1.14e-13 mm² against the projected-area formulas.
+  The managed operation requires one convex polygonal solid,
+  with up to 4096 edges to bound vertex and support comparisons.
+  Multiple motions, turns and the nonconvex prism-union path remain open.
+- KERN-04 replays `proved_curve_kind_survives_curve_fitting` and
+  `translated_2_pow_50_small_square_preserves_rim_through_global_surface_intersect`
+  in `solidcore-ssi/src/lib.rs`. The [five cases](../../tests/TedToolkit.Geometry.Tests/SurfaceIntersectionsTests/PinnedSplineIntersectionTests.cs)
+  check the shallow crossing circle at radius 1000 and cut depth 1e-4,
+  a genuine cylinder tangent and overlapping planes. A square of side
+  2⁻²² at X=0 and X=2⁵⁰ retains all four sides. Rust emits four boundary
+  curves. The managed API joins them in a single closed spline. Each
+  span is checked against both parameter curves and the original rim.
+  These are coverage additions for existing managed behavior. Other
+  seed, termination and wavy-surface cases still need comparison.
+- KERN-03 adds the bounded edge-run test from
+  `solidcore-kernel/src/intersect/curve_class/p3.rs`. A free end needs
+  two parallel tangents and a whole-piece bound. An interval already
+  matched to the same straight edge at both ends can be subdivided,
+  with at most 1024 splits. The actual edge tolerance contributes to the
+  band. Changing only the body tolerance cannot widen it. The asymmetric
+  tangent now classifies to the edge in both directions. The two deeper
+  lenses keep both roots. At an explicit edge tolerance of 1e-5 mm the
+  three intervals match the pinned Rust box. On the exact zero-tolerance
+  edges of the managed box, only the middle interval qualifies. This
+  difference in the primitive records remains visible. Authored UV roots
+  and out-of-band controls retain the earlier classifications.
+- TESS-02 now follows `Axis::spans` and `Grid::insert` in
+  `solidcore-kernel/src/eval/ray_spline.rs`. The [grid](../../src/TedToolkit.Geometry.Tess/RayScene/BrepAffineRaySceneFaceSource.TensorGrid.cs)
+  encloses both numerators and weights, including nonrepresentable ratios
+  at the modeled endpoints. A biquadratic Greville square with two smooth
+  interior knots previously returned `Unresolved` after 97 units. It now
+  certifies the interior ray at t=2 using 2986 units. A root on a shared
+  patch boundary remains unresolved. Additional tests check cold and
+  warm short budgets, the 16,384-control limit and the raised control of
+  a nonuniform rational net at Z=85/1024.
+
+The new cases above use pinned test assertions, previously saved
+observations and derived geometric checks. No Rust or Cargo build was run.
+
+After correcting nullable edge IDs in the interval assertions, the
+cumulative Release build took 56.84 s. All 534 targeted tests passed
+in 66.71 s with zero skips. This group includes the earlier filters.
+Do not add their pass counts to this one. The local directory is
+`.reference/port-verification/pr6-1218-d1`. The 978-file freeze manifest
+has SHA-256 `A9114EEF99D366BF72B4156B6172874D86EF61F17D1495A2D6402B22D6D1E9CC`.
+
+```powershell
+$filter = '/*/*/(WallScanParityTests|ControlledSweepParityTests|ControlledSweepTests|PlanarSkinWallTests|TessRaySceneTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests|SplinePairCancellationTests|IntersectFacePairTests|BrepFaceSurfaceIntersectionTests|BooleanIndependentSectionMateTests|FindSplineStationaryContactsTests|RegularSplineTraceIntersectionTests|IntersectSplinesTests|TryClassifyFaceCurveTests|ClassifyFaceCurveTests|IsCurveOnFaceTests|TangentCurveContactParityTests|SheetReliefTests|SheetLayoutTests|FirstFaceHitTests|FindFirstFaceHitTests|MeshRayIndexTests|OrthographicAnalyticRayTests|SheetFoldTests|SheetPanelDevelopmentTests|SheetCornerTailTests|SheetOrientationTests|SheetFlatContactsTests|SheetRipTests|SheetRipLapTests|WholeBodySweepTests|WholeBodySweepBoxRepresentationTests|WholeBodySweepBoxPortableTests|WholeBodySweepUvTrimOwnershipTests|SweptVolumeParityTests|PinnedSplineIntersectionTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Curved trims and UV sampling
+
+- **TESS-02**. The [trim reader](../../src/TedToolkit.Geometry.Tess/RayScene/BrepAffineRaySceneFaceSource.Trims.cs)
+  follows `trim_spline` in `solidcore-tess/src/ray/face.rs` and `trim_parity`
+  in `solidcore-kernel/src/eval/ray_spline.rs`. Reversed loops reverse both
+  span and control order. The managed path requires the portable trim
+  interval to agree with the active interval on the spatial edge.
+  The [join regressions](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRayTensorJoinTests.cs)
+  cover all four sides, corner tolerances and ambiguous crossings. A failed
+  lift on a matched side falls through to the corner check. With an extreme
+  finite weight, the test spends 375 units and returns `Unresolved`.
+- All five [cap rays](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRayCurvedTrimTests.cs)
+  returned `Unresolved` on D1. On E the radius-10 cylinder gives t=3.5
+  from (3, 4, 12) along (0, 0, −2) on the top and from (3, 4, −7)
+  along (0, 0, 2) on the bottom. From above, the center hits, (8, 8)
+  misses the disk inside its rectangular bounds and (6, 8) stays
+  unresolved on its rim. Direct and JSON probes spent 1,531 units per
+  hit, 4,163 for the miss and 18,167 at the rim. These are managed
+  measurements on the saved cylinder. The new rays and joins have no
+  captured Rust rows.
+- **TESS-03**. [Grid tests](../../tests/TedToolkit.Geometry.Tests/TessTests/SurfaceGridSubdivisionTests.cs)
+  follow `solidcore-tess/src/mesher/uv.rs::a_lines_points_are_evaluated_once`.
+  At tolerance 0.01, the radius-3 cylinder retained the same 65 lines.
+  D1 made 1,915 surface calls on division and 1,600 when all interior
+  lines were supplied as anchors. E made 1,348 and 1,285. The managed
+  limit reserves space for later anchors and hard-caps the returned lines.
+  The native limit check can admit an extra line and skip the hold test.
+  Exact limit behavior and end-to-end trimmed output remain open.
+
+On D1 the original
+[boss-round test](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/CylindricalBossEndRoundTests.cs)
+reported a missing `NativeRationalForm` on an unchanged face after the
+kernel round trip. The converter now associates the matching homogeneous
+grid with its immutable spline. Renumbering a face can retain the grid.
+A different projection or a transformed spline cannot reuse it. The
+original test and the [exchange regressions](../../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs)
+passed on E. An isolated replay in D1's `reproduce-boss-round` directory
+failed at the same JSON offset (1,747) after 20.03 s. Its manifest
+matched the full run. The original assertion is unchanged.
+
+The E incremental Release build took 84.74 s, with zero warnings.
+All 609 targeted tests passed in 203.47 s with no skips, including
+D1's filter, 13 cap and trim tests, 10 join tests and all 22 UV
+subdivision tests. D1's full suite was running at the same time.
+The local directory is `.reference/port-verification/pr6-1218-e`.
+The 978-file manifest has SHA-256
+`867F1E76B68DC2D8C6BAEDA16EF2E66469727EB94EC87EF1A10827532B77A692`.
+
+```powershell
+$filter = '/*/*/(WallScanParityTests|ControlledSweepParityTests|ControlledSweepTests|PlanarSkinWallTests|TessRaySceneTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests|SplinePairCancellationTests|IntersectFacePairTests|BrepFaceSurfaceIntersectionTests|BooleanIndependentSectionMateTests|FindSplineStationaryContactsTests|RegularSplineTraceIntersectionTests|IntersectSplinesTests|TryClassifyFaceCurveTests|ClassifyFaceCurveTests|IsCurveOnFaceTests|TangentCurveContactParityTests|SheetReliefTests|SheetLayoutTests|FirstFaceHitTests|FindFirstFaceHitTests|MeshRayIndexTests|OrthographicAnalyticRayTests|SheetFoldTests|SheetPanelDevelopmentTests|SheetCornerTailTests|SheetOrientationTests|SheetFlatContactsTests|SheetRipTests|SheetRipLapTests|WholeBodySweepTests|WholeBodySweepBoxRepresentationTests|WholeBodySweepBoxPortableTests|WholeBodySweepUvTrimOwnershipTests|SweptVolumeParityTests|PinnedSplineIntersectionTests|CylindricalBossEndRoundTests|NativeCylinderNotchCrossSeamBlendTests|FlatSphereRimRoundTests|TessRayTensorJoinTests|TessRayCurvedTrimTests|SurfaceGridSubdivisionTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Sewn tolerances, periodic rims and face layouts
+
+**TOPO-04**. The public `BrepOperations.Sew` probe used the squares in
+`solidcore-ops/tests/stitch.rs`. At stitch distance 0.02, two 2 × 2
+squares separated by 0.019 shared one edge on E. Only its vertices
+carried that gap. Raising the body tolerance alone still failed
+`Check(body, BrepValidationLevel.Full, BrepToleranceScope.Stitched)`.
+
+The [portable join](../../src/TedToolkit.Geometry/BrepStitcher.ClosureReport.cs)
+now bounds the retained line against the incoming planar side separately
+from the error used to order pairs. This comparison covers whole unit
+intervals on straight segments and a complete side of an unweighted
+affine patch. When the bound reaches the body limit, 33 samples gate
+acceptance of the bound under the two-times-distance test. The proof
+still uses the endpoint distance bound. It follows the joined-face
+checks in `solidcore-kernel/src/heal/stitch/p1.rs` and
+`solidcore-kernel/src/topology/edgeuse/p3.rs` for this subset.
+
+After orientation, [the body tolerance](../../src/TedToolkit.Geometry/Brep.StitchedTolerance.cs)
+follows `solidcore-kernel/src/topology/brep/p2.rs::cover_widest_tolerance`.
+When the widest entity tolerance reaches 1,000 times the body's value,
+the new floor is the widest value times 1.01 divided by 1,000.
+A wholly exact managed sheet keeps its explicit zero tolerances.
+`Gather` retains the tightest positive body tolerance for positive inputs,
+keeping the individual entity tolerances. The [tests](../../tests/TedToolkit.Geometry.Tests/OpsTests/PortableStitchTests.cs)
+include #31023, both operand orders, a repeat stitch and the two floating
+point neighbours of the threshold. General freeform sides and coverage
+inherited after further splits remain open.
+
+| Gap | Stitch distance | Faces / edges / vertices | F body tolerance, rounded | Full, Stitched on E → F |
+| ---: | ---: | --- | ---: | --- |
+| 0.019 | 0.02 | 2 / 7 / 6 | 0.00001919 | Fail → Pass |
+| 0.0475 | 0.05 | 2 / 7 / 6 | 0.000047975 | Fail → Pass |
+| 0.095 | 0.1 | 2 / 7 / 6 | 0.00009595 | Fail → Pass |
+| 0.5 | 0.1 | 2 / 8 / 8 | 0.00001 | Pass → Pass |
+| 0.5 | 1 | 2 / 7 / 6 | 0.000505 | Fail → Pass |
+
+**KERN-04**. On E, coincident periodic square tubes gave ten open pieces
+including the two copies of the vertical seam. The [rim path](../../src/TedToolkit.Geometry/SurfaceIntersections.CoincidentPrismRims.cs)
+uses exact matching full charts, a common translation and strictly convex
+projection. On F the two end rims retain both one-sided UV endpoints and
+the four overlap cells. This includes a seam whose last row has weights
+[2, 2] and whose first row has weights [1, 1]. A nonzero gap of 2⁻⁴⁹
+keeps both vertical edges. The [tests](../../tests/TedToolkit.Geometry.Tests/SurfaceIntersectionsTests/CoincidentSplineRimTests.cs)
+also exercise both wave extrema and the two long sides of the 2⁻²⁵ strip.
+The new path stops at 512 sides, with a quadratic convexity check. Narrow
+raw knot spans and extreme weight ratios can make a lifted midpoint
+unresolvable. A span one ULP wide and a last-row weight of 2⁻⁵⁴ retain
+the previous general path, including its singular-cell refusal for the
+extreme weight. Arbitrary projective charts and nonconvex tubes remain open.
+
+A local check varied the polygon size from 3 to 512 sides, displacement
+sign, weights and parameter axes. All 64 probes retained the expected
+number of cells and both rims. At 33 intervals per span the largest
+sampled deviation was 5.55e-12 mm or less. Every sample stayed within
+its curve's reported bound. These measurements use the frozen F DLLs.
+
+**TESS-03**. [FaceGridDivision](../../src/TedToolkit.Geometry.Tess/FaceGridDivision.cs)
+uses the segment counts in `solidcore-tess/src/mesher/division.rs`.
+It divides the predicted coarser axis first, reads the other on demand,
+and shares the unanchored lines across candidate layouts. Above 18 lines
+it checks both axes for thinning. The [layout tests](../../tests/TedToolkit.Geometry.Tests/TessTests/StructuredFaceGridTests.cs)
+include the 18/19 transition and a 513 × 513 grid thinned to 387 × 387.
+The managed quarter cylinder (radius 3, height 4, chord tolerance 0.01)
+samples 16 segments per rim. The native layout unit test supplies 12.
+The comparison below checks E against F using the public tessellator.
+All shared edge chain lengths agreed and every triangle side had two
+oppositely directed uses. No sample reached a refinement limit. The
+planar control retained four vertices and
+two triangles. Direct Coons direction counts, additional trimmed layouts
+and the 8,192-line boundary still need native comparison.
+
+| Maximum edge length | Vertices | Triangles | Interior vertices by face |
+| --- | ---: | ---: | --- |
+| 2 | 322 | 640 | 131, 15, 131, 1, 1 |
+| 1 | 405 | 806 | 145, 45, 145, 6, 9 |
+| Unset | 36 | 68 | 0, 0, 0, 0, 0 |
+
+The cumulative Release build took 171.29 s. All 854 selected tests passed
+in 124.60 s with no skips. This includes 10 coincident rim cases,
+22 portable stitch cases and 30 structured grid cases. The local directory
+is `.reference/port-verification/pr6-1218-f`. The 978-file manifest has
+SHA-256 `C11EC83EA5B5BB91DA29A482919C14D67715F60468089790C6C08A4EEBAF6614`.
+D1's unfiltered suite ran concurrently. These timings include different
+groups and contention, so they cannot isolate an effect of parallel work.
+
+```powershell
+$filter = '/*/*/(WallScanParityTests|ControlledSweepParityTests|ControlledSweepTests|PlanarSkinWallTests|TessRaySceneTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests|SplinePairCancellationTests|IntersectFacePairTests|BrepFaceSurfaceIntersectionTests|BooleanIndependentSectionMateTests|FindSplineStationaryContactsTests|RegularSplineTraceIntersectionTests|IntersectSplinesTests|TryClassifyFaceCurveTests|ClassifyFaceCurveTests|IsCurveOnFaceTests|TangentCurveContactParityTests|SheetReliefTests|SheetLayoutTests|FirstFaceHitTests|FindFirstFaceHitTests|MeshRayIndexTests|OrthographicAnalyticRayTests|SheetFoldTests|SheetPanelDevelopmentTests|SheetCornerTailTests|SheetOrientationTests|SheetFlatContactsTests|SheetRipTests|SheetRipLapTests|WholeBodySweepTests|WholeBodySweepBoxRepresentationTests|WholeBodySweepBoxPortableTests|WholeBodySweepUvTrimOwnershipTests|SweptVolumeParityTests|PinnedSplineIntersectionTests|CylindricalBossEndRoundTests|NativeCylinderNotchCrossSeamBlendTests|FlatSphereRimRoundTests|TessRayTensorJoinTests|TessRayCurvedTrimTests|SurfaceGridSubdivisionTests|CoincidentSplineRimTests|PrepareSplineIntersectionPatchTests|StructuredFaceGridTests|CoonsTransitionBudgetTests|CoonsFaceGridTests|FaceRefinementReportTests|StructuredMeshFacetDirectionTests|StructuredMeshSagTests|ThinCurvedStructuredStripTests|TrimmedFaceGridTests|ConeApexBoundaryGridTests|EdgeNodeBudgetTests|NurbsMeshGridLineParityTests|NurbsMeshGridTests|PortableStitchTests|BrepProvenanceTests|StitchAndOrientWithReportTests|FacePairStitchFailureTests|FaceSurfaceOffsetTests|FaceMergeTests|AngularFaceMergeTests|LinearPlanarSurfaceFilletTests|ClosedSegmentedSweepSewingTests|PlanarImprintEndpointTests|SeparatedShellUnionTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+```
+
+### Plate cuts and translation precision
+
+The [plate regressions](../../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumePlateTests.cs)
+replay `a_tilted_box_pushed_aslant_through_a_plate` and
+`a_bar_plunged_aslant_into_a_plate` in `solidcore-ops/tests/swept_volume.rs`.
+The first transform has determinant −1. Its third basis image is supplied
+explicitly, with the translation in the fourth row as in the Rust fixture.
+The second tool starts as a diamond in the YZ plane at X=6 and ends at
+X=14. Both calls subtract the swept solid from the plate. The public
+operations preserve their inputs. The cutter and the result pass Full
+validation after portable JSON exchange. Each result is one outward
+manifold solid with no voids.
+
+| Cut | Volume in mm³ | Area in mm² | Faces / edges / vertices |
+| --- | ---: | ---: | --- |
+| Tilted box | 3546.3703703703704 | 2309.917225658577 | 12 / 30 / 20 |
+| Diamond bar | 764.86960763083 | 681.245048696171 | 15 / 33 / 21 |
+
+The values above are managed measurements at 1e-10. Volume and area
+agree with the pinned assertions within their relative tolerance of
+1e-6. The counts are additional managed observations. No new native
+capture was made.
+
+The F displacement probe rejected two exact translations because the
+offset helper included the travel distance in the support-plane scale.
+The [slide](../../src/TedToolkit.Geometry/Brep.SweptVolume.cs) now tests
+convexity at the original body's scale. When the size or travel requires
+more precision than the usual tolerance budget, it checks exact sums,
+affine charts and interval half-spaces. The same 10 × 6 × 4 box
+translated by 2²⁴ along X now gives volume 402653424 at tolerance 1e-5.
+A slide of 8 at tolerance 1e-12 gives volume 432. Both pass Full validation.
+The tests also cover a reverse long slide, a 1/64 recess, a lost
+displacement component at X=2¹⁶ and a nonrepresentable move. These are
+managed precision controls. The offset solver is unchanged.
+
+### Integration evidence
+
+The local runs are under `.reference/port-verification/pr6-1218-` with
+suffixes `a`, `b1`, `c`, `d1`, `e`, `f`, `g` and `h`, in candidate order.
+The D1 unfiltered run failed only
+`Should_round_the_straight_bar_edge_ending_on_a_periodic_boss`.
+The receipt matches that case to its pass in E's targeted report and
+leaves no pending case from D1. The [reproduction and correction](#curved-trims-and-uv-sampling)
+use the same input and assertion. The cumulative targeted groups overlap.
+
+G was built from `985e87dfaa9abd9c4b8ab9d9b8b41a25a4a623b1` plus the
+managed changes listed in `sources-sha256.json` (SHA-256
+`23F84F978D829531FB9A8CD5DEC79B69460EB572F5CFBC231CAE170C437F1B61`).
+Its 978-file Geometry manifest has SHA-256
+`8217F22EB7A79D9FDEBFDF31BB188D6EF4EB1F60AEE938B7E3B50F92DF79CC2D`.
+The Release build took 132.51 s with zero warnings and the 865-case
+selection passed in 87.42 s with no skips. The frozen Sketch run passed
+260 tests with no skips in 2.12 s after a 7.29 s build. Its 176-file
+manifest has SHA-256
+`234E63F0A78A0D1F8FA146F17ABDD12DED910AB5772C0BE5087116A53EFA1480`.
+Both used the same `TedToolkit.Geometry.dll` (SHA-256
+`CEA3FE8C920FF29AFF83E0DA6D167EBF40636315B134F7BBD16B80A700946D56`). The
+unfiltered Geometry run passed all 17,860 tests in 2,684.15 s with
+no skips. The seven-batch receipt closed the D1 case with no pending
+rechecks.
+
+H adds the [plane support reader and its tests](#plane-supports-on-threaded-bodies).
+Its 51 managed files are listed in `sources-sha256.json` (SHA-256
+`ABC16E17C48C5BEF1FF4617E990AFE97EBF84785543ED4D1BE8382B4E7F65C6F`).
+The 978-file Geometry manifest has SHA-256
+`47B41D461C3B5D2CFF10F8A5910C8988B40FE579A825196F6B3D2943CFC8EEFE`.
+The incremental Release build took 121.96 s with zero warnings. All 982
+tests in the selection below passed in 242.21 s with no skips, including
+the 13 placement cases and the original boss-round regression. The
+Sketch build took 1.32 s. Its 176-file manifest and kernel hash matched
+G. All 260 tests passed in 2.03 s with no skips.
+The unfiltered Geometry run passed 17,873 tests in 2,567.57 s, including
+the boss-round case and all 13 placement cases. All three runs had
+zero failures, skips, cancellations and timeouts. The frozen manifests
+matched before and after execution. The eight-batch `batch-receipt.json`
+records one resolved failure and zero pending rechecks.
+
+```powershell
+$filter = '/*/*/(WallScanParityTests|ControlledSweepParityTests|ControlledSweepTests|PlanarSkinWallTests|TessRaySceneTests|NativeGeometryImportTests|NativeCylinderLabelImportTests|NativeScrewSweepProvenanceTests|SplinePairCancellationTests|IntersectFacePairTests|BrepFaceSurfaceIntersectionTests|BooleanIndependentSectionMateTests|FindSplineStationaryContactsTests|RegularSplineTraceIntersectionTests|IntersectSplinesTests|TryClassifyFaceCurveTests|ClassifyFaceCurveTests|IsCurveOnFaceTests|TangentCurveContactParityTests|SheetReliefTests|SheetLayoutTests|FirstFaceHitTests|FindFirstFaceHitTests|MeshRayIndexTests|OrthographicAnalyticRayTests|SheetFoldTests|SheetPanelDevelopmentTests|SheetCornerTailTests|SheetOrientationTests|SheetFlatContactsTests|SheetRipTests|SheetRipLapTests|WholeBodySweepTests|WholeBodySweepBoxRepresentationTests|WholeBodySweepBoxPortableTests|WholeBodySweepUvTrimOwnershipTests|SweptVolumeParityTests|PinnedSplineIntersectionTests|CylindricalBossEndRoundTests|NativeCylinderNotchCrossSeamBlendTests|FlatSphereRimRoundTests|TessRayTensorJoinTests|TessRayCurvedTrimTests|SurfaceGridSubdivisionTests|CoincidentSplineRimTests|PrepareSplineIntersectionPatchTests|StructuredFaceGridTests|CoonsTransitionBudgetTests|CoonsFaceGridTests|FaceRefinementReportTests|StructuredMeshFacetDirectionTests|StructuredMeshSagTests|ThinCurvedStructuredStripTests|TrimmedFaceGridTests|ConeApexBoundaryGridTests|EdgeNodeBudgetTests|NurbsMeshGridLineParityTests|NurbsMeshGridTests|PortableStitchTests|BrepProvenanceTests|StitchAndOrientWithReportTests|FacePairStitchFailureTests|FaceSurfaceOffsetTests|FaceMergeTests|AngularFaceMergeTests|LinearPlanarSurfaceFilletTests|ClosedSegmentedSweepSewingTests|PlanarImprintEndpointTests|SeparatedShellUnionTests|SweptVolumePlateTests|NativePlaneSupportImportTests|NativeMixedCornerRoundImportTests|BrepBlendFaceLogTests|RationalChamferTests|NativeConicLabelFallbackTests|ContinuedBlendFaceTests|CertifiedBlendFaceTests)/*'
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release -- --treenode-filter $filter
+dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build
+dotnet run --project tests/TedToolkit.Geometry.Sketch.Tests -c Release
+```
+
+### Notched rim predecessors
+
+- **#25628**. G read the original `issue_25628_notched_spline_rim.record.json.gz`
+  through `BrepConverter.FromSolidCoreRecord`. It threw `InvalidDataException`
+  before either pick order reached `BrepOperations.PickEdges`. The spline
+  form could not be certified against the procedural definition
+  (`lip-picks.log`). Even after import, `TryChamferSplineNotchRim` accepts
+  only three or five requests. The pinned
+  `chamfers_of_a_notch_through_a_rounded_spline_rim_build_in_either_order`
+  requires seven picks at reach 1e-3 in each of two orders, 0.4 on the
+  +Z side and 0.198 on the other. Check validity, identical topology
+  counts and a removed volume of 0.0837308794970088 within 1e-4. The
+  orders must agree within 1e-6.
+- **#25627**. The original `issue_25627_notched_rim_chamfer.record.json.gz`
+  already contains the cut. The regression in `solidcore-ops/tests/measure.rs`
+  checks a volume strictly between 74428.2 and 75292.8. Compare volume,
+  area and the translated centroid X at offsets 1000, 5000 and 10000
+  against the original at accuracy 1e-8. G imported 12 faces, 25 edges and
+  15 vertices. `TryGetMassProperties` succeeded at all four positions
+  (`lip.log`). The initial volume was 75011.65354965282 and area was
+  9955.772168962725. The largest absolute volume, area and translated X
+  errors were below 2e-9, 2e-10 and 2e-12 respectively. This comparison
+  measures the saved result. It leaves the chamfer operation open.
+
+### Near-tangent round predecessor
+
+In `solidcore-ops/tests/blend.rs`,
+`a_round_runs_through_lines_and_arcs_just_off_tangent` extrudes a U-channel
+100 units along +Z. It selects the five straight and circular inner rim
+edges on the upper cap. H reconstructed the profile with signed arcs and
+used the same five nearest-edge picks. Each input had 14 faces, 36 edges
+and 24 vertices. `BrepOperations.TryRoundSelectedEdgesWithRefusal` returned
+false for every combination of R = 5, 12, 16 and kink = 0, ±0.01, ±0.0769,
+±0.1, ±0.2 degrees (`arcgrid.log`). Start with the zero-angle control.
+The Rust assertions require 19 faces, a valid body at all check levels
+and the integrated removed volume within relative tolerance 1e-8.
+
+### Plane supports on threaded bodies
+
+The five `shell/31237-offset-tilted-*` cases in
+`solidcore-ops/tests/kernel_cases.rs` offset selected faces of an existing
+body. G read the two plain bodies. The three with a rounded end failed at
+`BrepConverter.FromSolidCoreRecord` with an unknown field. The moved-cap
+record carries `faces[4].surface.definition.exact_round.supports[1].Nurbs.plane`.
+Removing just that placement in memory gave a manifold body in G
+(`roundfields.log` and `plane-control.log`). The source records are unchanged.
+
+H reads the optional placement defined by `SupportRecord::Nurbs` in
+`solidcore-record/src/brep/blend.rs`. It follows `proved_plane` in
+`solidcore-kernel/src/surface/procedural_blend/convert.rs` and the plane
+checks in `surface/implicit.rs`. For a clamped Bézier patch with constant
+weights, the reader checks the frame, nonzero signed scales, the plane
+residual over the entire control net and the affine map at the Greville
+abscissae. The portable support retains its NURBS form. It does not
+serialize the optional plane placement. Multi-span proofs remain open.
+[Import tests](../../tests/TedToolkit.Geometry.Tests/BrepConverterTests/NativePlaneSupportImportTests.cs)
+use the bundled `rim-round-body` and `line-body` with constructed placements.
+They cover signed scales, a quadratic homogeneous net, round-trip geometry,
+invalid fields, inconsistent support types, weights, axes and maps.
+
+H imported all five original `b1` records at 27 faces, 72 edges and
+48 vertices (`offsetcases.log`). Using their saved picks, 23 faces with
+a fixed cap or 24 with a moving cap, `BrepOperations.OffsetFaces` still
+throws `NotSupportedException` in the planar path. The next comparison
+is the thread separator in `solidcore-offset/src/offset/offset_geometry_creation/thread_separator.rs`.
+After reimport, check the two radii 10 + d and 8.646835306586814 + d,
+shoulder Z = 155, fixed cap Z = 170 or moved cap Z = 169.8 and the native
+validation results. The rounded moving cap at d = −0.2 must retain its
+circular exact round with torus center Z = 168 and radii 8 and 1.8 within
+1e-5. The fixed rounded cap also has an outward case at d = +0.05.
+
+### Shell and thickening predecessors
+
+- **OFFSET-01**. In `solidcore-ops/src/offset/tests.rs`,
+  `a_blind_bore_breaking_out_of_a_periodic_spline_shells_in_either_chart`
+  loads `shell/29686-shell-bore-{at,off}-spline-seam`.
+  The blind bore breaks out of a periodic spline wall. The two charts
+  put the seam at different positions relative to the opening. G imported
+  `b7` (6 faces, 11 edges, 7 vertices) and `b17` (6, 12, 8). The public
+  `Shell` operation with no open faces reached `ReadPlanarFaceSupports`
+  and threw `NotSupportedException` at −0.4 and −1.6 for both. The
+  Rust test checks volumes 3072.997354 and 11501.435214 mm³, the
+  preserved outer spline and point classifications. The earlier bore
+  offset tests move planar caps of a through-bore prism. They exercise a
+  different operation.
+- **SWEEP-02**. The same source's
+  `a_circle_to_long_rectangle_loft_sheet_thickens_into_a_solid` starts
+  from `solidcore-ops/tests/data/issue_29124_circle_to_long_rectangle_loft.record.json`.
+  The four rational faces already connect the circle and rectangle.
+  G read the sheet with 4 faces, 12 edges and 8 vertices. Kernel
+  conversion with topology validation succeeded.
+  `BrepOperations.ThickenSheet(sheet, 1, symmetric: false)` then threw
+  `ArgumentException` in `ThickenSheetCore`. The missing work is a
+  one-sided offset, joining the four patches and closing their rims.
+  Rust checks one manifold solid with 20 faces, 40 edges, 20 vertices,
+  a volume near 822.2246276957 mm³ and eight witnesses within 1e-6
+  of the offset faces.
+
+### Wall offset predecessor
+
+The two `26099-offset-face-wall-in-*-a-notch` cases in
+`solidcore/tests/kernel_cases/shell` share the compressed body with SHA-256
+`3C52CE44D3A67ABD0777D7223AF4CCBA59B430A68D9B59C8FE6E53ABCD386F1F`.
+On D1, `BrepConverter.FromSolidCoreRecord` read `b17` with 10 faces,
+22 edges and 14 vertices. Calling `BrepOperations.OffsetFacesWithHistory`
+on face 0 at −0.08 and −0.5 reached `ReadPlanarFaceSupports`. Both calls
+threw `NotSupportedException` for non-affine edges. The analytic volume
+targets are 14061.333096705146 and 13500.294114485769 mm³ respectively.
+The managed calls produced neither a body nor history.
 
 ### Replay the new managed cases
 

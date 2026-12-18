@@ -111,13 +111,18 @@ public static partial class SurfaceIntersections
         IntersectSplineSupports(first, firstDomain, second, secondDomain, tolerance, useTrimBoundaries: false);
 
     internal static SplineSurfaceIntersection IntersectSplineSupports(BSplineSurface first, Bounds2d firstDomain,
-        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries, bool preferRegularRuledSections = false)
+        BSplineSurface second, Bounds2d secondDomain, double tolerance, bool useTrimBoundaries, bool preferRegularRuledSections = false,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
         ValidateSectionTolerance(tolerance);
         ValidateSplineSectionDomain(first, firstDomain, nameof(firstDomain));
         ValidateSplineSectionDomain(second, secondDomain, nameof(secondDomain));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!useTrimBoundaries && firstDomain == secondDomain &&
+            CoincidentPrismRims(first, second, firstDomain, tolerance, cancellationToken) is { } rims)
+            return rims;
         if (ReferenceEquals(first, second) && firstDomain.IsDisjointFrom(secondDomain))
         {
             // Keep the source parameters while comparing two separate charts of the same support.
@@ -125,7 +130,7 @@ public static partial class SurfaceIntersections
             second = second.Extract(secondDomain);
         }
         return new SplinePairSection(first, firstDomain, second, secondDomain, tolerance, useTrimBoundaries,
-            preferRegularRuledSections).Intersect();
+            preferRegularRuledSections).Intersect(cancellationToken);
     }
 
     private static void ValidateSplineSectionDomain(BSplineSurface surface, Bounds2d domain, string name)
@@ -155,23 +160,25 @@ public static partial class SurfaceIntersections
         private CoincidentSplineTrimCharts? _trimCharts;
         private StationaryContactSearch? _contactIdentity;
 
-        public SplineSurfaceIntersection Intersect()
+        public SplineSurfaceIntersection Intersect(CancellationToken cancellationToken)
         {
             var resolved = TryIntersectMatchedProjection() || TryIntersectAffinePlane() || TryIntersectRuled() || TryIntersectRevolved();
             if (!resolved)
             {
                 _naturalBoundaryHits = [];
-                IntersectDistinctCharts();
+                IntersectDistinctCharts(cancellationToken);
             }
-            RecoverStationaryContacts(resolved);
-            RecoverContactSections(reconcileExisting: !resolved);
+            cancellationToken.ThrowIfCancellationRequested();
+            RecoverStationaryContacts(resolved, cancellationToken);
+            RecoverContactSections(reconcileExisting: !resolved, cancellationToken);
             ReconcileNaturalBoundaryContacts();
-            SplitSingularSections();
+            SplitSingularSections(cancellationToken);
             ReadSectionJunctions();
+            cancellationToken.ThrowIfCancellationRequested();
             return new(_curves.ToArray(), _points.ToArray(), _overlaps.ToArray(), _junctions.ToArray(), _trimCharts);
         }
 
-        private void RecoverContactSections(bool reconcileExisting)
+        private void RecoverContactSections(bool reconcileExisting, CancellationToken cancellationToken)
         {
             if (HasTrivialSplineContact(first, firstDomain, second, secondDomain) ||
                 !reconcileExisting && _curves.Exists(section => section.Kind != SplineSectionKind.CoincidentBoundary))
@@ -188,7 +195,8 @@ public static partial class SurfaceIntersections
                 return;
 
             var existing = new SplineSurfaceIntersection(_curves.ToArray(), _points.ToArray(), _overlaps.ToArray(), _junctions.ToArray(), _trimCharts);
-            var result = RefineContactIntersection(first, firstDomain, second, secondDomain, existing, seeds.ToArray(), tolerance, default);
+            var result = RefineContactIntersection(first, firstDomain, second, secondDomain, existing, seeds.ToArray(),
+                tolerance, cancellationToken);
             _curves.Clear();
             _curves.AddRange(result.Curves);
             _junctions.Clear();
@@ -208,13 +216,13 @@ public static partial class SurfaceIntersections
             }
         }
 
-        private void SplitSingularSections()
+        private void SplitSingularSections(CancellationToken cancellationToken)
         {
             if (ReferenceEquals(first, second))
                 return;
             for (var i = _curves.Count - 1; i >= 0; i--)
             {
-                if (FindSingularSectionPieces(first, second, _curves[i], tolerance, default) is not { } pieces)
+                if (FindSingularSectionPieces(first, second, _curves[i], tolerance, cancellationToken) is not { } pieces)
                     continue;
                 _curves[i] = pieces[0];
                 _curves.InsertRange(i + 1, pieces.AsSpan(1).ToArray());

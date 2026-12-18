@@ -14,25 +14,44 @@ internal sealed partial class BrepAffineRaySceneFaceSource
     private const int MaximumTensorDegree = 16;
     private const int MaximumTensorKnots = MaximumTensorControls + MaximumTensorDegree + 1;
 
+    private static SurfaceRecord? ReadTensorForm(BrepRecord record, BrepFaceId id, out FaceDomainRecord domain,
+        out SplineSurfaceRecord? projected)
+    {
+        domain = default;
+        projected = null;
+        if (record.Faces.IsDefault || (uint)id.Index >= (uint)record.Faces.Length ||
+            record.Faces[id.Index] is not { Plane: null, ProceduralBlend: null, ModeledDomain: { } extent } face ||
+            !double.IsFinite(extent.UStart) || !double.IsFinite(extent.UEnd) || !(extent.UStart < extent.UEnd) ||
+            !double.IsFinite(extent.VStart) || !double.IsFinite(extent.VEnd) || !(extent.VStart < extent.VEnd))
+            return null;
+
+        domain = extent;
+        var form = BrepConverter.ReadNativeRaySpline(record, id.Index);
+        if (form is null && face is
+            {
+                ExactRoundDefinition: null, ScrewSweep: null, NativeScrewSweepProvenance: null, Draft: null,
+                Surface: { } surface,
+            })
+        {
+            if (face.SurfaceLabel is null && surface.Weights.IsDefaultOrEmpty)
+                form = surface;
+            else if (face.NativeRationalForm is { } retained && face.SurfaceLabel is null or CylinderSurfaceRecord or
+                ConeSurfaceRecord or SphereSurfaceRecord or TorusSurfaceRecord or PlacedRevolutionSurfaceRecord or BallPatchSurfaceRecord)
+            {
+                form = retained;
+                projected = surface;
+            }
+        }
+
+        return form;
+    }
+
     private static BrepRayFaceStatus ReadTensorBounds(BrepRecord record, BrepFaceId id, ref ulong work,
         out BrepRaySceneBounds bounds)
     {
         bounds = default;
-        if (record.Faces.IsDefault || (uint)id.Index >= (uint)record.Faces.Length ||
-            record.Faces[id.Index] is not { Plane: null, ProceduralBlend: null, ModeledDomain: { } domain } face ||
-            !double.IsFinite(domain.UStart) || !double.IsFinite(domain.UEnd) || !(domain.UStart < domain.UEnd) ||
-            !double.IsFinite(domain.VStart) || !double.IsFinite(domain.VEnd) || !(domain.VStart < domain.VEnd))
-            return BrepRayFaceStatus.Refused;
-
-        var form = BrepConverter.ReadNativeRaySpline(record, id.Index);
-        if (form is null && face is
-            {
-                SurfaceLabel: null, ExactRoundDefinition: null, ScrewSweep: null, NativeScrewSweepProvenance: null,
-                Draft: null, Surface: { Weights.IsDefaultOrEmpty: true } polynomial,
-            })
-            form = polynomial;
-
-        return form switch
+        var form = ReadTensorForm(record, id, out var domain, out var projected);
+        var status = form switch
         {
             HomogeneousSplineSurfaceRecord raw => ReadTensorHull(raw.Controls, raw.KnotsU, raw.DegreeU, raw.KnotsV, raw.DegreeV,
                 domain, ReadHomogeneousTensorControl, ref work, out bounds),
@@ -40,13 +59,20 @@ internal sealed partial class BrepAffineRaySceneFaceSource
                 raw.KnotsV, raw.DegreeV, domain, EnclosedPoint.At, ref work, out bounds),
             _ => BrepRayFaceStatus.Refused,
         };
+        // Compare only after the native size, knot and hull charges have bounded the work.
+        // A stale grid cannot rule out material on the current surface.
+        if (status == BrepRayFaceStatus.Qualified && projected is not null &&
+            form is HomogeneousSplineSurfaceRecord rational && !BrepConverter.MatchesNativeProjection(rational, projected))
+        {
+            bounds = default;
+            return BrepRayFaceStatus.Refused;
+        }
+        return status;
     }
 
-    private static BrepRayFaceStatus ReadTensorHull<T>(ImmutableArray<T> controls, ImmutableArray<double> knotsU, int degreeU,
-        ImmutableArray<double> knotsV, int degreeV, FaceDomainRecord domain, Func<T, EnclosedPoint> read, ref ulong work,
-        out BrepRaySceneBounds bounds)
+    private static BrepRayFaceStatus ReadTensorShape<T>(ImmutableArray<T> controls, ImmutableArray<double> knotsU, int degreeU,
+        ImmutableArray<double> knotsV, int degreeV, ref ulong work)
     {
-        bounds = default;
         if (controls.IsDefaultOrEmpty || controls.Length > MaximumTensorControls || knotsU.IsDefault || knotsV.IsDefault)
             return BrepRayFaceStatus.Refused;
 
@@ -56,13 +82,36 @@ internal sealed partial class BrepAffineRaySceneFaceSource
         if (countU < 1 || countV < 1 || countU > controls.Length || countV > controls.Length ||
             countU * countV != controls.Length)
             return BrepRayFaceStatus.Refused;
-        if (!BrepRaySceneWork.TrySpend(ref work, (ulong)controls.Length * 4))
-            return BrepRayFaceStatus.WorkExhausted;
+        return BrepRaySceneWork.TrySpend(ref work, (ulong)controls.Length * 4)
+            ? BrepRayFaceStatus.Qualified : BrepRayFaceStatus.WorkExhausted;
+    }
 
-        var status = ReadTensorAxis(knotsU.AsSpan(), (int)countU, domain.UStart, domain.UEnd, ref work);
+    private static BrepRayFaceStatus ReadTensorAxes(ImmutableArray<double> knotsU, int degreeU,
+        ImmutableArray<double> knotsV, int degreeV, FaceDomainRecord? boundsDomain, ref ulong work)
+    {
+        // Bounds check each domain immediately. Lazy chart preparation validates both axes
+        // first and checks each domain when extracting that axis's spans.
+        var status = ReadTensorAxis(knotsU.AsSpan(), knotsU.Length - degreeU - 1, ref work);
         if (status != BrepRayFaceStatus.Qualified)
             return status;
-        status = ReadTensorAxis(knotsV.AsSpan(), (int)countV, domain.VStart, domain.VEnd, ref work);
+        if (boundsDomain is { } u && (u.UStart < knotsU[0] || u.UEnd > knotsU[^1]))
+            return BrepRayFaceStatus.Refused;
+        status = ReadTensorAxis(knotsV.AsSpan(), knotsV.Length - degreeV - 1, ref work);
+        if (status != BrepRayFaceStatus.Qualified)
+            return status;
+        return boundsDomain is { } v && (v.VStart < knotsV[0] || v.VEnd > knotsV[^1])
+            ? BrepRayFaceStatus.Refused : BrepRayFaceStatus.Qualified;
+    }
+
+    private static BrepRayFaceStatus ReadTensorHull<T>(ImmutableArray<T> controls, ImmutableArray<double> knotsU, int degreeU,
+        ImmutableArray<double> knotsV, int degreeV, FaceDomainRecord domain, Func<T, EnclosedPoint> read, ref ulong work,
+        out BrepRaySceneBounds bounds)
+    {
+        bounds = default;
+        var status = ReadTensorShape(controls, knotsU, degreeU, knotsV, degreeV, ref work);
+        if (status != BrepRayFaceStatus.Qualified)
+            return status;
+        status = ReadTensorAxes(knotsU, degreeU, knotsV, degreeV, domain, ref work);
         if (status != BrepRayFaceStatus.Qualified)
             return status;
         if (!BrepRaySceneWork.TrySpend(ref work, (ulong)controls.Length * 8))
@@ -83,7 +132,7 @@ internal sealed partial class BrepAffineRaySceneFaceSource
         return BrepRayFaceStatus.Qualified;
     }
 
-    private static BrepRayFaceStatus ReadTensorAxis(ReadOnlySpan<double> knots, int count, double start, double end, ref ulong work)
+    private static BrepRayFaceStatus ReadTensorAxis(ReadOnlySpan<double> knots, int count, ref ulong work)
     {
         if (knots.Length > MaximumTensorKnots)
             return BrepRayFaceStatus.Refused;
@@ -95,7 +144,7 @@ internal sealed partial class BrepAffineRaySceneFaceSource
 
         var low = knots[degree];
         var high = knots[count];
-        if (!(low < high) || start < low || end > high)
+        if (!(low < high))
             return BrepRayFaceStatus.Refused;
         var previous = double.NegativeInfinity;
         var repeats = 0;

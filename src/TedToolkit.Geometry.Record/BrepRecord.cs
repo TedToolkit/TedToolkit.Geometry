@@ -156,6 +156,11 @@ public sealed record FaceRecord([property: JsonIgnore(Condition = JsonIgnoreCond
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SurfaceRecord? SurfaceLabel { get; init; }
 
+    /// <summary>Gets the original weighted control net of an imported rational face, when retained.</summary>
+    /// <remarks>Readers must check this form against the current spline before using it after edits or exchange.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HomogeneousSplineSurfaceRecord? NativeRationalForm { get; init; }
+
     /// <summary>Gets the optional certified round carried by an analytic cylindrical label.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExactRoundSurfaceRecord? ExactRoundDefinition { get; init; }
@@ -319,6 +324,7 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                     ValidateFaceLabel(label);
                 }
             }
+            face.NativeRationalForm?.ValidateStructure();
             face.ProceduralBlend?.ValidateStructure();
             if (face.ExactRoundDefinition is { } exact)
             {

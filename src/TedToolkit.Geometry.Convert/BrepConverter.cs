@@ -285,6 +285,7 @@ public static partial class BrepConverter
             : new FaceRecord(SurfaceConverter.WriteSpline(face.NurbsForm), loops, face.FirstSideIsReversed, mass)
         {
             ModeledDomain = domain,
+            NativeRationalForm = NativeRationalSplines.TryGetValue(face.NurbsForm, out var retained) ? retained : null,
             SurfaceLabel = face.SurfaceLabel is { } label ? WriteLabel(label, setbackFills) : null,
             ExactRoundDefinition = face.SurfaceLabel is CylinderFaceLabel { RoundDefinition: { } exact } cylinder &&
                 face.ProceduralBlend is null && face.ScrewSweepDefinition is null && face.NativeScrewProvenance is null && face.DraftedSurface is null &&
@@ -309,6 +310,8 @@ public static partial class BrepConverter
         else
         {
             var form = SurfaceConverter.ReadSpline(face.Surface!);
+            if (face.NativeRationalForm is { } raw && MatchesNativeProjection(raw, face.Surface!))
+                NativeRationalSplines.Add(form, raw);
             var label = face.SurfaceLabel is { } definition ? ReadLabel(definition, setbackFills) : null;
             if (label is BallPatchLabel ball &&
                 (!BallPatchSurface3d.TryCreate(form, ball, out var patch) || !BallBoundaryMatches(patch, loops, boundary, edges)))

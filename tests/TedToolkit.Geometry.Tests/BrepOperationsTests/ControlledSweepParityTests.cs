@@ -102,18 +102,7 @@ internal sealed class ControlledSweepParityTests
     [Arguments(343.8, true)]
     public async Task Should_mirror_the_inner_corner_and_preserve_tool_volume(double degrees, bool touchesCylinder)
     {
-        const double halfAngle = Math.PI / 9;
-        var inner = new Point3d(touchesCylinder ? 4 : 1, 0, 0);
-        var lower = touchesCylinder ? new Point3d(6 * Math.Cos(halfAngle), -6 * Math.Sin(halfAngle), 0) : new Point3d(2, -.5, 0);
-        var upper = new Point3d(lower.X, -lower.Y, 0);
-        ICurve3d[] profile =
-        [
-            new LineSegment3d(inner, lower),
-            touchesCylinder
-                ? new CircularArc3d(new(Frame3d.Identity, 6), -halfAngle, halfAngle).ToBSplineCurve()
-                : new LineSegment3d(lower, upper),
-            new LineSegment3d(upper, inner),
-        ];
+        var profile = Flute(touchesCylinder, out var inner);
         var radians = degrees * (Math.PI / 180);
         var positive = await Measure(radians);
         var negative = await Measure(-radians);
@@ -135,6 +124,55 @@ internal sealed class ControlledSweepParityTests
             await Assert.That(volume).IsLessThan(Math.PI * 36 * Length);
             return (angle, volume);
         }
+    }
+
+    /// <summary>Checks the cylinder material left by both twists of the interior triangular tool.</summary>
+    [Test]
+    [Arguments(30d)]
+    [Arguments(343.8)]
+    public async Task Should_cut_equal_volumes_from_a_cylinder_with_opposite_interior_twists(double degrees)
+    {
+        var profile = Flute(touchesCylinder: false, out _);
+        var cylinder = BrepConverter.ToRecordWithRadialUses(BrepPrimitives.CreateCylinder(Frame3d.Identity, 6, Length));
+        var radians = degrees * (Math.PI / 180);
+        var positive = await Cut(radians);
+        var negative = await Cut(-radians);
+        // opposite_twist_cuts allows ten times the requested integration accuracy for two integrations.
+        await Assert.That(negative).IsEqualTo(positive).Within(1e-7 * positive);
+
+        async Task<double> Cut(double twist)
+        {
+            var swept = Sweep(profile, new(TwistRadians: twist));
+            var record = BrepOperations.Boolean(cylinder, swept.Body, BrepBooleanOperation.Difference);
+            record.ValidateTopology(requireMatchingTrimParameters: true);
+            var cut = BrepConverter.ToKernel(record, validateTopology: true);
+            await Assert.That(cut.IsManifoldSolid).IsTrue();
+            await Assert.That(cut.CheckBrep(BrepValidationLevel.Full).IsValid).IsTrue();
+            var volume = cut.GetVolume(1e-8);
+            const double stock = Math.PI * 36 * Length;
+            await Assert.That(volume).IsGreaterThan(0d);
+            await Assert.That(volume).IsLessThan(stock);
+            // This profile is wholly inside the stock and spans its full height.
+            var removed = ReadSolid(swept).GetVolume(1e-8);
+            await Assert.That(volume + removed).IsEqualTo(stock).Within(1e-7 * stock);
+            return volume;
+        }
+    }
+
+    private static ICurve3d[] Flute(bool touchesCylinder, out Point3d inner)
+    {
+        const double halfAngle = Math.PI / 9;
+        inner = new(touchesCylinder ? 4 : 1, 0, 0);
+        var lower = touchesCylinder ? new Point3d(6 * Math.Cos(halfAngle), -6 * Math.Sin(halfAngle), 0) : new Point3d(2, -.5, 0);
+        var upper = new Point3d(lower.X, -lower.Y, 0);
+        return
+        [
+            new LineSegment3d(inner, lower),
+            touchesCylinder
+                ? new CircularArc3d(new(Frame3d.Identity, 6), -halfAngle, halfAngle).ToBSplineCurve()
+                : new LineSegment3d(lower, upper),
+            new LineSegment3d(upper, inner),
+        ];
     }
 
     /// <summary>Distinguishes unsupported path constructions from laws refused by the SolidCraft limits.</summary>

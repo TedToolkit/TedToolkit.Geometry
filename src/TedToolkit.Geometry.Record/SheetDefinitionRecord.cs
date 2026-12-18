@@ -82,6 +82,7 @@ public readonly record struct SheetBendEndsRecord(double Start, double End);
 [JsonPolymorphic]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Notch), "notch")]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Slot), "slot")]
+[JsonDerivedType(typeof(SheetBendReliefRecord.Obround), "obround")]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Tear), "tear")]
 public abstract record SheetBendReliefRecord
 {
@@ -89,6 +90,8 @@ public abstract record SheetBendReliefRecord
     public sealed record Notch : SheetBendReliefRecord;
     /// <summary>A slot defined by its width along the joint and depth into the panel.</summary>
     public sealed record Slot(double Width, double Depth) : SheetBendReliefRecord;
+    /// <summary>A slot with a semicircular inner end reaching the specified depth into the panel.</summary>
+    public sealed record Obround(double Width, double Depth) : SheetBendReliefRecord;
     /// <summary>A torn end defined by a plane in the first bend anchor's frame.</summary>
     public sealed record Tear(Coordinate3 Normal, double Offset) : SheetBendReliefRecord;
 }
