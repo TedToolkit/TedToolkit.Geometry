@@ -148,28 +148,29 @@ public static partial class BrepStitcher
             var incoming = _edges[removed.Index];
             if (_edgeFaces[removed.Index] is not [var owner] ||
                 kept.Curve is not LineSegment3d line || incoming.Curve is not LineSegment3d side ||
-                kept.Interval != new ParameterInterval(0, 1) || incoming.Interval != kept.Interval)
+                !IsSegmentWindow(kept.Interval) || !IsSegmentWindow(incoming.Interval))
                 return tolerance;
 
-            var a = reversed ? side.End : side.Start;
-            var b = reversed ? side.Start : side.End;
-            if (line.Start == a && line.End == b)
+            if (kept.Interval == new ParameterInterval(0, 1) && incoming.Interval == kept.Interval &&
+                line.Start == (reversed ? side.End : side.Start) && line.End == (reversed ? side.Start : side.End))
                 return tolerance;
 
-            // The complete opposite side is a witness on the bounded chart. Pairing
-            // two affine paths gives a convex distance, bounded by its endpoint maximum.
+            // SplitBoundary retains the original segment. Its full control side proves that
+            // every subinterval lies on the incoming patch. Compare only the paired pieces.
             var face = _source.Faces[owner];
             var patch = face.Surface;
             if (face.ProceduralSweep is not null || face.ProceduralBlend is not null ||
                 face.OffsetDefinition is not null || face.DraftedSurface is not null ||
                 SurfaceParameterCurves.TryReadAffinePatch(patch, relativeTolerance: 0) is null ||
-                !IsPatchSide(patch.ControlPoints, a, b) ||
-                !CurveGapQueries.TryBoundPointDistance(line.Start, a, out var first) ||
-                !CurveGapQueries.TryBoundPointDistance(line.End, b, out var last))
+                !IsPatchSide(patch.ControlPoints, side.Start, side.End))
                 return tolerance;
 
+            // The separation of two affine paths is convex. Enclose the interpolations
+            // at both ends before taking the norm, including rounding at a split point.
+            var first = Gap(kept.Interval.Min, reversed ? incoming.Interval.Max : incoming.Interval.Min);
+            var last = Gap(kept.Interval.Max, reversed ? incoming.Interval.Min : incoming.Interval.Max);
             var bound = Math.Max(first, last);
-            if (bound <= tolerance)
+            if (!double.IsFinite(bound) || bound <= tolerance)
                 return tolerance;
             if (bound < 1000 * _source.Tolerance)
                 return bound;
@@ -182,7 +183,7 @@ public static partial class BrepStitcher
             {
                 for (var i = 0; i <= samples; i++)
                 {
-                    var point = line.Evaluate((double)i / samples);
+                    var point = line.Evaluate(kept.Interval.Evaluate((double)i / samples));
                     if (!point.IsFinite || !patch.TryDropPoint(point, out var drop) || !double.IsFinite(drop.Distance))
                         return tolerance;
                     seen = Math.Max(seen, drop.Distance);
@@ -193,6 +194,21 @@ public static partial class BrepStitcher
                 return tolerance;
             }
             return bound <= 2 * seen ? bound : tolerance;
+
+            static bool IsSegmentWindow(ParameterInterval range) =>
+                0 <= range.Min && range.Min < range.Max && range.Max <= 1;
+
+            double Gap(double u, double v)
+            {
+                RoundedInterval Difference(double a, double b, double c, double d) =>
+                    RoundedInterval.InterpolateConvex(a, b, u).TightSubtract(RoundedInterval.InterpolateConvex(c, d, v));
+
+                var delta = new RoundedVector3d(
+                    Difference(line.Start.X, line.End.X, side.Start.X, side.End.X),
+                    Difference(line.Start.Y, line.End.Y, side.Start.Y, side.End.Y),
+                    Difference(line.Start.Z, line.End.Z, side.Start.Z, side.End.Z));
+                return delta.ScaledLength().High;
+            }
 
             static bool IsPatchSide(ReadOnlySpan<Point3d> corners, Point3d a, Point3d b) =>
                 corners[0] == a && (corners[1] == b || corners[2] == b) ||

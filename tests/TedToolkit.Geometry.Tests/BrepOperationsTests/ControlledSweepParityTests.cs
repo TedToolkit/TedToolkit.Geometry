@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts solidcore-ops/tests/controlled_sweep.rs at 374713f0 through the portable Ops entry.
 
+using System.Text.Json;
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
 using TedToolkit.Geometry.Record;
@@ -156,6 +157,66 @@ internal sealed class ControlledSweepParityTests
             var removed = ReadSolid(swept).GetVolume(1e-8);
             await Assert.That(volume + removed).IsEqualTo(stock).Within(1e-7 * stock);
             return volume;
+        }
+    }
+
+    // opposite_axial_twists_cut_a_profile_touching_the_cylinder
+    [Test]
+    [Arguments(30d)]
+    [Arguments(343.8)]
+    public async Task Should_cut_equal_volumes_with_opposite_twists_touching_the_cylinder(double degrees,
+        CancellationToken cancellationToken)
+    {
+        const double stock = Math.PI * 36 * Length;
+        var cylinder = BrepConverter.ToRecordWithRadialUses(BrepPrimitives.CreateCylinder(Frame3d.Identity, 6, Length));
+        var profile = Flute(touchesCylinder: true, out _);
+        var radians = degrees * (Math.PI / 180);
+        var positive = await Cut(radians);
+        var negative = await Cut(-radians);
+        await Assert.That(negative.Tool).IsEqualTo(positive.Tool).Within(1e-7 * positive.Tool);
+        await Assert.That(negative.Remaining).IsEqualTo(positive.Remaining).Within(1e-7 * positive.Remaining);
+
+        async Task<(double Tool, double Remaining)> Cut(double twist)
+        {
+            var swept = Sweep(profile, new(TwistRadians: twist));
+            var tool = ReadSolid(swept);
+            await Assert.That(tool.IsManifoldSolid).IsTrue();
+            await Assert.That(tool.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid).IsTrue();
+            await Assert.That(tool.CheckOutwardSolid(cancellationToken: cancellationToken).Status)
+                .IsEqualTo(BrepSolidCheckStatus.Outward);
+            var removed = tool.GetVolume(1e-8);
+            await Assert.That(removed).IsGreaterThan(0d);
+            await Assert.That(removed).IsLessThan(stock);
+
+            var cutter = swept.Body;
+            if (degrees == 30 && twist > 0)
+            {
+                cutter = JsonSerializer.Deserialize<BrepRecord>(JsonSerializer.Serialize(cutter))!;
+                var replayed = BrepConverter.ToKernel(cutter, validateTopology: true);
+                await Assert.That(replayed.CheckOutwardSolid(cancellationToken: cancellationToken).Status)
+                    .IsEqualTo(BrepSolidCheckStatus.Outward);
+                await Assert.That(() => BrepOperations.Boolean(cylinder, cutter, BrepBooleanOperation.Difference,
+                    cancellationToken: new(true))).Throws<OperationCanceledException>();
+            }
+            var record = BrepOperations.Boolean(cylinder, cutter, BrepBooleanOperation.Difference,
+                cancellationToken: cancellationToken);
+            record.ValidateTopology(requireMatchingTrimParameters: true);
+            var cut = BrepConverter.ToKernel(record, validateTopology: true);
+            await Assert.That(cut.IsManifoldSolid).IsTrue();
+            await Assert.That(cut.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid).IsTrue();
+            await Assert.That(cut.CheckOutwardSolid(cancellationToken: cancellationToken).Status)
+                .IsEqualTo(BrepSolidCheckStatus.Outward);
+            if (degrees == 343.8 && twist > 0)
+            {
+                var reversed = BrepVolumeEnclosureTests.ReverseSides(cut);
+                await Assert.That(reversed.CheckOutwardSolid(cancellationToken: cancellationToken).Status)
+                    .IsEqualTo(BrepSolidCheckStatus.NegativeVolume);
+            }
+            var remaining = cut.GetVolume(1e-8);
+            await Assert.That(remaining).IsGreaterThan(0d);
+            await Assert.That(remaining).IsLessThan(stock);
+            await Assert.That(remaining + removed).IsEqualTo(stock).Within(1e-7 * stock);
+            return (removed, remaining);
         }
     }
 

@@ -416,7 +416,12 @@ public static partial class BrepStitcher
                 if (cuts.Count == 0)
                     continue;
                 cuts.Sort((a, b) => a.Parameter.CompareTo(b.Parameter));
-                SplitBoundary(new(i), edge, cuts, placeSqueezeVertices: squeezeVertices is not null);
+                // Portable records retain the original spatial curve and each piece's
+                // interval. Keep that same window on matching UV curves, even on pieces
+                // that remain open after a neighbouring piece has been joined.
+                SplitBoundary(new(i), edge, cuts,
+                    preserveMatchedTrimParameters: _closureTracking?.CoverJoinedFaces == true && HasAffineLineParameter(edge.Curve),
+                    placeSqueezeVertices: squeezeVertices is not null);
             }
         }
 
@@ -592,10 +597,22 @@ public static partial class BrepStitcher
                 !_edgeFaces[first.Index].Intersect(_edgeFaces[second.Index]).Any();
         }
 
+        // A rational degree-one curve can have a nonuniform parameter along its line.
+        private static bool HasAffineLineParameter(ICurve3d curve) => curve is LineSegment3d ||
+            curve is BSplineCurve { Degree: 1, IsClamped: true } spline && spline.ControlPoints.Length == 2 &&
+            (spline.Weights.IsEmpty || spline.Weights[0] == spline.Weights[1]);
+
         private void Join(BrepEdgeId kept, BrepEdgeId removed, EdgeJoin join,
             Func<ICurve3d, ICurve3d>? mapParameter = null)
         {
             TrackEdgeClosure(kept, removed, join);
+            var target = _edges[kept.Index];
+            var incoming = _edges[removed.Index];
+            // A split line and its mate can run over different parameter intervals.
+            // The incoming trim must follow the kept edge in its intrinsic direction.
+            var align = _closureTracking?.CoverJoinedFaces == true && join.Affine &&
+                (target.Interval != incoming.Interval || join.Reversed && target.Interval != new ParameterInterval(0, 1)) &&
+                HasAffineLineParameter(target.Curve) && HasAffineLineParameter(incoming.Curve);
             foreach (var id in IncidentLoops(removed))
             {
                 var loop = _loops[id.Index];
@@ -608,9 +625,16 @@ public static partial class BrepStitcher
                         trims[i] = trim;
                         continue;
                     }
-                    var parameter = mapParameter is not null ? mapParameter(trim.ParameterCurve) : join.Affine
-                        ? join.Reversed ? new NormalizedCurveSpan(trim.ParameterCurve, 1, 0) : trim.ParameterCurve
-                        : new StitchedParameterCurve(trim.ParameterCurve, _edges[kept.Index], _edges[removed.Index], join.Reversed);
+                    var curve = trim.ParameterCurve;
+                    ICurve3d parameter;
+                    if (mapParameter is not null)
+                        parameter = mapParameter(curve);
+                    else if (!join.Affine)
+                        parameter = new StitchedParameterCurve(curve, target, incoming, join.Reversed);
+                    else if (align && curve.DomainStart == incoming.Interval.Min && curve.DomainEnd == incoming.Interval.Max)
+                        parameter = MapTouchingTrim(curve, target.Interval, join.Reversed);
+                    else
+                        parameter = join.Reversed ? new NormalizedCurveSpan(curve, 1, 0) : curve;
                     trims[i] = trim with { Edge = kept, ParameterCurve = parameter, IsReversed = trim.IsReversed ^ join.Reversed };
                 }
                 _loops[id.Index] = new(trims);

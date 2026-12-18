@@ -29,27 +29,41 @@ public static partial class SheetLayout
             var n1 = frame.At(near.End, nearLine);
             var f0 = frame.At(far.Start, farLine);
             var f1 = frame.At(far.End, farLine);
-            var start = EndPieces(bend.StartRelief, near.Start, far.Start, n0, f0, atStart: true);
-            var end = EndPieces(bend.EndRelief, near.End, far.End, n1, f1, atStart: false);
+            // add_zone visits the far end first. Preserve the existing torn-end
+            // exception order for bend definitions without an outline relief.
+            ImmutableArray<PlanarProfileSegment> start, end;
+            if (bend.StartRelief is SheetBendRelief.Outline || bend.EndRelief is SheetBendRelief.Outline)
+                (end, start) = (AtEnd(), AtStart());
+            else
+                (start, end) = (AtStart(), AtEnd());
             var region = CreateCut([new ProfileLine(n0, n1), .. end, new ProfileLine(f1, f0), .. start.Reverse().Select(s => s.Reverse())]);
             zones.Add(new(joint, edge.First.Panel, edge.Second.Panel, region,
                 new(n0, n1), new(f0, f1)));
+
+            ImmutableArray<PlanarProfileSegment> AtStart() => EndPieces(bend.StartRelief, near.Start, far.Start, n0, f0, true);
+            ImmutableArray<PlanarProfileSegment> AtEnd() => EndPieces(bend.EndRelief, near.End, far.End, n1, f1, false);
         }
 
-        var depth = setback + Math.Max(sheet.Thickness, 1e-3);
+        var depth = setback + Math.Max(sheet.Thickness, BendReachTolerance);
         AddTail(edge.First.Panel, edge.Second, near, nearLine, depth, farLine, bend.FirstTail);
         AddTail(edge.Second.Panel, edge.First, far, farLine, -depth, nearLine, bend.SecondTail);
 
         ImmutableArray<PlanarProfileSegment> EndPieces(SheetBendRelief? relief, double from, double to, Point2d a, Point2d b,
-            bool atStart) => relief is SheetBendRelief.Tear tear
-            ? ReadTornEnd(sheet, bend, frame, tear, from, to, joint, atStart, cancellationToken)
-            : [new ProfileLine(a, b)];
+            bool atStart) => relief switch
+        {
+            SheetBendRelief.Tear tear => ReadTornEnd(sheet, bend, frame, tear, from, to, joint, atStart, cancellationToken),
+            SheetBendRelief.Outline => ReadOutlineEnd(panels[edge.First.Panel]?.Region, panels[edge.Second.Panel]?.Region,
+                sheet, bend, frame, from, to, joint, atStart, cancellationToken),
+            _ => [new ProfileLine(a, b)],
+        };
 
         void AddTail(int panel, SheetJointAnchor other, SheetBendEnds ends, double line, double inset, double beyond, SheetBendTail tail)
         {
             var box = bounds[panel];
             var reach = box.IsInitial ? 0 : double.Hypot(box.Width, box.Height);
-            var outer = panels[panel]?.Region.Outer;
+            var placed = panels[panel]?.Region;
+            var outer = placed?.Outer;
+            (double Tangent, double Far)? left = null, right = null;
             double start;
             double end;
             if (tail == SheetBendTail.Trim)
@@ -59,22 +73,28 @@ public static partial class SheetLayout
             }
             else
             {
-                if (outer is null || ReadBandExtent(outer, frame, line, inset,
+                if (placed is null || ReadBandExtent(placed.Outer, frame, line, inset,
                         cancellationToken) is not { } span)
                     return;
-                start = span.Min >= ends.Start - BendEdgeTolerance || ReliefConsumesTail(bend.StartRelief, ends.Start - span.Min)
+                if (bend.StartRelief is SheetBendRelief.Outline)
+                    left = OutlineBandSide(placed, frame, line, inset, ends.Start, -1, joint, cancellationToken);
+                if (bend.EndRelief is SheetBendRelief.Outline)
+                    right = OutlineBandSide(placed, frame, line, inset, ends.End, 1, joint, cancellationToken);
+                start = left is { } l ? Math.Min(l.Tangent, l.Far) :
+                    span.Min >= ends.Start - BendEdgeTolerance || ReliefConsumesTail(bend.StartRelief, ends.Start - span.Min)
                     ? ends.Start - reach : ends.Start;
-                end = span.Max <= ends.End + BendEdgeTolerance || ReliefConsumesTail(bend.EndRelief, span.Max - ends.End)
+                end = right is { } r ? Math.Max(r.Tangent, r.Far) :
+                    span.Max <= ends.End + BendEdgeTolerance || ReliefConsumesTail(bend.EndRelief, span.Max - ends.End)
                     ? ends.End + reach : ends.End;
             }
             if (end > start)
             {
                 var e0 = start - ends.Start;
                 var e1 = end - ends.End;
-                var a = frame.At(EndAt(near.Start, far.Start, line) + e0, line);
-                var b = frame.At(EndAt(near.End, far.End, line) + e1, line);
-                var c = frame.At(EndAt(near.End, far.End, line + inset) + e1, line + inset);
-                var d = frame.At(EndAt(near.Start, far.Start, line + inset) + e0, line + inset);
+                var a = frame.At(left?.Tangent ?? EndAt(near.Start, far.Start, line) + e0, line);
+                var b = frame.At(right?.Tangent ?? EndAt(near.End, far.End, line) + e1, line);
+                var c = frame.At(right?.Far ?? EndAt(near.End, far.End, line + inset) + e1, line + inset);
+                var d = frame.At(left?.Far ?? EndAt(near.Start, far.Start, line + inset) + e0, line + inset);
                 trims.Add(new(panel, joint, Quadrilateral(a, b, c, d), new(a, b)));
             }
             var startSlot = ReadBendSlot(bend.StartRelief);
@@ -128,7 +148,7 @@ public static partial class SheetLayout
 
     // Leaving a tail too narrow for its slot would put it against the end face of the bend.
     private static bool ReliefConsumesTail(SheetBendRelief? relief, double runOn) =>
-        relief is SheetBendRelief.Notch or SheetBendRelief.Tear ||
+        relief is SheetBendRelief.Notch or SheetBendRelief.Tear or SheetBendRelief.Outline ||
         ReadBendSlot(relief) is { Width: > 0 } slot && runOn < slot.Width + BendEdgeTolerance;
 
     private static PlanarProfileRegion? Obround(JointFrame frame, double s0, double s1, double l0, double l1, int direction)

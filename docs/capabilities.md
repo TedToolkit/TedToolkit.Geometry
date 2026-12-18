@@ -44,7 +44,7 @@ and circular sheets with oriented topology and parameter-space trims.
 annular sectors, and full hollow cylinders with shared B-rep edges.
 
 `BrepOperations.SweptVolume` returns the volume occupied by a solid as
-it translates along a segment. Supply a single outward convex polyhedron
+it translates along a segment. It accepts a single outward convex polyhedron
 with planar polygon faces and at most 4096 straight edges. The result
 keeps the walls swept by the silhouette edges, even where a wall shares
 a plane with an original face. For example, translating a 10 × 6 × 4 box
@@ -57,6 +57,15 @@ Convexity is checked at the size of the source solid. The
 [plate examples](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumePlateTests.cs)
 use the returned body as the second operand of
 `BrepOperations.Boolean` with `BrepBooleanOperation.Difference`.
+A full circular cylinder can also travel perpendicular to its axis.
+Its swept section has two semicircles joined by straight lines. See the
+[drum and end-mill cuts](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptCylinderSlideTests.cs).
+An oblique cylinder slide is unsupported.
+
+`BrepOperations.OffsetFacesWithHistory` can move a cylindrical wall
+inward past [two small rim notches](../tests/TedToolkit.Geometry.Tests/OpsTests/NotchWallOffsetTests.cs)
+where a circular plug meets a socket. The move must close both
+notches. The plug remains, with two new intersection edges.
 
 [Uniform rounded boxes](porting/rounded-boxes.md) combine planar sides,
 cylindrical edge rounds, and spherical vertices in one closed solid.
@@ -64,6 +73,11 @@ cylindrical edge rounds, and spherical vertices in one closed solid.
 [Selected box rounds](porting/selected-box-rounds.md) round selected
 edges of an existing rectangular solid with planar clips, elliptic mitres,
 and spherical corners. Disconnected groups can use different radii.
+
+For a symmetric extruded [U-channel](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/ChannelRimRoundTests.cs),
+`TryRoundSelectedEdgesWithRefusal` accepts one common radius on the
+five inner rim edges. The line and arc guides can depart from tangency
+by up to 0.25° if the wall leaves room for the round.
 
 [Linear-radius rounds](porting/linear-radius-rounds.md) construct the
 exact rolling-ball envelope between planes and clip one edge of a rectangular
@@ -116,6 +130,10 @@ difference for closed manifold solids with separate or transverse boundaries.
 They return closed B-reps with material and cavity regions. Empty results have
 an exterior region and can pass through Record and Convert. See the
 [verified Boolean cases](porting/solidcore.md).
+A controlled sweep can cut a symmetric [flute touching a cylinder](porting/solidcore-374713f.md#axial-twists-against-a-cylinder).
+Pass the cylinder first and the swept tool second with
+`BrepBooleanOperation.Difference`. The tool must span both end planes
+and its outer arc must follow the cylinder through the twist.
 
 [Conic solids](porting/conic-solids.md) construct capped cylinders, cones,
 and frustums, including exact UV boundaries at cone apexes.
@@ -193,6 +211,9 @@ parameter interval and a work counter. For example, a direction of (−2, 0, 0)
 travels 10 model units at t=5. A successful query can still return
 `Unresolved` if another face could hide the first hit. An exhausted counter
 returns `false` with `ProofWorkExhausted`. Retry with a fresh budget.
+On short budgets, [equal-depth face order](../tests/TedToolkit.Geometry.Tests/TessTests/TessRayOrderingTests.cs)
+can affect how much work remains. Scenes with up to 32 candidates
+preserve input order for ties, as do longer runs already in depth order.
 The [scene tests](../tests/TedToolkit.Geometry.Tests/TessTests/TessRaySceneTests.cs)
 cover planes and clamped polynomial and rational spline patches. The
 scene isolates Bézier spans of the surface and its UV trims. For example,
@@ -216,6 +237,10 @@ With `UseStructuredFaceGrids`, the tessellator can refine an aligned
 boundary directly and share the other direction's subdivision across
 layouts. A sufficiently dense grid still needs both directions to
 determine whether to thin it.
+A [structured face](../tests/TedToolkit.Geometry.Tests/TessTests/SurfaceGridLimitParityTests.cs)
+counts intervals, so an 8,192-interval division can have 8,193 lines.
+Inspect `FaceRefinementLimits` for residual error when the point
+budget runs out.
 
 `SheetDevelopmentOperations.Develop` returns bend zones and trims separately.
 Set `StartRelief` or `EndRelief` on a bend to
@@ -224,6 +249,11 @@ one-unit relief depth. The cut follows a semicircle at the panel end when
 there is room for a straight side. A shorter slot stays rectangular.
 Use the trim region for the cut profile. The tangent segment still joins
 the original two corners of the rectangular slot.
+Use `new SheetBendReliefRecord.Outline()` to carry adjacent straight
+[panel or hole edges](../tests/TedToolkit.Geometry.Tests/OpsTests/SheetOutlineEndTests.cs)
+across a free bend end. A return toward the tangent and a fit that
+exceeds tolerance give distinct `SheetOutlineEndException` reasons.
+Following a curved side is unsupported.
 
 [B-rep closest points](porting/brep-closest-point.md) project to
 vertices, edges, and trimmed faces and retain tied topology witnesses.
@@ -238,6 +268,10 @@ entity tolerance reaches 1,000 times the body tolerance, the body and any
 smaller entity tolerances rise to 1.01 times that largest value divided
 by 1,000. `GetOpenEdges` returns the edge IDs with one face occurrence
 in record order.
+When a shorter sheet side joins part of a longer one, the remaining
+[open segments](../tests/TedToolkit.Geometry.Tests/OpsTests/SplitStitchTests.cs)
+retain their intervals on the original line. The joint tolerance
+covers the gap on the matched portion.
 `BrepOperations.MergeFaces` removes redundant face boundaries on supported
 charts, with an option to retain selected input edges.
 

@@ -9,8 +9,8 @@ namespace TedToolkit.Geometry.Ops;
 
 public static partial class BrepOperations
 {
-    /// <summary>Constructs the solid swept by translating a convex polyhedron along a segment.</summary>
-    /// <param name="body">One outward solid with straight edges and planar polygon faces.</param>
+    /// <summary>Constructs the solid swept by translating a convex polyhedron or a capped circular cylinder.</summary>
+    /// <param name="body">One outward solid. A circular cylinder must move perpendicular to its axis.</param>
     /// <param name="displacement">The finite, nonzero displacement in model coordinates.</param>
     /// <param name="cancellationToken">Cancels validation, classification and boundary assembly.</param>
     /// <returns>A new closed solid with radial uses and distinct swept walls.</returns>

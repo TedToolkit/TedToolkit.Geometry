@@ -6,16 +6,17 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    /// <summary>Constructs the solid swept by translating this convex polyhedron along a segment.</summary>
+    /// <summary>Constructs the solid swept by translating this body along a segment.</summary>
     /// <param name="displacement">The finite, nonzero displacement in model coordinates.</param>
     /// <param name="cancellationToken">Cancels validation, classification and boundary assembly.</param>
-    /// <returns>A closed solid with separate faces for the swept walls, including coplanar walls.</returns>
-    /// <remarks>Requires one outward shell with polygon faces and straight edges. The managed convexity
-    /// check accepts up to 4096 edges. A slide beyond the usual tolerance-to-size limit
-    /// needs an exact translation and certified supporting planes. The original solid
-    /// and its topology IDs remain unchanged.</remarks>
+    /// <returns>A closed solid with separate faces for the swept walls.</returns>
+    /// <remarks>Supports a convex polyhedron with one outward shell and up to 4096 straight edges,
+    /// or a complete circular cylinder with planar caps moving perpendicular to its axis.
+    /// Polyhedral slides retain coplanar walls. Beyond the usual tolerance-to-size limit they need
+    /// an exact translation and certified supporting planes. The original solid and its topology IDs
+    /// remain unchanged.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The displacement has zero or nonfinite length.</exception>
-    /// <exception cref="NotSupportedException">The solid is outside the supported convex planar subset
+    /// <exception cref="NotSupportedException">The solid or motion is outside the supported subset
     /// or a nearly tangent face has no resolvable direction of motion.</exception>
     /// <exception cref="ArithmeticException">The slide cannot preserve its geometry at the available resolution.</exception>
     /// <exception cref="InvalidOperationException">No front face was found or the boundary failed solid validation.</exception>
@@ -33,9 +34,12 @@ public sealed partial class Brep
         if (_edges.Length > maxEdges || _vertices.Length > maxEdges || _faces.Length > maxEdges ||
             _regions.Length != 2 || _shells.Length != 2 || GetMaterialCensus() != (1, 0) ||
             !CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
-            throw new NotSupportedException("A slide requires a single outward solid within the planar work limit.");
+            throw new NotSupportedException("A slide requires a single outward solid within the work limit.");
 
         var tolerance = Tolerance > 0 ? Tolerance : DefaultTolerance;
+        if (_faces.Length == 3 && _edges.Length == 3 && _vertices.Length == 2)
+            return SlideCircularCylinder(displacement, length, tolerance, cancellationToken);
+
         var bounds = Bounds3d.Empty;
         foreach (var vertex in _vertices)
             bounds = bounds.Include(vertex.Point);

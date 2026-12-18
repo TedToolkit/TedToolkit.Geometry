@@ -184,9 +184,22 @@ internal sealed class StructuredFaceGridTests
         surface.Cancel = true;
         await Assert.That(() => division.Lines(SurfaceParameterAxis.U)).Throws<OperationCanceledException>();
         surface.Cancel = false;
-        // 8193 lines would be needed. The managed grid counts both endpoints toward 8192.
-        await Assert.That(division.Lines(SurfaceParameterAxis.U)).IsNull();
+        // division.rs::a_division_has_at_most_one_line_more_than_its_bound.
+        // The 8192 unit intervals require 8193 lines.
+        var lines = division.Lines(SurfaceParameterAxis.U)!;
+        await Assert.That(lines.SequenceEqual(Enumerable.Range(0, 8193).Select(i => (double)i))).IsTrue();
         var calls = surface.Calls;
+        await Assert.That(ReferenceEquals(lines, division.Lines(SurfaceParameterAxis.U))).IsTrue();
+        await Assert.That(surface.Calls).IsEqualTo(calls);
+        await Assert.That(division.Thinning).IsNull();
+
+        // A two-unit interval without a representable midpoint still refuses.
+        const double start = 9007199254740992d;
+        var end = Math.BitIncrement(start);
+        division = new(surface, new(start, 0, end, 1), new(.01), 1,
+            [new(start, 0), new(end, 0), new(end, 1), new(start, 1)]);
+        await Assert.That(division.Lines(SurfaceParameterAxis.U)).IsNull();
+        calls = surface.Calls;
         await Assert.That(division.Lines(SurfaceParameterAxis.U)).IsNull();
         await Assert.That(surface.Calls).IsEqualTo(calls);
         await Assert.That(division.Thinning).IsNull();

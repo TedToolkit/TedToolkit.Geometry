@@ -119,6 +119,11 @@ public abstract record SheetBendRelief
     /// <summary>Extends the adjacent panel trims to their tangent lines beyond the end.</summary>
     public sealed record Notch : SheetBendRelief;
 
+    /// <summary>Follows the panels' straight outline segments into the bend, including sides of holes.</summary>
+    /// <remarks>At a virtual sharp, the two sides follow the neutral arc to the middle of the bend.
+    /// A missing outline crossing or a bend without a setback gives a straight end.</remarks>
+    public sealed record Outline : SheetBendRelief;
+
     /// <summary>Cut a slot along the bend past its end, where panel material extends into the bend band.</summary>
     /// <param name="Width">The extent along the joint. A nonpositive width can report an unrelieved end.</param>
     /// <param name="Depth">The distance into the panel from its tangent line.</param>

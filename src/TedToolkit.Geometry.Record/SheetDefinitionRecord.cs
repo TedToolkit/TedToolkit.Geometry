@@ -81,6 +81,7 @@ public readonly record struct SheetBendEndsRecord(double Start, double End);
 /// <summary>A portable relief at one end of a bend zone.</summary>
 [JsonPolymorphic]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Notch), "notch")]
+[JsonDerivedType(typeof(SheetBendReliefRecord.Outline), "outline")]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Slot), "slot")]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Obround), "obround")]
 [JsonDerivedType(typeof(SheetBendReliefRecord.Tear), "tear")]
@@ -88,6 +89,8 @@ public abstract record SheetBendReliefRecord
 {
     /// <summary>A notch that stops panel material at the tangent lines.</summary>
     public sealed record Notch : SheetBendReliefRecord;
+    /// <summary>A free end following straight panel outline segments, including sides of holes.</summary>
+    public sealed record Outline : SheetBendReliefRecord;
     /// <summary>A slot defined by its width along the joint and depth into the panel.</summary>
     public sealed record Slot(double Width, double Depth) : SheetBendReliefRecord;
     /// <summary>A slot with a semicircular inner end reaching the specified depth into the panel.</summary>

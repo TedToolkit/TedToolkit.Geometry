@@ -8,7 +8,7 @@ namespace TedToolkit.Geometry.Tess;
 internal sealed class FaceGridDivision
 {
     // Even a full opposite direction cannot exceed the point budget at this many lines.
-    // The native planner permits one extra line. The managed bound includes both endpoints.
+    // Each unanchored direction can have one more line than its interval budget.
     private const int NeverThinned = StructuredFaceGrid.MaximumGridPoints / (SurfaceGridSubdivision.DefaultMaximumLines + 1);
 
     private readonly ISurface3d _surface;
@@ -72,13 +72,8 @@ internal sealed class FaceGridDivision
             grid.AlignedLines(axis == SurfaceParameterAxis.U) is { } anchors ? Divide(axis, anchors) : Lines(axis);
     }
 
-    private double[]? Divide(SurfaceParameterAxis axis, ReadOnlySpan<double> anchors)
-    {
-        if (anchors.Length > SurfaceGridSubdivision.DefaultMaximumLines - 2)
-            return null;
-        var lines = SurfaceGridSubdivision.Divide(_surface, axis, _domain, _tolerance, _maximumLength, anchors: anchors);
-        return lines.ReachedLimit ? null : lines.Parameters.ToArray();
-    }
+    private double[]? Divide(SurfaceParameterAxis axis, ReadOnlySpan<double> anchors) =>
+        SurfaceGridSubdivision.DivideForFace(_surface, axis, _domain, _tolerance, _maximumLength, anchors: anchors);
 
     private SurfaceParameterAxis Coarser(IReadOnlyList<Point2d> boundary)
     {

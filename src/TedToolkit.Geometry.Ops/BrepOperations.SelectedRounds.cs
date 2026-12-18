@@ -51,6 +51,8 @@ public static partial class BrepOperations
     /// The same round can retain a complete upright circular boss or deep blind hole whose footprint is inside the band.
     /// A straight round that covers an upright rectangular boss or deep rectangular blind pocket continues all four walls to its band.
     /// It can also retain one of each when their footprints are separated along the guide.
+    /// The five inner rim edges of a symmetric straight U-channel can take one radius across
+    /// upright lines and circular bends within a quarter degree of tangency when both rolls fit.
     /// A flat-capped sphere can round its
     /// complete two-arc rim at one radius while retaining the sphere meridian. An exterior roof edge over a rectangular
     /// through-opening can take a convex round past the opposite rim if the remaining bridge clears the opening.
@@ -264,6 +266,7 @@ public static partial class BrepOperations
             TryRoundTwoCylinderAxialSelection(body, rounds, cancellationToken) ??
             TryRoundConvexBoreLedgeSelection(body, ordinarySource, rounds, cancellationToken) ??
             TryRoundNotchedBoxOutlineSelection(body, rounds, cancellationToken) ??
+            TryRoundChannelRimSelection(body, rounds, cancellationToken) ??
             TryRoundConsumedPlatePairSelection(body, rounds, cancellationToken) ??
             TryRoundConsumedPlanarWallThroughBoresSelection(body, rounds, cancellationToken) ??
             TryRoundConsumedCylinderWallSelection(body, rounds, cancellationToken) ??

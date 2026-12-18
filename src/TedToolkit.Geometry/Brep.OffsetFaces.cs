@@ -17,6 +17,8 @@ public sealed partial class Brep
     /// A rectangular end can move outward along four straight planar sides when the retained features clear the move.
     /// The parallel caps of a certified prism with a cylindrical through bore can move along the prism axis.
     /// The outer wall of a certified coaxial circular tube can move radially between its stationary annular caps.
+    /// An inward cylindrical wall move can pass both rim notches of an equal-radius pocket and plug
+    /// when the pocket closes before the new wall and both cylinder seams remain on their exposed arcs.
     /// The sole face of a certified closed sphere can move radially while retaining its meridian and poles.
     /// A planar cap on a certified spherical cell can move along its normal between the sphere's poles.
     /// The flat of a certified rounded spherical cell can move with both halves of its constant-radius round.
@@ -97,6 +99,10 @@ public sealed partial class Brep
 
         if (faces.Length == 1 && TryOffsetAnnularCylinderWall(faces[0], distance, reach, cancellationToken, lineage) is { } annular)
             return CheckDisplacedBoundary(annular);
+
+        if (distance < 0 && faces.Length == 1 &&
+            TryOffsetWallPastRimNotches(faces[0], distance, reach, cancellationToken, lineage) is { } cleared)
+            return CheckDisplacedBoundary(cleared);
 
         if (distance < 0 && faces.Length == 1 && TryMoveMitredCrown(faces[0]) is { } inwardCrown)
         {

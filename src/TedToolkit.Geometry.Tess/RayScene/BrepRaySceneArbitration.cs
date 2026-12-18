@@ -12,7 +12,9 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
 {
     internal const int MaximumFaces = 8192;
     internal const int MaximumContextRecords = 64;
-    private const int InsertionSortSize = 16;
+    // In Rust 1.99.1, ray.rs::Candidate is Freeze and occupies 32 bytes on x64.
+    // Its general small sort preserves equal depths through 32 entries (48 * 32 <= 4096).
+    private const int InsertionSortSize = 32;
 
     private enum TargetKind { Owned, Foreign, Context }
 
@@ -296,7 +298,15 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
     {
         if (count > InsertionSortSize)
         {
-            Array.Sort(candidates, 0, count, CandidateOrder);
+            // The pinned sort leaves a nondecreasing run intact. Permuting ties here can
+            // change how much work remains when a later face cannot finish preparing.
+            for (var index = 1; index < count; index++)
+            {
+                if (CompareDepth(candidates[index].Depth.Lower, candidates[index - 1].Depth.Lower) >= 0)
+                    continue;
+                Array.Sort(candidates, 0, count, CandidateOrder);
+                break;
+            }
             return;
         }
         for (var index = 1; index < count; index++)

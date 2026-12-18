@@ -115,6 +115,7 @@ public static class SheetLayoutConverter
     {
         null => null,
         SheetBendReliefRecord.Notch => new SheetBendRelief.Notch(),
+        SheetBendReliefRecord.Outline => new SheetBendRelief.Outline(),
         SheetBendReliefRecord.Slot slot => new SheetBendRelief.Slot(slot.Width, slot.Depth),
         SheetBendReliefRecord.Obround obround => new SheetBendRelief.Obround(obround.Width, obround.Depth),
         SheetBendReliefRecord.Tear tear => new SheetBendRelief.Tear(new(tear.Normal.X, tear.Normal.Y, tear.Normal.Z), tear.Offset),

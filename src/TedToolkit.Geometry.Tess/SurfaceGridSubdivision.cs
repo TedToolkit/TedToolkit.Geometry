@@ -38,13 +38,36 @@ public static partial class SurfaceGridSubdivision
         MeshTolerance tolerance, double? maximumSideLength = null, int maximumLines = DefaultMaximumLines,
         ReadOnlySpan<double> anchors = default)
     {
+        var lines = Split(surface, axis, domain, tolerance, maximumSideLength, maximumLines, anchors,
+            faceLayout: false, out var limited);
+        return new(lines.ToImmutable(), limited);
+    }
+
+    // mesher/uv.rs::split budgets intervals for a face layout. Existing boundary
+    // lines survive even if they alone exhaust the budget. The face sag pass
+    // measures the retained layout, including spans accepted at the depth cap.
+    internal static double[]? DivideForFace(ISurface3d surface, SurfaceParameterAxis axis, Bounds2d domain,
+        MeshTolerance tolerance, double? maximumSideLength = null, int maximumIntervals = DefaultMaximumLines,
+        ReadOnlySpan<double> anchors = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumIntervals);
+        var lines = Split(surface, axis, domain, tolerance, maximumSideLength, Math.Max(2, maximumIntervals),
+            anchors, faceLayout: true, out var precisionLimit);
+        return precisionLimit ? null : lines.ToArray();
+    }
+
+    private static ImmutableArray<double>.Builder Split(ISurface3d surface, SurfaceParameterAxis axis, Bounds2d domain,
+        MeshTolerance tolerance, double? maximumSideLength, int maximumLines, ReadOnlySpan<double> anchors,
+        bool faceLayout, out bool limited)
+    {
         ArgumentNullException.ThrowIfNull(surface);
         if (axis is not (SurfaceParameterAxis.U or SurfaceParameterAxis.V))
             throw new ArgumentOutOfRangeException(nameof(axis));
         if (!(domain.Width > 0 && double.IsFinite(domain.Width) && domain.Height > 0 && double.IsFinite(domain.Height)))
             throw new ArgumentOutOfRangeException(nameof(domain));
-        if (maximumLines < 2 || maximumLines - 2 < anchors.Length)
+        if (!faceLayout && (maximumLines < 2 || maximumLines - 2 < anchors.Length))
             throw new ArgumentOutOfRangeException(nameof(maximumLines));
+        var maximumIntervals = faceLayout ? maximumLines : maximumLines - 1;
         var rules = ToRules(tolerance, maximumSideLength);
 
         var alongU = axis == SurfaceParameterAxis.U;
@@ -65,7 +88,7 @@ public static partial class SurfaceGridSubdivision
         left.Reset(range.Min, 0);
         var accepted = ImmutableArray.CreateBuilder<double>();
         accepted.Add(range.Min);
-        var limited = false;
+        limited = false;
         for (var span = 0; span <= anchors.Length; span++)
         {
             var later = anchors.Length - span;
@@ -74,12 +97,14 @@ public static partial class SurfaceGridSubdivision
             while (top >= 0)
             {
                 var right = pending[top];
-                if (!FineOnIsocurves(left, right))
+                // The current right line has been popped. Reserve the remaining
+                // stack and all later anchor spans. Only the public line API
+                // still probes a capped span to report an unmet split request.
+                var capped = right.Depth >= MaximumDepth || (long)accepted.Count + top + later >= maximumIntervals;
+                if ((!faceLayout || !capped) && !FineOnIsocurves(left, right))
                 {
                     var middle = Midpoint(left.Parameter, right.Parameter);
-                    // Reserve every remaining endpoint, including this span's right line.
-                    if (right.Depth < MaximumDepth && accepted.Count + top + 1 + later < maximumLines &&
-                        left.Parameter < middle && middle < right.Parameter)
+                    if (!capped && left.Parameter < middle && middle < right.Parameter)
                     {
                         right.Depth++;
                         top++;
@@ -93,7 +118,7 @@ public static partial class SurfaceGridSubdivision
                 left = right;
             }
         }
-        return new(accepted.ToImmutable(), limited);
+        return accepted;
 
         bool FineOnIsocurves(DivisionLine from, DivisionLine to)
         {

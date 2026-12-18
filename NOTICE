@@ -12,6 +12,18 @@ integrator, B-rep conversion, and tessellation APIs.
 Source https://github.com/tangency-labs/solidcore
 Commit 3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a
 See externals/solidcraft/solidcore/NOTICE and externals/solidcraft/solidcore/ATTRIBUTION.md.
+At the SolidCore pin 374713f0, the cylindrical wall move follows
+solidcore-offset/src/offset/offset_faces.rs and offset_executive/step_gaps.rs.
+Its regression inputs are the two 26099 cases in solidcore/tests/kernel_cases/shell.
+The near-tangent rim round adapts solidcore-blend/src/blend/blend_corner/
+section_mitre.rs and solidcore-ops/tests/blend.rs. Split seam handling follows
+solidcore-kernel/src/heal/stitch/p1.rs and topology/edgeuse/p3.rs with a
+bilinear input from solidcore/fixtures/heal.stitch_p2/coverage.json.
+The cylindrical tool slides follow solidcore-sweep/src/sweep/swept_volume.rs
+and solidcore-ops/tests/swept_volume.rs. The axial flute comparisons use the
+controlled skin in solidcore-ops/src/sweep/controlled.rs. The signed volume
+checks on those skins follow solidcore-kernel/src/mass/enclosure.rs.
+Ray visit ordering follows solidcore-tess/src/ray.rs.
 The controlled sweep and wall scan comparisons adapt the tests in
 solidcore-ops/tests/controlled_sweep.rs and solidcore-ops/src/wall_scan_tests.rs.
 Validation of native plane supports for exact rounds follows
@@ -137,10 +149,11 @@ Connected sheet layout follows the planar rigid motions, graph placement,
 bend zones and trim bands in solidcore/src/develop/{rigid,layout,flat}.rs.
 Sheet reliefs follow the slot bands, torn-end spline fit and corner
 cut geometry in solidcore/src/develop/{layout,refusal}.rs.
-The updated bend reliefs and layout comparisons adapt SolidCraft
+The updated bend reliefs, outline ends and layout comparisons adapt SolidCraft
 crates/feature-sheet-metal/src/data.rs and flat/{layout,tests}.rs at 7fce0d9.
 Copyright (c) 2026 SolidCraft contributors. Used under Apache-2.0.
 See externals/solidcraft/NOTICE.
+The straight outline fit adapts solidcore-develop/src/develop/hermite.rs.
 Sheet rip cutback distances follow Lap::cuts in solidcore/src/develop/sheet.rs.
 Sheet rip boundaries follow the surface metric, cutbacks and loop joins in
 solidcore/src/develop/{layout,fold,seg,refusal}.rs.
