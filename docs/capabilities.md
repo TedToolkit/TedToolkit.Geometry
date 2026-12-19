@@ -62,6 +62,35 @@ Its swept section has two semicircles joined by straight lines. See the
 [drum and end-mill cuts](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptCylinderSlideTests.cs).
 An oblique cylinder slide is unsupported.
 
+`BrepOperations.SweptVolumeAlong` accepts a sequence of
+`SweptVolumeMove.Line` and `SweptVolumeMove.Arc` moves. The
+[rounded-corner cut](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/SweptVolumePathTests.cs)
+uses a cylindrical tool with a fixed axis. Each line translates the tool
+across its axis. Each arc carries it around a parallel axis without
+changing the tool's orientation. The swept solid can be used directly
+as a Boolean cutter.
+
+For a [blind hole breaking out through a cubic extrusion](../tests/TedToolkit.Geometry.Tests/OpsTests/PeriodicBoreShellTests.cs),
+`BrepOperations.Shell` can build a closed cavity with a negative wall
+distance and no open faces. The hole and the extrusion must share the
+Z direction. The operation keeps the original outer spline even when
+the expanding bore crosses its seam. The
+[four-face loft](../tests/TedToolkit.Geometry.Tests/OpsTests/LoftRingThickenTests.cs)
+supports one-sided thickening from the circular end to the rectangular rim.
+
+`BrepOperations.OffsetFaces` can displace both lands and the flanks of an
+[existing right-handed thread](../tests/TedToolkit.Geometry.Tests/OpsTests/ThreadLandOffsetTests.cs).
+Include the terminal round when present. Selecting the cap moves it with
+the thread. Leaving it out keeps the cap on its original plane.
+
+`BrepOperations.TryChamferSplineNotchRimFacing` picks the first support
+by the facing direction. For the [rounded notch](../tests/TedToolkit.Geometry.Tests/OpsTests/RoundedNotchChamferTests.cs)
+select the back edge and the three connected edges on each side.
+The first setback follows the top, round and upright wall in turn.
+Use `TryChamferSplineNotchRim` to name the first support of each edge
+explicitly. The tested seven-edge path crosses a constant-radius round
+between a vertical spline extrusion and its horizontal cap.
+
 `BrepOperations.OffsetFacesWithHistory` can move a cylindrical wall
 inward past [two small rim notches](../tests/TedToolkit.Geometry.Tests/OpsTests/NotchWallOffsetTests.cs)
 where a circular plug meets a socket. The move must close both
@@ -249,11 +278,11 @@ one-unit relief depth. The cut follows a semicircle at the panel end when
 there is room for a straight side. A shorter slot stays rectangular.
 Use the trim region for the cut profile. The tangent segment still joins
 the original two corners of the rectangular slot.
-Use `new SheetBendReliefRecord.Outline()` to carry adjacent straight
+Use `new SheetBendReliefRecord.Outline()` to carry adjacent straight or curved
 [panel or hole edges](../tests/TedToolkit.Geometry.Tests/OpsTests/SheetOutlineEndTests.cs)
 across a free bend end. A return toward the tangent and a fit that
 exceeds tolerance give distinct `SheetOutlineEndException` reasons.
-Following a curved side is unsupported.
+Arcs, Bézier curves and rational conics use cubic Hermite spans on the neutral bend.
 
 [B-rep closest points](porting/brep-closest-point.md) project to
 vertices, edges, and trimmed faces and retain tied topology witnesses.

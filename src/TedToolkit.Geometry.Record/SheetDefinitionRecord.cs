@@ -89,7 +89,7 @@ public abstract record SheetBendReliefRecord
 {
     /// <summary>A notch that stops panel material at the tangent lines.</summary>
     public sealed record Notch : SheetBendReliefRecord;
-    /// <summary>A free end following straight panel outline segments, including sides of holes.</summary>
+    /// <summary>A free end following straight or curved panel outlines, including sides of holes.</summary>
     public sealed record Outline : SheetBendReliefRecord;
     /// <summary>A slot defined by its width along the joint and depth into the panel.</summary>
     public sealed record Slot(double Width, double Depth) : SheetBendReliefRecord;

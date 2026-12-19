@@ -24,6 +24,24 @@ and solidcore-ops/tests/swept_volume.rs. The axial flute comparisons use the
 controlled skin in solidcore-ops/src/sweep/controlled.rs. The signed volume
 checks on those skins follow solidcore-kernel/src/mass/enclosure.rs.
 Ray visit ordering follows solidcore-tess/src/ray.rs.
+Tied candidate ordering adapts ipnsort from Rust 1.99.1,
+library/core/src/slice/sort/{unstable,shared}. Copyright (c) The Rust
+Project Contributors. Used under Apache-2.0.
+The swept path follows solidcore-ops/src/swept_volume.rs and the turn
+conditions in solidcore-sweep/src/sweep/swept_volume.rs.
+Curved seam transfers follow solidcore-kernel/src/heal/stitch/p2.rs
+and topology/brep/p7.rs. Paired intersection endpoints follow
+solidcore-kernel/src/intersect/curve_class/{p1,p2,p3,p5}.rs.
+The bounded spline sections adapt solidcore-ssi/src/patches/intersect.rs
+and bspline_coincide.rs. The grid selection follows solidcore-tess/src/mesher.
+The closed bore, loft sheet and threaded lands follow solidcore-offset/src/
+offset/offset_executive/spline_seams.rs, offset_geometry_creation.rs and
+offset_geometry_creation/thread_separator.rs. The comparisons include the
+pinned SolidCore #29686, #29124 and #31237 records.
+The notched lip and its supports adapt solidcore-ops/src/blend.rs,
+solidcore-blend/src/blend/fillet_geom/p2.rs and solidcore-kernel/src/blend/
+fillet_section/{certificate,recertify}.rs. The #25627 and #25628 comparisons
+use solidcore-ops/tests/{measure,blend_chamfer_corner}.rs and their records.
 The controlled sweep and wall scan comparisons adapt the tests in
 solidcore-ops/tests/controlled_sweep.rs and solidcore-ops/src/wall_scan_tests.rs.
 Validation of native plane supports for exact rounds follows

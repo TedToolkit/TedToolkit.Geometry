@@ -123,6 +123,10 @@ public static partial class SurfaceIntersections
         if (!useTrimBoundaries && firstDomain == secondDomain &&
             CoincidentPrismRims(first, second, firstDomain, tolerance, cancellationToken) is { } rims)
             return rims;
+        if (!useTrimBoundaries && first.ControlPoints.Length != second.ControlPoints.Length &&
+            firstDomain == first.ActiveSurfaceBounds && secondDomain == second.ActiveSurfaceBounds &&
+            SplinePairSection.ReadExactOverlap(first, second, tolerance, cancellationToken) is { } overlap)
+            return overlap;
         if (ReferenceEquals(first, second) && firstDomain.IsDisjointFrom(secondDomain))
         {
             // Keep the source parameters while comparing two separate charts of the same support.

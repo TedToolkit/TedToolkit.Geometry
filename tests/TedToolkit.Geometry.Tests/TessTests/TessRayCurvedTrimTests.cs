@@ -146,6 +146,67 @@ internal sealed class TessRayCurvedTrimTests
     }
 
     [Test]
+    [Arguments(1)]
+    [Arguments(-1)]
+    public async Task Should_clip_a_shifted_edge_at_either_end_knot_and_prove_the_join(int direction)
+    {
+        var delta = direction * Math.ScaleB(1, -34);
+        var record = ShiftedSquare(delta);
+        record.ValidateTopology(requireMatchingTrimParameters: true);
+        var reopened = JsonSerializer.Deserialize<BrepRecord>(JsonSerializer.Serialize(record))!;
+        foreach (var body in new[] { record, reopened })
+        {
+            var scene = await Prepare(body, [37], [], 65);
+            // One knot insertion costs 12*3 + 4 plus one more knot to scan.
+            // A single clipped corner costs 96 for the lift, 3 for the band and 16 for parity.
+            const ulong cost = 696 + 41 + 115;
+            var hit = new BrepRaySceneResult<int>(BrepRaySceneOutcome.Hit, 37, new(2, 2));
+            await CheckSquare(scene, .25, .625, hit, cost);
+            var work = cost - 1;
+            var ok = scene.TryFront(new(.25, .625, 2), new(0, 0, -1), 0, 4, ref work, out _, out var error);
+            await Assert.That(ok).IsFalse();
+            await Assert.That(error).IsEqualTo(BrepRaySceneError.ProofWorkExhausted);
+            await Assert.That(work).IsEqualTo(0UL);
+            await CheckSquare(scene, .25, .625, hit, cost);
+            await CheckSquare(scene, direction > 0 ? 1 - 1e-7 : 1e-7, 1e-7, new(BrepRaySceneOutcome.Unresolved));
+        }
+    }
+
+    [Test]
+    public async Task Should_keep_a_conflicting_trim_window_or_an_unproved_join_as_a_possible_blocker()
+    {
+        var delta = Math.ScaleB(1, -34);
+        var implicitRange = ShiftedSquare(delta);
+        var loop = implicitRange.Loops[0];
+        var explicitRange = loop.Trims[0] with { ParameterInterval = new(0, 1) };
+        var conflict = implicitRange with { Loops = [loop with { Trims = loop.Trims.SetItem(0, explicitRange) }] };
+        foreach (var body in new[] { conflict, ShiftedSquare(1e-6) })
+            await CheckSquare(await Prepare(body, [37], [], 65), .25, .625, new(BrepRaySceneOutcome.Unresolved), 89);
+        var exact = ShiftedSquare(delta, tolerance: 0);
+        await CheckSquare(await Prepare(exact, [37], [], 65), .25, .625, new(BrepRaySceneOutcome.Unresolved));
+    }
+
+    private static BrepRecord ShiftedSquare(double delta, double tolerance = 1e-6)
+    {
+        var plane = new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0));
+        var square = BrepConverter.ToRecord(BrepPrimitives.CreatePlanarRectangle(plane, new(0, 0, 1, 1)));
+        var spatial = new SplineCurveRecord(1, [default, new(1, 0, 0)], [-delta, -delta, 1 - delta, 1 - delta], []);
+        var edge = square.Edges[0] with { Curve = spatial, Start = -delta, End = 1 - delta, Tolerance = tolerance };
+        var loop = square.Loops[0];
+        var trim = loop.Trims[0] with
+        {
+            ParameterCurve = new SplineCurve2dRecord(1, [default, new(1, 0)], [0, 0, 1, 1]),
+            ParameterInterval = null,
+        };
+        return square with
+        {
+            Edges = square.Edges.SetItem(0, edge),
+            Loops = [loop with { Trims = loop.Trims.SetItem(0, trim) }],
+            Vertices = [.. square.Vertices.Select(v => v with { Tolerance = tolerance })],
+        };
+    }
+
+    [Test]
     public async Task Should_certify_both_joins_when_equal_positions_have_distinct_homogeneous_controls()
     {
         var body = BowedSquare(false, weight: 2);

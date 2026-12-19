@@ -65,13 +65,16 @@ internal sealed partial class BrepAffineRaySceneFaceSource
         if (status != BrepRayFaceStatus.Qualified)
             return status;
 
-        // The native edge interval selects the active part of the pcurve. A portable trim
-        // must describe that same part in its own chart before the winding can be used.
+        // ray_spline::clamp_trim_range uses absolute edge parameters. A native pcurve is
+        // constant beyond either end knot, so only the overlap contributes to winding.
         var start = Math.Clamp(edge.Start, knots[0], knots[^1]);
         var end = Math.Clamp(edge.End, knots[0], knots[^1]);
         RequireWork(ref work, (ulong)controls.Length * 4);
         var range = trim.ParameterInterval ?? new TrimIntervalRecord(knots[0], knots[^1]);
-        if (start != range.Start || end != range.End)
+        // Match the record reader's roundoff allowance on implicit domains. An explicit
+        // portable window still has to select precisely the portion being certified.
+        if ((start != range.Start || end != range.End) &&
+            (trim.ParameterInterval.HasValue || !BrepRecord.TrimIntervalMatchesEdge(range, edge)))
             return BrepRayFaceStatus.Refused;
         var grid = new TensorGrid(new TensorControl[controls.Length], controls.Length);
         for (var i = 0; i < controls.Length; i++)

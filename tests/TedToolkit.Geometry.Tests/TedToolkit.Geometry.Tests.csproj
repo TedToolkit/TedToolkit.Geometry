@@ -29,6 +29,12 @@
     <None Include="../../externals/solidcraft/solidcore/fixtures/blend.fillet_custom_solver/cases.json" Link="Reference/solidcore-custom-fillet-input.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/SolidCoreHistorical/goldens/blend.fillet_custom_solver.jsonl" Link="Reference/solidcore-custom-fillet-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../solidcore-pin.json" Link="Reference/solidcore-pin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore-ops/tests/data/issue_29124_circle_to_long_rectangle_loft.record.json" Link="Reference/issue_29124_circle_to_long_rectangle_loft.record.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore-ops/tests/data/issue_25627_notched_rim_chamfer.record.json.gz" Link="Reference/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore-ops/tests/data/issue_25628_notched_spline_rim.record.json.gz" Link="Reference/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/shell/29686-shell-bore-*-spline-seam.bodies.json.gz" Link="Reference/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/shell/31237-offset-tilted-*.json" Link="Reference/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/shell/31237-offset-tilted-*.bodies.json.gz" Link="Reference/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/solidcore-cadir-v11-hollow-and-sheet.json" Link="Reference/solidcore-cadir-v11-hollow-and-sheet.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/solidcore-cadir-v11-cylinder-and-sheet.json" Link="Reference/solidcore-cadir-v11-cylinder-and-sheet.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/solidcore-tess-ray-scene.jsonl" Link="Reference/solidcore-tess-ray-scene.jsonl" CopyToOutputDirectory="PreserveNewest" />

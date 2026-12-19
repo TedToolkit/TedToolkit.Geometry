@@ -77,9 +77,9 @@ public static partial class SheetLayout
                         cancellationToken) is not { } span)
                     return;
                 if (bend.StartRelief is SheetBendRelief.Outline)
-                    left = OutlineBandSide(placed, frame, line, inset, ends.Start, -1, joint, cancellationToken);
+                    left = OutlineBandSide(placed, frame, line, inset, ends.Start, -1, cancellationToken);
                 if (bend.EndRelief is SheetBendRelief.Outline)
-                    right = OutlineBandSide(placed, frame, line, inset, ends.End, 1, joint, cancellationToken);
+                    right = OutlineBandSide(placed, frame, line, inset, ends.End, 1, cancellationToken);
                 start = left is { } l ? Math.Min(l.Tangent, l.Far) :
                     span.Min >= ends.Start - BendEdgeTolerance || ReliefConsumesTail(bend.StartRelief, ends.Start - span.Min)
                     ? ends.Start - reach : ends.Start;

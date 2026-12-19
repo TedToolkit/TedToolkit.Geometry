@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-FileCopyrightText: Copyright (c) The Rust Project Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts solidcore-tess/src/ray.rs::Scene and choose.
 
@@ -35,10 +36,8 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
         internal readonly int Face = face;
         internal BrepRaySceneInterval Depth = depth;
         internal bool Possible = true;
+        internal readonly long DepthKey => TotalKey(Depth.Lower);
     }
-
-    private static readonly IComparer<Candidate> CandidateOrder =
-        Comparer<Candidate>.Create(static (left, right) => CompareDepth(left.Depth.Lower, right.Depth.Lower));
 
     private readonly BrepRecord[] _records;
     private readonly FaceEntry[] _faces;
@@ -148,7 +147,7 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
             var sortCost = count == 0 ? 0UL : (ulong)count * (ulong)(BitOperations.Log2((uint)count) + 2);
             if (!BrepRaySceneWork.TrySpend(ref work, sortCost))
                 return false;
-            SortCandidates(candidates, count);
+            SortCandidates(candidates.AsSpan(0, count));
 
             Target? best = null;
             var upper = double.PositiveInfinity;
@@ -294,26 +293,55 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
         _ => null,
     };
 
-    private static void SortCandidates(Candidate[] candidates, int count)
+    // A short budget can reveal which tied face was prepared first. Match the x64 Candidate
+    // permutation of Rust 1.99.1 library/core/src/slice/sort/unstable/mod.rs::ipnsort.
+    private static void SortCandidates(Span<Candidate> candidates)
     {
-        if (count > InsertionSortSize)
+        if (candidates.Length > InsertionSortSize)
         {
-            // The pinned sort leaves a nondecreasing run intact. Permuting ties here can
-            // change how much work remains when a later face cannot finish preparing.
-            for (var index = 1; index < count; index++)
+            var descending = candidates[1].DepthKey < candidates[0].DepthKey;
+            var run = 2;
+            while (run < candidates.Length && (candidates[run].DepthKey < candidates[run - 1].DepthKey) == descending)
+                run++;
+            if (run == candidates.Length)
             {
-                if (CompareDepth(candidates[index].Depth.Lower, candidates[index - 1].Depth.Lower) >= 0)
-                    continue;
-                Array.Sort(candidates, 0, count, CandidateOrder);
-                break;
+                if (descending)
+                    candidates.Reverse();
+                return;
             }
-            return;
         }
-        for (var index = 1; index < count; index++)
+        QuickSort(candidates, null, 2 * BitOperations.Log2((uint)candidates.Length));
+    }
+
+    // unstable/quicksort.rs::quicksort. The face limit bounds the recursion to 26 partitions.
+    private static void QuickSort(Span<Candidate> candidates, long? predecessor, int limit)
+    {
+        while (candidates.Length > InsertionSortSize)
+        {
+            if (limit == 0)
+            {
+                HeapSort(candidates);
+                return;
+            }
+            limit--;
+            var pivot = ChoosePivot(candidates);
+            var key = candidates[pivot].DepthKey;
+            // The predecessor is a lower bound. A repeated pivot groups all equal entries
+            // on its left and leaves only strictly greater depths for the next partition.
+            var repeated = predecessor.HasValue && predecessor.Value >= key;
+            var split = Partition(candidates, pivot, repeated);
+            if (!repeated)
+                QuickSort(candidates[..split], predecessor, limit);
+            predecessor = repeated ? null : key;
+            candidates = candidates[(split + 1)..];
+        }
+
+        // shared/smallsort.rs preserves the relative order of ties in these leaves.
+        for (var index = 1; index < candidates.Length; index++)
         {
             var item = candidates[index];
             var slot = index;
-            while (slot > 0 && CompareDepth(item.Depth.Lower, candidates[slot - 1].Depth.Lower) < 0)
+            while (slot > 0 && item.DepthKey < candidates[slot - 1].DepthKey)
             {
                 candidates[slot] = candidates[slot - 1];
                 slot--;
@@ -322,7 +350,71 @@ internal sealed class BrepRaySceneArbitration<TOwner> where TOwner : struct
         }
     }
 
-    private static int CompareDepth(double first, double second) => TotalKey(first).CompareTo(TotalKey(second));
+    // shared/pivot.rs::{choose_pivot, median3_rec, median3}. Three equal samples select b.
+    private static int ChoosePivot(ReadOnlySpan<Candidate> candidates)
+    {
+        var stride = candidates.Length / 8;
+        var a = 0;
+        var b = 4 * stride;
+        var c = 7 * stride;
+        if (candidates.Length >= 64)
+        {
+            a += ChoosePivot(candidates.Slice(a, stride));
+            b += ChoosePivot(candidates.Slice(b, stride));
+            c += ChoosePivot(candidates.Slice(c, stride));
+        }
+        var ab = candidates[a].DepthKey < candidates[b].DepthKey;
+        if (ab != (candidates[a].DepthKey < candidates[c].DepthKey))
+            return a;
+        return (candidates[b].DepthKey < candidates[c].DepthKey) ^ ab ? c : b;
+    }
+
+    // unstable/quicksort.rs::partition_lomuto_branchless_cyclic visits the first
+    // non-pivot element last. Ordinary pairwise swaps would permute equal depths differently.
+    private static int Partition(Span<Candidate> candidates, int pivot, bool includeEqual)
+    {
+        (candidates[0], candidates[pivot]) = (candidates[pivot], candidates[0]);
+        var key = candidates[0].DepthKey;
+        var saved = candidates[1];
+        var left = 1;
+        for (var right = 2; right <= candidates.Length; right++)
+        {
+            var item = right == candidates.Length ? saved : candidates[right];
+            candidates[right - 1] = candidates[left];
+            candidates[left] = item;
+            if (includeEqual ? item.DepthKey <= key : item.DepthKey < key)
+                left++;
+        }
+        var split = left - 1;
+        (candidates[0], candidates[split]) = (candidates[split], candidates[0]);
+        return split;
+    }
+
+    // unstable/heapsort.rs chooses the left child on equal depths.
+    private static void HeapSort(Span<Candidate> candidates)
+    {
+        for (var root = candidates.Length / 2 - 1; root >= 0; root--)
+            SiftDown(candidates, root);
+        for (var end = candidates.Length - 1; end > 0; end--)
+        {
+            (candidates[0], candidates[end]) = (candidates[end], candidates[0]);
+            SiftDown(candidates[..end], 0);
+        }
+
+        static void SiftDown(Span<Candidate> heap, int node)
+        {
+            while (2 * node + 1 < heap.Length)
+            {
+                var child = 2 * node + 1;
+                if (child + 1 < heap.Length && heap[child].DepthKey < heap[child + 1].DepthKey)
+                    child++;
+                if (heap[node].DepthKey >= heap[child].DepthKey)
+                    break;
+                (heap[node], heap[child]) = (heap[child], heap[node]);
+                node = child;
+            }
+        }
+    }
 
     private static long TotalKey(double value)
     {

@@ -118,14 +118,17 @@ internal sealed class SheetOutlineEndTests
     }
 
     [Test]
-    public async Task Should_refuse_a_curved_side_only_when_the_end_must_follow_it()
+    public async Task Should_carry_a_curved_corner_to_the_sharp_and_leave_unrelated_curves_alone()
     {
         var sheet = Square(new SheetBendReliefRecord.Outline());
         var corner = new ProfileArcRecord(new(4, 4), 4, Math.PI, Math.PI / 2);
         var plate = Polygon([new(4, 0), new(100, 0), new(100, 60), new(0, 60), new(0, 4)]);
         var rounded = plate with { Outer = new(plate.Outer.Segments.SetItem(4, corner)) };
         var affected = sheet with { Panels = sheet.Panels.SetItem(0, sheet.Panels[0] with { Region = rounded }) };
-        await Assert.That(() => Develop(affected)).Throws<NotSupportedException>();
+        await CheckCarried(affected, circular: true);
+        var conic = new ProfileConicRecord(new(0, 4), default, new(4, 0), Math.Sqrt(.5));
+        await CheckCarried(WithSide(conic), circular: true);
+        await CheckCarried(WithSide(new ProfileBezierRecord([new(0, 4), default, new(4, 0)])), circular: false);
 
         // A tangent datum has no sharp to follow. Trimming both tails needs no side walk either.
         var joint = affected.Joints[0];
@@ -141,6 +144,50 @@ internal sealed class SheetOutlineEndTests
         var drilled = sheet.Panels[0].Region with { Holes = [hole] };
         var unrelated = sheet with { Panels = sheet.Panels.SetItem(0, sheet.Panels[0] with { Region = drilled }) };
         await Assert.That(Develop(unrelated).Bends.Single().Region.Outer.Segments.Length).IsEqualTo(4);
+
+        SheetDefinitionRecord WithSide(ProfileSegmentRecord side)
+        {
+            var region = plate with { Outer = new(plate.Outer.Segments.SetItem(4, side)) };
+            return sheet with { Panels = sheet.Panels.SetItem(0, sheet.Panels[0] with { Region = region }) };
+        }
+
+        static async Task CheckCarried(SheetDefinitionRecord input, bool circular)
+        {
+            // Invert BendMap::carry at neutral radius 3 and outer radius 4. The
+            // original side is a quarter circle or a quadratic through the same endpoints.
+            var loop = PlanarProfileConverter.ToKernel(Develop(input).Bends.Single().Region).Outer;
+            await Assert.That(loop.IsClosed(1e-9)).IsTrue();
+            await Assert.That(loop.GetSignedArea().Value).IsGreaterThan(0);
+            var points = loop.Segments.OfType<ProfileBezier>()
+                .SelectMany(curve => Enumerable.Range(0, 17).Select(i => curve.Evaluate(i / 16d))).ToArray();
+            await Assert.That(points.Length).IsGreaterThan(17);
+            await Assert.That(points.Min(p => p.DistanceTo(new(0, 4)))).IsLessThan(1e-8);
+            await Assert.That(points.Min(p => p.DistanceTo(new(4, 4 - 3 * Math.PI / 4)))).IsLessThan(1e-8);
+            await Assert.That(points.Max(p =>
+            {
+                var y = 4 - 4 * Math.Tan((4 - p.Y) / 3);
+                if (circular)
+                    return Math.Abs(new Point2d(p.X, y).DistanceTo(new(4, 4)) - 4);
+                var t = Math.Sqrt(Math.Clamp(p.X / 4, 0, 1));
+                return Math.Abs(y - 4 * (1 - t) * (1 - t));
+            })).IsLessThan(2e-3);
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_refuse_a_spline_rejoining_the_tangent_before_the_sharp(bool onLine)
+    {
+        var sheet = Square(new SheetBendReliefRecord.Outline());
+        var plate = Polygon([default, new(100, 0), new(100, 60), new(0, 60), new(0, 4), new(1, 4)]);
+        var side = new ProfileBezierRecord([new(0, 4), new(.5, onLine ? 4 : 3), new(1, 4)]);
+        var region = plate with { Outer = new(plate.Outer.Segments.SetItem(4, side)) };
+        var input = sheet with { Panels = sheet.Panels.SetItem(0, sheet.Panels[0] with { Region = region }) };
+        var error = await Assert.That(() => Develop(input)).Throws<SheetOutlineEndException>();
+        await Assert.That(error!.Failure).IsEqualTo(SheetOutlineEndFailure.OutlineEnd);
+        await Assert.That(error.AtStart).IsTrue();
+        await Assert.That(error.Joint).IsEqualTo(0);
     }
 
     private static SheetDefinitionRecord Slanted(PlanarProfileRegionRecord? plate = null, double shift = 0) =>

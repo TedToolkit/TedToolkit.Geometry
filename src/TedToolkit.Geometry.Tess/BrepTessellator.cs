@@ -1143,30 +1143,30 @@ public static partial class BrepTessellator
             {
                 order = null;
                 var metric = Speed();
-                var stripSites = !planar && (us.Length == 2 || vs.Length == 2) && double.IsFinite(length)
+                // mesher/mod.rs::plan_or_fill excludes lengthwise patch cuts on every curved face
+                // without a clear lattice site. A strip curved across still needs its trimmed grid.
+                var stripSites = !planar && double.IsFinite(length)
                     ? points.ConvertAll(p => new Point2d((p.X - bounds.Min.X) * metric.X, (p.Y - bounds.Min.Y) * metric.Y))
                     : null;
-                if (stripSites is not null && !InteriorLattice.HasRoom(stripSites, rings, length))
+                var room = stripSites is null || InteriorLattice.HasRoom(stripSites, rings, length);
+                if (planar ? rings.Length == 1 : room)
                 {
-                    // A strip with no clear lattice site uses its sampled boundary and the same curved sag pass.
-                    if (PlanarTriangulation.Triangulate(stripSites, rings) is not { } strip)
+                    var spatial = Enumerable.Range(0, points.Count).Select(Spatial).ToArray();
+                    result = FaceChartPatchMesher.TryCreate(points, rings, spatial, us, vs, metric, length,
+                        support.Plane is not null, budget, Fine, Evaluate, RefinePatch);
+                }
+                if (result is null && (room || us.Length > 2 && vs.Length > 2))
+                {
+                    var traces = FaceChartTraces.FromBoundary(points, rings, metric, maximumLength is { } h ? .25 * h : 0);
+                    var traceSpans = Array.ConvertAll(traces, t => t.Span);
+                    result = TrimmedFaceGrid.TryCreate(points, rings, us, vs, metric, traceSpans, budget);
+                }
+                if (result is null && !room)
+                {
+                    // A strip with no retained cells still needs the curved sag pass on its boundary fill.
+                    if (PlanarTriangulation.Triangulate(stripSites!, rings) is not { } strip)
                         return null;
                     result = new([], strip);
-                }
-                else
-                {
-                    if (!planar || rings.Length == 1)
-                    {
-                        var spatial = Enumerable.Range(0, points.Count).Select(Spatial).ToArray();
-                        result = FaceChartPatchMesher.TryCreate(points, rings, spatial, us, vs, metric, length,
-                            support.Plane is not null, budget, Fine, Evaluate, RefinePatch);
-                    }
-                    if (result is null)
-                    {
-                        var traces = FaceChartTraces.FromBoundary(points, rings, metric, maximumLength is { } h ? .25 * h : 0);
-                        var traceSpans = Array.ConvertAll(traces, t => t.Span);
-                        result = TrimmedFaceGrid.TryCreate(points, rings, us, vs, metric, traceSpans, budget);
-                    }
                 }
             }
             if (result is null || result.Interior.Length > budget)

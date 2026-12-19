@@ -63,9 +63,11 @@ public sealed partial class Brep
         if (!(circle.Radius + distance > contact && (parts.Length == 2 ? Math.Abs(gap) <= contact : gap > 0)))
             return null;
 
+        // curve_class/p9.rs::edge_solutions sums the source and ordinary edge zones for
+        // the point solve. The system contact threshold above stays independent of both.
+        var pointTolerance = edge.Tolerance + tolerance;
         // touch_at_an_end takes precedence if either bounded operand ends on this stretch.
-        // Leave such contacts to the existing endpoint classifier.
-        var reach = Math.Sqrt((circle.Radius + distance) * Math.Max(gap, 0)) + (DefaultTolerance + tolerance + edge.Tolerance);
+        var reach = Math.Sqrt((circle.Radius + distance) * Math.Max(gap, 0)) + (DefaultTolerance + pointTolerance);
         var first = source.Evaluate(source.DomainStart).OffsetFrom(foot).Dot(axis);
         var last = source.Evaluate(source.DomainEnd, SplineKnotSide.Left).OffsetFrom(foot).Dot(axis);
         if (!(along > reach && length - along > reach && Math.Min(first, last) < -reach && Math.Max(first, last) > reach))
@@ -75,7 +77,12 @@ public sealed partial class Brep
         if (parts.Length == 2 || gap > contact)
             return (null, id);
         if (edge.Tolerance != 0)
-            return null;
+        {
+            // A seam has its own reach. Only use the combined band on an unambiguous material boundary.
+            var uses = GetRadialEdgeUses(id);
+            if (uses.Length > 2 || uses is [var a, var b] && a.Face == b.Face)
+                return null;
+        }
 
         // Dropping the line foot onto the circle is a radial cut. Intersect the original spline
         // with that plane to keep its clock, even when the two crossings are asymmetric.
@@ -85,10 +92,9 @@ public sealed partial class Brep
             if (drops is not [{ IsRange: false } drop] ||
                 !(parts[1].Start.Parameter < drop.Parameters.Min && drop.Parameters.Min < parts[1].End.Parameter))
                 return null;
-            // The point solve scales the caller's tolerance allowance at the dropped
-            // point on the circle, independently of the earlier near-tangency test.
+            // intersect_with_line takes the scaled zero at the dropped point on the circle.
             var scaledZero = Line3d.EffectiveZero * (1 + drop.Point.MaximumMagnitude);
-            if (!(drop.Point.OffsetFrom(foot).Length <= tolerance + scaledZero))
+            if (!(drop.Point.OffsetFrom(foot).Length <= pointTolerance + scaledZero))
                 return null;
             return (drop.Parameters.Min, id);
         }

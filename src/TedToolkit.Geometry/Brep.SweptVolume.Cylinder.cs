@@ -6,7 +6,7 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    private Brep SlideCircularCylinder(Vector3d displacement, double length, double tolerance, CancellationToken token)
+    private (Frame3d Frame, double Radius, double Height) ReadSweepCylinder(double tolerance, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         // ReadAxialBody certifies two planar caps, a periodic wall with equal-weight
@@ -30,18 +30,22 @@ public sealed partial class Brep
             !CheckBrep(BrepValidationLevel.Full, cancellationToken: token).IsValid)
             throw new NotSupportedException("The cylindrical support or its boundary could not be certified.");
 
-        var axis = solid.Axis.ZAxis;
+        return (solid.Axis.Translate(solid.Axis.ZAxis.Scale(solid.Interval.Min)), label.Radius, solid.Interval.Length);
+    }
+
+    private Brep SlideCircularCylinder(Vector3d displacement, double length, double tolerance, CancellationToken token)
+    {
+        var (placement, r, height) = ReadSweepCylinder(tolerance, token);
+        var axis = placement.ZAxis;
         var direction = displacement.Scale(1 / length);
         var axial = direction.Dot(axis);
         if (!(Math.Abs(axial) <= 1e-12))
             throw new NotSupportedException("A cylindrical slide must be perpendicular to the axis.");
 
-        var center = solid.Axis.Origin.Along(axis, solid.Interval.Min);
+        var center = placement.Origin;
         var transverse = direction.Subtract(axis.Scale(axial));
         if (!Frame3d.TryCreateFromStep(center, axis, transverse, out var frame))
             throw new ArithmeticException("The cylindrical slide has no resolvable section frame.");
-        var r = label.Radius;
-        var height = solid.Interval.Length;
         // The two seam vertices alone do not bound the diameter. Account for both
         // stations in world coordinates and for any axial travel lost on projection.
         var scale = Math.Max(Math.Max(2 * r, height), Math.Max(center.MaximumMagnitude, length));

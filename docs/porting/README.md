@@ -142,7 +142,15 @@ constraint conflicts. [Sketch batch 08l](../sketch/porting.md#batch-08l)
 
 ### SolidCore pin transition
 
-The target mirror commit has the same Git tree, `61967f24afbc4a30f2de219c84eb7c8329f210c1`,
+The [active pin](../../solidcore-pin.json) maps SolidCraft
+`7fce0d93edac1abe7449310e31bebde8cce3a7df` to SolidCore mirror
+`374713f0db90d910aedfb1c2a0dd08a6499b13fd`. The shared subtree is
+`f112485ab5d06b631dc2192e92a58d9bf4713992`. Use the
+[39-behavior ledger](solidcore-374713f.md) for the scope and Release
+evidence of this transition. Counts in the older assessments below
+describe their own inputs and revisions.
+
+The preceding mirror commit had the same Git tree, `61967f24afbc4a30f2de219c84eb7c8329f210c1`,
 as the SolidCore subtree of SolidCraft commit `13a6beea21ffc0b256c746c4d794a2e9fa572c89`.
 The clean reference checkout verifies the mirror SHA and tree independently.
 The shared checkout is `externals/solidcraft/solidcore`. The repository
@@ -465,7 +473,7 @@ Regenerate with
 
 ### Fixed-pin release assessment
 
-The checked pin is [SolidCraft 13a6beea2](../../solidcore-pin.json). The
+This assessment used SolidCraft `13a6beea2`. The
 following comparisons exercise the managed public entry points. Each proof
 is limited to the recorded inputs and outputs.
 

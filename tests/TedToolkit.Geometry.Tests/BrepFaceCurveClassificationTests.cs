@@ -146,7 +146,15 @@ internal sealed class TryClassifyFaceCurveTests
     {
         var (body, face) = Top();
         var arc = Secant(height);
-        var result = Classify(body, face, arc);
+        await CheckShallowContact(Classify(body, face, arc), body, height);
+        // The pinned box assigns the system zone to each edge and vertex.
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
+        await CheckShallowContact(Classify(zoned, face, arc), zoned, height);
+        await CheckShallowContact(Classify(zoned, face, arc.Reverse()), zoned, height);
+    }
+
+    private static async Task CheckShallowContact(BrepFaceCurveClassification result, Brep body, double height)
+    {
         await Assert.That(result.Intervals.Length).IsEqualTo(2);
         var first = result.Intervals[0];
         var second = result.Intervals[1];
@@ -184,6 +192,29 @@ internal sealed class TryClassifyFaceCurveTests
         const double height = 5e-7;
         var (body, face) = Top();
         await CheckCrossings(Classify(body, face, Secant(height), height - 8e-12), height);
+    }
+
+    [Test]
+    public async Task Should_add_only_the_hit_edge_zone_to_the_spatial_drop_allowance()
+    {
+        // At X = 5 the 6e-12 scaled zero applies after adding the two zones.
+        const double height = 5e-6;
+        const double tolerance = 1e-6;
+        var (body, face) = Top();
+        var arc = Secant(height);
+        var accepted = WithContactEdgeTolerance(body, height - tolerance - 5e-12);
+        var rejected = WithContactEdgeTolerance(body, height - tolerance - 8e-12);
+        await CheckShallowContact(Classify(accepted, face, arc, tolerance), accepted, height);
+        await CheckCrossings(Classify(rejected.WithTolerance(1e-3), face, arc, tolerance), height);
+    }
+
+    [Test]
+    public async Task Should_keep_distinct_crossings_just_beyond_the_system_contact_zone()
+    {
+        const double height = Brep.DefaultTolerance + 1e-9;
+        var (body, face) = Top();
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
+        await CheckCrossings(Classify(zoned, face, Secant(height)), height);
     }
 
     [Test]
@@ -235,12 +266,7 @@ internal sealed class TryClassifyFaceCurveTests
         // SolidCore topology/brep/p3.rs gives the box edges the system zone.
         // The two outer intervals need the combined 5e-5 band for a whole-piece bound.
         var (body, face) = Top();
-        var record = BrepConverter.ToRecord(body);
-        var zoned = BrepConverter.ToKernel(record with
-        {
-            Edges = [.. record.Edges.Select(e => e with { Tolerance = Brep.DefaultTolerance })],
-            Vertices = [.. record.Vertices.Select(v => v with { Tolerance = Brep.DefaultTolerance })],
-        });
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
         var edge = zoned.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
         var result = Classify(zoned, face, Secant(height));
         await CheckCrossings(result, height);
@@ -361,6 +387,17 @@ internal sealed class TryClassifyFaceCurveTests
     private static BrepFaceCurveClassification Classify(Brep body, BrepFaceId face, ICurve3d curve, double tolerance = 4e-5) =>
         body.TryClassifyFaceCurve(face, curve, new(0, 1), out var result, tolerance) ? result :
             throw new InvalidOperationException("The planar trace was refused.");
+
+    private static Brep WithContactEdgeTolerance(Brep body, double tolerance)
+    {
+        var edge = body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
+        var record = BrepConverter.ToRecord(body);
+        return BrepConverter.ToKernel(record with
+        {
+            Edges = [.. record.Edges.Select((e, i) => e with { Tolerance = i == edge.Index ? tolerance : Brep.DefaultTolerance })],
+            Vertices = [.. record.Vertices.Select(v => v with { Tolerance = Brep.DefaultTolerance })],
+        });
+    }
 
     private static BSplineCurve Secant(double height)
     {
