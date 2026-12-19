@@ -23,6 +23,8 @@ public static partial class SheetLayout
     /// <exception cref="ArgumentOutOfRangeException">The thickness or K-factor is invalid.</exception>
     /// <exception cref="SheetPanelDevelopmentException">An authored panel cannot be developed.</exception>
     /// <exception cref="SheetTornEndException">A torn end cannot be followed within the allowed spline error.</exception>
+    /// <exception cref="SheetOutlineEndException">An outline turns back before the sharp or cannot be fitted to the bend.</exception>
+    /// <exception cref="NotSupportedException">An outline relief needs to follow a curved panel edge.</exception>
     /// <exception cref="SheetRipException">A rip is invalid or cannot replace its panel boundary.</exception>
     /// <exception cref="ArithmeticException">A flat position or bend extent exceeds available precision.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>

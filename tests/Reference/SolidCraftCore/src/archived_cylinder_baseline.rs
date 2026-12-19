@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let data = args.next().map_or_else(
         || {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../../externals/solidcraft/solidcore/crates/solidcore/tests/data")
+                .join("../../../externals/solidcraft/solidcore/crates/solidcore-kernel/tests/data")
         },
         PathBuf::from,
     );

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the edge and vertex matching passes of SmStitch::DoStitching, USD BRep v1.0.2.
 
@@ -416,7 +417,13 @@ public static partial class BrepStitcher
                 if (cuts.Count == 0)
                     continue;
                 cuts.Sort((a, b) => a.Parameter.CompareTo(b.Parameter));
-                SplitBoundary(new(i), edge, cuts, placeSqueezeVertices: squeezeVertices is not null);
+                // Portable records retain the original spatial curve and each piece's
+                // interval. Keep that same window on matching UV curves, even on pieces
+                // that remain open after a neighbouring piece has been joined.
+                SplitBoundary(new(i), edge, cuts,
+                    preserveMatchedTrimParameters: _closureTracking?.CoverJoinedFaces == true &&
+                        (HasAffineLineParameter(edge.Curve) || edge.Curve is BSplineCurve { Degree: > 1 }),
+                    placeSqueezeVertices: squeezeVertices is not null);
             }
         }
 
@@ -592,10 +599,22 @@ public static partial class BrepStitcher
                 !_edgeFaces[first.Index].Intersect(_edgeFaces[second.Index]).Any();
         }
 
+        // A rational degree-one curve can have a nonuniform parameter along its line.
+        private static bool HasAffineLineParameter(ICurve3d curve) => curve is LineSegment3d ||
+            curve is BSplineCurve { Degree: 1, IsClamped: true } spline && spline.ControlPoints.Length == 2 &&
+            (spline.Weights.IsEmpty || spline.Weights[0] == spline.Weights[1]);
+
         private void Join(BrepEdgeId kept, BrepEdgeId removed, EdgeJoin join,
             Func<ICurve3d, ICurve3d>? mapParameter = null)
         {
             TrackEdgeClosure(kept, removed, join);
+            var target = _edges[kept.Index];
+            var incoming = _edges[removed.Index];
+            // A split line and its mate can run over different parameter intervals.
+            // The incoming trim must follow the kept edge in its intrinsic direction.
+            var align = _closureTracking?.CoverJoinedFaces == true && join.Affine &&
+                (target.Interval != incoming.Interval || join.Reversed && target.Interval != new ParameterInterval(0, 1)) &&
+                HasAffineLineParameter(target.Curve) && HasAffineLineParameter(incoming.Curve);
             foreach (var id in IncidentLoops(removed))
             {
                 var loop = _loops[id.Index];
@@ -608,9 +627,17 @@ public static partial class BrepStitcher
                         trims[i] = trim;
                         continue;
                     }
-                    var parameter = mapParameter is not null ? mapParameter(trim.ParameterCurve) : join.Affine
-                        ? join.Reversed ? new NormalizedCurveSpan(trim.ParameterCurve, 1, 0) : trim.ParameterCurve
-                        : new StitchedParameterCurve(trim.ParameterCurve, _edges[kept.Index], _edges[removed.Index], join.Reversed);
+                    var curve = trim.ParameterCurve;
+                    ICurve3d parameter;
+                    if (mapParameter is not null)
+                        parameter = mapParameter(curve);
+                    else if (!join.Affine)
+                        parameter = TryMapJoinedSplineTrim(target, removed, curve, join) ??
+                            new StitchedParameterCurve(curve, target, incoming, join.Reversed);
+                    else if (align && curve.DomainStart == incoming.Interval.Min && curve.DomainEnd == incoming.Interval.Max)
+                        parameter = MapTouchingTrim(curve, target.Interval, join.Reversed);
+                    else
+                        parameter = join.Reversed ? new NormalizedCurveSpan(curve, 1, 0) : curve;
                     trims[i] = trim with { Edge = kept, ParameterCurve = parameter, IsReversed = trim.IsReversed ^ join.Reversed };
                 }
                 _loops[id.Index] = new(trims);
@@ -627,6 +654,42 @@ public static partial class BrepStitcher
             _provenanceEdits?.Add(new(BrepProvenanceEditKind.Merge, removed.Index, kept.Index));
             _edgeGap = Math.Max(_edgeGap, join.Gap);
             _edited = true;
+        }
+
+        // solidcore-kernel/src/topology/brep/p7.rs::glue_edges_general_searching (#18294)
+        // invalidates a transferred trim whose interval or orientation changed. The portable
+        // record needs an explicit replacement. Certify its lift on the surviving interval
+        // independently of the five samples used by heal/stitch/p2.rs::glue_edges_at_vertex.
+        private ICurve3d? TryMapJoinedSplineTrim(BrepEdge kept, BrepEdgeId removed, ICurve3d trim, EdgeJoin join)
+        {
+            if (_closureTracking?.CoverJoinedFaces != true || _edgeFaces[removed.Index] is not [var owner] ||
+                kept.Curve is not BSplineCurve || _edges[removed.Index].Curve is not BSplineCurve)
+                return null;
+
+            var face = _source.Faces[owner];
+            var incoming = _edges[removed.Index].Interval;
+            if (face.ProceduralSweep is not null || face.ProceduralBlend is not null || face.Plane is not null ||
+                face.DraftedSurface is not null || face.OffsetDefinition is not null ||
+                trim.DomainStart != incoming.Min || trim.DomainEnd != incoming.Max)
+                return null;
+
+            // A join can grow the stored edge tolerance to twice its measured gap. That
+            // increase cannot authorize a correspondence outside the original pair limit.
+            var limit = Math.Min(join.PairTolerance, kept.Tolerance == 0 ? _source.Tolerance : kept.Tolerance);
+            if (!(limit > 0 && double.IsFinite(limit)))
+                return null;
+            try
+            {
+                var mapped = MapTouchingTrim(trim, kept.Interval, join.Reversed);
+                var form = face.NurbsForm;
+                return CurveGapQueries.TryBoundLiftGapInDomain(kept.Curve, mapped, form,
+                    face.ModeledDomain ?? form.ActiveSurfaceBounds, kept.Interval, limit, default, out var gap,
+                    usePolynomialPieces: true) && gap <= limit ? mapped : null;
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                return null;
+            }
         }
 
         private void RemoveWire(BrepEdgeId edge)
@@ -709,7 +772,7 @@ public static partial class BrepStitcher
                 affine = true;
                 gap = Math.Max(gap, affineGap);
             }
-            join = new(reverse, affine, straight ? 0 : gap);
+            join = new(reverse, affine, straight ? 0 : gap, tolerance);
             return true;
         }
 
@@ -794,7 +857,7 @@ public static partial class BrepStitcher
             return true;
         }
 
-        private readonly record struct EdgeJoin(bool Reversed, bool Affine, double Gap);
+        private readonly record struct EdgeJoin(bool Reversed, bool Affine, double Gap, double PairTolerance = 0);
 
         private sealed class StitchedParameterCurve(ICurve3d trim, BrepEdge kept, BrepEdge old, bool reversed) : ICurve3d
         {

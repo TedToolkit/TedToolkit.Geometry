@@ -16,6 +16,7 @@ public static partial class SurfaceGridSubdivision
 {
     private const double QuarterTurn = (Math.PI / 2) * (1 + 1e-9);
     private const int MaximumDepth = 20;
+    private const int AcrossCount = 5;
     internal const int DefaultMaximumLines = 8192;
 
     /// <summary>Subdivides one chart axis and preserves the supplied anchors as grid lines.</summary>
@@ -27,8 +28,9 @@ public static partial class SurfaceGridSubdivision
     /// <param name="maximumLines">The maximum number of output lines, including endpoints and anchors.</param>
     /// <param name="anchors">Strictly increasing interior parameters already required by the boundary.</param>
     /// <returns>The prepared lines and whether subdivision hit a limit.</returns>
-    /// <remarks>Each interval is sampled on five evenly spaced isocurves. Intervals with unmeasurable
-    /// endpoints on one of those curves contribute no refinement request from that curve.</remarks>
+    /// <remarks>Each interval is sampled on five evenly spaced isocurves. Adjacent intervals share
+    /// the endpoint samples of their common line. An unmeasurable endpoint contributes no refinement
+    /// request from that isocurve.</remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The domain, axis, length, or line count is invalid.</exception>
     /// <exception cref="ArgumentException">Anchors are out of range or out of order.</exception>
@@ -36,13 +38,36 @@ public static partial class SurfaceGridSubdivision
         MeshTolerance tolerance, double? maximumSideLength = null, int maximumLines = DefaultMaximumLines,
         ReadOnlySpan<double> anchors = default)
     {
+        var lines = Split(surface, axis, domain, tolerance, maximumSideLength, maximumLines, anchors,
+            faceLayout: false, out var limited);
+        return new(lines.ToImmutable(), limited);
+    }
+
+    // mesher/uv.rs::split budgets intervals for a face layout. Existing boundary
+    // lines survive even if they alone exhaust the budget. The face sag pass
+    // measures the retained layout, including spans accepted at the depth cap.
+    internal static double[]? DivideForFace(ISurface3d surface, SurfaceParameterAxis axis, Bounds2d domain,
+        MeshTolerance tolerance, double? maximumSideLength = null, int maximumIntervals = DefaultMaximumLines,
+        ReadOnlySpan<double> anchors = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumIntervals);
+        var lines = Split(surface, axis, domain, tolerance, maximumSideLength, Math.Max(2, maximumIntervals),
+            anchors, faceLayout: true, out var precisionLimit);
+        return precisionLimit ? null : lines.ToArray();
+    }
+
+    private static ImmutableArray<double>.Builder Split(ISurface3d surface, SurfaceParameterAxis axis, Bounds2d domain,
+        MeshTolerance tolerance, double? maximumSideLength, int maximumLines, ReadOnlySpan<double> anchors,
+        bool faceLayout, out bool limited)
+    {
         ArgumentNullException.ThrowIfNull(surface);
         if (axis is not (SurfaceParameterAxis.U or SurfaceParameterAxis.V))
             throw new ArgumentOutOfRangeException(nameof(axis));
         if (!(domain.Width > 0 && double.IsFinite(domain.Width) && domain.Height > 0 && double.IsFinite(domain.Height)))
             throw new ArgumentOutOfRangeException(nameof(domain));
-        if (maximumLines < 2 || maximumLines - 2 < anchors.Length)
+        if (!faceLayout && (maximumLines < 2 || maximumLines - 2 < anchors.Length))
             throw new ArgumentOutOfRangeException(nameof(maximumLines));
+        var maximumIntervals = faceLayout ? maximumLines : maximumLines - 1;
         var rules = ToRules(tolerance, maximumSideLength);
 
         var alongU = axis == SurfaceParameterAxis.U;
@@ -56,59 +81,106 @@ public static partial class SurfaceGridSubdivision
             previous = anchor;
         }
 
-        var pending = new Stack<(double A, double B, int Depth)>();
-        var end = range.Max;
-        for (var i = anchors.Length - 1; i >= 0; i--)
-        {
-            pending.Push((anchors[i], end, 0));
-            end = anchors[i];
-        }
-        pending.Push((range.Min, end, 0));
+        // Visit one anchor span at a time. Only the left line and one pending right
+        // line per bisection level need their samples, even with many anchors.
+        var pending = new DivisionLine[MaximumDepth + 1];
+        var left = new DivisionLine();
+        left.Reset(range.Min, 0);
         var accepted = ImmutableArray.CreateBuilder<double>();
         accepted.Add(range.Min);
-        var limited = false;
-        while (pending.TryPop(out var current))
+        limited = false;
+        for (var span = 0; span <= anchors.Length; span++)
         {
-            if (!FineOnIsocurves(current.A, current.B))
+            var later = anchors.Length - span;
+            var top = 0;
+            (pending[top] ??= new()).Reset(later == 0 ? range.Max : anchors[span], 0);
+            while (top >= 0)
             {
-                var middle = Midpoint(current.A, current.B);
-                if (current.Depth < MaximumDepth && accepted.Count + pending.Count + 1 < maximumLines &&
-                    current.A < middle && middle < current.B)
+                var right = pending[top];
+                // The current right line has been popped. Reserve the remaining
+                // stack and all later anchor spans. Only the public line API
+                // still probes a capped span to report an unmet split request.
+                var capped = right.Depth >= MaximumDepth || (long)accepted.Count + top + later >= maximumIntervals;
+                if ((!faceLayout || !capped) && !FineOnIsocurves(left, right))
                 {
-                    pending.Push((middle, current.B, current.Depth + 1));
-                    pending.Push((current.A, middle, current.Depth + 1));
-                    continue;
+                    var middle = Midpoint(left.Parameter, right.Parameter);
+                    if (!capped && left.Parameter < middle && middle < right.Parameter)
+                    {
+                        right.Depth++;
+                        top++;
+                        (pending[top] ??= new()).Reset(middle, right.Depth);
+                        continue;
+                    }
+                    limited = true;
                 }
-                limited = true;
+                accepted.Add(right.Parameter);
+                pending[top--] = left;
+                left = right;
             }
-            accepted.Add(current.B);
         }
-        return new(accepted.ToImmutable(), limited);
+        return accepted;
 
-        bool FineOnIsocurves(double a, double b)
+        bool FineOnIsocurves(DivisionLine from, DivisionLine to)
         {
-            for (var i = 0; i < 5; i++)
+            var a = from.Parameter;
+            var b = to.Parameter;
+            for (var i = 0; i < AcrossCount; i++)
             {
-                var station = across.Evaluate(i * .25);
+                var station = across.Evaluate((double)i / (AcrossCount - 1));
                 Point2d At(double coordinate) => alongU ? new(coordinate, station) : new(station, coordinate);
                 var start = At(a);
                 var end = At(b);
-                if (Read(surface, start) is not { } first || Read(surface, end) is not { } last)
+                var atStart = from.ReadAt(i, surface, start);
+                var atEnd = to.ReadAt(i, surface, end);
+                if (atStart is not { } first || atEnd is not { } last)
                     continue;
                 if (last.Point.OffsetFrom(first.Point).Length > rules.MaximumLength * (1 + 1e-9))
                     return false;
 
                 var middle = Read(surface, At(Midpoint(a, b)));
-                var sag = Math.Max(Sag(Read(surface, At(a + (b - a) * .25)), first.Point, last.Point),
-                    Math.Max(Sag(middle, first.Point, last.Point), Sag(Read(surface, At(a + (b - a) * .75)), first.Point, last.Point)));
+                var sag = Sag(middle, first.Point, last.Point);
                 if (sag > rules.Chord)
                     return false;
+                for (var quarter = 1; quarter <= 3; quarter += 2)
+                {
+                    var sample = Read(surface, At(a + (b - a) * (quarter * .25)));
+                    sag = Math.Max(sag, Sag(sample, first.Point, last.Point));
+                    if (sag > rules.Chord)
+                        return false;
+                }
                 if (middle is { } mid && TurnsBeyondQuarter(first.Point, mid.Point, last.Point, rules.Chord))
                     return false;
                 if (ExceedsNormalTurn(surface, rules, sag, start, end, first, last))
                     return false;
             }
             return true;
+        }
+    }
+
+    // The mask distinguishes an unavailable sample from one we have not asked for.
+    private sealed class DivisionLine
+    {
+        private readonly Sample?[] _samples = new Sample?[AcrossCount];
+        private int _read;
+        internal double Parameter { get; private set; }
+        internal int Depth { get; set; }
+
+        internal void Reset(double parameter, int depth)
+        {
+            Parameter = parameter;
+            Depth = depth;
+            _read = 0;
+        }
+
+        internal Sample? ReadAt(int index, ISurface3d surface, Point2d uv)
+        {
+            var flag = 1 << index;
+            if ((_read & flag) == 0)
+            {
+                _samples[index] = Read(surface, uv);
+                _read |= flag;
+            }
+            return _samples[index];
         }
     }
 

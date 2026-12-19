@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts plane_draft, net_sense, cone_draft and draft_surface from solidcore/src/offset/draft.rs.
+// Adapts plane_draft, net_sense, and cone_draft from solidcore-kernel/src/offset/draft/definition.rs.
 
 using System.Diagnostics.CodeAnalysis;
 using Interval = TedToolkit.Geometry.RoundedInterval;
@@ -106,10 +106,14 @@ public sealed partial class Brep
         var sense = Math.CopySign(1, alignment);
         var height = draft.NeutralPlane.Origin.OffsetFrom(frame.Origin).Dot(neutral) / crossing;
         var center = frame.Origin.Along(axis, height);
-        var neutralRadius = Math.FusedMultiplyAdd(height, slope, radius);
+        // Cone::radius uses a rounded product before adding the base radius.
+        var neutralRadius = slope == 0 ? radius : radius + slope * height;
+        if (!(neutralRadius > 0))
+            return DraftSurfaceRefusal.NeutralPlanePastApex;
+
         var lean = outward ? orientation : -orientation;
         var turned = sense * Math.Tan(Math.Atan(sense * slope) - lean * draft.AngleRadians);
-        if (!(neutralRadius > 0 && double.IsFinite(neutralRadius) && double.IsFinite(turned) && center.IsFinite))
+        if (!double.IsFinite(neutralRadius) || !double.IsFinite(turned) || !center.IsFinite)
             return DraftSurfaceRefusal.ConeCloses;
 
         var controls = form.ControlPoints.ToArray();

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 
-use solidcore::surface::mid_sheet as kernel;
+use solidcore::surface::{mid_joint::regions_area, mid_sheet as kernel};
 use solidcore_ops::{BooleanOp, face_pair::OutwardPlane, mid_sheet::{self as mid, Frame, Wall}, prism::planar_regions_boolean};
 use solidcore_record::{Loop2, Region2, Seg2, Vec2};
 use std::f64::consts::FRAC_1_SQRT_2;
@@ -34,7 +34,9 @@ fn erosion_row(key: &str, regions: &[Region2], width: f64) {
             }
         }
         let native: Vec<_> = eroded.iter().map(solidcore_convert::region2).collect();
-        let area = solidcore::prism::gusset::regions_area(&native).unwrap();
+        let area = native.iter().map(|region| {
+            regions_area(std::slice::from_ref(region)).unwrap()
+        }).sum::<f64>();
         values.extend(lo);
         values.extend(hi);
         values.push(area);

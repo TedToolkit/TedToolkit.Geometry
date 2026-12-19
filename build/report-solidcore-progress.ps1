@@ -1,24 +1,22 @@
 <#
 .SYNOPSIS
-Count pinned geometry source units with verified managed evidence.
+Count ledger evidence references to pinned geometry source paths.
 .DESCRIPTION
-Includes evidence from historical comparisons. Use -Missing to list the uncredited units.
+Evidence references can come from historical comparisons. Use -Missing to list paths
+with no matching ledger evidence.
 Set TEDTOOLKIT_SOLIDCRAFT to read the pinned tree from another checkout.
 #>
 param([switch]$Missing, [switch]$PassThru)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $tree = (Get-Content "$root\solidcore-pin.json" -Raw | ConvertFrom-Json).sourceTree
-$crates = 'solidcore','solidcore-record','solidcore-convert','solidcore-ops','solidcore-tess','solidcore-step','solidcore-cadir','step-export','solidcore-ssi','ssi','nurbs-grid-mesh'
-$paths = $crates | ForEach-Object { "crates/$_/src" }
 $solidcraft = if ($env:TEDTOOLKIT_SOLIDCRAFT) { $env:TEDTOOLKIT_SOLIDCRAFT } else { "$root\externals\solidcraft" }
-$entries = git -C $solidcraft ls-tree -r --name-only $tree -- @paths
+$entries = git -C $solidcraft ls-tree -r --name-only $tree -- crates
 if ($LASTEXITCODE -ne 0) { throw "Git could not read the pinned SolidCore source tree." }
-$bad = 'bin','examples','benches','fixtures','tests','test_support'
 $units = @($entries | Where-Object {
-  $p = $_ -split '/'; $dirs = if ($p.Length -gt 4) { $p[3..($p.Length-2)] } else { @() }
-  $stem = [IO.Path]::GetFileNameWithoutExtension($_)
-  $_.EndsWith('.rs') -and -not ($dirs | Where-Object { $bad -contains $_ }) -and ($stem -notin 'tests','fixtures','test_support') -and -not ($stem -match '_(test|tests|fixture|fixtures)$')
+  if ($_ -cnotmatch '^crates/(?!diagnostics/|goldens/|xtask/)[^/]+/src/(.+)\.rs$') { return $false }
+  $module = $Matches[1]
+  $module -cnotmatch '(^|/)(bin|examples|benches|fixtures|tests|kernel_tests|test_support)(/|$)|_(tests?|fixtures?)$'
 } | Sort-Object)
 if ($units.Count -eq 0) { throw "The pinned SolidCore source inventory is empty." }
 $idx = @{}
@@ -37,7 +35,7 @@ foreach ($t in Get-Content "$root\docs\porting\solidcore.md" -Encoding utf8) {
     foreach ($x in $refs) { $mm = $idx[$x]; if ($mm -and $mm.Count -eq 1) { $ev[$mm[0]] = 1 } }
   }
 }
-"SolidCore ledger evidence: $($ev.Count)/$($units.Count) source units (includes historical comparisons)"
+"SolidCore ledger evidence: $($ev.Count)/$($units.Count) pinned source paths (includes historical comparisons)"
 if ($Missing) { $units | Where-Object { -not $ev[$_] } }
 if ($PassThru) { [pscustomobject]@{ Units = $units; Evidence = $ev } }
 

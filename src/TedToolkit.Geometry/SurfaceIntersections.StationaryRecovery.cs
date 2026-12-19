@@ -12,7 +12,7 @@ public static partial class SurfaceIntersections
     {
         private readonly List<SplineContactSeedPatches> _stationarySeedPairs = [];
 
-        private void RecoverStationaryContacts(bool usedSpecializedSearch)
+        private void RecoverStationaryContacts(bool usedSpecializedSearch, CancellationToken cancellationToken)
         {
             if (_trimCharts is not null || _overlaps.Count > 0 || _overlapPolygons.Count > 0 ||
                 HasTrivialSplineContact(first, firstDomain, second, secondDomain))
@@ -23,10 +23,10 @@ public static partial class SurfaceIntersections
             if (a.IsDisjointFrom(b, padding))
                 return;
             if (usedSpecializedSearch)
-                CollectStationaryPairs(padding);
+                CollectStationaryPairs(padding, cancellationToken);
 
-            var coverage = new SplineContactSearch(first, firstDomain, second, secondDomain, tolerance, default);
-            foreach (var point in ReadStationaryContacts(default))
+            var coverage = new SplineContactSearch(first, firstDomain, second, secondDomain, tolerance, cancellationToken);
+            foreach (var point in ReadStationaryContacts(cancellationToken))
                 if (!_curves.Any(curve => coverage.CoversSameContact(curve, point.Sample, tolerance)))
                     AddContact(new(point.Sample.FirstParameters, point.Sample.SecondParameters));
         }
@@ -47,13 +47,14 @@ public static partial class SurfaceIntersections
             return candidates.Where(candidate => candidate.SurfaceGap <= tolerance);
         }
 
-        private void CollectStationaryPairs(double padding)
+        private void CollectStationaryPairs(double padding, CancellationToken cancellationToken)
         {
-            var patchesA = MakePatches(first, firstDomain);
-            var patchesB = MakePatches(second, secondDomain);
+            var patchesA = MakePatches(first, firstDomain, cancellationToken);
+            var patchesB = MakePatches(second, secondDomain, cancellationToken);
             foreach (var a in patchesA)
             foreach (var b in patchesB)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (a.Hull.IsDisjointFrom(b.Hull, padding))
                     continue;
                 var cellA = new SplineIntersectionBezierPiece(a.Surface, false, false);

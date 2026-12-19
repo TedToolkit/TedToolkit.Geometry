@@ -1,3 +1,5 @@
+using TedToolkit.Geometry.Convert;
+
 namespace TedToolkit.Geometry.Tests;
 
 internal sealed class ClassifyFaceCurveTests
@@ -130,6 +132,317 @@ internal sealed class ClassifyFaceCurveTests
 
 internal sealed class TryClassifyFaceCurveTests
 {
+    // The 374713f0 query/face/p2.rs spatial replay uses the secants from
+    // intersect/curve_class/p9.rs::a_tangential_touch_is_the_point_of_closest_approach.
+    // The public analytic solve precedes the narrower test for an already paired range.
+    [Test]
+    [Arguments(2e-7)]
+    [Arguments(5e-7)]
+    [Arguments(1e-6)]
+    [Arguments(2e-6)]
+    [Arguments(5e-6)]
+    [Arguments(1e-5)]
+    public async Task Should_report_one_spatial_contact_across_a_shallow_circular_lens(double height)
+    {
+        var (body, face) = Top();
+        var arc = Secant(height);
+        await CheckShallowContact(Classify(body, face, arc), body, height);
+        // The pinned box assigns the system zone to each edge and vertex.
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
+        await CheckShallowContact(Classify(zoned, face, arc), zoned, height);
+        await CheckShallowContact(Classify(zoned, face, arc.Reverse()), zoned, height);
+    }
+
+    private static async Task CheckShallowContact(BrepFaceCurveClassification result, Brep body, double height)
+    {
+        await Assert.That(result.Intervals.Length).IsEqualTo(2);
+        var first = result.Intervals[0];
+        var second = result.Intervals[1];
+        await Assert.That(first.Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+        await Assert.That(second.Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+        await Assert.That(first.End.Classification.Location).IsEqualTo(BrepFacePointLocation.Edge);
+        await Assert.That(first.End.Classification.Edge).IsEqualTo(body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge);
+        await Assert.That(first.End.Parameter).IsEqualTo(.5).Within(1e-8);
+        await Assert.That(first.End.SurfaceParameters.X).IsEqualTo(5d).Within(1e-9);
+        await Assert.That(first.End.SurfaceParameters.Y).IsEqualTo(-height).Within(1e-12);
+        await Assert.That(first.End.Side).IsEqualTo(SplineKnotSide.Left);
+        await Assert.That(second.Start).IsEqualTo(first.End with { Side = SplineKnotSide.Right });
+        await Assert.That(result.IsolatedContacts.IsEmpty).IsTrue();
+    }
+
+    [Test]
+    [Arguments(5e-7)]
+    [Arguments(5e-7 - 5e-12)]
+    public async Task Should_accept_the_drop_at_the_requested_tolerance_and_within_its_scaled_zero(double tolerance)
+    {
+        const double height = 5e-7;
+        var (body, face) = Top();
+        var result = Classify(body, face, Secant(height), tolerance);
+        await Assert.That(result.Intervals.Length).IsEqualTo(2);
+        var contact = result.Intervals[0].End;
+        await Assert.That(contact.Classification.Location).IsEqualTo(BrepFacePointLocation.Edge);
+        await Assert.That(contact.Parameter).IsEqualTo(.5).Within(1e-8);
+        await Assert.That(contact.SurfaceParameters.Y).IsEqualTo(-height).Within(1e-12);
+    }
+
+    [Test]
+    public async Task Should_reject_the_drop_outside_the_point_allowance_even_within_the_center_allowance()
+    {
+        // The drop at X = 5 has scaled zero 6e-12. Using the center at Y near 10 would allow 11e-12.
+        const double height = 5e-7;
+        var (body, face) = Top();
+        await CheckCrossings(Classify(body, face, Secant(height), height - 8e-12), height);
+    }
+
+    [Test]
+    public async Task Should_add_only_the_hit_edge_zone_to_the_spatial_drop_allowance()
+    {
+        // At X = 5 the 6e-12 scaled zero applies after adding the two zones.
+        const double height = 5e-6;
+        const double tolerance = 1e-6;
+        var (body, face) = Top();
+        var arc = Secant(height);
+        var accepted = WithContactEdgeTolerance(body, height - tolerance - 5e-12);
+        var rejected = WithContactEdgeTolerance(body, height - tolerance - 8e-12);
+        await CheckShallowContact(Classify(accepted, face, arc, tolerance), accepted, height);
+        await CheckCrossings(Classify(rejected.WithTolerance(1e-3), face, arc, tolerance), height);
+    }
+
+    [Test]
+    public async Task Should_keep_distinct_crossings_just_beyond_the_system_contact_zone()
+    {
+        const double height = Brep.DefaultTolerance + 1e-9;
+        var (body, face) = Top();
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
+        await CheckCrossings(Classify(zoned, face, Secant(height)), height);
+    }
+
+    [Test]
+    public async Task Should_keep_both_trim_roots_for_a_tilted_circle_inside_the_plane_distance_band()
+    {
+        // Translating along X makes the plane band wider than the control net's Z displacement.
+        // The line's angle to the circle plane still disallows a touch (#14599).
+        const double offset = 100000;
+        const double height = 5e-6;
+        var plane = new PlanarSurface3d(new(offset, 0, 0), new(1, 0, 0), new(0, 1, 0));
+        var body = BrepPrimitives.CreatePlanarRectangle(plane, new(0, 0, 10, 10));
+        var arc = Secant(height);
+        var (sin, cos) = Math.SinCos(2e-6);
+        var controls = arc.ControlPoints.ToArray().Select(p =>
+            new Point3d(offset + 5 + (p.X - 5) * cos, p.Y, (p.X - 5) * sin)).ToArray();
+        var tilted = new BSplineCurve(2, controls, arc.Knots, arc.Weights);
+        await Assert.That(controls.Max(p => Math.Abs(p.Z))).IsLessThan(1e-7);
+        await Assert.That(tilted.TryGetAnalyticGeometry(out var geometry)).IsTrue();
+        await Assert.That(Math.Abs(((CircularArc3d)geometry!).Circle.Frame.ZAxis.X)).IsGreaterThan(1e-6);
+        await CheckCrossings(Classify(body, new(0), tilted), height);
+    }
+
+    [Test]
+    [Arguments(2e-5)]
+    [Arguments(3.5e-5)]
+    public async Task Should_preserve_both_deeper_crossings_inside_the_projection_tolerance(double height)
+    {
+        var (body, face) = Top();
+        var edge = body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
+        // The managed primitive has exact edges. A wider body tolerance alone adds
+        // nothing to an edge's zone. The middle needs subdivision to prove the run.
+        foreach (var model in new[] { body, body.WithTolerance(1e-3) })
+        {
+            var result = Classify(model, face, Secant(height));
+            await CheckCrossings(result, height);
+            await CheckEdgeRun(result.Intervals[1], edge);
+            await Assert.That(result.Intervals[1].Midpoint.SurfaceParameters.Y).IsEqualTo(-height).Within(1e-12);
+            await Assert.That(result.Intervals[0].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+            await Assert.That(result.Intervals[2].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+            await Assert.That(result.IsolatedContacts.IsEmpty).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments(2e-5)]
+    [Arguments(3.5e-5)]
+    public async Task Should_prove_the_two_free_ends_with_the_stored_primitive_edge_zone(double height)
+    {
+        // SolidCore topology/brep/p3.rs gives the box edges the system zone.
+        // The two outer intervals need the combined 5e-5 band for a whole-piece bound.
+        var (body, face) = Top();
+        var zoned = WithContactEdgeTolerance(body, Brep.DefaultTolerance);
+        var edge = zoned.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
+        var result = Classify(zoned, face, Secant(height));
+        await CheckCrossings(result, height);
+        for (var i = 0; i < result.Intervals.Length; i++)
+            await CheckEdgeRun(result.Intervals[i], edge);
+        await Assert.That(result.IsolatedContacts.IsEmpty).IsTrue();
+    }
+
+    [Test]
+    public async Task Should_refuse_the_run_when_the_middle_of_the_arc_exceeds_the_band()
+    {
+        const double height = 3.5e-5;
+        var (body, face) = Top();
+        var result = Classify(body, face, Secant(height), 3e-5);
+        await CheckCrossings(result, height);
+        await Assert.That(result.Intervals[1].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Outside);
+    }
+
+    [Test]
+    public async Task Should_refuse_free_ends_over_half_a_degree_from_the_edge_even_in_a_wide_band()
+    {
+        const double height = 2e-5;
+        var (body, face) = Top();
+        var result = Classify(body, face, Arc(-.012, .012, height), .002);
+        await CheckCrossings(result, height);
+        await CheckEdgeRun(result.Intervals[1], body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value);
+        await Assert.That(result.Intervals[0].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+        await Assert.That(result.Intervals[2].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Interior);
+    }
+
+    [Test]
+    [Arguments(2e-7)]
+    [Arguments(5e-7)]
+    [Arguments(2e-5)]
+    [Arguments(3.5e-5)]
+    public async Task Should_keep_two_roots_for_the_same_lens_authored_in_uv(double height)
+    {
+        var (body, face) = Top();
+        // The top face uses world X and Y directly. CurveOnSurface ignores the controls' Z.
+        var trace = new CurveOnSurface(body.GetFace(face).Surface, Secant(height));
+        foreach (var result in new[] { body.ClassifyFaceCurve(face, trace, 4e-5), Classify(body, face, trace) })
+        {
+            await CheckCrossings(result, height);
+            await Assert.That(result.Intervals[1].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Outside);
+        }
+    }
+
+    [Test]
+    public async Task Should_drop_to_the_contact_in_the_original_asymmetric_clock_in_both_directions()
+    {
+        var (body, face) = Top();
+        var arc = Arc(-.0025, .004, 1e-6);
+        var forward = Classify(body, face, arc);
+        var reverse = Classify(body, face, arc.Reverse());
+        await Assert.That(forward.Intervals.Length).IsEqualTo(2);
+        await Assert.That(reverse.Intervals.Length).IsEqualTo(2);
+        var contact = forward.Intervals[0].End;
+        await Assert.That(contact.Parameter).IsLessThan(.4);
+        await Assert.That(arc.Evaluate(contact.Parameter).X).IsEqualTo(5d).Within(1e-9);
+        await Assert.That(reverse.Intervals[0].End.Parameter).IsEqualTo(1 - contact.Parameter).Within(1e-8);
+        await Assert.That(reverse.Intervals[0].End.Classification.Edge).IsEqualTo(contact.Classification.Edge);
+    }
+
+    [Test]
+    public async Task Should_require_a_coplanar_circle_and_an_accepted_gap_before_combining_roots()
+    {
+        const double height = 5e-6;
+        var (body, face) = Top();
+        var arc = Secant(height);
+        await CheckCrossings(Classify(body, face, arc, 1e-6), height);
+        var raised = new BSplineCurve(2, arc.ControlPoints.ToArray().Select(p => p.Along(new(0, 0, 1), 1e-6)).ToArray(),
+            arc.Knots, arc.Weights);
+        await CheckCrossings(Classify(body, face, raised), height);
+        var conic = new BSplineCurve(2, arc.ControlPoints, arc.Knots, [1d, .95, 1d]);
+        await Assert.That(Classify(body, face, conic).Intervals.Length).IsEqualTo(3);
+
+        await Assert.That(body.TryClassifyFaceCurve(face, arc, new(.5, 1), out var partial, 4e-5)).IsTrue();
+        await Assert.That(partial!.Intervals.Length).IsEqualTo(2);
+        await Assert.That(partial.Intervals[0].Start.Parameter).IsEqualTo(.5);
+        await Assert.That(partial.Intervals[0].Midpoint.Classification.Location).IsEqualTo(BrepFacePointLocation.Outside);
+        await Assert.That(partial.Intervals[0].End.Parameter).IsGreaterThan(.5);
+    }
+
+    [Test]
+    public async Task Should_keep_the_single_crossing_on_a_finite_edge_when_the_other_root_misses_it()
+    {
+        const double height = 5e-6;
+        var (body, face) = Top();
+        var arc = Secant(height);
+        var shifted = new BSplineCurve(2, arc.ControlPoints.ToArray().Select(p => p.Along(new(-1, 0, 0), 5)).ToArray(),
+            arc.Knots, arc.Weights);
+        var result = Classify(body, face, shifted);
+        var edge = body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge;
+        var crossing = result.Intervals.ToArray().Single(part => part.End.Classification.Edge == edge).End;
+        await Assert.That(crossing.SurfaceParameters.X).IsEqualTo(Math.Sqrt(height * (20 - height))).Within(1e-8);
+    }
+
+    private static async Task CheckEdgeRun(BrepFaceCurveInterval interval, BrepEdgeId edge)
+    {
+        foreach (var station in new[] { interval.Start, interval.Midpoint, interval.End })
+        {
+            await Assert.That(station.Classification.Location).IsEqualTo(BrepFacePointLocation.Edge);
+            await Assert.That(station.Classification.Edge).IsEqualTo(edge);
+        }
+    }
+
+    private static async Task CheckCrossings(BrepFaceCurveClassification result, double height)
+    {
+        await Assert.That(result.Intervals.Length).IsEqualTo(3);
+        var middle = result.Intervals[1];
+        var halfChord = Math.Sqrt((20 - height) * height);
+        await Assert.That(middle.Start.Classification.Location).IsEqualTo(BrepFacePointLocation.Edge);
+        await Assert.That(middle.End.Classification.Edge).IsEqualTo(middle.Start.Classification.Edge);
+        await Assert.That(middle.Start.SurfaceParameters.X).IsEqualTo(5 - halfChord).Within(1e-8);
+        await Assert.That(middle.End.SurfaceParameters.X).IsEqualTo(5 + halfChord).Within(1e-8);
+    }
+
+    private static BrepFaceCurveClassification Classify(Brep body, BrepFaceId face, ICurve3d curve, double tolerance = 4e-5) =>
+        body.TryClassifyFaceCurve(face, curve, new(0, 1), out var result, tolerance) ? result :
+            throw new InvalidOperationException("The planar trace was refused.");
+
+    private static Brep WithContactEdgeTolerance(Brep body, double tolerance)
+    {
+        var edge = body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
+        var record = BrepConverter.ToRecord(body);
+        return BrepConverter.ToKernel(record with
+        {
+            Edges = [.. record.Edges.Select((e, i) => e with { Tolerance = i == edge.Index ? tolerance : Brep.DefaultTolerance })],
+            Vertices = [.. record.Vertices.Select(v => v with { Tolerance = Brep.DefaultTolerance })],
+        });
+    }
+
+    private static BSplineCurve Secant(double height)
+    {
+        var angle = Math.Acos(1 - (height + 4e-5) / 10);
+        return Arc(-angle, angle, height);
+    }
+
+    private static (Brep Body, BrepFaceId Face) Top()
+    {
+        var body = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 1);
+        var face = Enumerable.Range(0, body.Faces.Length).Select(i => new BrepFaceId(i))
+            .Single(id => body.GetFace(id).Plane is { } plane && plane.Origin.Z == 1 &&
+                plane.AxisU.Z == 0 && plane.AxisV.Z == 0);
+        return (body, face);
+    }
+
+    private static BSplineCurve Arc(double start, double end, double height)
+    {
+        const double radius = 10;
+        var weight = Math.Cos((end - start) / 2);
+        return BSplineCurve.FromControlNet(2,
+            [Point(start, radius), Point((start + end) / 2, radius / weight), Point(end, radius)],
+            [0d, 0d, 0d, 1d, 1d, 1d], [1d, weight, 1d]);
+
+        Point3d Point(double angle, double r) =>
+            new(5 + r * Math.Sin(angle), 10 - height - r * Math.Cos(angle), 1);
+    }
+
+    [Test]
+    [Arguments(-.001, .002)]
+    [Arguments(.002, -.001)]
+    public async Task Should_use_one_trim_station_for_a_tangent_to_the_chart_boundary(double start, double end)
+    {
+        var (body, face) = Top();
+        var arc = Arc(start, end, 0);
+
+        await Assert.That(body.TryClassifyFaceCurve(face, arc, new(0, 1), out var result, 4e-5)).IsTrue();
+        await Assert.That(result!.Intervals.Length).IsEqualTo(2);
+        var edge = body.ClosestEdgeTo(new(5, 0, 1))!.Value.Edge!.Value;
+        await CheckEdgeRun(result.Intervals[0], edge);
+        await CheckEdgeRun(result.Intervals[1], edge);
+        await Assert.That(arc.Evaluate(result.Intervals[0].End.Parameter).X).IsEqualTo(5).Within(1e-6);
+        await Assert.That(result.IsolatedContacts.IsEmpty).IsTrue();
+    }
+
     /// <summary>Checks that a projected spatial line keeps its own chart, including portions outside the support.</summary>
     [Test]
     public async Task Should_project_an_affine_face_trace_without_renormalizing_it()

@@ -6,6 +6,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tests" />
     <InternalsVisibleTo Include="TedToolkit.Geometry.Ops" />
+    <InternalsVisibleTo Include="TedToolkit.Geometry.Tess" />
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <ProjectReference Include="../TedToolkit.Geometry.Record/TedToolkit.Geometry.Record.csproj" />
   </ItemGroup>

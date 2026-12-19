@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts the material-side contract in solidcore-ops/src/stitch.rs.
+// Adapts gather and stitch_with in solidcore-ops/src/stitch.rs, and
+// cover_widest_tolerance in solidcore-kernel/src/topology/brep/p2.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -8,27 +9,35 @@ public static partial class BrepStitcher
 {
     /// <summary>Assembles distinct snapshots in input order while keeping their topology separate.</summary>
     /// <param name="sources">The source snapshots. Repeated references are included once.</param>
+    /// <remarks>When all body tolerances are positive, the assembly uses the smallest one.
+    /// The tolerances of individual faces, edges and vertices are unchanged.</remarks>
     /// <exception cref="ArgumentException">The sources contain no faces.</exception>
     public static Brep Gather(ReadOnlySpan<Brep> sources)
     {
         var distinct = new HashSet<Brep>(ReferenceEqualityComparer.Instance);
         var ordered = new List<Brep>(sources.Length);
+        var tightest = double.PositiveInfinity;
         foreach (var source in sources)
         {
             ArgumentNullException.ThrowIfNull(source);
             if (distinct.Add(source))
+            {
                 ordered.Add(source);
+                tightest = Math.Min(tightest, source.Tolerance);
+            }
         }
         var body = Compose(ordered.ToArray(), preserveRadialOrder: true);
         if (body.Faces.IsEmpty)
             throw new ArgumentException("An assembly requires at least one face.", nameof(sources));
-        return body;
+        return tightest > 0 && tightest < body.Tolerance ? body.WithTolerance(tightest) : body;
     }
 
     /// <summary>Sews eligible edges at the supplied distance and orients the result.</summary>
     /// <param name="source">The snapshot to sew.</param>
     /// <param name="tolerance">The finite positive stitch distance in model units.</param>
     /// <returns>The sewn body and whether it closes as a manifold solid.</returns>
+    /// <remarks>If an entity tolerance reaches a thousand times the body tolerance, sewing
+    /// raises the body tolerance and every smaller entity tolerance to cover the widest one.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="NotSupportedException">Gluing onto shared edges would open material or leave a new spine.</exception>
     public static (Brep Body, bool IsClosed) StitchAtTolerance(Brep source, double tolerance) =>
@@ -62,7 +71,8 @@ public static partial class BrepStitcher
         ValidateOrientationTolerance(tolerance);
         var options = new BrepAdvancedStitchOptions();
         var first = new StitchState(source, solid: false, wellFormed: false, options, fastEdgeCompare: true,
-            trackOrigins: trackOrigins, trackProvenance: stages is not null, closureTracking: new(1, null, default));
+            trackOrigins: trackOrigins, trackProvenance: stages is not null,
+            closureTracking: new(1, null, default, CoverJoinedFaces: true));
         var sewn = first.RunAdvanced(tolerance);
         lineage = trackOrigins ? new(source.Faces.Length, first.ReadEdgeOrigins()) : null;
         stages?.Add(first.ReadProvenanceStage());
@@ -71,7 +81,7 @@ public static partial class BrepStitcher
         {
             var second = new StitchState(body, solid: false, wellFormed: false, options with { ManifoldOnly = false },
                 fastEdgeCompare: true, closeAtSharedEdges: true, trackOrigins: trackOrigins, trackProvenance: stages is not null,
-                closureTracking: new(2, null, default));
+                closureTracking: new(2, null, default, CoverJoinedFaces: true));
             var trial = second.RunAdvanced(tolerance);
             if (trial.StitchedEdgeCount > 0)
                 body = CloseOnSharedEdges(body, trial.Body, second.ReadInheritedSpines(), lineage,
@@ -80,6 +90,7 @@ public static partial class BrepStitcher
 
         var open = HasOpenEdge(body);
         body = OrientTrimmedSurfaces(body, unifyOnly: open, modelTolerance: tolerance).Body;
+        body = body.CoverWidestStitchTolerance();
         return (body, !open && body.IsManifoldSolid);
     }
 

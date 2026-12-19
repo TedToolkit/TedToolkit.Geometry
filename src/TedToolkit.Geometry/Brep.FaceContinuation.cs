@@ -51,7 +51,7 @@ public sealed partial class Brep
             ? BrepFaceContinuation.Proved : BrepFaceContinuation.Undecided;
     }
 
-    private bool?[] ReadOutwardSides()
+    internal bool?[] ReadOutwardSides()
     {
         var present = new byte[_faces.Length];
         var material = new byte[_faces.Length];

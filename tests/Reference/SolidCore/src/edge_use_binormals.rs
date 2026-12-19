@@ -290,11 +290,14 @@ fn radial_sectors(k: &mut Kernel) {
     emit_sector(k, &mut box_body, use_, "box", 0.5, false);
     edge::set_tolerance(&mut box_body, edge, 0.01, true, true).unwrap();
     emit_sector(k, &mut box_body, use_, "box-step", 0.5, true);
-    let previous = k.fixes.edgeuse_convexity_propagates_step_off_failure;
-    k.fixes.edgeuse_convexity_propagates_step_off_failure = true;
+    // Current SolidCore always propagates the step-off failure.
+    let previous_fixes = k.fixes;
+    if let Some(flag) = k.fixes.flag_mut("edgeuse_convexity_propagates_step_off_failure") {
+        *flag = true;
+    }
     edge::set_tolerance(&mut box_body, edge, 1., true, true).unwrap();
     emit_sector(k, &mut box_body, use_, "box-failed-step", 0.5, true);
-    k.fixes.edgeuse_convexity_propagates_step_off_failure = previous;
+    k.fixes = previous_fixes;
 
     let mut l = prism(k, &[[0., 0.], [10., 0.], [10., 4.], [4., 4.], [4., 10.], [0., 10.]]);
     for (key, point) in [("l-inner", Point3::new(4., 4., 2.5)), ("l-outer", Point3::new(10., 0., 2.5))] {

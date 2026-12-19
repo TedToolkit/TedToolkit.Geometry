@@ -11,12 +11,13 @@ namespace TedToolkit.Geometry.Ops;
 
 public static partial class BrepOperations
 {
-    /// <summary>Chamfers a spline rim interrupted by a circular notch, moving a seam that cuts off a short rim piece.</summary>
+    /// <summary>Chamfers a circular notch in a spline rim or the seven edges of a notch through its round.</summary>
     /// <param name="body">The source solid. Its record remains unchanged.</param>
     /// <param name="requests">The two spline rim pieces and the middle piece of the three-piece notch, or all five rim pieces.
-    /// Each request names the common planar cap as its first support and specifies the same two setbacks.</param>
+    /// For these picks, name the common cap first. A notch through a round requires its back and both three-part
+    /// chains, with the cap, round and outside wall first. Use the same two setbacks for every request.</param>
     /// <param name="chamfered">The validated portable solid on success, or <see langword="null"/> on refusal.</param>
-    /// <param name="chamferFaces">The exterior and notch bevel face IDs, in that order, or an empty array on refusal.</param>
+    /// <param name="chamferFaces">The exterior and notch bevels, or the seven bevels by source edge ID. Empty on refusal.</param>
     /// <param name="tolerance">The finite positive model-space distance for certifying the new boundary.</param>
     /// <param name="cancellationToken">Cancels seam placement, construction, or validation.</param>
     /// <returns>True when the complete rim chamfer fits and both mitres close.</returns>
@@ -45,10 +46,12 @@ public static partial class BrepOperations
             if (!distinct.Add(request.Edge))
                 throw new ArgumentException("Each edge may be chosen only once.", nameof(requests));
         }
-        if (requests.Length is not (3 or 5))
+        if (requests.Length is not (3 or 5 or 7))
             return false;
 
         var source = BrepConverter.ToKernel(body, validateTopology: true);
+        if (requests.Length == 7)
+            return TryPublishRoundedNotch(source, requests, tolerance, cancellationToken, out chamfered, out chamferFaces);
         if (PrepareSelectedSplineNotchChamfer(source, requests, tolerance, cancellationToken) is not { } plan ||
             !plan.Guide.Body.TryAssembleUprightChamferNotch(plan.Guide, plan.CapSetback, plan.WallSetback, tolerance,
                 out var candidate, out var faces, cancellationToken) || faces is not [var exterior, var notch] || exterior == notch ||
@@ -58,6 +61,99 @@ public static partial class BrepOperations
         cancellationToken.ThrowIfCancellationRequested();
         chamfered = portable;
         chamferFaces = [.. faces];
+        return true;
+    }
+
+    /// <summary>Chamfers a notch that crosses the top round of a spline extrusion.</summary>
+    /// <param name="body">The source solid, unchanged on success or refusal.</param>
+    /// <param name="edges">The back edge and both tangent chains of three edges, in any order.</param>
+    /// <param name="facing">The nonzero direction toward the top face. A tied side follows its tangent chain.</param>
+    /// <param name="size">The first setback on the exterior and the second on the notch walls.</param>
+    /// <param name="chamfered">The validated solid or <see langword="null"/> on refusal.</param>
+    /// <param name="chamferFaces">The seven bevels by source edge ID, or an empty array on refusal.</param>
+    /// <param name="tolerance">A positive finite construction tolerance in model units.</param>
+    /// <param name="cancellationToken">Cancels side selection and construction.</param>
+    /// <returns>True when both chains and their mitres fit.</returns>
+    /// <exception cref="ArgumentNullException">The source or size is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The direction, a pick or the tolerance is invalid.</exception>
+    /// <exception cref="ArgumentException">The source is invalid or a pick is repeated.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static bool TryChamferSplineNotchRimFacing(BrepRecord body, ReadOnlySpan<BrepEdgeId> edges,
+        Vector3d facing, ChamferSize size, [NotNullWhen(true)] out BrepRecord? chamfered,
+        out ImmutableArray<BrepFaceId> chamferFaces, double tolerance = 1e-6, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(size);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!facing.TryGetLengthAndDirection(out _, out var direction))
+            throw new ArgumentOutOfRangeException(nameof(facing));
+        if (!(tolerance > 0 && double.IsFinite(tolerance)))
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        chamfered = null;
+        chamferFaces = [];
+        var distinct = new HashSet<BrepEdgeId>();
+        foreach (var id in edges)
+        {
+            if ((uint)id.Index >= (uint)body.Edges.Length)
+                throw new ArgumentOutOfRangeException(nameof(edges));
+            if (!distinct.Add(id))
+                throw new ArgumentException("Each edge may be chosen only once.", nameof(edges));
+        }
+        if (edges.Length != 7)
+            return false;
+        var source = BrepConverter.ToKernel(body, validateTopology: true);
+        var requests = new List<BrepChamferRequest>();
+        var tied = new List<(BrepEdgeId Edge, BrepChamferSupports Supports)>();
+        // solidcore-ops/src/blend.rs::chamfer_sides_facing. An upright edge
+        // inherits the common notch wall from the adjacent quarter round.
+        foreach (var id in edges)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!source.TryGetChamferSupports(id, out var supports))
+                return false;
+            var lean = supports.FirstOutwardNormal.Dot(direction) - supports.SecondOutwardNormal.Dot(direction);
+            if (Math.Abs(lean) <= 1e-12)
+                tied.Add((id, supports));
+            else
+                requests.Add(new(id, lean > 0 ? supports.First : supports.Second, size));
+        }
+        foreach (var (id, supports) in tied)
+        {
+            var edge = source.GetEdge(id);
+            BrepFaceId? first = null;
+            foreach (var request in requests)
+            {
+                var neighbor = source.GetEdge(request.Edge);
+                if (edge.StartVertex != neighbor.StartVertex && edge.EndVertex != neighbor.StartVertex &&
+                    edge.StartVertex != neighbor.EndVertex && edge.EndVertex != neighbor.EndVertex)
+                    continue;
+                var uses = source.GetRadialEdgeUses(request.Edge);
+                var other = uses[0].Face == request.FirstSupport ? uses[1].Face : uses[0].Face;
+                if (other == supports.First || other == supports.Second)
+                {
+                    var selected = other == supports.First ? supports.Second : supports.First;
+                    if (first.HasValue && first != selected)
+                        return false;
+                    first = selected;
+                }
+            }
+            if (!first.HasValue)
+                return false;
+            requests.Add(new(id, first.Value, size));
+        }
+        return TryPublishRoundedNotch(source, requests.ToArray(), tolerance, cancellationToken, out chamfered, out chamferFaces);
+    }
+
+    private static bool TryPublishRoundedNotch(Brep source, ReadOnlySpan<BrepChamferRequest> requests, double tolerance,
+        CancellationToken cancellationToken, [NotNullWhen(true)] out BrepRecord? chamfered, out ImmutableArray<BrepFaceId> chamferFaces)
+    {
+        chamfered = null;
+        chamferFaces = [];
+        if (source.ChamferRoundedNotch(requests, tolerance, cancellationToken) is not { } solid ||
+            WritePerimeterChamfer(solid, cancellationToken) is not { } result)
+            return false;
+        chamfered = result;
+        chamferFaces = [.. Enumerable.Range(source.Faces.Length, requests.Length).Select(i => new BrepFaceId(i))];
         return true;
     }
 
