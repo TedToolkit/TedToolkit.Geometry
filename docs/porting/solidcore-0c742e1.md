@@ -295,6 +295,22 @@ with counted behavior gaps and observed changed lines/effort. Keep verified
 unchanged cases in the batch's proof, retire shared duplicate implementation
 estimates and update the remaining work as each batch closes.
 
+### Known target-pin reference gap
+
+The native coincident-line-preclassification capture at mirror
+0c742e1d panics at coincident_line_preclassification.rs:78:57
+with "expected two cap runs". This is the WR619 cap crossing in
+batch T2, associated with the coincident-strip predicate change
+[4d51147](https://github.com/tangency-labs/solidcore/commit/4d51147).
+The checked-in witness was captured at mirror d8b62e4f.
+It remains required for the existing managed behavior. Reference CI attempts
+the target capture first and accepts the recorded fallback only at this exact
+target pin with the known error signature. It verifies historical fixture
+provenance and runs the original managed comparison. All other captures
+remain current-pin required. Remove the fallback when T2 has a verified
+current-pin capture and managed comparison. A passing transition workflow
+with this fallback records historical regression evidence for WR619.
+
 ## Delivery and verification
 
 1. Match each candidate to the current managed public entry point, upstream

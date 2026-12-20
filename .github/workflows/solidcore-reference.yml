@@ -44,7 +44,7 @@ jobs:
         run: |
           dotnet build build/Geometry.Reference -c Release -warnaserror
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
-      - name: Capture and compare current SolidCore fixtures
+      - name: Compare current SolidCore fixtures and recorded migration gaps
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -85,7 +85,43 @@ jobs:
           foreach ($fixture in $captures.Keys) {
             Write-Host "Capturing $fixture"
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
-            dotnet $reference current --fixture $fixture --output $file
+            if ($fixture -eq 'coincident-line-preclassification' -and
+                $pin.commit -eq '0c742e1ddbe2546d805b7597785e6dfc66ba6c6d') {
+              # T2: current SolidCore changed the WR619 coincident strip crossing.
+              # Attempt the live capture and accept only the documented panic at this pin.
+              $PSNativeCommandUseErrorActionPreference = $false
+              try {
+                $captureLog = & dotnet $reference current --fixture $fixture --output $file 2>&1
+                $captureExit = $LASTEXITCODE
+              } finally {
+                $PSNativeCommandUseErrorActionPreference = $true
+              }
+              $captureLog | ForEach-Object { Write-Host $_ }
+              if ($captureExit -ne 0) {
+                $logText = $captureLog -join [Environment]::NewLine
+                if ($logText -notmatch 'coincident_line_preclassification\.rs:78:57' -or
+                    $logText -notmatch 'expected two cap runs') {
+                  throw "Unexpected capture failure for $fixture."
+                }
+                $baseline = 'tests/Reference/coincident_line_preclassification.solidcore.json'
+                $snapshot = Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json
+                $historical = $pin.historicalFixturePins | Where-Object {
+                  $_.commit -eq 'd8b62e4fedef39826d12e5956c7ebcd4402c23e6'
+                }
+                if (@($historical).Count -ne 1 -or $snapshot.sourceCommit -ne $historical.commit -or
+                    $snapshot.sourceTree -ne $historical.sourceTree -or
+                    $snapshot.solidCraftCommit -ne $historical.solidCraftCommit -or
+                    $snapshot.rustToolchain -ne $historical.rustToolchain) {
+                  throw "Unexpected historical SolidCore provenance in $baseline."
+                }
+                Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $baseline).Path
+                Write-Warning 'Current-pin WR619 capture pending batch T2; validating the recorded historical fixture.'
+                Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Current-pin gap (T2): $fixture at $($pin.commit). The historical $($historical.commit) fixture remains a required managed comparison."
+                continue
+              }
+            } else {
+              dotnet $reference current --fixture $fixture --output $file
+            }
             $snapshot = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
             if ($snapshot.sourceCommit -ne $pin.commit -or $snapshot.sourceTree -ne $pin.sourceTree -or
                 $snapshot.solidCraftCommit -ne $pin.solidcraftCommit -or $snapshot.rustToolchain -ne $pin.rustToolchain) {
