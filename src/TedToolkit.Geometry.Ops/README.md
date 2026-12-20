@@ -1,0 +1,53 @@
+# TedToolkit.Geometry.Ops
+
+Record-based CAD modeling and geometric queries for .NET applications. Apply supported modeling, analysis and construction operations to portable inputs and obtain portable results.
+
+Targets .NET 10. The package family is in alpha preview and supported input domains are documented in the capability guide.
+
+## Install
+
+```sh
+dotnet add package TedToolkit.Geometry.Ops --prerelease
+```
+
+## Quick start
+
+```csharp
+using TedToolkit.Geometry;
+using TedToolkit.Geometry.Convert;
+using TedToolkit.Geometry.Ops;
+
+var first = BrepConverter.ToRecord(
+    BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10));
+var second = BrepConverter.ToRecord(
+    BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new Vector3d(5, 0, 0)), 10, 10, 10));
+
+var common = BrepOperations.Boolean(first, second, BrepBooleanOperation.Intersection);
+Console.WriteLine(BrepConverter.ToKernel(common).GetVolume().ToString("F0")); // 500
+```
+
+The intersection is a 5 × 10 × 10 rectangular solid. Modeling inputs must satisfy the geometry and tolerances supported by the requested operation. Where available, use typed refusal and history results to handle unsupported inputs and track original entities.
+
+## Capabilities
+
+| What you can do | How to start |
+| --- | --- |
+| Run Boolean operations and edit topology | `BrepOperations` union, intersection, difference, split, sew and healing. [Solid operations](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
+| Build and modify solids or sheets | Extrusions, revolutions, sweeps, lofts, rounds, chamfers, shell, thickening, draft and offsets. |
+| Work with specialized geometry | Planar profiles, cell grids, form editing, sheet development, threads and weld-bead geometry within documented scope. |
+| Evaluate and measure | Curves, surfaces, body measures, bounds, classifications, contacts and spatial queries. [Query scope](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
+| Carry portable results | Operation records, history, defined tolerances and typed refusal outcomes where supported. |
+
+## Related packages
+
+Ops depends on [TedToolkit.Geometry](https://www.nuget.org/packages/TedToolkit.Geometry), [TedToolkit.Geometry.Record](https://www.nuget.org/packages/TedToolkit.Geometry.Record) and [TedToolkit.Geometry.Convert](https://www.nuget.org/packages/TedToolkit.Geometry.Convert). Use [TedToolkit.Geometry.Tess](https://www.nuget.org/packages/TedToolkit.Geometry.Tess) for tessellating the results.
+
+## Further documentation
+
+- [Capability index and operation-specific limits](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md)
+- [Geometry and topology model](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/geometry-model.md)
+- [Repository overview](https://github.com/TedToolkit/TedToolkit.Geometry)
+
+## License
+
+[LGPL-3.0-only](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/LICENSE). Included license texts and notices identify the applicable third-party terms.

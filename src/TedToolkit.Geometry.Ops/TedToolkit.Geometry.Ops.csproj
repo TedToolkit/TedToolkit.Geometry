@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed boundary representation operations for TedToolkit.Geometry.</Description>
+    <Description>Record-based CAD modeling operations and geometric queries for .NET.</Description>
+    <PackageTags>cad;geometry;brep;solid-modeling;boolean</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
@@ -9,6 +10,7 @@
     <ProjectReference Include="../TedToolkit.Geometry.Convert/TedToolkit.Geometry.Convert.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
