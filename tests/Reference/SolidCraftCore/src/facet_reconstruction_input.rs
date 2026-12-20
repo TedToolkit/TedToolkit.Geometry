@@ -3,7 +3,7 @@
 // Observes acceptance and input refusals at the pinned reconstruction boundary.
 
 use serde_json::{Value, json};
-use solidcore_ops::{body::Body, mesh::reconstruct_mesh};
+use solidcore_ops::{body::Body, mesh_fit::reconstruct_mesh};
 use solidcore_record::Vec3;
 
 type Point = [f64; 3];

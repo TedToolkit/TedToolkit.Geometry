@@ -104,6 +104,166 @@ internal sealed class StructuredFaceGridTests
     }
 
     [Test]
+    [Arguments(1)]
+    [Arguments(4)]
+    public async Task Should_only_divide_the_axis_before_refining_the_aligned_quarter_cylinder_rims(int axialSegments)
+    {
+        // mesher/tests.rs::a_face_is_divided_only_along_the_directions_its_layout_reads.
+        // The side at chord .01 and extent 40 on this cylinder is 2.
+        var cylinder = new PlacedRevolutionSurface3d(new LineSegment3d(new(3, 0, 0), new(3, 0, 4)),
+            default, new(0, 0, 1), Transform3d.Identity, profileParameterFirst: true);
+        var surface = new CountingSurface(cylinder);
+        const double q = Math.PI / 2;
+        var boundary = new List<Point2d>();
+        for (var i = 0; i < axialSegments; i++)
+            boundary.Add(new((double)i / axialSegments, 0));
+        for (var i = 0; i < 12; i++)
+            boundary.Add(new(1, i * q / 12));
+        for (var i = 0; i < axialSegments; i++)
+            boundary.Add(new(1 - (double)i / axialSegments, q));
+        for (var i = 0; i < 12; i++)
+            boundary.Add(new(0, q - i * q / 12));
+
+        var division = new FaceGridDivision(surface, new(0, 0, 1, q), new(.01), 2, boundary);
+        await Assert.That(division.Thinning).IsNull();
+        await Assert.That(surface.Calls).IsEqualTo(Reads(3));
+        var grid = division.CreateRectangularGrid(StructuredFaceGrid.TryCreate([.. boundary])!, 150_000);
+        await Assert.That(grid!.Interior.Length).IsEqualTo(axialSegments == 1 ? 11 : 33);
+        // The unanchored axial lines are reused for one segment. Four segments supply anchors.
+        await Assert.That(surface.Calls).IsEqualTo(Reads(3) + Reads(13) + (axialSegments == 1 ? 0 : Reads(5)));
+    }
+
+    [Test]
+    [Arguments(1, 18)]
+    [Arguments(2, 19)]
+    public async Task Should_only_force_the_opposite_direction_above_the_safe_line_count(int stretched, int lines)
+    {
+        // The first one or two unit intervals are 1.5 units long in space, all others are 1.
+        // There are exactly 18 or 19 U lines after bisection. 18 * (8192 + 1) <= 150000.
+        var x = stretched * 1.5;
+        var end = 16 + stretched * .5;
+        var plane = new BSplineSurface(1, 1,
+            [new(0, 0, 0), new(0, 16, 0), new(x, 0, 0), new(x, 16, 0), new(end, 0, 0), new(end, 16, 0)],
+            [0, 0, stretched, 16, 16], [0, 0, 16, 16]);
+        var surface = new CountingSurface(plane);
+        var division = new FaceGridDivision(surface, new(0, 0, 16, 16), new(.01), 1,
+            [new(0, 0), new(0, 16), new(16, 16), new(16, 0)]);
+        await Assert.That(division.Thinning).IsNull();
+        await Assert.That(surface.Calls).IsEqualTo(Reads(lines) + (lines == 18 ? 0 : Reads(17)));
+        await Assert.That(division.Lines(SurfaceParameterAxis.U)!.Length).IsEqualTo(lines);
+        await Assert.That(division.Lines(SurfaceParameterAxis.V)!.Length).IsEqualTo(17);
+        await Assert.That(surface.Calls).IsEqualTo(Reads(lines) + Reads(17));
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Should_report_the_same_thinning_and_retain_the_same_lines_in_either_order(bool alongU)
+    {
+        // mesher/division.rs::a_division_is_as_both_directions_divided_and_thinned.
+        var surface = new CountingSurface(new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0)));
+        Point2d[] boundary = alongU
+            ? [new(0, 0), new(256, 0), new(512, 0)]
+            : [new(0, 0), new(0, 256), new(0, 512)];
+        var division = new FaceGridDivision(surface, new(0, 0, 512, 512), new(.01), 1, boundary);
+        await Assert.That(surface.FirstEnd).IsEqualTo(alongU ? new Point2d(0, 512) : new Point2d(512, 0));
+        await Assert.That(division.Thinning.GetValueOrDefault()).IsEqualTo(new BrepFaceGridThinning(513, 513, 387, 387));
+        var expected = Enumerable.Range(0, 387).Select(i => (double)(i * 512 / 386));
+        await Assert.That(division.Lines(SurfaceParameterAxis.U)!.SequenceEqual(expected)).IsTrue();
+        await Assert.That(division.Lines(SurfaceParameterAxis.V)!.SequenceEqual(expected)).IsTrue();
+        await Assert.That(surface.Calls).IsEqualTo(2 * Reads(513));
+    }
+
+    [Test]
+    public async Task Should_propagate_cancellation_and_reuse_a_completed_axis_refusal()
+    {
+        var surface = new CountingSurface(new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0)));
+        var division = new FaceGridDivision(surface, new(0, 0, 8192, 1), new(.01), 1,
+            [new(0, 0), new(8192, 0), new(8192, 1), new(0, 1)]);
+        await Assert.That(surface.Calls).IsEqualTo(Reads(2));
+        surface.Cancel = true;
+        await Assert.That(() => division.Lines(SurfaceParameterAxis.U)).Throws<OperationCanceledException>();
+        surface.Cancel = false;
+        // division.rs::a_division_has_at_most_one_line_more_than_its_bound.
+        // The 8192 unit intervals require 8193 lines.
+        var lines = division.Lines(SurfaceParameterAxis.U)!;
+        await Assert.That(lines.SequenceEqual(Enumerable.Range(0, 8193).Select(i => (double)i))).IsTrue();
+        var calls = surface.Calls;
+        await Assert.That(ReferenceEquals(lines, division.Lines(SurfaceParameterAxis.U))).IsTrue();
+        await Assert.That(surface.Calls).IsEqualTo(calls);
+        await Assert.That(division.Thinning).IsNull();
+
+        // A two-unit interval without a representable midpoint still refuses.
+        const double start = 9007199254740992d;
+        var end = Math.BitIncrement(start);
+        division = new(surface, new(start, 0, end, 1), new(.01), 1,
+            [new(start, 0), new(end, 0), new(end, 1), new(start, 1)]);
+        await Assert.That(division.Lines(SurfaceParameterAxis.U)).IsNull();
+        calls = surface.Calls;
+        await Assert.That(division.Lines(SurfaceParameterAxis.U)).IsNull();
+        await Assert.That(surface.Calls).IsEqualTo(calls);
+        await Assert.That(division.Thinning).IsNull();
+    }
+
+    // Public output measured before introducing lazy face divisions. The shared edge sampler
+    // chooses 16 segments per rim, while the native layout test supplies 12 directly.
+    [Test]
+    [Arguments(2d, 322, 640)]
+    [Arguments(1d, 405, 806)]
+    [Arguments(0d, 36, 68)]
+    public async Task Should_keep_the_closed_quarter_cylinder_and_its_trim_samples(double side, int vertices, int triangles)
+    {
+        var record = BrepConverter.ToRecord(BrepPrimitives.CreateCylinder(Frame3d.Identity, 3, 4, 0, 90));
+        var options = new BrepTessellationOptions(.01, maximumEdgeLength: side > 0 ? side : null) { UseStructuredFaceGrids = true };
+        var mesh = BrepTessellator.Tessellate(record, options);
+        int[] segments = side switch
+        {
+            2 => [16, 16, 2, 2, 2, 2, 2, 2, 2],
+            1 => [16, 16, 3, 4, 4, 4, 3, 4, 4],
+            _ => [16, 16, 1, 1, 1, 1, 1, 1, 1],
+        };
+        await Assert.That(mesh.EdgeVertices.Select(e => e.Length - 1).SequenceEqual(segments)).IsTrue();
+        await Assert.That(mesh.Vertices.Length).IsEqualTo(vertices);
+        await Assert.That(mesh.Triangles.Length).IsEqualTo(triangles);
+        await Assert.That(mesh.FaceRefinementLimits).IsEmpty();
+        var measure = HollowCylinderTests.MeasureMesh(mesh);
+        await Assert.That(measure.OpenEdges).IsEqualTo(0);
+        await Assert.That(measure.InvalidEdges).IsEqualTo(0);
+        await Assert.That(measure.Euler).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Should_use_the_boundary_alone_on_an_unsized_plane()
+    {
+        var record = BrepConverter.ToRecord(BrepPrimitives.CreatePlanarRectangle(Frame3d.Identity, 4, 4));
+        var mesh = BrepTessellator.TessellateAll(record, new BrepTessellationOptions(.01) { UseStructuredFaceGrids = true });
+        await Assert.That(mesh.Vertices.Length).IsEqualTo(4);
+        await Assert.That(mesh.Triangles.Length).IsEqualTo(2);
+        await Assert.That(mesh.FaceRefinementLimits).IsEmpty();
+    }
+
+    // Five isocurves. All rejected intervals in these charts stop at the endpoint length test.
+    private static int Reads(int lines) => 5 * lines + 15 * (lines - 1);
+
+    private sealed class CountingSurface(ISurface3d surface) : ISurface3d
+    {
+        internal int Calls { get; private set; }
+        internal Point2d FirstEnd { get; private set; }
+        internal bool Cancel { get; set; }
+
+        public Point3d Evaluate(double u, double v) => surface.Evaluate(u, v);
+
+        public (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateWithDerivatives(double u, double v)
+        {
+            if (Cancel)
+                throw new OperationCanceledException();
+            if (++Calls == 2)
+                FirstEnd = new(u, v);
+            return surface.EvaluateWithDerivatives(u, v);
+        }
+    }
+
+    [Test]
     [Arguments(200_000)]
     [Arguments(0)]
     public async Task Should_keep_each_edge_shared_on_a_closed_cylindrical_sector(int budget)

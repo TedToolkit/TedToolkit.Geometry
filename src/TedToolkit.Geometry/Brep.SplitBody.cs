@@ -54,7 +54,7 @@ public sealed partial class Brep
     }
 
     private (Brep Negative, Brep Positive)? SplitByPlanarSheet(Brep sheet, PlanarSurface3d plane, CancellationToken cancellationToken,
-        Bounds2d? rectangle = null)
+        Bounds2d? rectangle = null, bool classifyShallowCaps = false)
     {
         if (!IsManifoldSolid)
             throw new NotSupportedException("A body split requires closed manifold material boundaries.");
@@ -99,6 +99,8 @@ public sealed partial class Brep
             if (material is not { } side || !body.Body.TryGetFaceInteriorPoint(side.Face, out var sample))
                 throw new InvalidOperationException("A cut body face has no measurable material side.");
             var distance = sample.Point.OffsetFrom(plane.Origin).Dot(normal);
+            if (classifyShallowCaps && Math.Abs(distance) <= tolerance && ReadJoinPlane(body.Body.GetFace(side.Face)) is not null)
+                distance = body.Body.ReadShallowSplitCapSide(side.Face, plane.Origin, normal, tolerance, cancellationToken);
             if (!double.IsFinite(distance) || Math.Abs(distance) <= tolerance)
                 throw new NotSupportedException("A cut body face does not resolve to one side of the sheet.");
             (distance < 0 ? negative : positive).Add(side with { IsReversed = !side.IsReversed });
@@ -146,6 +148,39 @@ public sealed partial class Brep
             if (location.Region is not { } region)
                 throw new InvalidOperationException("A point on the slicing sheet could not be classified against the body.");
             return !GetRegion(region).IsVoid;
+        }
+    }
+
+    // A completely imprinted cap can have a shallow lens whose chosen interior point falls in the cut tolerance band.
+    private double ReadShallowSplitCapSide(BrepFaceId face, Point3d origin, Vector3d normal, double tolerance,
+        CancellationToken cancellationToken)
+    {
+        var negative = 0d;
+        var positive = 0d;
+        foreach (var id in GetFaceEdgeIds(face))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var edge = GetEdge(id);
+            var interval = edge.Interval;
+            var reach = Math.Max(tolerance, edge.Tolerance);
+            if (!Read(edge.Curve.Evaluate(interval.Min), reach) ||
+                !Read(edge.Curve.Evaluate(interval.Midpoint), reach) ||
+                !Read(edge.Curve.Evaluate(interval.Max, SplineKnotSide.Left), reach) ||
+                (negative < 0 && positive > 0))
+                return 0;
+        }
+        return negative + positive;
+
+        bool Read(Point3d point, double reach)
+        {
+            var distance = point.OffsetFrom(origin).Dot(normal);
+            if (!double.IsFinite(distance))
+                return false;
+            if (distance < -reach)
+                negative = Math.Min(negative, distance);
+            else if (distance > reach)
+                positive = Math.Max(positive, distance);
+            return true;
         }
     }
 

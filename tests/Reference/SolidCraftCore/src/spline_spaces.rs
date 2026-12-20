@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use solidcore::geom::spline_space as kernel;
-use solidcore_ops::spline_space::{Cond, Interpolant, MAX_SPACE_DIMENSION, Space, SplineFailure, embed};
+use solidcore_ops::spline_space::{Cond, Interpolant, MAX_SPACE_DIMENSION, Refusal, Space, embed};
 
 fn row(key: &str, values: impl IntoIterator<Item = f64>) {
     print!("{key}");
@@ -30,7 +30,7 @@ fn basis_and_embedding() {
         ("above", 2., 1, false), ("above-degree", 0.8, usize::MAX, false)] {
         let (first, basis) = if left { space.basis_left(t, derivative) } else { space.basis(t, derivative) }.unwrap();
         row(&format!("basis-{key}"), [first as f64].into_iter().chain(basis));
-        row(&format!("eval-{key}"), space.eval(&controls, t, derivative, |p| *p).unwrap());
+        row(&format!("eval-{key}"), space.eval_mapped(&controls, t, derivative, |p| *p).unwrap());
     }
     let refined = space.refined(&[0.15, 0.8, 0.95, 0.15, -1., 1., f64::NAN]).unwrap();
     row("refined", refined.knots().iter().copied());
@@ -48,12 +48,12 @@ fn basis_and_embedding() {
     let bad = Space::with_breaks(3, &[0., 0.4, 0.8, 1.]).unwrap();
     let bad_degree = Space::with_breaks(4, &[0., 0.4, 0.8, 1.]).unwrap();
     row("space-refusals", [
-        Space::polynomial(17, 0., 1.).unwrap_err() == SplineFailure::UnsupportedDegree,
-        Space::with_breaks(1, &vec![0.; MAX_SPACE_DIMENSION + 1]).unwrap_err() == SplineFailure::TooLarge,
-        Space::new(3, vec![0., 0., 0., 0., f64::NAN, 1., 1., 1., 1.]).unwrap_err() == SplineFailure::InvalidKnots,
-        embed(&space, &controls, &bad).unwrap_err() == SplineFailure::InvalidKnots,
-        embed(&space, &controls, &bad_degree).unwrap_err() == SplineFailure::UnsupportedDegree,
-        embed(&small, &source[..1], &smallest).unwrap_err() == SplineFailure::InvalidCount,
+        Space::polynomial(17, 0., 1.).unwrap_err() == Refusal::Degree,
+        Space::with_breaks(1, &vec![0.; MAX_SPACE_DIMENSION + 1]).unwrap_err() == Refusal::Storage,
+        Space::new(3, vec![0., 0., 0., 0., f64::NAN, 1., 1., 1., 1.]).unwrap_err() == Refusal::Knots,
+        embed(&space, &controls, &bad).unwrap_err() == Refusal::Knots,
+        embed(&space, &controls, &bad_degree).unwrap_err() == Refusal::Degree,
+        embed(&small, &source[..1], &smallest).unwrap_err() == Refusal::CurveDefinition,
     ].map(f64::from));
 }
 
@@ -84,10 +84,10 @@ fn interpolation() {
     let repeated = vec![Cond { t: 0.5, der: 0 }; 2];
     let outside = vec![Cond { t: -0.5, der: 0 }, Cond { t: 1., der: 0 }];
     row("fit-refusals", [
-        Interpolant::lowest(repeated, 0., 1.).unwrap_err() == SplineFailure::Singular,
-        Interpolant::lowest(outside, 0., 1.).unwrap_err() == SplineFailure::InvalidParameter,
-        fit.fit(&[raw(0.); 3]).unwrap_err() == SplineFailure::InvalidCount,
-        fit.fit(&[raw(f64::INFINITY); 4]).unwrap_err() == SplineFailure::NonFinite,
+        Interpolant::lowest(repeated, 0., 1.).unwrap_err() == Refusal::Singular,
+        Interpolant::lowest(outside, 0., 1.).unwrap_err() == Refusal::Parameter,
+        fit.fit(&[raw(0.); 3]).unwrap_err() == Refusal::CurveDefinition,
+        fit.fit(&[raw(f64::INFINITY); 4]).unwrap_err() == Refusal::Numerical,
     ].map(f64::from));
 }
 

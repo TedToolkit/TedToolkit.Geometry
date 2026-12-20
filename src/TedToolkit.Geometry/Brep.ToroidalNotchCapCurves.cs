@@ -15,20 +15,7 @@ public sealed partial class Brep
             if (edge is not { Curve: BSplineCurve original, CurveLabel: Circle3d } || edge.IsNativeBareLine == true)
                 continue;
 
-            var check = CheckEdgeGeometry(id, cancellationToken: token);
-            if (check.Issues != BrepEdgeGeometryIssues.CoincidentSplineControls || check.CoincidentControlSpan is not { } span ||
-                !(span.Max < edge.Interval.Min || edge.Interval.Max < span.Min))
-                continue;
-
-            // An unused span of the original circle form can round to coincident controls.
-            // Keep the edge clock and certify the exact restriction before replacing its carrier.
-            var active = original.Extract(edge.Interval);
-            var scale = 1d;
-            foreach (var control in active.ControlPoints)
-                scale = Math.Max(scale, control.MaximumMagnitude);
-            var budget = Math.Min(Tolerance, CertifiedGeometry.Gamma(1024) * scale);
-            if (!CurveGapQueries.TryProveSplineCorrespondence(original, active, edge.Interval, budget, token, out var gap) ||
-                gap > budget)
+            if (ReadRestrictedCircularCarrier(id, original, token) is not { } active)
                 continue;
 
             edges ??= (BrepEdge[])_edges.Clone();
@@ -37,5 +24,26 @@ public sealed partial class Brep
 
         return edges is null ? this : new(_vertices, edges, _loops, _faces, _shells, _regions, _authoredRadialUses,
             tolerance: Tolerance);
+    }
+
+    private BSplineCurve? ReadRestrictedCircularCarrier(BrepEdgeId id, BSplineCurve original, CancellationToken token)
+    {
+        var edge = GetEdge(id);
+        var check = CheckEdgeGeometry(id, cancellationToken: token);
+        if (check.Issues != BrepEdgeGeometryIssues.CoincidentSplineControls || check.CoincidentControlSpan is not { } span ||
+            !(span.Max < edge.Interval.Min || edge.Interval.Max < span.Min))
+            return null;
+
+        // Keep the edge clock and certify the exact restriction before replacing its carrier.
+        var active = original.Extract(edge.Interval);
+        if (active.FindCoincidentControlSpan(SplineControlCoincidenceTolerance, token) is not null)
+            return null;
+
+        var scale = 1d;
+        foreach (var control in active.ControlPoints)
+            scale = Math.Max(scale, control.MaximumMagnitude);
+        var budget = Math.Min(Tolerance, CertifiedGeometry.Gamma(1024) * scale);
+        return CurveGapQueries.TryProveSplineCorrespondence(original, active, edge.Interval, budget, token, out var gap) &&
+            gap <= budget ? active : null;
     }
 }

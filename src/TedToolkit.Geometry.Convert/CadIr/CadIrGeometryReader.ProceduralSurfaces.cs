@@ -95,7 +95,7 @@ public static partial class CadIrGeometryReader
         private CarrierFit DirectrixPlacementFit(JsonElement geometry, double tolerance, ReadOnlySpan<Point3d> lineBoundary = default) =>
             PlacementFitFor(ReadText(geometry, "kind"), new(tolerance, ControlReach(lineBoundary)));
 
-        private static CurveCarrier ReadFiniteDirectrix(JsonElement geometry, string face, CarrierFit fit, int depth = 0)
+        private CurveCarrier ReadFiniteDirectrix(JsonElement geometry, string face, CarrierFit fit, int depth = 0)
         {
             var kind = ReadText(geometry, "kind");
             switch (kind)

@@ -27,7 +27,8 @@ public sealed partial class Brep
     /// <returns>The result with closed material boundaries, or a single exterior region when no material remains.</returns>
     /// <remarks>Supports separate and transverse boundaries, mixed contacts on affine polygonal faces,
     /// coincident spline bodies with matching charts, complete opposed caps with matching spline rims, and
-    /// complete coaxial bands with matching walls or aligned cylinder and frustum seams. Partially overlapping
+    /// complete coaxial bands with matching walls or aligned cylinder and frustum seams. A symmetric axial flute can share a cylinder wall
+    /// throughout a controlled twist. Partially overlapping
     /// cylindrical sectors can share a wall when the imprints and retained edge guides have certified
     /// chart correspondences. A cylindrical seam aligned with or extending past a box panel can retain touching material regions.</remarks>
     /// <exception cref="ArgumentNullException">An operand is null.</exception>
@@ -100,6 +101,9 @@ public sealed partial class Brep
         zone = tolerance ?? Math.Max(first.Tolerance, second.Tolerance);
         if (zone == 0)
             zone = DefaultTolerance;
+        if (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
+            first.TrySubtractCylindricalFlute(second, zone, cancellationToken) is { } fluted)
+            return fluted;
         var stripBand = tolerance ?? first.Tolerance + second.Tolerance;
         if (operation is BrepBooleanOperation.Intersection or BrepBooleanOperation.Difference && lineage is null &&
             IsShallowPlanarStripContact(first, second, stripBand, cancellationToken,

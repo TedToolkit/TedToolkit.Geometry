@@ -3,7 +3,7 @@
 // Adapts phase_shifted_stepped_cylinder and the corresponding tests in mesh_reconstruction/tests.rs.
 
 use serde_json::json;
-use solidcore_ops::{body::Body, mesh::reconstruct_mesh};
+use solidcore_ops::{body::Body, mesh_fit::reconstruct_mesh};
 use solidcore_record::{Vec3, brep::Surface};
 
 type Point = [f64; 3];

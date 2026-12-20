@@ -12,8 +12,11 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 
 public static partial class CadIrGeometryWriter
 {
-    private sealed record WholeCylinder(int Face, Frame3d Frame, double Radius, TrimRecord?[] Trims)
+    private sealed record WholeCylinder(int Face, Frame3d Frame, double Radius, double Height, int LowerRim, int UpperRim,
+        TrimRecord?[] Trims)
     {
+        internal ImmutableArray<NamedCylinderEnd> NamedEnds { get; init; } = [];
+
         internal JsonObject WriteSurface() => new()
         {
             ["kind"] = "cylinder", ["origin"] = Coordinate(Write(Frame.Origin)), ["axis"] = Coordinate(Write(Frame.ZAxis)),
@@ -21,10 +24,13 @@ public static partial class CadIrGeometryWriter
         };
     }
 
-    private static WholeCylinder? ReadWholeCylinder(BrepRecord record, int shell, double tolerance)
+    private static WholeCylinder? ReadWholeCylinder(BrepRecord record, int shell, double tolerance) =>
+        record is { Faces.Length: 3, Edges.Length: 3, Vertices.Length: 2, Loops.Length: 3 }
+            ? ReadWholeCylinderShell(record, shell, tolerance) : null;
+
+    private static WholeCylinder? ReadWholeCylinderShell(BrepRecord record, int shell, double tolerance)
     {
-        if (record.Faces.Length != 3 || record.Edges.Length != 3 || record.Vertices.Length != 2 || record.Loops.Length != 3 ||
-            record.Shells[shell] is not { Faces: [_, _, _], WireEdges.IsEmpty: true, Vertex: null })
+        if (record.Shells[shell] is not { Faces: [_, _, _], WireEdges.IsEmpty: true, Vertex: null })
             return null;
         var walls = record.Shells[shell].Faces.Where(use => record.Faces[use.Face].SurfaceLabel is CylinderSurfaceRecord).ToArray();
         if (walls is not [var wall] ||
@@ -79,7 +85,7 @@ public static partial class CadIrGeometryWriter
 
             // The spline rims keep their intrinsic speed and the original cap pcurves. Their wall
             // isoparameters follow a nonlinear angle, so only the two affine meridian links are written.
-            return new(wall.Face, authored, label.Radius,
+            return new(wall.Face, authored, label.Radius, v1, lowerRim, upperRim,
                 [null, AngularMeridian(right, Math.Tau, v0, v1), null, AngularMeridian(left, 0, v0, v1)]);
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
@@ -196,7 +202,11 @@ public static partial class CadIrGeometryWriter
         try
         {
             var trial = new DocumentWriter(tolerance);
-            new BodyWriter(record, prefix, null, trial, null, wholeCylinder: cylinder).Append(regions, "solid", name);
+            new BodyWriter(record, prefix, null, trial, null, wholeCylinders: [cylinder]).Append(regions, "solid", name);
+            if (cylinder.NamedEnds.Any(end =>
+                    !WritesCarrier(trial.Surfaces, FormattableString.Invariant($"{prefix}:surface#{end.Face}"), "plane") ||
+                    !WritesCarrier(trial.Curves, FormattableString.Invariant($"{prefix}:curve#{end.Edge}"), "circle")))
+                return false;
             var result = CadIrGeometryReader.ReadBodies(trial.Serialize());
             if (!result.Failures.IsEmpty || result.Regions is not [var body] ||
                 body.Record.Faces.Length != 3 || body.Record.Edges.Length != 3 || body.Record.Vertices.Length != 2 ||
@@ -210,5 +220,8 @@ public static partial class CadIrGeometryWriter
         {
             return false;
         }
+
+        static bool WritesCarrier(JsonArray rows, string id, string kind) =>
+            rows.Any(row => row!["id"]!.GetValue<string>() == id && row["geometry"]!["kind"]!.GetValue<string>() == kind);
     }
 }

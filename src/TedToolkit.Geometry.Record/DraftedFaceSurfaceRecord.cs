@@ -35,10 +35,10 @@ public sealed record DraftFaceDefinitionRecord(DraftSupportRecord Source, bool O
     /// <exception cref="ArgumentException">The definition has an invalid structure.</exception>
     public void ValidateStructure()
     {
-        BrepRecord.Require(Source is not null && Source.Support is (CylinderSurfaceRecord or ConeSurfaceRecord) && Source.Form is not null,
-            "A wall draft requires a cylindrical or conical source and its spline form.");
+        BrepRecord.Require(Source is not null && Source.Support is (PlanarSurfaceRecord or CylinderSurfaceRecord or ConeSurfaceRecord) &&
+            Source.Form is not null, "A face draft requires a planar, cylindrical, or conical source and its spline form.");
         BrepRecord.Require(Draft is not null && Draft.NeutralOrigin.IsFinite && Draft.NeutralNormal.IsFinite &&
-            Draft.PullDirection.IsFinite && double.IsFinite(Draft.AngleRadians), "Invalid wall draft inputs.");
+            Draft.PullDirection.IsFinite && double.IsFinite(Draft.AngleRadians), "Invalid face draft inputs.");
         Source.Form.ValidateStructure();
     }
 }

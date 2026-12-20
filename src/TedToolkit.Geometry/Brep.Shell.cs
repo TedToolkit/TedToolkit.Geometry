@@ -134,6 +134,12 @@ public sealed partial class Brep
             allowCurvedProof = true;
         }
         else if (thickness < 0 && openFaces.IsEmpty && lineage is null &&
+                 TryShellPeriodicBore(-thickness, reach, cancellationToken) is { } bored)
+        {
+            shell = bored;
+            allowCurvedProof = true;
+        }
+        else if (thickness < 0 && openFaces.IsEmpty && lineage is null &&
                  TryShellSlottedFrustum(-thickness, reach, cancellationToken) is { } slotted)
         {
             shell = slotted;

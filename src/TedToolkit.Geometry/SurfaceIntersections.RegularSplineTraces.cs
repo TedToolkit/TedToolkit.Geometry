@@ -80,6 +80,13 @@ public static partial class SurfaceIntersections
                     intersection = new([], [], []);
                     return true;
                 }
+                if (SplinePairSection.ReadExactOverlap(first.Surface, second.Surface, tolerance, cancellationToken)
+                    is { } overlap && TraceBoundedOverlap(first.Surface, second.Surface, overlap, tolerance,
+                        cancellationToken) is { } boundary)
+                {
+                    intersection = boundary;
+                    return true;
+                }
                 _ = TryFit(first, 2, out a);
                 _ = TryFit(second, 2, out b);
             }

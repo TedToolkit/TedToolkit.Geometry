@@ -535,7 +535,7 @@ public sealed partial class Brep
         if (sourceParameters is null)
             return null;
         var contact = SurfaceIntersections.IntersectSplineSupports(source.Surface, firstDomain, target.Surface, secondDomain,
-            tolerance, useTrimBoundaries: true);
+            tolerance, useTrimBoundaries: true, cancellationToken: cancellationToken);
         if (contact.TrimCharts is not { } charts)
             return null;
         var chartTolerance = 8 * FaceUvRegion.ReadResolution(secondDomain);

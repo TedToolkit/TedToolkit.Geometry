@@ -26,6 +26,16 @@ public sealed partial class Brep
         {
             try
             {
+                // A twist may keep every vertex in a narrow sector while
+                // its walls turn almost a full revolution. Along the common
+                // cap axis both caps supply exact heights. Only take this
+                // direction when it proves the sign of the entire boundary.
+                if (ReadTensorCapAxis() is { } capAxis &&
+                    Enclose(capAxis, out var axial, alongCapAxis: true) && axial.Sign != BrepVolumeSign.Undecided)
+                {
+                    enclosure = axial;
+                    return true;
+                }
                 // Moving a toroidal seam can change vertex extents without changing the material.
                 // A shared analytic sweep axis can select a sharper sign certificate.
                 if (ReadCommonCardinalTorusAxis(axisOfFlux) is { } torusAxis &&
@@ -43,9 +53,35 @@ public sealed partial class Brep
 
         return Enclose(axisOfFlux, out enclosure);
 
-        bool Enclose(int axis, out BrepVolumeEnclosure volume) =>
+        bool Enclose(int axis, out BrepVolumeEnclosure volume, bool alongCapAxis = false) =>
             TryEncloseProjectedBoundary(VolumeProjection.Cardinal(bounds.Midpoint, axis), null, signs, 0,
-                out volume, out _, cancellationToken, new VolumeFluxWork(axis, target.Low, signOnly));
+                out volume, out _, cancellationToken, new VolumeFluxWork(axis, target.Low, signOnly), alongCapAxis);
+    }
+
+    private int? ReadTensorCapAxis()
+    {
+        if (_faces.Length < 3)
+            return null;
+        int? axis = null;
+        var count = 0;
+        foreach (var face in _faces)
+        {
+            if (face.Plane is not { } plane)
+            {
+                if (face is not { Loops.Length: 1, ProceduralBlend: null, ProceduralSweep: null, DraftedSurface: null,
+                        Surface: { DegreeU: 3, DegreeV: 1 or 2, ControlPointCountU: <= 513, ControlPointCountV: <= 9 } } ||
+                    !CoversAxialTensorRectangle(face))
+                    return null;
+                continue;
+            }
+            var normal = plane.AxisU.X == 0 && plane.AxisV.X == 0 ? 0 :
+                plane.AxisU.Y == 0 && plane.AxisV.Y == 0 ? 1 :
+                plane.AxisU.Z == 0 && plane.AxisV.Z == 0 ? 2 : -1;
+            if (normal < 0 || axis is { } previous && previous != normal || ++count > 2)
+                return null;
+            axis = normal;
+        }
+        return count == 2 ? axis : null;
     }
 
     private int? ReadCommonCardinalTorusAxis(int ordinaryAxis)
@@ -152,7 +188,8 @@ public sealed partial class Brep
     }
 
     private bool TryEncloseProjectedBoundary(VolumeProjection projection, Interval[]? exactHeights, int[] signs, double maximumFaceRemainder,
-        out BrepVolumeEnclosure enclosure, out VolumeFluxResult? refinement, CancellationToken cancellationToken, VolumeFluxWork? work = null)
+        out BrepVolumeEnclosure enclosure, out VolumeFluxResult? refinement, CancellationToken cancellationToken, VolumeFluxWork? work = null,
+        bool alongCapAxis = false)
     {
         enclosure = default;
         refinement = null;
@@ -169,7 +206,8 @@ public sealed partial class Brep
             cancellationToken.ThrowIfCancellationRequested();
             var face = _faces[i];
             if (!TryReadMeasureBoundary(face, pairTrims: true, cancellationToken, out var loops, out var extent) ||
-                !VolumeTrimLift.TryRead(face, extent, projection, cancellationToken, out var patch, forVolumeSign: work?.SignOnly == true))
+                !VolumeTrimLift.TryRead(face, extent, projection, cancellationToken, out var patch,
+                    forVolumeSign: work?.SignOnly == true, alongCapAxis: alongCapAxis))
                 return false;
             var model = new ProjectedFaceFlux();
             var integrateFace = false;

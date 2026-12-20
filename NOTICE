@@ -12,6 +12,61 @@ integrator, B-rep conversion, and tessellation APIs.
 Source https://github.com/tangency-labs/solidcore
 Commit 3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a
 See externals/solidcraft/solidcore/NOTICE and externals/solidcraft/solidcore/ATTRIBUTION.md.
+At the SolidCore pin 374713f0, the cylindrical wall move follows
+solidcore-offset/src/offset/offset_faces.rs and offset_executive/step_gaps.rs.
+Its regression inputs are the two 26099 cases in solidcore/tests/kernel_cases/shell.
+The near-tangent rim round adapts solidcore-blend/src/blend/blend_corner/
+section_mitre.rs and solidcore-ops/tests/blend.rs. Split seam handling follows
+solidcore-kernel/src/heal/stitch/p1.rs and topology/edgeuse/p3.rs with a
+bilinear input from solidcore/fixtures/heal.stitch_p2/coverage.json.
+The cylindrical tool slides follow solidcore-sweep/src/sweep/swept_volume.rs
+and solidcore-ops/tests/swept_volume.rs. The axial flute comparisons use the
+controlled skin in solidcore-ops/src/sweep/controlled.rs. The signed volume
+checks on those skins follow solidcore-kernel/src/mass/enclosure.rs.
+Ray visit ordering follows solidcore-tess/src/ray.rs.
+Tied candidate ordering adapts ipnsort from Rust 1.99.1,
+library/core/src/slice/sort/{unstable,shared}. Copyright (c) The Rust
+Project Contributors. Used under Apache-2.0.
+The swept path follows solidcore-ops/src/swept_volume.rs and the turn
+conditions in solidcore-sweep/src/sweep/swept_volume.rs.
+Curved seam transfers follow solidcore-kernel/src/heal/stitch/p2.rs
+and topology/brep/p7.rs. Paired intersection endpoints follow
+solidcore-kernel/src/intersect/curve_class/{p1,p2,p3,p5}.rs.
+The bounded spline sections adapt solidcore-ssi/src/patches/intersect.rs
+and bspline_coincide.rs. The grid selection follows solidcore-tess/src/mesher.
+The closed bore, loft sheet and threaded lands follow solidcore-offset/src/
+offset/offset_executive/spline_seams.rs, offset_geometry_creation.rs and
+offset_geometry_creation/thread_separator.rs. The comparisons include the
+pinned SolidCore #29686, #29124 and #31237 records.
+The notched lip and its supports adapt solidcore-ops/src/blend.rs,
+solidcore-blend/src/blend/fillet_geom/p2.rs and solidcore-kernel/src/blend/
+fillet_section/{certificate,recertify}.rs. The #25627 and #25628 comparisons
+use solidcore-ops/tests/{measure,blend_chamfer_corner}.rs and their records.
+The controlled sweep and wall scan comparisons adapt the tests in
+solidcore-ops/tests/controlled_sweep.rs and solidcore-ops/src/wall_scan_tests.rs.
+Validation of native plane supports for exact rounds follows
+solidcore-record/src/brep/blend.rs, solidcore-kernel/src/surface/
+procedural_blend/convert.rs and solidcore-kernel/src/surface/implicit.rs.
+Convex translational swept volumes adapt solidcore-ops/src/swept_volume.rs
+and solidcore-sweep/src/sweep/swept_volume.rs. The regression cases follow
+solidcore-ops/tests/swept_volume.rs. The fitted section and translated rim
+comparisons follow the regressions in solidcore-ssi/src/lib.rs.
+Spatial circular contact classification follows solidcore-kernel/src/
+intersect/curve_class/{p3,p9}.rs, query/face/p2.rs, curve/ellipse/p2.rs,
+geom/geom_utility/p1.rs and geom/tol.rs. The native ray grid and bounds follow solidcore-tess/src/
+ray/face.rs and solidcore-nurbs/src/clamped.rs. Tensor span preparation,
+projection, subdivision and root isolation follow solidcore-kernel/src/
+eval/{ray_spline,ray_tensor}.rs.
+Curved trim subdivision, winding tests and tensor-side and corner joins
+adapt solidcore-tess/src/ray/face.rs and solidcore-kernel/src/eval/
+{ray_spline,ray_tensor}.rs. Lazy UV line sampling and the evaluation-count
+regression follow solidcore-tess/src/mesher/uv.rs. Face division and the
+structured layout tests follow solidcore-tess/src/mesher/division.rs,
+mod.rs and tests.rs.
+The coincident prism rims adapt the directed edges and identified seams in
+solidcore-kernel/src/surface/bspline_coincide/exact_verify.rs and
+solidcore-ssi/src/patches/bspline_coincide.rs. The wave, narrow strip and
+periodic tube regressions use solidcore-ssi/src/lib.rs.
 Spline intersection cell refinement and normal-cone tests adapt
 ssi/src/piece.rs. Preparing, placing, densifying, splitting, and fitting
 intersection traces follows ssi/src/{patch,invert,densify}.rs and
@@ -112,6 +167,11 @@ Connected sheet layout follows the planar rigid motions, graph placement,
 bend zones and trim bands in solidcore/src/develop/{rigid,layout,flat}.rs.
 Sheet reliefs follow the slot bands, torn-end spline fit and corner
 cut geometry in solidcore/src/develop/{layout,refusal}.rs.
+The updated bend reliefs, outline ends and layout comparisons adapt SolidCraft
+crates/feature-sheet-metal/src/data.rs and flat/{layout,tests}.rs at 7fce0d9.
+Copyright (c) 2026 SolidCraft contributors. Used under Apache-2.0.
+See externals/solidcraft/NOTICE.
+The straight outline fit adapts solidcore-develop/src/develop/hermite.rs.
 Sheet rip cutback distances follow Lap::cuts in solidcore/src/develop/sheet.rs.
 Sheet rip boundaries follow the surface metric, cutbacks and loop joins in
 solidcore/src/develop/{layout,fold,seg,refusal}.rs.
@@ -836,7 +896,9 @@ separate material classification in the same source. The native
 comparison replays tests/contact_between_bodies.rs and the portable
 queries in solidcore-ops/src/contact.rs.
 Portable B-rep sewing and the shared-edge material-side checks adapt
-solidcore-ops/src/stitch.rs.
+solidcore-ops/src/stitch.rs. The joined planar side and widest tolerance
+checks adapt solidcore-kernel/src/heal/stitch/p1.rs, topology/edgeuse/p3.rs
+and topology/brep/p2.rs. The square sheet cases follow solidcore-ops/tests/stitch.rs.
 Portable face merging also adapts the redundant topology removal in
 solidcore/src/topology/brep/p5.rs and its edge and vertex checks.
 Trim witnesses use certified Bernstein controls from the authored
