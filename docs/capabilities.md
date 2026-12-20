@@ -159,7 +159,7 @@ difference for closed manifold solids with separate or transverse boundaries.
 They return closed B-reps with material and cavity regions. Empty results have
 an exterior region and can pass through Record and Convert. See the
 [verified Boolean cases](porting/solidcore.md).
-A controlled sweep can cut a symmetric [flute touching a cylinder](porting/solidcore-374713f.md#axial-twists-against-a-cylinder).
+A controlled sweep can cut a symmetric [flute touching a cylinder](https://github.com/TedToolkit/TedToolkit.Geometry/blob/9e5b083fb6316b028cd4d999058aba15397edcc4/docs/porting/solidcore-374713f.md#axial-twists-against-a-cylinder).
 Pass the cylinder first and the swept tool second with
 `BrepBooleanOperation.Difference`. The tool must span both end planes
 and its outer arc must follow the cylinder through the twist.

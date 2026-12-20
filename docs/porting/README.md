@@ -112,7 +112,7 @@ in later managed comparisons.
 
 Run `dotnet run --project build/Geometry.Reference -c Release -- inventory --check`
 to verify the pinned Cargo workspace. The inventory follows the vendored Git tree.
-The [archived unit plan](solidcore-units.tsv) records the previous baseline.
+The [archived unit plan](https://github.com/TedToolkit/TedToolkit.Geometry/blob/9e5b083fb6316b028cd4d999058aba15397edcc4/docs/porting/solidcore-units.tsv) records the previous baseline.
 The experimental NURBS grid fixture retains its original capture because the
 pinned workspace removed the prototype crate. Its managed regression replays that fixture.
 The [probe catalogue](../../tests/Reference/SolidCraftCore/README.md) lists the other
@@ -143,12 +143,22 @@ constraint conflicts. [Sketch batch 08l](../sketch/porting.md#batch-08l)
 ### SolidCore pin transition
 
 The [active pin](../../solidcore-pin.json) maps SolidCraft
-`7fce0d93edac1abe7449310e31bebde8cce3a7df` to SolidCore mirror
-`374713f0db90d910aedfb1c2a0dd08a6499b13fd`. The shared subtree is
-`f112485ab5d06b631dc2192e92a58d9bf4713992`. Use the
-[39-behavior ledger](solidcore-374713f.md) for the scope and Release
-evidence of this transition. Counts in the older assessments below
-describe their own inputs and revisions.
+`da0f968e064166a80e6ba53c461213e4963ab47f` to SolidCore mirror
+`0c742e1ddbe2546d805b7597785e6dfc66ba6c6d`. The shared subtree is
+`4fb4c5b2a3be0fc4a89e8af0f9fb9c66c6b53c03`. The [active migration inventory](solidcore-0c742e1.md)
+records the 388 upstream changes, their initial migration scope and the
+pending comparison and Release evidence.
+
+The previous [39-behavior ledger](https://github.com/TedToolkit/TedToolkit.Geometry/blob/9e5b083fb6316b028cd4d999058aba15397edcc4/docs/porting/solidcore-374713f.md) records the completed
+transition at mirror `374713f0`. It passed all 39 scoped behaviors,
+17,947 Geometry tests and 260 Sketch tests with zero pending rechecks.
+Its historical limits and earlier comparisons stay available in Git history.
+The full-library evidence count includes comparisons from several revisions.
+
+#### Historical reference harness assessment
+
+The following observations describe the earlier 13a6beea2 and 374713f0
+baselines. Their captured results retain those source revisions.
 
 The preceding mirror commit had the same Git tree, `61967f24afbc4a30f2de219c84eb7c8329f210c1`,
 as the SolidCore subtree of SolidCraft commit `13a6beea21ffc0b256c746c4d794a2e9fa572c89`.

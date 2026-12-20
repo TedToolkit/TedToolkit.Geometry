@@ -1,7 +1,9 @@
 # SolidCraft Sketch port
 
-The Git link for [SolidCraft](../../externals/solidcraft) pins
-`13a6beea21ffc0b256c746c4d794a2e9fa572c89`. This port follows
+The last verified Sketch baseline is `13a6beea21ffc0b256c746c4d794a2e9fa572c89`.
+The [active SolidCraft pin](../../solidcore-pin.json) is newer. The
+[migration inventory](../porting/solidcore-0c742e1.md#solidcraft-geometry-outside-the-mirror)
+tracks the pending cumulative Sketch update. This port follows
 `crates/sketch` for constraint geometry, solving, and solver diagnostics.
 Sketch exposes headless constraint data, measurements and solving behavior.
 The constraint tests submit numeric parameter changes and temporary point
@@ -13,7 +15,7 @@ fixtures. The [main solution](../../TedToolkit.Geometry.slnx) builds both
 suites. Build the [Sketch test project](../../tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj)
 for focused solver development.
 
-## Progress
+## Historical progress at 13a6beea2
 
 All nine workstreams have managed Release verification, native comparisons,
 and recorded differences. Sketch takes resolved geometry and request
