@@ -149,7 +149,7 @@ Release candidate for related batches.
 | --- | ---: | --- | --- | --- |
 | **N1** Numeric and spline invariants | 12 | — | Kernel | Root ordering, polynomial bounds, degree elevation and derivatives, repeated points and near-apex/degenerate charts. Verify curve and surface evaluation, exact analytic and ULP-scale controls. |
 | **Q1** Metric and analytic measurement | 9 | — | Kernel, Ops | Plane height/distance, curvature and exact corner/extent queries, bore axis and rotated thin-body volume. Verify analytic measurement and transformation-invariant values. |
-| **X3** STEP metadata | 2 | — | Record, Convert | Transparency, part number/revision and unknown placeholders. Verify semantic metadata round-trip with legacy optional values. |
+| **X3** STEP metadata | 2 | — | Record, Convert | Transparency, part number/revision, unknown placeholders and STEP string escapes. Verify semantic metadata round-trip with legacy optional values and control characters. |
 | **N2** Bounded trim and surface intersection | 7 | N1 | Kernel, Ops | Domain clipping, near-identical splines, interval bounds and translated/dropped UV proofs. Verify surfaceIntersections and trimmed curve queries, clipped domains and retained pcurves. |
 | **N3** Surface extension and boundary refusals | 7 | N2 | Kernel, Record, Ops | Exact extensions, all-edge distance, boundary seams and self-fold refusals. Verify surface extension, edge correspondence and unsupported/invalid extension cases. |
 | **N4** Spline rebuilding and face editing | 6 | N2 | Kernel, Record, Convert, Ops | Certified refit, exact analytic-to-NURBS conversion, live offset fields, Coons fold rejection. Verify record round-trip and exact shape/trim comparison for face edits. |
@@ -295,7 +295,13 @@ with counted behavior gaps and observed changed lines/effort. Keep verified
 unchanged cases in the batch's proof, retire shared duplicate implementation
 estimates and update the remaining work as each batch closes.
 
-### Known target-pin reference gap
+### Known target-pin reference gaps
+
+The active target SolidCraft and matching SolidCore mirror define all future
+managed behavior, including algorithms, edge cases, tolerances and refusals.
+Historical fixtures preserve existing regression evidence during migration.
+Every affected batch replaces the historical expectation with the verified
+target behavior and retires its CI transition entry.
 
 The native coincident-line-preclassification capture at mirror
 0c742e1d panics at coincident_line_preclassification.rs:78:57
@@ -306,10 +312,27 @@ The checked-in witness was captured at mirror d8b62e4f.
 It remains required for the existing managed behavior. Reference CI attempts
 the target capture first and accepts the recorded fallback only at this exact
 target pin with the known error signature. It verifies historical fixture
-provenance and runs the original managed comparison. All other captures
-remain current-pin required. Remove the fallback when T2 has a verified
-current-pin capture and managed comparison. A passing transition workflow
-with this fallback records historical regression evidence for WR619.
+provenance and runs the original managed comparison. Remove the fallback
+when T2 has a verified current-pin capture and managed comparison.
+
+The remaining 27 current-pin probes captured successfully on the next
+reference CI run. Of 457 managed comparisons, 455 passed and two exposed
+target-pin differences. Both target snapshots are retained as CI artifacts.
+The reference workflow retains these exact failed case identities and
+assertion signatures, and requires every other comparison to pass.
+
+| Batch | Current-pin discrepancy | Required historical replay |
+| --- | --- | --- |
+| Q1 | [0a6d249](https://github.com/tangency-labs/solidcore/commit/0a6d249) changes a point beyond a 2D extent side from a boundary inward vector to no boundary vector. SolidCoreExtent2dTests, supporting-edge case (support-line, 0, 3). | extent2d fixture at d8b62e4f; supporting-edge method and all its data rows. |
+| X3 | [f35c421](https://github.com/tangency-labs/solidcore/commit/f35c421) encodes STEP tab, CR and LF with escapes instead of dropping them. StepPart21WriterTests, real and Unicode literal case. | step-exchange fixture at d8b62e4f; real and Unicode literal method. |
+
+CI runs the target comparisons first and verifies the complete TUnit result.
+Only these recorded case identities and assertion failures are eligible
+at the exact target pin. It then validates the historical fixture provenance
+and requires the same cases to pass on the historical replay. Any other
+failure or incomplete report fails verification. The initial target run is
+retained for the pending migration, with the corresponding historical replay
+recorded as regression evidence.
 
 ## Delivery and verification
 
