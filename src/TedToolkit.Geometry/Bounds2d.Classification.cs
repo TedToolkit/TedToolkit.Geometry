@@ -114,24 +114,38 @@ public readonly partial record struct Bounds2d
         return OppositeEndpointsMeet(_u, other._u, tolerance) && OppositeEndpointsMeet(_v, other._v, tolerance);
     }
 
-    /// <summary>Whether the point is within tolerance of any of the four supporting edge lines.</summary>
+    /// <summary>Whether the point is within tolerance of a side of the extent over its coordinate span.</summary>
     public bool IsOnBoundary(Point2d point, double tolerance = EffectiveZero) =>
-        GetBoundaryEdges(point, tolerance) != Bounds2dEdges.None;
+        TryGetBoundaryInwardVector(point, out _, tolerance);
 
     /// <summary>
-    /// Checks the four supporting edge lines and reports signed inward components. When both
-    /// edges match on an axis, its minimum edge takes precedence.
+    /// Checks the extent's sides within tolerance and reports signed inward components.
+    /// A matching side requires the other coordinate to lie within its span expanded by the tolerance.
+    /// When both edges match on an axis, its minimum edge takes precedence.
     /// </summary>
+    /// <remarks>The inward vector is zero when no side matches.</remarks>
     public bool TryGetBoundaryInwardVector(Point2d point, out Vector2d inward, double tolerance = EffectiveZero)
     {
-        var edges = GetBoundaryEdges(point, tolerance);
-        inward = new(
-            (edges & Bounds2dEdges.UMinimum) != 0 ? 1 : (edges & Bounds2dEdges.UMaximum) != 0 ? -1 : 0,
-            (edges & Bounds2dEdges.VMinimum) != 0 ? 1 : (edges & Bounds2dEdges.VMaximum) != 0 ? -1 : 0);
-        return edges != Bounds2dEdges.None;
+        // SolidCore geom/extent2d.rs::Extent2d::is_point_on_boundary (SCX catalogue 152).
+        var xIn = point.X >= _u.Min - tolerance && point.X <= _u.Max + tolerance;
+        var yIn = point.Y >= _v.Min - tolerance && point.Y <= _v.Max + tolerance;
+        var u = 0d;
+        var v = 0d;
+        if (yIn && Math.Abs(point.X - _u.Min) <= tolerance)
+            u = 1;
+        else if (yIn && Math.Abs(point.X - _u.Max) <= tolerance)
+            u = -1;
+        if (xIn && Math.Abs(point.Y - _v.Min) <= tolerance)
+            v = 1;
+        else if (xIn && Math.Abs(point.Y - _v.Max) <= tolerance)
+            v = -1;
+
+        inward = new(u, v);
+        return u != 0 || v != 0;
     }
 
     /// <summary>Returns the flags for all supporting edge lines within tolerance of the point.</summary>
+    /// <remarks>Each coordinate is checked independently, including outside the side's span.</remarks>
     public Bounds2dEdges GetBoundaryEdges(Point2d point, double tolerance = EffectiveZero)
     {
         var edges = Bounds2dEdges.None;

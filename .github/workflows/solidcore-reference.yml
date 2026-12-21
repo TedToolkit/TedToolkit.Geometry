@@ -44,7 +44,7 @@ jobs:
         run: |
           dotnet build build/Geometry.Reference -c Release -warnaserror
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
-      - name: Compare current SolidCore fixtures and recorded migration gaps
+      - name: Compare current SolidCore fixtures
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -139,6 +139,7 @@ jobs:
             'NativeIntersectionWireWriterTests|NativePlacedRevolutionWriterTests'
             'BrepPlaneSeparationTests|SurfaceBoundaryExtentTests|BrepFaceLoopContainmentTests|BodyContactTests'
             'ClassifyFaceCurveTests|TryClassifyFaceCurveTests'
+            'EvaluateDerivativesTests|ProjectedCurveTests|PointSetPlaneFitParityTests|EndpointDeformationParityTests'
           ) -join '|'
           $filter = "/*/*/($cases)/*"
           $currentResults = Join-Path $PWD '.reference/reference-ci/current'
@@ -168,65 +169,11 @@ jobs:
           }
 
           $tests = @(Read-CompleteComparison $currentResults)
-          $failed = @($tests | Where-Object { $_.status -in 'failed', 'error' })
-          if (($failed.Count -eq 0 -and $currentExit -ne 0) -or
-              ($failed.Count -gt 0 -and $currentExit -ne 2)) {
+          $failed = @($tests | Where-Object { $_.status -ne 'passed' })
+          if ($currentExit -ne 0 -or $failed.Count -ne 0) {
             throw "Current comparison exited with $currentExit for $($failed.Count) failed cases."
           }
-
-          # Current SolidCraft is authoritative. These exact test differences are pending
-          # managed migration. Keep running every target-pin comparison and replay only
-          # the affected methods against their recorded historical fixtures.
-          $gaps = @()
-          if ($pin.commit -eq '0c742e1ddbe2546d805b7597785e6dfc66ba6c6d') {
-            $gaps = @(
-              @{
-                Class = 'SolidCoreExtent2dTests'
-                Display = 'Should_match_native_supporting_edges_and_outside_distances(support-line, 0, 3)'
-                Message = 'Expected to be equal to False'
-                Trace = 'SolidCoreExtent2dTests\.cs:line 41'
-                Fixture = 'extent2d'
-                Batch = 'Q1'
-              },
-              @{
-                Class = 'StepPart21WriterTests'
-                Display = 'Should_encode_reals_and_unicode_literals_like_the_pinned_writer'
-                Message = 'which differs at index 161'
-                Trace = 'StepPart21WriterTests\.cs:line 21'
-                Fixture = 'step-exchange'
-                Batch = 'X3'
-              }
-            )
-            foreach ($gap in $gaps) {
-              $present = @($tests | Where-Object { $_.className -eq $gap.Class -and $_.displayName -eq $gap.Display })
-              if ($present.Count -ne 1) { throw "Missing or duplicate known-gap case $($gap.Display)." }
-            }
-          }
-          foreach ($case in $failed) {
-            $matching = @($gaps | Where-Object { $_.Class -eq $case.className -and $_.Display -eq $case.displayName })
-            if ($matching.Count -ne 1 -or $case.exception.message -notmatch $matching[0].Message -or
-                $case.exception.stackTrace -notmatch $matching[0].Trace) {
-              throw "Unexpected target-pin failure: $($case.className).$($case.displayName)."
-            }
-            Write-Warning "Recorded target-pin discrepancy ($($matching[0].Batch)): $($case.displayName)"
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Target-pin comparison pending ($($matching[0].Batch)): $($case.displayName)."
-          }
-          if ($failed.Count -gt 0) {
-            Use-HistoricalFixture 'extent2d' 'd8b62e4fedef39826d12e5956c7ebcd4402c23e6' 'Q1'
-            Use-HistoricalFixture 'step-exchange' 'd8b62e4fedef39826d12e5956c7ebcd4402c23e6' 'X3'
-            $historicalResults = Join-Path $PWD '.reference/reference-ci/historical'
-            $historicalFilter = '/*/*/(SolidCoreExtent2dTests|StepPart21WriterTests)/(Should_match_native_supporting_edges_and_outside_distances|Should_encode_reals_and_unicode_literals_like_the_pinned_writer)'
-            dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter $historicalFilter --results-directory $historicalResults
-            $historicalTests = @(Read-CompleteComparison $historicalResults)
-            if (@($historicalTests | Where-Object { $_.status -ne 'passed' }).Count -ne 0) {
-              throw 'Historical replay failed.'
-            }
-            foreach ($case in $failed) {
-              $replayed = @($historicalTests | Where-Object { $_.id -eq $case.id -and $_.status -eq 'passed' })
-              if ($replayed.Count -ne 1) { throw "Historical replay omitted $($case.displayName)." }
-            }
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Historical replay passed $($historicalTests.Count) cases; $($failed.Count) target-pin discrepancies remain pending."
-          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Managed comparison passed $($tests.Count) cases."
       - name: Upload reference comparison evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -404,8 +351,8 @@ jobs:
           foreach ($fixture in $captures.Keys) {
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
             dotnet $reference legacy --fixture $fixture --output $file
-            # Keep the historical capture. Exact expansion terms are compared against the current pin's zero elimination.
-            if ($fixture -eq 'floating-expansion') { continue }
+            # Keep historical captures when the managed contract has advanced to current-pin behavior.
+            if ($fixture -in 'floating-expansion', 'extent2d', 'step-exchange') { continue }
             Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
           }
           $env:TEDTOOLKIT_LEGACY_CURVE_PROBE = dotnet $reference legacy-probe

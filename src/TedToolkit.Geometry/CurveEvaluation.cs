@@ -28,9 +28,9 @@ public static class CurveEvaluation
     /// Curve-in-volume evaluation accepts Hermite and clamped Cartesian spline sources in their managed
     /// active intervals. It lifts requested derivatives through order three and pads later slots with zero.
     /// A spline derivative requires a terminal span retained by the native knot search.
-    /// Parallel, perspective and rotation projections forward the requested order to a supported source
-    /// and project each returned derivative as a displacement. For perspective projection, the base of
-    /// each displacement is the projected position.
+    /// Parallel, perspective and rotation projections forward the requested order to a supported source.
+    /// Parallel and rotation projections apply their linear map to the derivatives. Perspective projection
+    /// differentiates the rational map of the source curve, including higher orders produced by the varying depth.
     /// The destination changes only on success.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The curve is null.</exception>
@@ -103,14 +103,47 @@ public static class CurveEvaluation
         if (projection.Kind == PlaneProjection3d.ProjectionKind.Oblique)
             throw new NotSupportedException("The native projected-curve evaluator does not support a distinct projection direction.");
 
-        // ProjectedCurve::evaluate uses the stored parallel axis and the projected perspective base.
+        // ProjectedCurve::evaluate uses the stored parallel axis.
         if (projection.Kind == PlaneProjection3d.ProjectionKind.Parallel)
             projection = PlaneProjection3d.StoredParallel(projection.Origin, projection.Axis);
         var source = EvaluateDerivatives(curve.SourceCurve, parameter, derivatives, side);
+        if (projection.Kind == PlaneProjection3d.ProjectionKind.Perspective)
+            return ReadPerspectiveProjection(projection, source, derivatives);
         var point = projection.ProjectPointCore(source);
         for (var i = 0; i < derivatives.Length; i++)
             derivatives[i] = projection.ProjectVectorCore(point, derivatives[i]);
         return point;
+    }
+
+    // ProjectedCurve::evaluate in curve/projected_curve.rs (SCX catalogue 126).
+    private static Point3d ReadPerspectiveProjection(PlaneProjection3d projection, Point3d source, Span<Vector3d> derivatives)
+    {
+        var normal = projection.Axis;
+        var eye = projection.Auxiliary;
+        var planeDepth = normal.Dot(projection.Origin.OffsetFrom(eye.AsPoint()));
+        Span<Vector3d> quotient = stackalloc Vector3d[derivatives.Length + 1];
+        Span<double> depths = stackalloc double[quotient.Length];
+        quotient[0] = source.OffsetFrom(eye.AsPoint());
+        derivatives.CopyTo(quotient[1..]);
+        for (var k = 0; k < quotient.Length; k++)
+            depths[k] = normal.Dot(quotient[k]);
+
+        // For f = D / g, differentiate f g = D and subtract the previously computed orders.
+        for (var k = 0; k < quotient.Length; k++)
+        {
+            var numerator = quotient[k];
+            var binomial = 1d;
+            for (var j = 1; j <= k; j++)
+            {
+                binomial *= (double)(k + 1 - j) / j;
+                numerator = numerator.Subtract(quotient[k - j].Scale(binomial * depths[j]));
+            }
+            quotient[k] = numerator.Divide(depths[0]);
+        }
+
+        for (var i = 0; i < derivatives.Length; i++)
+            derivatives[i] = quotient[i + 1].Scale(planeDepth);
+        return eye.Add(quotient[0].Scale(planeDepth)).AsPoint();
     }
 
     private static Point3d ReadLine(CurveDerivatives3d jet, Span<Vector3d> derivative)

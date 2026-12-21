@@ -38,8 +38,52 @@ internal sealed class SolidCoreExtent2dTests
         await Assert.That(Unit.Contains(point, out var distance)).IsEqualTo(row[0] == 1d);
         await Assert.That(distance).IsEqualTo(row[1]).Within(1e-14);
         await Assert.That((int)Unit.GetBoundaryEdges(point)).IsEqualTo((int)row[2]);
+        await Assert.That(Unit.IsOnBoundary(point)).IsEqualTo(row[3] == 1d);
         await Assert.That(Unit.TryGetBoundaryInwardVector(point, out var inward)).IsEqualTo(row[3] == 1d);
         await Assert.That(inward).IsEqualTo(new Vector2d(row[4], row[5]));
+    }
+
+    // SolidCore geom/extent2d.rs::tests::a_point_on_a_sides_line_past_the_side_is_not_on_the_boundary.
+    [Test]
+    [Arguments(100d, 0d, Bounds2dEdges.VMinimum)]
+    [Arguments(-3d, 1d, Bounds2dEdges.VMaximum)]
+    [Arguments(0d, 7d, Bounds2dEdges.UMinimum)]
+    [Arguments(1d, -.5d, Bounds2dEdges.UMaximum)]
+    public async Task Should_refuse_inversion_past_the_span_of_a_supporting_line(double u, double v, Bounds2dEdges edges)
+    {
+        const double tolerance = 1e-9;
+        var point = new Point2d(u, v);
+        await Assert.That(Unit.GetBoundaryEdges(point, tolerance)).IsEqualTo(edges);
+        await Assert.That(Unit.IsOnBoundary(point, tolerance)).IsFalse();
+        await Assert.That(Unit.TryGetBoundaryInwardVector(point, out var inward, tolerance)).IsFalse();
+        await Assert.That(inward).IsEqualTo(default(Vector2d));
+        await Assert.That(Unit.TryInvert(point, out _, tolerance)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(1d, 0d, -1d, 1d, 1d, 0d)]
+    [Arguments(.5d, 1d + 1e-10, 0d, -1d, .5d, 1d)]
+    [Arguments(1d + 1e-10, -1e-10, -1d, 1d, 1d, 0d)]
+    public async Task Should_accept_and_clamp_side_and_corner_hits_within_tolerance(
+        double u, double v, double inwardU, double inwardV, double clampedU, double clampedV)
+    {
+        const double tolerance = 1e-9;
+        var point = new Point2d(u, v);
+        await Assert.That(Unit.IsOnBoundary(point, tolerance)).IsTrue();
+        await Assert.That(Unit.TryGetBoundaryInwardVector(point, out var inward, tolerance)).IsTrue();
+        await Assert.That(inward).IsEqualTo(new Vector2d(inwardU, inwardV));
+        await Assert.That(Unit.TryInvert(point, out var parameters, tolerance)).IsTrue();
+        await Assert.That(parameters).IsEqualTo(new Point2d(clampedU, clampedV));
+    }
+
+    [Test]
+    public async Task Should_prefer_the_minimum_edge_on_a_collapsed_axis()
+    {
+        var thin = new Bounds2d(0, 0, 0, 1);
+        var point = new Point2d(0, .5);
+        await Assert.That(thin.GetBoundaryEdges(point)).IsEqualTo(Bounds2dEdges.UMinimum | Bounds2dEdges.UMaximum);
+        await Assert.That(thin.TryGetBoundaryInwardVector(point, out var inward)).IsTrue();
+        await Assert.That(inward).IsEqualTo(new Vector2d(1, 0));
     }
 
     [Test]

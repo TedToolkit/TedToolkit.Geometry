@@ -146,8 +146,8 @@ The [active pin](../../solidcore-pin.json) maps SolidCraft
 `da0f968e064166a80e6ba53c461213e4963ab47f` to SolidCore mirror
 `0c742e1ddbe2546d805b7597785e6dfc66ba6c6d`. The shared subtree is
 `4fb4c5b2a3be0fc4a89e8af0f9fb9c66c6b53c03`. The [active migration inventory](solidcore-0c742e1.md)
-records the 388 upstream changes, their initial migration scope and the
-pending comparison and Release evidence.
+records the 388 upstream changes, dependency-aware migration scope and the
+current comparison and separately tracked targeted and full-suite Release evidence.
 
 The previous [39-behavior ledger](https://github.com/TedToolkit/TedToolkit.Geometry/blob/9e5b083fb6316b028cd4d999058aba15397edcc4/docs/porting/solidcore-374713f.md) records the completed
 transition at mirror `374713f0`. It passed all 39 scoped behaviors,
