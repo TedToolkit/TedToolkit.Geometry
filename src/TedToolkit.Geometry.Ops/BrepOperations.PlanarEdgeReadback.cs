@@ -11,6 +11,18 @@ public sealed record PlanarEdgeReadback(double? Tolerance, ImmutableArray<Planar
 
 public static partial class BrepOperations
 {
+    /// <summary>Gets the model-space allowance used to read planar edges of a portable body.</summary>
+    /// <param name="body">The portable boundary representation.</param>
+    /// <param name="cancellationToken">Cancels the body scan.</param>
+    /// <inheritdoc cref="Brep.GetPlanarEdgesTolerance" path="/returns|/remarks|/exception"/>
+    /// <exception cref="ArgumentNullException">The body is null.</exception>
+    public static double GetPlanarEdgesTolerance(BrepRecord body, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        cancellationToken.ThrowIfCancellationRequested();
+        return BrepConverter.ToKernel(body).GetPlanarEdgesTolerance(cancellationToken);
+    }
+
     /// <summary>Reads portable edges in a plane, retaining their analytic support or exact spline interval.</summary>
     /// <param name="body">The portable boundary representation.</param>
     /// <param name="edges">Edge IDs in requested result order.</param>

@@ -40,12 +40,12 @@ public sealed partial class Brep
                 switch (ReadHoleSupport(face))
                 {
                     case CylinderFaceLabel { Radius: > 0 } c when double.IsFinite(c.Radius) &&
-                        ReadHoleSpan(face, side, c.Frame) is { } cylinderSpan:
+                        ReadHoleSpan(face, side, c.Frame, c, cancellationToken) is { } cylinderSpan:
                         if (ReadHoleWall(face, c, cylinderSpan) is { } wall)
                             walls.Add(wall);
                         break;
                     case ConeFaceLabel c when double.IsFinite(c.RadiusAtOrigin) && double.IsFinite(c.HalfAngleRadians) &&
-                        ReadHoleSpan(face, side, c.Frame) is { } coneSpan:
+                        ReadHoleSpan(face, side, c.Frame, null, cancellationToken) is { } coneSpan:
                         cones.Add(new(c.Frame.Origin, c.Frame.ZAxis, c.RadiusAtOrigin, Math.Tan(c.HalfAngleRadians), coneSpan));
                         break;
                 }
@@ -191,7 +191,8 @@ public sealed partial class Brep
         };
     }
 
-    private ParameterInterval? ReadHoleSpan(BrepFace face, BrepFaceUse side, Frame3d frame)
+    private ParameterInterval? ReadHoleSpan(BrepFace face, BrepFaceUse side, Frame3d frame,
+        CylinderFaceLabel? cylinder, CancellationToken cancellationToken)
     {
         var surface = face.Surface;
         var domain = surface.ActiveSurfaceBounds;
@@ -204,6 +205,16 @@ public sealed partial class Brep
         var oriented = side.IsReversed ? normalSense : -normalSense;
         if (!(oriented < 0) || !double.IsFinite(oriented))
             return null;
+
+        if (cylinder is not null)
+        {
+            if (ReadCylinderCircularRimExtent(face, cylinder) is { } circular)
+                return circular;
+            // A swapped chart must measure the actual boundary, including the extrema of curved rims.
+            if (ReadCylinderAngleInV(face, frame, cancellationToken) == true)
+                return ReadCylinderAxialExtent(face, frame, 1e-5, cancellationToken) is { WithinTolerance: true } extent
+                    ? extent.Range : null;
+        }
 
         var axialU = Math.Abs(du.Dot(axis) * domain.Width) > Math.Abs(dv.Dot(axis) * domain.Height);
         return ReadChart(axialU) ?? ReadChart(!axialU);

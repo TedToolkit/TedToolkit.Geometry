@@ -144,6 +144,7 @@ jobs:
             'BezierControlBoundsParityTests|BernsteinPlaneContactParityTests|CheckControlNetTests|StepPresentationStyleWriterTests'
             'GlobalSpatialSearchParityTests|NearApexConeRecognitionTests|PlaneDistanceParityTests'
             'CornerFootRoundingTests|LargeSplineNetParityTests|LargeSplineNetStepTests|SurfaceEvaluationFailureTests|CheckOffsetRegularityTests'
+            'PlanarProfileCubicRestrictionTests|PlanarEdgeFittingTests|CylinderAxialExtentParityTests|HoleStackTests'
           ) -join '|'
           $filter = "/*/*/($cases)/*"
           $currentResults = Join-Path $PWD '.reference/reference-ci/current'

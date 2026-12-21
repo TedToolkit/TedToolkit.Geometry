@@ -243,6 +243,21 @@ on the selected material region. Separate pieces on opposite sides retain
 their own distances. The query returns `false` when the bounded search
 cannot resolve an actual surface witness.
 
+`Brep.GetPlanarEdgesTolerance` and its `BrepOperations` record facade compute
+the body-scale tolerance for downstream planar-edge readback. The scale
+includes vertices and intrinsic quarter, midpoint and three-quarter edge
+stations. `Brep.GetCylinderAngleInV` identifies the chart's angular direction,
+and `GetCylinderAxialExtent` measures the actual trimmed boundary along the
+cylinder's physical axis. Check `WithinTolerance` before relying on the
+extent when a curve search consumes its work budget. See the
+[current migration evidence](porting/solidcore-0c742e1.md#wave-1f--cubic-profile-restriction-planar-edge-tolerance-and-bore-extent)
+for the supported inputs and outstanding Boolean integration case.
+
+`PlanarProfileOperations.CubicContains` tests whether a portable cubic Bézier
+segment is a restriction of another. Either traversal direction is accepted;
+the comparison proves all four restricted controls within the coordinate
+rounding tolerance after proposing endpoint parameters.
+
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
 parameter interval and a work counter. For example, a direction of (−2, 0, 0)

@@ -86,8 +86,7 @@ public sealed partial class BSplineSurface
             while (pending.TryPop(out var current))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++examined > budget)
-                    return default;
+                examined++;
                 if (current.Forms.IsPositive)
                     continue;
                 if (current.Forms.FirstDiagonal.High < 0)
@@ -100,6 +99,9 @@ public sealed partial class BSplineSurface
                         ? new(SurfaceOffsetRegularity.Fold, middle, site.Radius)
                         : default;
                 }
+                // The native budget only stops work on a patch that remains uncertified without a proved fold.
+                if (examined > budget)
+                    return default;
                 if (current.Depth >= maximumDepth || !value.IsFinite || current.Forms.AreAllSamplesAmbiguous(value) ||
                     !current.TrySplit(out var first, out var second))
                 {
