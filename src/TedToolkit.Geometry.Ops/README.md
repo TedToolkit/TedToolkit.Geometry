@@ -35,7 +35,7 @@ The intersection is a 5 × 10 × 10 rectangular solid. Modeling inputs must sati
 | Run Boolean operations and edit topology | `BrepOperations` union, intersection, difference, split, sew and healing. [Solid operations](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
 | Build and modify solids or sheets | Extrusions, revolutions, sweeps, lofts, rounds, chamfers, shell, thickening, draft and offsets. |
 | Work with specialized geometry | Planar profiles, cell grids, form editing, sheet development, threads and weld-bead geometry within documented scope. |
-| Evaluate and measure | Curves, surfaces, body measures, bounds, classifications, contacts and spatial queries. [Query scope](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
+| Evaluate and measure | Curves, surfaces, body measures, bounds, classifications, contacts and datum-plane distances with `PlaneDistanceOperations`. [Query scope](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
 | Carry portable results | Operation records, history, defined tolerances and typed refusal outcomes where supported. |
 
 ## Related packages

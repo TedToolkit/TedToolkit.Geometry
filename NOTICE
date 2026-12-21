@@ -27,6 +27,8 @@ Ray visit ordering follows solidcore-tess/src/ray.rs.
 At pin 0c742e1d the STEP part identifiers and revision handling follow
 solidcore-step/src/write/product.rs and SolidCraft's
 crates/kernel-solidcore/src/step_in/mod.rs (SolidCraft da0f968e).
+The datum-plane measurements follow cad-geom/src/plane_geom.rs and SolidCraft's
+crates/engine/src/cmd/measure_sel.rs at the same pin.
 Copyright (c) 2026 SolidCraft contributors. Used under Apache-2.0.
 See externals/solidcraft/NOTICE.
 Tied candidate ordering adapts ipnsort from Rust 1.99.1,

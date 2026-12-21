@@ -1,7 +1,7 @@
 # SolidCore migration scope at `0c742e1d`
 
 **Active migration, 2026-12-21.** The [active pin](../../solidcore-pin.json) defines
-the source baseline. The first three verified implementation groups cover N1, Q1 and X3
+the source baseline. The first four verified implementation groups cover N1, Q1 and X3
 behaviors. The pull request tracks the implementation and Release CI. Use the
 [porting workflow](README.md#batch-workflow) and [main ledger](solidcore.md) when
 implementing and verifying a batch.
@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **10 current-pin items verified; 1 partially verified** |
+| **Total** | **303** | **72** | **13** | **388** | **14 current-pin items verified, 1 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -333,8 +333,13 @@ contains 999 files, with test assembly SHA-256
 The solution built in 1m 58s with zero warnings and errors. The combined targeted
 run passed **232/232** tests with zero skips in 2.1s. The report and candidate
 manifest are SHA-256-bound in the local `0c742e1-wave1-a/batch-receipt.json`.
-The current SolidCore reference verification passed on both [push](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726146808) and [pull request](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726151504) at `4c047e1`. The full-suite outcome is pending. There are zero pending rechecks in the
-targeted receipt.
+At `4c047e1`, current SolidCore reference verification passed on both
+[push](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726146808)
+and [pull request](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726151504).
+The [remote Release, Sketch and package workflow](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726151607)
+also passed. The local frozen full suite passed **18,044/18,044** Geometry tests
+with zero failures and skips in 45m 20s. The targeted and full-suite receipts
+have complete SHA-256-bound evidence and zero pending rechecks.
 
 | Batch / upstream | Managed comparison | Target evidence and outstanding scope |
 | --- | --- | --- |
@@ -360,7 +365,7 @@ PRODUCT[0] number is empty, as the new native writer requires. The incremental
 test-project build took 00:01:14.7568644. The repaired combined targeted run
 passed **577/577** tests with zero skips in 00:00:04.9104584. The SHA-256-bound report,
 candidate manifest and preceding targeted receipt are tracked in the local
-`0c742e1-wave1-b2/batch-receipt.json`. The full-suite result is pending. The
+`0c742e1-wave1-b2/batch-receipt.json`. The [current reference workflow](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50728078661) passed at `e7cc96b`. The full-suite result is pending. The
 targeted receipt carries 0 pending rechecks.
 
 | Batch / upstream | Managed comparison | Target evidence and outstanding scope |
@@ -382,7 +387,7 @@ The baseline is `e7cc96bf4c0fdd5353a7f01e0237bc210d0b3b1c`. The frozen Release c
 The Release solution build took 00:03:10.7418883 with zero warnings and errors.
 The cumulative targeted run passed **730/730** tests with zero skips in 00:00:05.6488910.
 The report, candidate manifest and preceding targeted receipts are SHA-256-bound
-in `0c742e1-wave1-c/batch-receipt.json`. The full-suite slot is still pending,
+in `0c742e1-wave1-c/batch-receipt.json`. The [current reference workflow](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50728902181) passed at `f646bd6`. The full-suite slot is still pending,
 and the targeted receipt carries 0 pending rechecks.
 
 | Batch / upstream | Managed comparison | Target evidence and outstanding scope |
@@ -394,9 +399,52 @@ and the targeted receipt carries 0 pending rechecks.
 
 Ten of 303 behavior candidates have verified targeted dispositions and one is
 partially verified. X3 has targeted evidence for both assigned behavior commits.
-The remaining foundation work includes global solver setup and ray ordering,
-near-apex cone recognition, the remaining spline validation and size cases,
-and the coalesced datum-plane measurement queries.
+Wave 1D covers global solver setup and ray ordering, near-apex cone
+recognition and the coalesced datum-plane measurement queries.
+
+## Wave 1D — solver setup, cone recognition and datum-plane measurement
+
+The baseline is `f646bd6ec1758d40dcff25f2db02e8d328fe37d7`. Frozen Release candidate
+`D6D09882AFDEB25E2CBC64E5ACD7A4330A3DEFE8C2712A4B04F64CFF44815906` contains 999 files, with test assembly SHA-256
+`64D20AA790F0BCBBB7153B935D2C0BD39AC36BB21A57A169D53B89A44CF3B92A`.
+The initial solution build completed in 56s with zero warnings and errors.
+The first targeted run passed 842/843 tests. Its translated-sphere measurement
+failed after 3m 23s in the generic surface search. The repair reuses the exact
+whole-sphere support and single-cover certificate to evaluate the sphere's
+levels, bounds and closest-point callback analytically without changing the
+recorded witness or its tolerance. The rebuilt solution took 00:00:30.9827156.
+The cumulative repaired targeted run passed **843/843** tests with zero skips in 00:00:03.8196746.
+Evidence is SHA-256-bound in the local `0c742e1-wave1-d2/batch-receipt.json`. After
+wave 1A's full suite passed, the six frozen receipts were replayed in candidate
+order and carried 0 pending rechecks. The next full-suite run is active on
+the cumulative wave 1D candidate.
+
+| Batch / upstream | Managed comparison | Target evidence and outstanding scope |
+| --- | --- | --- |
+| N1 `4c1d529` | `GlobalSpatialSearchParityTests` | All native unsigned maximization categories begin at the maximizing sentinel when unset. Signed and explicit finite bounds retain their own meaning. Ray traversal can split either tree and orders children from the first active ray box's minimum. The managed B-rep ray primitive uses its existing specialized implementation. |
+| N1 `f2beb01` | `NearApexConeRecognitionTests` | Pinned near-apex cone combinations with 0/100/1000 translation, exchanged UV, reversed orientation and stretched parameter intervals. Recognition derives a reliable frame from the far circle when the pinned direction-loss criterion applies and preserves the existing positive-nappe certificate. The managed analytic chart uses its documented positive-slope convention. |
+| Q1 `8d8f4ef`, `97df951` | `PlaneDistanceParityTests` | Signed plane heights, actual orthogonal witnesses, first crossing, disconnected samples, strict first ties, level/closest-surface search, and exact nearest/farthest B-rep material-region selection. The pinned host's display-point/triangle selection is supplied through the kernel sample queries. The host's dedicated analytic ellipse nearest-point path is outside these two commits. |
+
+The separate `2411e74` review identifies a SolidCraft build without the
+geometry kernel and its seeded random-shape verification tool. The managed
+packages always use a geometry kernel; there is no corresponding backend
+stub or CLI fuzz generator in their runtime API. This candidate is reviewed
+as host/verification scope with no managed runtime change.
+
+Fourteen of 303 behavior candidates have verified targeted dispositions, one
+has partial evidence and one has a reviewed host-only disposition. The N1
+remaining implementation scope includes `6ed560d` (large spline nets and
+the offset certificate budget), `69f9f0c` (corner-specific surface foot
+rounding floor), and the open prism inversion path under `9eda27d`. The
+large-net audit identified the shared evaluator allocation limit, retained
+STEP/form-specific limits and root-plus-descendant offset budget. The corner
+foot audit identified the Coons corner Newton iteration as its managed entry.
+
+The observed waves 1A–1C changed 1,055 production C# lines across 25 files and
+1,333 TUnit C# lines across 14 files (additions plus deletions, excluding
+fixture serialization and documentation). These are early foundation
+comparisons. Continue revising the original estimate when topology, Boolean,
+blend and offset operation batches supply measured evidence.
 
 ## Delivery and verification
 
@@ -450,10 +498,10 @@ classification is subject to correction from the actual managed comparison.
 | [`483bbfc`](https://github.com/tangency-labs/solidcore/commit/483bbfc7b4daf6e5fe793f4111cbe75249a99e42) #33484 NURBS surfaces: size the first-derivative tables to each direction's degree (same bits, up to 15% faster on ruled walls) | Audit | — | `crates/solidcore-kernel/src/nurbs/srf_nurb.rs` | Pending |
 | [`fefc5a2`](https://github.com/tangency-labs/solidcore/commit/fefc5a290b4e155e9e50bfcdfe2d821d32ebc357) #33514 solidcore: offset fields, a live edit of a spline surface that follows the surface's later changes | Behavior | N4 | `crates/solidcore-kernel/src/nurbs.rs` (+2) | Pending |
 | [`291d955`](https://github.com/tangency-labs/solidcore/commit/291d95591f096e2212df97e33c324fcbd053c1ad) #33667 solidcore: a translated copy of a fitted trim reads back its proof | Behavior | N2 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Pending |
-| [`2411e74`](https://github.com/tangency-labs/solidcore/commit/2411e74960bd661a7985faa72cfb8e8eccf83581) #33790 Kernel stub: stand-ins refuse instead of answering wrong values, and fuzz sample shapes move to cad-geom | Behavior | N1 | `crates/cad-geom/src/lib.rs` (+1) | Pending |
+| [`2411e74`](https://github.com/tangency-labs/solidcore/commit/2411e74960bd661a7985faa72cfb8e8eccf83581) #33790 Kernel stub: stand-ins refuse instead of answering wrong values, and fuzz sample shapes move to cad-geom | Behavior | N1 | `crates/cad-geom/src/lib.rs` (+1) | Reviewed — SolidCraft host stub and fuzz tooling (no managed runtime path) |
 | [`be9b17e`](https://github.com/tangency-labs/solidcore/commit/be9b17e420c900d5e6d805d58ba52abbaa494328) #33534 solidcore-ops: Edit Face's in-place edit of a spline face by an offset field | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/offset_field.rs` (+3) | Pending |
 | [`7365d81`](https://github.com/tangency-labs/solidcore/commit/7365d818ecc359efd832c40422589b7b9905135e) #33998 solidcore: a B-spline curve check finds coincident control points at its end as at its start | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p3.rs` | Verified — wave 1B |
-| [`4c1d529`](https://github.com/tangency-labs/solidcore/commit/4c1d529bac0ef0b21d5b8fb2628d97349682fede) #34117 solidcore: the global solver's maximising start and Rayfire split order hold for every set-up | Behavior | N1 | `crates/solidcore-kernel/src/geom/global_solver.rs` | Pending |
+| [`4c1d529`](https://github.com/tangency-labs/solidcore/commit/4c1d529bac0ef0b21d5b8fb2628d97349682fede) #34117 solidcore: the global solver's maximising start and Rayfire split order hold for every set-up | Behavior | N1 | `crates/solidcore-kernel/src/geom/global_solver.rs` | Verified — wave 1D |
 | [`f3e59bb`](https://github.com/tangency-labs/solidcore/commit/f3e59bbb88c04de0e3831a729979baaa33a5c67d) #34011 solidcore: a perspective-projected curve's derivatives are those of the projected curve | Behavior | N1 | `crates/solidcore-kernel/src/curve/projected_curve.rs` | Verified — wave 1A |
 | [`94e836a`](https://github.com/tangency-labs/solidcore/commit/94e836a8d2ba237692d8d5787ca122cf3d168829) #32926 Surface Extend: Curvature builds every distance on a B-spline edge that it can reach (#32920) | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+1) | Pending |
 | [`819f0e0`](https://github.com/tangency-labs/solidcore/commit/819f0e0c1fe25872c8599e59a8abbf5912961aef) #33814 Spline edit: a dart-shaped flat face whose Coons patch folds at its reflex corner is refused | Behavior | N4 | `crates/solidcore-kernel/src/topology/brep/sheet.rs` (+1) | Pending |
@@ -461,7 +509,7 @@ classification is subject to correction from the actual managed comparison.
 | [`192fc1a`](https://github.com/tangency-labs/solidcore/commit/192fc1a4ac8f9ac9a93eedc09f02a94458e9a2ba) #33547 Enclose rounding when restricting SSI faces | Behavior | N2 | `crates/solidcore-ssi/src/patch.rs` (+1) | Pending |
 | [`268b844`](https://github.com/tangency-labs/solidcore/commit/268b844f5e11eabd218a0fb0d5f761461c675cff) #33579 solidcore: the bounding box of a 'line' Bezier span of degree 4 or more covers where it runs past its ends (#33569) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p2.rs` | Verified — wave 1C |
 | [`9eda27d`](https://github.com/tangency-labs/solidcore/commit/9eda27dd42675a00796b6683ac88d2ef9462434e) #33577 solidcore: bernstein_roots returns a root on a split point once (#33570) | Behavior | N1 | `crates/solidcore-kernel/src/query/tangent_edge.rs` | Partial — wave 1C (root and rail evidence; prism inversion pending) |
-| [`f2beb01`](https://github.com/tangency-labs/solidcore/commit/f2beb019394ab8b2ab0343427bd9567fe0123afd) #33136 Kernel: a cone that ends near its apex keeps its frame and its angles when it is read far from the origin | Behavior | N1 | `crates/solidcore-kernel/src/surface/cone/p2.rs` (+1) | Pending |
+| [`f2beb01`](https://github.com/tangency-labs/solidcore/commit/f2beb019394ab8b2ab0343427bd9567fe0123afd) #33136 Kernel: a cone that ends near its apex keeps its frame and its angles when it is read far from the origin | Behavior | N1 | `crates/solidcore-kernel/src/surface/cone/p2.rs` (+1) | Verified — wave 1D |
 | [`df66a8a`](https://github.com/tangency-labs/solidcore/commit/df66a8a326f4382ea607a29caa80511781948c04) #33630 solidcore: deforming a spline's end keeps its side when the tangent asked is the one it has, and reads a rational end's tangent from its points (#33565) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve_n_lib.rs` | Verified — waves 1A–1B (documented managed input limits) |
 | [`9c12c09`](https://github.com/tangency-labs/solidcore/commit/9c12c091c6b370a711045f18808eefc6be3707d9) #33017 Surface Extend: meet the distance all along the edge, not only at its middle | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+7) | Pending |
 | [`42493ff`](https://github.com/tangency-labs/solidcore/commit/42493ff238f04509967cf967bd63b8061a2d602f) #33964 Forms: Smooth and Even out take bumps and uneven spacing out of the selected points | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+3) | Pending |
@@ -768,10 +816,10 @@ classification is subject to correction from the actual managed comparison.
 | [`37a40da`](https://github.com/tangency-labs/solidcore/commit/37a40da0bb791d12e2f6eed88aebba5106b351f4) #31512 Kernel layer: a body's planar-edge tolerance is a kernel-api query the adapter answers | Behavior | Q1 | `crates/cad-mesh/src/guide.rs` (+2) | Pending |
 | [`bbc5d01`](https://github.com/tangency-labs/solidcore/commit/bbc5d01b9674579fd96e0fd7ba90ecc98b8479a1) #28430 solidcore: a ray that hits at its own start is one error, with its distance, for shells and B-reps | Behavior | Q2 | `crates/solidcore-kernel/src/error/topology.rs` (+2) | Pending |
 | [`93cbad4`](https://github.com/tangency-labs/solidcore/commit/93cbad4b301202172d98d0c2ea5be5c4166af6e3) #31319 Inspect Holes: an extruded ring's bore under a curved face is measured along its axis, not round it | Behavior | Q1 | `crates/solidcore-kernel/src/eval/query.rs` (+2) | Pending |
-| [`8d8f4ef`](https://github.com/tangency-labs/solidcore/commit/8d8f4efe068f9c791734ec74c92dd392b0bc45f1) #31918 Measure: a body, a curved face or a circle measures to a datum plane, not to the plane's origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Pending |
+| [`8d8f4ef`](https://github.com/tangency-labs/solidcore/commit/8d8f4efe068f9c791734ec74c92dd392b0bc45f1) #31918 Measure: a body, a curved face or a circle measures to a datum plane, not to the plane's origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Verified — wave 1D (coalesced plane queries) |
 | [`076170d`](https://github.com/tangency-labs/solidcore/commit/076170dbf1514dc9ddc5efcd3b40a57012bd9cb2) #32388 Volume enclosure: read a G² to G⁴ round of constant radius on its definition | Behavior | Q3 | `crates/solidcore-blend/src/kernel_tests/blend_fillet_section_definition_box.rs` (+6) | Pending |
 | [`7042e4d`](https://github.com/tangency-labs/solidcore/commit/7042e4d9b782f989f9115b25050e5eaca95a8dff) #32664 model.select: one face/edge query for every host (RFC #32260 PR 2) | Behavior | Q2 | `crates/cad-geom/src/vector.rs` | Pending |
-| [`97df951`](https://github.com/tangency-labs/solidcore/commit/97df951ff615cf22ce779767c689d66a9a20bd4d) #32674 Measure: the greatest distance to a datum plane is the height off the plane, not the way to its origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Pending |
+| [`97df951`](https://github.com/tangency-labs/solidcore/commit/97df951ff615cf22ce779767c689d66a9a20bd4d) #32674 Measure: the greatest distance to a datum plane is the height off the plane, not the way to its origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Verified — wave 1D (coalesced plane queries) |
 | [`2c7cfcd`](https://github.com/tangency-labs/solidcore/commit/2c7cfcd7acf63caf8462211575ec252318315c13) #27913 Thickness Analysis: add rolling-ball method and clipped out-of-range colours | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+4) | Pending |
 | [`874d892`](https://github.com/tangency-labs/solidcore/commit/874d892292da0a48ef3c9551aa7f5833c2f75569) #31062 solidcore: a trim's cover is checked before its edit is bounded: slowest ray 65-117 s to 15 s | Behavior | Q4 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` (+2) | Pending |
 | [`4fe170b`](https://github.com/tangency-labs/solidcore/commit/4fe170ba4dbcdc323427ebd9f04ef8c4980a5f88) #29374 perf(engine): model.edges measures a body's edges once per geometry, not on every call (#29328) | Audit | — | `crates/solidcore-kernel/src/query/api_queries.rs` (+1) | Pending |

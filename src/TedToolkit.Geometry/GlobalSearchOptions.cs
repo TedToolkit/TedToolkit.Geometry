@@ -35,7 +35,7 @@ public enum GlobalSearchMode
     SignedDirectedMinimize,
     /// <summary>Searches for compatible radial distances from a pivot in a projection plane.</summary>
     SignedPivotMinimize,
-    /// <summary>Searches for an intersection along a ray, with the ray origin in the first tree.</summary>
+    /// <summary>Searches for an intersection along a ray originating at the minimum corner of the active first-tree node.</summary>
     RayIntersection,
     /// <summary>Searches for a minimum signed distance along a direction in three dimensions.</summary>
     SignedDirectedMinimize3d,
@@ -69,7 +69,8 @@ public readonly record struct GlobalSearchOptions(
         get
         {
             var initial = InitialBestSquared ?? UnresolvedObjective;
-            return initial == UnresolvedObjective && Mode is (GlobalSearchMode.MaximizeDistance or GlobalSearchMode.DirectedMaximize)
+            return initial == UnresolvedObjective && Mode is (GlobalSearchMode.MaximizeDistance or
+                GlobalSearchMode.DirectedMaximize or GlobalSearchMode.ProjectedMaximize)
                 ? 0 : initial;
         }
     }

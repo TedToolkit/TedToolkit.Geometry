@@ -10,7 +10,7 @@ at `d8b62e4f`. Current source inventory follows the pinned Cargo workspace.
 ## Current-pin foundation evidence (0c742e1d)
 
 The [wave 1A receipt summary](solidcore-0c742e1.md#wave-1a--foundation-comparisons)
-records the first frozen candidate. [Wave 1B](solidcore-0c742e1.md#wave-1b--spline-and-exchange-foundations) and [wave 1C](solidcore-0c742e1.md#wave-1c--curve-bounds-surface-checks-and-presentation-styles) record the subsequent targeted Release outcomes.
+records the first frozen candidate. [Wave 1B](solidcore-0c742e1.md#wave-1b--spline-and-exchange-foundations), [wave 1C](solidcore-0c742e1.md#wave-1c--curve-bounds-surface-checks-and-presentation-styles) and [wave 1D](solidcore-0c742e1.md#wave-1d--solver-setup-cone-recognition-and-datum-plane-measurement) record the subsequent targeted Release outcomes.
 
 | Module | Pinned source | Comparison | Scope |
 | --- | --- | --- | --- |
@@ -26,6 +26,9 @@ records the first frozen candidate. [Wave 1B](solidcore-0c742e1.md#wave-1b--spli
 | Kernel, Ops | `solidcore-kernel/src/query/tangent_edge.rs` and `solidcore-sweep/src/sweep/stations.rs` | [Bernstein plane contact tests](../../tests/TedToolkit.Geometry.Tests/BernsteinPlaneContactParityTests.cs) compare the four pinned Rust root sequences and public rail crossing/refusal behavior. | Verified root multiplicity deduplication and rail crossing on the recorded inputs. The separate prism candidate inversion path remains open. |
 | Kernel | `solidcore-kernel/src/surface/surface/assert_valid.rs` | [Control net tests](../../tests/TedToolkit.Geometry.Tests/BSplineSurfaceTests/CheckControlNetTests.cs) replay the current SolidCore degenerate-row and pole-fan witnesses. | Verified size-based detection, tolerance and iso-line support, including the pinned row scan and higher-priority internal-pole finding. |
 | Convert, Record | `solidcore-step/src/write/product.rs` | [Presentation style tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepPresentationStyleWriterTests.cs) replay the pinned Rust color and transparency entities and managed public style reading. | Verified the opaque and transparent body/face styles, shared entity chain, distinct attachments and invalid inputs. |
+| Kernel | `solidcore-kernel/src/geom/global_solver.rs` | [Global solver tests](../../tests/TedToolkit.Geometry.Tests/GlobalSpatialSearchParityTests.cs) compare the pinned Rust maximizing-category setup and selected-tree ray order. | Verified sentinel initialization, signed and finite seed preservation and either-tree ray splitting for the recorded traversals. |
+| Kernel | `solidcore-kernel/src/surface/cone/p2.rs` and `solidcore-kernel/src/surface/surf_of_revolution/p1.rs` | [Near-apex cone tests](../../tests/TedToolkit.Geometry.Tests/BSplineSurfaceTests/NearApexConeRecognitionTests.cs) reproduce the pinned Rust translated and reparameterized conical witnesses. | Verified stable support recognition and mapped geometry on the recorded near-apex charts. |
+| Kernel, Ops | `cad-geom/src/plane_geom.rs` and SolidCraft `crates/engine/src/cmd/measure_sel.rs` | [Plane distance tests](../../tests/TedToolkit.Geometry.Tests/PlaneDistanceParityTests.cs) replay the pinned SolidCore sample, contact and level-search witnesses. | Verified nearest and farthest distances to an infinite plane with both witness points, including disconnected material regions and valid refusal. |
 
 The `step-file-import` probe runs the renamed `solidcore-step-export` crate.
 The [STEP file input and topology regressions](../../tests/TedToolkit.Geometry.Tests/StepTests/StepFileTopologyTests.cs)

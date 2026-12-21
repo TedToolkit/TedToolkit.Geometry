@@ -234,6 +234,15 @@ vertex hit and classifies the region on the origin side of that contact.
 [B-rep ray and point intersections](porting/brep-ray-intersection.md)
 return incident face UV coordinates, world positions, and outward normals.
 
+`PlaneDistanceQueries.TryGetGap` measures triangle/segment/point samples
+against an infinite plane, and `TryGetFarthest` measures point samples.
+Both return the perpendicular distance and the witnesses on the plane and
+shape. For portable B-reps, `PlaneDistanceOperations.TryGetGap` and
+`TryGetFarthest` use tight directional levels and closest-surface queries
+on the selected material region. Separate pieces on opposite sides retain
+their own distances. The query returns `false` when the bounded search
+cannot resolve an actual surface witness.
+
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
 parameter interval and a work counter. For example, a direction of (−2, 0, 0)

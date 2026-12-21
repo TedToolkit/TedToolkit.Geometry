@@ -29,7 +29,7 @@ Coordinates and tolerances use model units. The box volume is 6,000 cubic model 
 | Evaluate, fit, approximate and edit curves | Derivatives, bounds, arc length, parameterization, knot operations and curve fitting. [Curve capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#curves-and-curve-editing) |
 | Evaluate and edit surfaces | Tensor-product and analytic surfaces, trimming, extension, fitting and freeform geometry. [Surface capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#surfaces-and-surface-editing) |
 | Construct and validate B-reps | `BrepPrimitives`, `Brep` and supported sweep, loft, Boolean, offset and blend operations. [Solids and topology](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
-| Measure and query geometry | Volume, area, mass properties, distance, intersections, point classification, rays and spatial bounds. [Query capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
+| Measure and query geometry | Volume, area, mass properties, distance and plane witnesses (`PlaneDistanceQueries`), intersections, point classification, rays and spatial bounds. [Query capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
 
 ## Related packages
 
