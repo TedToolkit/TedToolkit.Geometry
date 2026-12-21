@@ -271,6 +271,16 @@ source and simplified mesh vertices and triangle centroids in both directions.
 This includes coverage lost from the original surface and stops at an empty
 or unmeasurable level. The collapse preserves its documented topology guards.
 
+`Brep.GetRayBounds` and `BrepOperations.GetRayBounds` report the
+conservative body extent for ray selection, including interior control-net
+bulges on linear-axis spline faces and authored entity tolerances.
+`PlanarSurface3d.TrimCurveToDomain` returns source-parameter ranges inside
+the requested and owned plane rectangle. `PlanarSurface3d.MatchesOrientedFace`
+checks ordered orientation and plane height, while
+`Transform3d.TryCreateZFrame` builds a proper placement frame.
+`BrepMesh.IsPlacedCopy` compares the indexed geometry and transformed normals
+of a mesh under a given placement.
+
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
 parameter interval and a work counter. For example, a direction of (−2, 0, 0)

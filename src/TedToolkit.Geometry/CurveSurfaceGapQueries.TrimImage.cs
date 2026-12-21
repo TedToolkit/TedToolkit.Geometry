@@ -20,14 +20,23 @@ public static partial class CurveGapQueries
     /// <returns>True when both directions are bounded over the entire intervals.</returns>
     /// <remarks>Closest points guide a continuous piecewise-linear map between the intervals. The map pairs
     /// the start of each interval and the end of each interval, including when one curve stops short of the other.
-    /// Position breaks and UV coordinates outside the chosen target rectangle require a different proof.</remarks>
+    /// Position breaks and UV coordinates outside the chosen target rectangle require a different proof.
+    /// A positive sufficient bound permits fitting on a translated, quantized pair when its control perturbation
+    /// is independently enclosed. Translated copies can then reuse the same certified bound.</remarks>
     /// <exception cref="ArgumentException">A spatial UV control has nonzero Z.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The target rectangle, resolution, or sufficient bound is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static bool TryBoundTrimImageGap(this BSplineCurve source, ICurve3d parameters, BSplineSurface target,
         out double upperBound, ParameterInterval? sourceInterval = null, ParameterInterval? trimInterval = null,
         Bounds2d? targetDomain = null, double resolution = 1e-7, double? sufficientBound = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryBoundTrimImageGapCore(source, parameters, target, DefaultTrimImageGapMemo, out upperBound, sourceInterval,
+            trimInterval, targetDomain, resolution, sufficientBound, cancellationToken);
+
+    internal static bool TryBoundTrimImageGapCore(BSplineCurve source, ICurve3d parameters, BSplineSurface target,
+        TrimImageGapMemo? memo, out double upperBound, ParameterInterval? sourceInterval = null,
+        ParameterInterval? trimInterval = null, Bounds2d? targetDomain = null, double resolution = 1e-7,
+        double? sufficientBound = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -46,9 +55,13 @@ public static partial class CurveGapQueries
         var homogeneous = trim as HomogeneousBSplineCurve;
         var degree = homogeneous?.Degree ?? ((BSplineCurve)trim).Degree;
         var knots = homogeneous is not null ? homogeneous.Knots : ((BSplineCurve)trim).Knots;
-        return !HasPositionBreak(knots, degree, t, trim.DomainEnd) &&
-            new LiftGapSearch(source, target, domain, trim, null, resolution, sufficientBound, cancellationToken)
-                .TryBoundTrimImage(source, s, t, knots, out upperBound);
+        if (HasPositionBreak(knots, degree, t, trim.DomainEnd))
+            return false;
+        if (sufficientBound is double enough && TryBoundGridTrimImage(source, trim, target, s, t, domain, knots,
+                resolution, enough, memo, cancellationToken, out upperBound))
+            return true;
+        return new LiftGapSearch(source, target, domain, trim, null, resolution, sufficientBound, cancellationToken)
+            .TryBoundTrimImage(source, s, t, knots, out upperBound);
     }
 
     private static bool HasPositionBreak(ReadOnlySpan<double> knots, int degree, ParameterInterval interval, double domainEnd)

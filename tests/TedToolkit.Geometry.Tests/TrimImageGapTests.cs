@@ -75,6 +75,100 @@ internal sealed class TrimImageGapTests
         await Assert.That(retained.ParameterCurve.DomainEnd).IsEqualTo(40d);
     }
 
+    [Test]
+    public async Task Should_reuse_the_fitted_trim_proof_bit_for_bit_after_translation()
+    {
+        // Native a_translated_copy_of_a_fitted_trim_reads_back_its_proof_without_bisecting (#29348).
+        var uv = new BSplineCurve2d(1, [new(0, 5), new(1, 5 - 1e-9)], [0, 0, 1, 1]);
+        var memo = new CurveGapQueries.TrimImageGapMemo();
+        var first = LoftPair(default);
+        await Assert.That(Bound(first, memo, out var original)).IsTrue();
+        await Assert.That(original).IsLessThanOrEqualTo(1e-5);
+        await Assert.That(memo.Counters.Proofs).IsEqualTo(1);
+        await Assert.That(memo.Counters.Hits).IsEqualTo(0);
+
+        foreach (var translation in new Vector3d[] { new(.1, 46.3, -7.7), new(0, 46, 0) })
+        {
+            var pair = LoftPair(translation);
+            var before = memo.Counters;
+            await Assert.That(Bound(pair, memo, out var moved)).IsTrue();
+            await Assert.That(BitConverter.DoubleToInt64Bits(moved)).IsEqualTo(BitConverter.DoubleToInt64Bits(original));
+            await Assert.That(memo.Counters.Proofs).IsEqualTo(before.Proofs);
+            await Assert.That(memo.Counters.Hits).IsEqualTo(before.Hits + 1);
+
+            var fresh = new CurveGapQueries.TrimImageGapMemo();
+            await Assert.That(Bound(pair, fresh, out var independent)).IsTrue();
+            await Assert.That(BitConverter.DoubleToInt64Bits(independent)).IsEqualTo(BitConverter.DoubleToInt64Bits(moved));
+            await Assert.That(fresh.Counters.Proofs).IsEqualTo(1);
+            await Assert.That(Bound(pair, null, out var uncached)).IsTrue();
+            await Assert.That(BitConverter.DoubleToInt64Bits(uncached)).IsEqualTo(BitConverter.DoubleToInt64Bits(moved));
+        }
+
+        // The ordinary public entry must use the same fitted-grid proof and acceptance.
+        var translated = LoftPair(new(.1, 46.3, -7.7));
+        await Assert.That(translated.Curve.TryBoundTrimImageGap(uv, translated.Surface, out var publicBound,
+            resolution: 1e-8, sufficientBound: 1e-5)).IsTrue();
+        await Assert.That(BitConverter.DoubleToInt64Bits(publicBound)).IsEqualTo(BitConverter.DoubleToInt64Bits(original));
+
+        foreach (var translation in new Vector3d[] { default, new(.1, 46.3, -7.7) })
+        {
+            var lifted = LoftPair(translation, .01);
+            await Assert.That(Bound(lifted, memo, out var gap)).IsTrue();
+            await Assert.That(gap).IsGreaterThan(1e-5);
+        }
+        await Assert.That(memo.Counters.Proofs).IsEqualTo(1);
+        await Assert.That(memo.Counters.Hits).IsEqualTo(2);
+
+        bool Bound((BSplineCurve Curve, BSplineSurface Surface) pair, CurveGapQueries.TrimImageGapMemo? cache,
+            out double bound) => CurveGapQueries.TryBoundTrimImageGapCore(pair.Curve, uv, pair.Surface, cache, out bound,
+            resolution: 1e-8, sufficientBound: 1e-5);
+    }
+
+    [Test]
+    public async Task Should_key_the_grid_proof_by_all_active_ranges_and_proof_scales()
+    {
+        var curve = Line(new(.2, .3, 0), new(.8, .3, 0));
+        var uv = new BSplineCurve2d(1, [new(.2, .3), new(.8, .3)], [0, 0, 1, 1]);
+        var surface = Plane.CreatePatch(Domain);
+        var memo = new CurveGapQueries.TrimImageGapMemo();
+        await Assert.That(Probe(1e-8, 1e-5)).IsTrue();
+        await Assert.That(Probe(1e-8, 1e-5)).IsTrue();
+        await Assert.That(memo.Counters.Hits).IsEqualTo(1);
+        await Assert.That(memo.Counters.Proofs).IsEqualTo(1);
+
+        await Assert.That(Probe(1e-7, 1e-5)).IsTrue();
+        await Assert.That(Probe(1e-8, 2e-5)).IsTrue();
+        await Assert.That(Probe(1e-8, 1e-5, new(.2, .8))).IsTrue();
+        await Assert.That(Probe(1e-8, 1e-5, domain: new Bounds2d(.1, .1, .9, .9))).IsTrue();
+        await Assert.That(memo.Counters.Hits).IsEqualTo(1);
+        await Assert.That(memo.Counters.Proofs).IsEqualTo(5);
+
+        await Assert.That(() => CurveGapQueries.TryBoundTrimImageGapCore(curve, uv, surface, memo, out _,
+            resolution: 1e-8, sufficientBound: 1e-5, cancellationToken: new(true))).Throws<OperationCanceledException>();
+        await Assert.That(memo.Counters.Hits).IsEqualTo(1);
+
+        bool Probe(double resolution, double enough, ParameterInterval? range = null, Bounds2d? domain = null) =>
+            CurveGapQueries.TryBoundTrimImageGapCore(curve, uv, surface, memo, out var bound, sourceInterval: range,
+                trimInterval: range, targetDomain: domain, resolution: resolution, sufficientBound: enough) && bound <= enough;
+    }
+
+    private static (BSplineCurve Curve, BSplineSurface Surface) LoftPair(Vector3d translation, double lift = 0)
+    {
+        double[] u = [0, 0, 0, 0, .25, .625, 1, 1, 1, 1];
+        (double X, double Z)[] sections = [(93.5, 0), (112.5, 30), (112.5, 85), (112.5, 140), (102.8, 160), (94.2, 170)];
+        var points = new Point3d[sections.Length * 3];
+        var rail = new Point3d[sections.Length];
+        for (var i = 0; i < sections.Length; i++)
+        {
+            var (x, z) = sections[i];
+            var y = 7 + .01 * x;
+            for (var j = 0; j < 3; j++)
+                points[3 * i + j] = new(x + translation.X, y + j + translation.Y, z + j * j + translation.Z);
+            rail[i] = new(x + translation.X, y + 2 + translation.Y, z + 4 + lift + translation.Z);
+        }
+        return (new(3, rail, u), new(3, 2, points, u, [3, 3, 3, 5, 5, 5]));
+    }
+
     private static (BSplineCurve Curve, BSplineCurve Uv) Fixture(string name)
     {
         var a = new Point3d(.2, .3, 0);
