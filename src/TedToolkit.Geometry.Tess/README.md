@@ -34,6 +34,7 @@ The example tessellates a closed box with a requested chord tolerance of 0.01 mo
 | Work with partial geometry | `TessellateAvailable` retains the available supported faces and reports incomplete coverage as documented. |
 | Control sampling and refinement | `BrepTessellationOptions` controls chord/facet angle, side lengths, face sizing and refinement limits. |
 | Inspect the generated mesh | `BrepMesh` carries indexed vertices, triangles and source entity relationships, with supported mesh queries and measurements. |
+| Reduce a triangle mesh | `MeshSimplification.CreateLevels` reduces indexed geometry and reports the sampled deviation in both directions for retained and omitted regions. |
 
 ## Related packages
 

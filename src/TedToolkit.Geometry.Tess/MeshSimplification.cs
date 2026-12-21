@@ -18,8 +18,8 @@ public enum MeshVertexWeldOrder
 /// <summary>An indexed approximation of a triangle mesh at one reduction level.</summary>
 /// <param name="Vertices">The retained vertex positions.</param>
 /// <param name="Triangles">Triangles indexed into <paramref name="Vertices"/> with their surviving source face IDs.</param>
-/// <param name="SampledDeviation">The running maximum distance from the retained vertices and triangle centroids
-/// of this and previous levels to the original mesh, in model units.</param>
+/// <param name="SampledDeviation">The running maximum of the distances from the vertices and triangle centroids
+/// of either mesh to the other mesh, including previous levels, in model units.</param>
 public sealed record TriangleMeshLevel(ImmutableArray<Point3d> Vertices, ImmutableArray<MeshTriangle> Triangles,
     double SampledDeviation);
 
@@ -32,11 +32,12 @@ public static partial class MeshSimplification
     /// <param name="targetTriangleCounts">Nonnegative counts considered in the supplied order, normally largest first.</param>
     /// <param name="weldOrder">The visitation order for assigning welded indices and breaking cost ties.</param>
     /// <param name="cancellationToken">Cancels preprocessing, edge collapse, and deviation measurement.</param>
-    /// <returns>The successively coarser meshes and one-way sampled deviations.</returns>
+    /// <returns>The successively coarser meshes and bidirectional sampled deviations.</returns>
     /// <remarks>Exactly coincident vertices are welded. Triangles with invalid indices, nonfinite vertices,
     /// or repeated welded corners are skipped. Collapse weights open boundaries and refuses changes that fold faces
     /// or join sheets. Targets at or above the current count are skipped. Each emitted level is at least 20 percent
-    /// smaller than the previous level or source. An input with more than 50 million triangles yields no levels.</remarks>
+    /// smaller than the previous level or source. A level with no remaining triangles or a nonfinite reverse deviation
+/// is omitted along with any coarser levels. An input with more than 50 million triangles yields no levels.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">A count is negative or the weld order is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static ImmutableArray<TriangleMeshLevel> CreateLevels(ReadOnlySpan<Point3d> vertices, ReadOnlySpan<MeshTriangle> triangles,
@@ -54,7 +55,7 @@ public static partial class MeshSimplification
         var (positions, facets) = Weld(vertices, triangles, weldOrder, cancellationToken);
         if (facets.Length == 0)
             return [];
-        var original = new OriginalMesh(positions, facets, cancellationToken);
+        var original = new MeshSurface(positions, facets, cancellationToken);
         var collapse = new MeshCollapser(positions, facets, cancellationToken);
         var levels = ImmutableArray.CreateBuilder<TriangleMeshLevel>();
         var previous = collapse.TriangleCount;
@@ -67,8 +68,15 @@ public static partial class MeshSimplification
             if ((long)collapse.TriangleCount * 5 > (long)previous * 4)
                 break;
             previous = collapse.TriangleCount;
-            var (points, faces, seeds) = collapse.Snapshot();
-            deviation = original.MeasureDeviation(points, faces, seeds, deviation);
+            var (points, faces, seeds, fans) = collapse.Snapshot();
+            if (faces.IsEmpty)
+                break;
+            var strays = original.MeasureDeviation(points, faces, seeds, deviation);
+            var retained = new MeshSurface(points.AsSpan(), faces.AsSpan(), cancellationToken);
+            // Measure the part of the original surface omitted by this level as well as where the level strays.
+            deviation = original.MeasureReverseDeviation(retained, positions, facets, fans, strays);
+            if (!double.IsFinite(deviation))
+                break;
             levels.Add(new(points, faces, deviation));
         }
         return levels.ToImmutable();

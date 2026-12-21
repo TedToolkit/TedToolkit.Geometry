@@ -258,6 +258,19 @@ segment is a restriction of another. Either traversal direction is accepted;
 the comparison proves all four restricted controls within the coordinate
 rounding tolerance after proposing endpoint parameters.
 
+`Brep.GetFaceBoundaryEnds` returns actual points at the directional extrema
+of selected face boundaries, including inner loops and shared edges. Use
+`Brep.GetFaceMinimumRadius` to search a trimmed face for its largest absolute
+principal curvature and the corresponding position. The radius query uses
+the retained exact definition of a procedural blend. Both queries have a
+`BrepOperations` record facade. The radius search is sampled, with a local
+compass refinement, and does not certify a global minimum.
+
+`MeshSimplification.CreateLevels` reports a running sampled deviation over
+source and simplified mesh vertices and triangle centroids in both directions.
+This includes coverage lost from the original surface and stops at an empty
+or unmeasurable level. The collapse preserves its documented topology guards.
+
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
 parameter interval and a work counter. For example, a direction of (−2, 0, 0)

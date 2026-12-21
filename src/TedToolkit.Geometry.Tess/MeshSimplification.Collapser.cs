@@ -16,6 +16,7 @@ public static partial class MeshSimplification
         private readonly bool[] _removed;
         private readonly List<int>[] _incident;
         private readonly int[] _seeds;
+        private readonly int[] _merged;
         private readonly CancellationToken _cancellationToken;
         private readonly PriorityQueue<CollapseCandidate, (double Cost, int First, int Second)> _queue = new();
         private readonly List<int> _shared = [];
@@ -33,9 +34,13 @@ public static partial class MeshSimplification
             _removed = new bool[triangles.Length];
             _incident = new List<int>[positions.Length];
             _seeds = new int[positions.Length];
+            _merged = new int[positions.Length];
             TriangleCount = triangles.Length;
             for (var i = 0; i < _incident.Length; i++)
+            {
                 _incident[i] = [];
+                _merged[i] = i;
+            }
 
             var sides = new (int First, int Second, int Triangle)[3 * triangles.Length];
             for (var i = 0; i < triangles.Length; i++)
@@ -171,6 +176,7 @@ public static partial class MeshSimplification
             _quadrics[first] = _quadrics[first].Add(_quadrics[second]);
             _positions[first] = point;
             _retired[second] = true;
+            _merged[second] = first;
             _versions[first]++;
             _versions[second]++;
             return true;
@@ -210,7 +216,7 @@ public static partial class MeshSimplification
             neighbors.Remove(vertex);
         }
 
-        internal (ImmutableArray<Point3d> Vertices, ImmutableArray<MeshTriangle> Triangles, int[] Seeds) Snapshot()
+        internal (ImmutableArray<Point3d> Vertices, ImmutableArray<MeshTriangle> Triangles, int[] Seeds, LevelFans Fans) Snapshot()
         {
             var map = new int[_positions.Length];
             Array.Fill(map, -1);
@@ -224,7 +230,43 @@ public static partial class MeshSimplification
                     var t = _triangles[i];
                     facets.Add(new(Use(t.A), Use(t.B), Use(t.C), t.Face));
                 }
-            return (vertices.ToImmutable(), facets.MoveToImmutable(), seeds.ToArray());
+            var faces = facets.MoveToImmutable();
+            // Each retained vertex's incident triangle fan, in snapshot triangle order, seeds the reverse search.
+            var start = new int[vertices.Count + 1];
+            foreach (var t in faces)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                start[t.A + 1]++;
+                start[t.B + 1]++;
+                start[t.C + 1]++;
+            }
+            for (var i = 1; i < start.Length; i++)
+                start[i] += start[i - 1];
+            var fill = (int[])start.Clone();
+            var around = new int[start[^1]];
+            for (var i = 0; i < faces.Length; i++)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                var t = faces[i];
+                around[fill[t.A]++] = i;
+                around[fill[t.B]++] = i;
+                around[fill[t.C]++] = i;
+            }
+            // Follow the first corner of each source triangle to its surviving vertex, when that vertex remains in a facet.
+            var parent = (int[])_merged.Clone();
+            var vertex = new int[_triangles.Length];
+            for (var i = 0; i < _triangles.Length; i++)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                var survivor = _triangles[i].A;
+                while (parent[survivor] != survivor)
+                {
+                    parent[survivor] = parent[parent[survivor]];
+                    survivor = parent[survivor];
+                }
+                vertex[i] = map[survivor];
+            }
+            return (vertices.ToImmutable(), faces, seeds.ToArray(), new(vertex, start, around));
 
             int Use(int index)
             {
