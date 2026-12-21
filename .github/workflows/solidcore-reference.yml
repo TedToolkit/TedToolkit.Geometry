@@ -140,6 +140,7 @@ jobs:
             'BrepPlaneSeparationTests|SurfaceBoundaryExtentTests|BrepFaceLoopContainmentTests|BodyContactTests'
             'ClassifyFaceCurveTests|TryClassifyFaceCurveTests'
             'EvaluateDerivativesTests|ProjectedCurveTests|PointSetPlaneFitParityTests|EndpointDeformationParityTests'
+            'SplineElevationUlpTests|CheckEdgeGeometryTests|CheckEdgeTrimTests|StepProductMetadataTests|StepPartWriterTests|StepAssemblyWriterTests'
           ) -join '|'
           $filter = "/*/*/($cases)/*"
           $currentResults = Join-Path $PWD '.reference/reference-ci/current'

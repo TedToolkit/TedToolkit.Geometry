@@ -64,8 +64,15 @@ public sealed partial class BSplineCurve
         }
     }
 
-    private readonly record struct HomogeneousControl(Vector3d Numerator, double Weight) : ISplineControl<HomogeneousControl>
+    private readonly record struct HomogeneousControl(Vector3d Numerator, double Weight) : ISplineElevationControl<HomogeneousControl>
     {
+        public static HomogeneousControl ElevationLerp(HomogeneousControl left, HomogeneousControl right, double fraction) =>
+            new(left.Numerator.Scale(1 - fraction).Add(right.Numerator.Scale(fraction)),
+                (1 - fraction) * left.Weight + fraction * right.Weight);
+
+        public static HomogeneousControl ElevationAddScaled(HomogeneousControl sum, HomogeneousControl value, double weight) =>
+            new(sum.Numerator.Add(value.Numerator.Scale(weight)), sum.Weight + weight * value.Weight);
+
         public static HomogeneousControl Blend(HomogeneousControl left, HomogeneousControl right, double parameter, double low, double high)
         {
             var fromLow = parameter - low;

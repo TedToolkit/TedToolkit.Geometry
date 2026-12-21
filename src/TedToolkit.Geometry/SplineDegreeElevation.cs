@@ -1,8 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts N_CrvElevateDegree and N_BezElevateDegree in USD BRep v1.0.2. See NOTICE.
+// The blossom fallback follows solidcore-kernel/src/nurbs/crv_tool/p1.rs.
 
 namespace TedToolkit.Geometry;
+
+internal interface ISplineElevationControl<T> : ISplineControl<T> where T : struct, ISplineElevationControl<T>
+{
+    static abstract T ElevationLerp(T left, T right, double fraction);
+    static abstract T ElevationAddScaled(T sum, T value, double weight);
+}
 
 internal static class SplineDegreeElevation
 {
@@ -53,8 +61,173 @@ internal static class SplineDegreeElevation
 
     internal static void ElevateSection<T>(ReadOnlySpan<double> knots, ReadOnlySpan<T> source, ReadOnlySpan<double> targetKnots,
         Span<T> controls, Span<T> bezier, Span<T> carry, Span<T> elevated)
-        where T : struct, ISplineControl<T> =>
-        TransformSection<T, T>(knots, source, targetKnots, controls, bezier, carry, elevated, ElevateBezierControl<T>);
+        where T : struct, ISplineElevationControl<T>
+    {
+        var degree = bezier.Length - 1;
+        var targetDegree = elevated.Length - 1;
+        if (degree == 0 || degree == targetDegree || KnotsWellSpaced(knots, degree))
+        {
+            TransformSection<T, T>(knots, source, targetKnots, controls, bezier, carry, elevated, ElevateBezierControl<T>);
+            return;
+        }
+
+        ElevateByBlossoms(knots, source, targetKnots, controls, bezier, elevated);
+    }
+
+    private static bool KnotsWellSpaced(ReadOnlySpan<double> knots, int degree)
+    {
+        // The knot-join reconciliation loses precision when a span is tiny compared
+        // with the knot window supporting its controls.
+        for (var i = 0; i < knots.Length - 1; i++)
+        {
+            var length = knots[i + 1] - knots[i];
+            if (length == 0)
+                continue;
+            var low = knots[Math.Max(0, i - degree)];
+            var high = knots[i + Math.Min(degree + 1, knots.Length - i - 1)];
+            if (length * 1e3 < high - low)
+                return false;
+        }
+        return true;
+    }
+
+    internal static int FindCopiedControl(ReadOnlySpan<double> knots, int degree, ReadOnlySpan<double> targetKnots,
+        int targetDegree, int index)
+    {
+        if (degree == 0 || targetDegree == 0 || targetKnots[index + 1] != targetKnots[index + targetDegree])
+            return -1;
+
+        var value = targetKnots[index + 1];
+        var first = knots.BinarySearch(value);
+        if (first < 0)
+            return -1;
+        while (first > 0 && knots[first - 1] == value)
+            first--;
+        var control = Math.Max(0, first - 1);
+        return control < knots.Length - degree - 1 && knots[control + degree] == value ? control : -1;
+    }
+
+    private static void ElevateByBlossoms<T>(ReadOnlySpan<double> knots, ReadOnlySpan<T> source, ReadOnlySpan<double> targetKnots,
+        Span<T> controls, Span<T> old, Span<T> work)
+        where T : struct, ISplineElevationControl<T>
+    {
+        var degree = old.Length - 1;
+        var targetDegree = work.Length - 1;
+        // The native degrees use exact small binomials. Keep the existing stable
+        // Bernstein recurrence for the additional degrees supported by this library.
+        var weights = targetDegree <= 17 ? BernsteinElevationWeights(degree, targetDegree) : null;
+        var spans = new Dictionary<int, T[]>();
+        for (var i = 0; i < controls.Length; i++)
+        {
+            var copied = FindCopiedControl(knots, degree, targetKnots, targetDegree, i);
+            if (copied >= 0)
+            {
+                controls[i] = source[copied];
+                continue;
+            }
+
+            // Choose the longest permitted nonempty span. This keeps the blossom
+            // arguments near [0, 1], even when an adjacent span is only a few ULPs.
+            var best = i;
+            var length = 0d;
+            for (var j = i; j <= i + targetDegree; j++)
+            {
+                var candidate = targetKnots[j + 1] - targetKnots[j];
+                if (candidate > length)
+                {
+                    best = j;
+                    length = candidate;
+                }
+            }
+            if (length == 0)
+                throw new ArithmeticException("An elevated control has no nonempty knot span.");
+            var start = targetKnots[best];
+            var end = targetKnots[best + 1];
+            var span = SplineBasis.FindSpan(knots, degree, start);
+            if (!spans.TryGetValue(span, out var bezier))
+            {
+                bezier = new T[targetDegree + 1];
+                ElevateSpan(knots, source, span, start, end, weights, old, work, bezier);
+                spans.Add(span, bezier);
+            }
+
+            bezier.AsSpan().CopyTo(work);
+            var inverse = 1d / length;
+            for (var m = 0; m < targetDegree; m++)
+            {
+                var offset = targetKnots[i + 1 + m] - start;
+                var fraction = double.IsFinite(inverse) ? offset * inverse : offset / length;
+                for (var e = 0; e < targetDegree - m; e++)
+                    work[e] = T.ElevationLerp(work[e], work[e + 1], fraction);
+            }
+            controls[i] = work[0];
+        }
+    }
+
+    private static void ElevateSpan<T>(ReadOnlySpan<double> knots, ReadOnlySpan<T> source, int span, double start, double end,
+        double[,]? weights, Span<T> old, Span<T> work, Span<T> elevated)
+        where T : struct, ISplineElevationControl<T>
+    {
+        var degree = old.Length - 1;
+        var targetDegree = elevated.Length - 1;
+        var first = span - degree;
+        var row = source.Slice(first, degree + 1);
+        // Evaluate the old blossom at each combination of the two span ends
+        // to obtain its Bézier controls.
+        for (var k = 0; k <= degree; k++)
+        {
+            row.CopyTo(work);
+            for (var r = 1; r <= degree; r++)
+            {
+                var parameter = r <= degree - k ? start : end;
+                for (var e = 0; e <= degree - r; e++)
+                {
+                    var knot = first + r + e;
+                    var low = knots[knot];
+                    var high = knots[knot + degree + 1 - r];
+                    var fraction = (parameter - low) / (high - low);
+                    work[e] = T.ElevationLerp(work[e], work[e + 1], fraction);
+                }
+            }
+            old[k] = work[0];
+        }
+
+        for (var l = 0; l <= targetDegree; l++)
+        {
+            if (weights is null)
+            {
+                elevated[l] = ElevateBernsteinControl<T>(old, targetDegree, l);
+                continue;
+            }
+            var sum = default(T);
+            for (var k = 0; k <= degree; k++)
+                sum = T.ElevationAddScaled(sum, old[k], weights[l, k]);
+            elevated[l] = sum;
+        }
+    }
+
+    private static double[,] BernsteinElevationWeights(int degree, int targetDegree)
+    {
+        var increment = targetDegree - degree;
+        var weights = new double[targetDegree + 1, degree + 1];
+        for (var l = 0; l <= targetDegree; l++)
+        {
+            var denominator = Binomial(targetDegree, l);
+            for (var k = 0; k <= degree && k <= l; k++)
+                weights[l, k] = Binomial(degree, k) * Binomial(increment, l - k) / denominator;
+        }
+        return weights;
+    }
+
+    private static double Binomial(int n, int k)
+    {
+        if (k > n)
+            return 0;
+        var result = 1d;
+        for (var i = 0; i < k; i++)
+            result = result * (n - i) / (i + 1);
+        return result;
+    }
 
     internal delegate TResult BezierControlTransform<TSource, TResult>(ReadOnlySpan<TSource> controls,
         int targetDegree, int row, double spanStart, double spanEnd);

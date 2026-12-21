@@ -64,17 +64,21 @@ public sealed partial class HomogeneousBSplineCurve
         {
             var input = source._controls.AsSpan(section.SourceStart, section.SourceLength - Degree - 1);
             var output = points.AsSpan(section.TargetStart, section.TargetLength - targetDegree - 1);
+            var inputKnots = source._knots.AsSpan(section.SourceStart, section.SourceLength);
+            var outputKnots = knots.AsSpan(section.TargetStart, section.TargetLength);
             var normalized = new ProjectiveControl[input.Length];
             for (var i = 0; i < input.Length; i++)
                 normalized[i] = ProjectiveControl.From(input[i]);
             var controls = new ProjectiveControl[output.Length];
-            SplineDegreeElevation.ElevateSection<ProjectiveControl>(source._knots.AsSpan(section.SourceStart, section.SourceLength),
-                normalized, knots.AsSpan(section.TargetStart, section.TargetLength), controls, bezier, carry, elevated);
+            SplineDegreeElevation.ElevateSection<ProjectiveControl>(inputKnots, normalized, outputKnots, controls, bezier, carry, elevated);
 
             output[0] = input[0];
             output[^1] = input[^1];
             for (var i = 1; i < output.Length - 1; i++)
-                output[i] = controls[i].ToPoint();
+            {
+                var copied = SplineDegreeElevation.FindCopiedControl(inputKnots, Degree, outputKnots, targetDegree, i);
+                output[i] = copied >= 0 ? input[copied] : controls[i].ToPoint();
+            }
         }
         return new(targetDegree, points, knots);
     }
@@ -100,8 +104,14 @@ public sealed partial class HomogeneousBSplineCurve
     }
 
     internal readonly record struct ProjectiveControl(ScaledNumber X, ScaledNumber Y, ScaledNumber Z, ScaledNumber Weight)
-        : ISplineControl<ProjectiveControl>
+        : ISplineElevationControl<ProjectiveControl>
     {
+        public static ProjectiveControl ElevationLerp(ProjectiveControl left, ProjectiveControl right, double fraction) =>
+            left.Scale(ScaledNumber.From(1 - fraction)).Add(right.Scale(ScaledNumber.From(fraction)));
+
+        public static ProjectiveControl ElevationAddScaled(ProjectiveControl sum, ProjectiveControl value, double weight) =>
+            sum.Add(value.Scale(ScaledNumber.From(weight)));
+
         public static ProjectiveControl From(HomogeneousPoint3d point) =>
             new(ScaledNumber.From(point.Numerator.X), ScaledNumber.From(point.Numerator.Y),
                 ScaledNumber.From(point.Numerator.Z), ScaledNumber.From(point.Weight));

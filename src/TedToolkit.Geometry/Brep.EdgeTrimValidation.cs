@@ -35,6 +35,10 @@ public enum BrepEdgeTrimIssues
     CoincidentSplineControls = 1024,
     /// <summary>The UV curve's owner identity differs from the edge use that stores it.</summary>
     OwnerMismatch = 2048,
+    /// <summary>The first two stored UV spline controls coincide within the effective zero and the start has no zero-speed exemption.</summary>
+    StartCoincidentSplineControls = 4096,
+    /// <summary>The last two stored UV spline controls coincide within the effective zero and the end has no zero-speed exemption.</summary>
+    EndCoincidentSplineControls = 8192,
 }
 
 /// <summary>Represents the findings and available spatial length of an edge trim.</summary>
@@ -152,6 +156,15 @@ public sealed partial class Brep
             if (knotIssue is { } knot)
                 issues |= knot.Kind == BSplineKnotIssueKind.Unmeasured ? BrepEdgeTrimIssues.Unmeasured :
                     BrepEdgeTrimIssues.IrregularSplineKnot;
+            if (spline is not null && knotIssue?.Kind != BSplineKnotIssueKind.FullMultiplicity)
+            {
+                // Tests 3 and 4 use the stored UV controls in their own coordinates.
+                var (startCoincident, endCoincident) = CheckCoincidentSplineEnds(trim.Edge!.Value, edge, spline, cancellationToken);
+                if (startCoincident)
+                    issues |= BrepEdgeTrimIssues.StartCoincidentSplineControls;
+                if (endCoincident)
+                    issues |= BrepEdgeTrimIssues.EndCoincidentSplineControls;
+            }
             lowSpeed = FindValidationLowSpeed(spline, cancellationToken);
             if (lowSpeed.HasValue)
                 issues |= BrepEdgeTrimIssues.LowSplineSpeed;

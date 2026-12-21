@@ -555,7 +555,7 @@ point forward to an instance the caller will add later.
 `WriteData` returns the instance lines. `WriteFile` adds a minimal header or
 writes the metadata supplied in a `StepHeader`. Real formatting uses .NET's
 invariant round-trip digits and Part 21 decimal and exponent syntax. Quoted
-text uses `\X2\` for BMP characters and `\X4\` for supplementary characters.
+text uses `\X2\` for BMP characters and `\X4\` for supplementary characters. Tab, LF and CR use individual `\X2\` escapes; other ASCII control characters are omitted.
 Nonfinite reals emit `0.` and increment `NonFiniteRealCount`, including repeated
 shared additions. Invalid additions leave numbering and diagnostics intact.
 
@@ -804,7 +804,11 @@ also check reconstructed area and volume.
 Part 21 text, the root representation ID, and the solids, surface model,
 and primary face IDs for each input body. An empty body retains its result
 position. The file header accepts caller metadata, and the file name supplies
-the default product name after removing STEP suffixes.
+the default product name after removing STEP suffixes. Set `StepHeader.PartNumber`
+and `StepHeader.Revision` to author optional product identifiers in the DATA
+section. An absent part number writes an empty PRODUCT identifier. A nonempty
+one also writes an explicit `part_number` property to distinguish authored
+identifiers such as `BODY-1` from generated names.
 
 The writer declares millimeter, radian, and steradian units. The root
 context uses the largest body uncertainty. Each body's linked representation
@@ -983,7 +987,16 @@ reachable definition is emitted once in input order. The result keeps
 the original product indices and reports the shape representation and
 body output for each reachable product. An occurrence uses a
 child-to-parent `Transform3d` and has its own placement entity, even
-when another occurrence uses the same coordinates.
+when another occurrence uses the same coordinates. Set `StepAssemblyProduct.PartNumber`
+and `StepAssemblyProduct.Revision` per definition; their defaults are empty.
+
+The product structure reader resolves the identifiers on `StepProductDefinition`,
+and the geometry reader exposes them on `StepImportedBody`. The importer first
+considers the PRODUCT identifier, then explicit part/drawing number properties,
+and resolves revision from its explicit property or formation identifier. Numeric
+identifiers and authored generated-looking names are accepted; placeholders,
+oversized values and unsupported control characters are ignored. The STEP file
+HEADER retains its own metadata independently of the DATA product identifiers.
 
 The writer links occurrence definitions and their parent and child
 representations through `CONTEXT_DEPENDENT_SHAPE_REPRESENTATION`.

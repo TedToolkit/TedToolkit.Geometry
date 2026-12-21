@@ -25,7 +25,7 @@ public sealed partial class StepProductStructure
 
         internal StepProductStructure Read()
         {
-            DiscoverEntities();
+            DiscoverEntities(new StepProductMetadataReader(exchange));
             foreach (var entity in exchange.Entities.Values)
                 switch (entity.Name)
                 {
@@ -46,7 +46,7 @@ public sealed partial class StepProductStructure
                 _occurrences.ToImmutableSortedDictionary(), roots, ReadStyles());
         }
 
-        private void DiscoverEntities()
+        private void DiscoverEntities(StepProductMetadataReader metadata)
         {
             foreach (var entity in exchange.Entities.Values)
             {
@@ -58,7 +58,12 @@ public sealed partial class StepProductStructure
                         var product = Require(ReferenceAt(formation, 2, "product"));
                         if (product.Name != "PRODUCT")
                             throw Error(product.Id, "Expected a PRODUCT.");
-                        _definitions.Add(entity.Id, new(formation.Id, product.Id, []));
+                        var (partNumber, revision) = metadata.Read(entity.Id);
+                        _definitions.Add(entity.Id, new(formation.Id, product.Id, [])
+                        {
+                            PartNumber = partNumber,
+                            Revision = revision,
+                        });
                         break;
                     case "PRODUCT_DEFINITION_SHAPE":
                     case "PROPERTY_DEFINITION":

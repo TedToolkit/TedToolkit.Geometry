@@ -99,9 +99,16 @@ public sealed record StepEntity(ulong Id, ImmutableArray<StepRecord> Records)
 /// <param name="TargetId">The missing instance ID.</param>
 public readonly record struct StepDanglingReference(ulong EntityId, ulong TargetId);
 
-/// <summary>The decoded file metadata from the Part 21 HEADER section.</summary>
+/// <summary>The Part 21 file metadata and optional product identifiers for single-part exports.</summary>
 public sealed record StepHeader
 {
+    /// <summary>The part number for a single-part export. Empty means unspecified.</summary>
+    /// <remarks>Written on the DATA product. Read imported identifiers from the product definition.</remarks>
+    public string PartNumber { get; init; } = "";
+    /// <summary>The revision for a single-part export. Empty means unspecified.</summary>
+    /// <remarks>Written on the DATA product definition formation.</remarks>
+    public string Revision { get; init; } = "";
+
     /// <summary>The description lines.</summary>
     public ImmutableArray<string> Descriptions { get; init; } = [];
     /// <summary>The file's implementation level.</summary>

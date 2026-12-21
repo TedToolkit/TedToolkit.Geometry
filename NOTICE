@@ -24,6 +24,11 @@ and solidcore-ops/tests/swept_volume.rs. The axial flute comparisons use the
 controlled skin in solidcore-ops/src/sweep/controlled.rs. The signed volume
 checks on those skins follow solidcore-kernel/src/mass/enclosure.rs.
 Ray visit ordering follows solidcore-tess/src/ray.rs.
+At pin 0c742e1d the STEP part identifiers and revision handling follow
+solidcore-step/src/write/product.rs and SolidCraft's
+crates/kernel-solidcore/src/step_in/mod.rs (SolidCraft da0f968e).
+Copyright (c) 2026 SolidCraft contributors. Used under Apache-2.0.
+See externals/solidcraft/NOTICE.
 Tied candidate ordering adapts ipnsort from Rust 1.99.1,
 library/core/src/slice/sort/{unstable,shared}. Copyright (c) The Rust
 Project Contributors. Used under Apache-2.0.

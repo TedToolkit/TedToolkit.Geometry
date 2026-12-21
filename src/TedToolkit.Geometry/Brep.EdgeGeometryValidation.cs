@@ -36,6 +36,10 @@ public enum BrepEdgeGeometryIssues
     CoincidentSplineControls = 2048,
     /// <summary>The edge's curve-on-surface UV image leaves its support's natural domain by more than 10⁻¹⁰.</summary>
     CurveOnSurfaceUvOutsideNaturalDomain = 4096,
+    /// <summary>The first two spline controls coincide within the effective zero and the start has no zero-speed exemption.</summary>
+    StartCoincidentSplineControls = 8192,
+    /// <summary>The last two spline controls coincide within the effective zero and the end has no zero-speed exemption.</summary>
+    EndCoincidentSplineControls = 16384,
 }
 
 /// <summary>Represents an edge check and the measurements available for that edge.</summary>
@@ -165,6 +169,14 @@ public sealed partial class Brep
             if (knotIssue is { } knot)
                 issues |= knot.Kind == BSplineKnotIssueKind.Unmeasured ? BrepEdgeGeometryIssues.UnmeasuredCurve :
                     BrepEdgeGeometryIssues.IrregularSplineKnot;
+            if (spline is not null && knotIssue?.Kind != BSplineKnotIssueKind.FullMultiplicity)
+            {
+                var (startCoincident, endCoincident) = CheckCoincidentSplineEnds(edge, entity, spline, cancellationToken);
+                if (startCoincident)
+                    issues |= BrepEdgeGeometryIssues.StartCoincidentSplineControls;
+                if (endCoincident)
+                    issues |= BrepEdgeGeometryIssues.EndCoincidentSplineControls;
+            }
             lowSpeed = FindValidationLowSpeed(spline, cancellationToken);
             if (lowSpeed.HasValue)
                 issues |= BrepEdgeGeometryIssues.LowSplineSpeed;

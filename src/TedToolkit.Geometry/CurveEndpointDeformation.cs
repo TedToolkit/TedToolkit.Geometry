@@ -35,11 +35,15 @@ public static class CurveEndpointDeformation
     /// <remarks>
     /// A curve on a surface is fitted in model space at a tolerance of 5e-6 before deformation.
     /// Use <see cref="CurveOnSurface.DeformEndpointsOnSurface"/> to move positions on the supporting surface.
+    /// Spline deformation uses the native partial frame with its X axis along positive Z when a
+    /// specified nonzero direction is shorter than 1e-12. An originally stationary spline endpoint
+    /// retains zero speed while its higher derivatives follow the partial-frame rotation.
+    /// An explicitly zero target is invalid.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="curve"/> is null.</exception>
     /// <exception cref="ArgumentException">A target or the input geometry is invalid.</exception>
     /// <exception cref="NotSupportedException">An edit was requested on an unsupported curve type.</exception>
-    /// <exception cref="InvalidOperationException">A specified tangent has no original direction to rotate.</exception>
+    /// <exception cref="InvalidOperationException">A specified tangent has a nonfinite original control edge.</exception>
     /// <exception cref="ArithmeticException">The edited curve exceeds double precision.</exception>
     public static ICurve3d DeformEndpoints(this ICurve3d curve, CurveEndpointTarget start = default, CurveEndpointTarget end = default)
     {

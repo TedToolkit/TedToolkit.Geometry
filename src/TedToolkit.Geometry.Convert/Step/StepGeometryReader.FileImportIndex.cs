@@ -13,13 +13,14 @@ public sealed partial class StepGeometryReader
     private sealed class StepImportIndex
     {
         private readonly Dictionary<ulong, ulong> _contexts = [];
-        private readonly Dictionary<ulong, string> _products = [];
+        private readonly Dictionary<ulong, (string? Name, string PartNumber, string Revision)> _products = [];
 
         internal StepImportIndex(StepExchange exchange)
         {
             var representations = new Dictionary<ulong, ulong>();
             var propertyByShape = new Dictionary<ulong, ulong>();
             var relationships = new Dictionary<ulong, List<ulong>>();
+            var metadata = new StepProductMetadataReader(exchange);
             foreach (var entity in exchange.Entities.Values)
             {
                 var parameters = RepresentationParameters(entity);
@@ -54,8 +55,8 @@ public sealed partial class StepGeometryReader
                             property = linked;
                             break;
                         }
-                if (property is { } id && ReadProductName(id) is { } name)
-                    _products.Add(item, name);
+                if (property is { } id && ReadProduct(id) is { } product)
+                    _products.Add(item, product);
             }
             return;
 
@@ -66,7 +67,7 @@ public sealed partial class StepGeometryReader
                 links.Add(adjacent);
             }
 
-            string? ReadProductName(ulong property)
+            (string? Name, string PartNumber, string Revision)? ReadProduct(ulong property)
             {
                 if (!exchange.Entities.TryGetValue(property, out var definitionShape) ||
                     GetReference(definitionShape, 2) is not { } definitionId ||
@@ -76,7 +77,9 @@ public sealed partial class StepGeometryReader
                     GetReference(formation, 2) is not { } productId ||
                     !exchange.Entities.TryGetValue(productId, out var product) || product.Name != "PRODUCT")
                     return null;
-                return ((product.Parameters.ElementAtOrDefault(1) ?? product.Parameters.ElementAtOrDefault(0)) as Text)?.Value;
+                var name = ((product.Parameters.ElementAtOrDefault(1) ?? product.Parameters.ElementAtOrDefault(0)) as Text)?.Value;
+                var (partNumber, revision) = metadata.Read(definitionId);
+                return (name, partNumber, revision);
             }
         }
 
@@ -91,7 +94,8 @@ public sealed partial class StepGeometryReader
         }
 
         internal ulong? GetContext(ulong id) => _contexts.TryGetValue(id, out var context) ? context : null;
-        internal string? GetProduct(ulong id) => _products.GetValueOrDefault(id);
+        internal (string? Name, string PartNumber, string Revision)? GetProduct(ulong id) =>
+            _products.TryGetValue(id, out var product) ? product : null;
 
         private static ulong? GetReference(StepEntity entity, int index) =>
             (entity.Parameters.ElementAtOrDefault(index) as Reference)?.Id;

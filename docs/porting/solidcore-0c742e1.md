@@ -1,7 +1,7 @@
 # SolidCore migration scope at `0c742e1d`
 
 **Active migration, 2026-12-21.** The [active pin](../../solidcore-pin.json) defines
-the source baseline. The first Release candidate covers selected N1, Q1 and X3
+the source baseline. The first two verified implementation groups cover N1, Q1 and X3
 behaviors. The pull request tracks the implementation and Release CI. Use the
 [porting workflow](README.md#batch-workflow) and [main ledger](solidcore.md) when
 implementing and verifying a batch.
@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **3 current-pin items verified; 2 partially verified** |
+| **Total** | **303** | **72** | **13** | **388** | **7 current-pin items verified** |
 
 ### Source-size census
 
@@ -333,7 +333,7 @@ contains 999 files, with test assembly SHA-256
 The solution built in 1m 58s with zero warnings and errors. The combined targeted
 run passed **232/232** tests with zero skips in 2.1s. The report and candidate
 manifest are SHA-256-bound in the local `0c742e1-wave1-a/batch-receipt.json`.
-The full-suite outcome is pending. There are zero pending rechecks in the
+The current SolidCore reference verification passed on both [push](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726146808) and [pull request](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50726151504) at `4c047e1`. The full-suite outcome is pending. There are zero pending rechecks in the
 targeted receipt.
 
 | Batch / upstream | Managed comparison | Target evidence and outstanding scope |
@@ -345,9 +345,35 @@ targeted receipt.
 | X3 `f35c421` | `StepPart21WriterTests` (5 cases), STEP readers/writers and exchange | Exact current-pin STEP capture and pinned `string_into` rules preserve tab, LF and CR. Part number/revision metadata and placeholder classification are still pending. |
 
 Three of 303 behavior candidates have a verified targeted disposition; two
-have partial evidence. All 42 batches still have outstanding work. The next
-implementation group covers robust spline degree elevation, coincident end
-control validation and STEP product metadata.
+have partial evidence. All 42 batches still have outstanding work. Wave 1B extends these comparisons with degree elevation, coincident endpoint control validation, endpoint-frame behavior and product metadata.
+
+## Wave 1B — spline and exchange foundations
+
+The baseline is `4c047e1038e5b8ce9122d35862aebf347b5eab69`. The frozen Release candidate
+`92FEADBF1AC363822D71ED50DCD54F41A33DFDD0327EE403F395063A78F47B72` contains 999 files, with test assembly SHA-256
+`D97FEC5DB97AE0FBBC92A7E8223DB73BC7CC54B4106E7FD50F8B18208155515F`.
+The first solution build completed in 2m 22s with zero warnings and errors.
+The initial targeted run passed 576/577 tests. Its one failure was an existing
+assembly test reading the product number instead of the product name. The test
+now reads the name from PRODUCT[1] and explicitly verifies that the default
+PRODUCT[0] number is empty, as the new native writer requires. The incremental
+test-project build took 00:01:14.7568644. The repaired combined targeted run
+passed **577/577** tests with zero skips in 00:00:04.9104584. The SHA-256-bound report,
+candidate manifest and preceding targeted receipt are tracked in the local
+`0c742e1-wave1-b2/batch-receipt.json`. The full-suite result is pending. The
+targeted receipt carries 0 pending rechecks.
+
+| Batch / upstream | Managed comparison | Target evidence and outstanding scope |
+| --- | --- | --- |
+| N1 `53a564c` | `SplineElevationUlpTests` | Pinned curve and surface knot sequences separated by a few ULPs, rational and polynomial C0 joins, and signed/zero homogeneous controls. The degree elevation chooses the longest stable span and evaluates the elevated Bernstein piece without dividing by the tiny interval. Managed surfaces currently construct the plan per row. |
+| N1 `7365d81` | `CheckEdgeGeometryTests`, `CheckEdgeTrimTests` | Pinned quartic and reversed endpoint witnesses, inclusive scaled endpoint separation, true point-size exclusion, and tangent/planar zero-speed exemptions. The endpoint findings use distinct flags so the coincident-span repair and existing radius checks retain their separate contracts. |
+| N1 `df66a8a` | `EndpointDeformationParityTests` | Same-rational-tangent cases from wave 1A, near-antiparallel frame selection, tiny nonzero direction, stationary endpoints and rotated higher derivatives. The managed API still validates an explicitly zero target and robustly normalizes extreme finite directions. |
+| X3 `f35c421` | `StepProductMetadataTests` and the existing STEP exchange tests | Pinned single-part, assembly and faceted metadata, default empty product IDs, numeric and generated-looking part IDs, revision, explicit properties and placeholder/UTF-8 rules. Existing associated-document product definitions also resolve metadata. The managed reader exposes resolved IDs; native host-level skipped-property diagnostics remain outside this comparison. |
+
+Seven of 303 behavior candidates have verified targeted dispositions; none of
+the 42 dependency batches has yet closed. Continue N1 with the remaining
+curve-enclosure, Bernstein split-root, and degenerate-row behaviors, and X3
+with STEP presentation transparency.
 
 ## Delivery and verification
 
@@ -403,17 +429,17 @@ classification is subject to correction from the actual managed comparison.
 | [`291d955`](https://github.com/tangency-labs/solidcore/commit/291d95591f096e2212df97e33c324fcbd053c1ad) #33667 solidcore: a translated copy of a fitted trim reads back its proof | Behavior | N2 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Pending |
 | [`2411e74`](https://github.com/tangency-labs/solidcore/commit/2411e74960bd661a7985faa72cfb8e8eccf83581) #33790 Kernel stub: stand-ins refuse instead of answering wrong values, and fuzz sample shapes move to cad-geom | Behavior | N1 | `crates/cad-geom/src/lib.rs` (+1) | Pending |
 | [`be9b17e`](https://github.com/tangency-labs/solidcore/commit/be9b17e420c900d5e6d805d58ba52abbaa494328) #33534 solidcore-ops: Edit Face's in-place edit of a spline face by an offset field | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/offset_field.rs` (+3) | Pending |
-| [`7365d81`](https://github.com/tangency-labs/solidcore/commit/7365d818ecc359efd832c40422589b7b9905135e) #33998 solidcore: a B-spline curve check finds coincident control points at its end as at its start | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p3.rs` | Pending |
+| [`7365d81`](https://github.com/tangency-labs/solidcore/commit/7365d818ecc359efd832c40422589b7b9905135e) #33998 solidcore: a B-spline curve check finds coincident control points at its end as at its start | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p3.rs` | Verified — wave 1B |
 | [`4c1d529`](https://github.com/tangency-labs/solidcore/commit/4c1d529bac0ef0b21d5b8fb2628d97349682fede) #34117 solidcore: the global solver's maximising start and Rayfire split order hold for every set-up | Behavior | N1 | `crates/solidcore-kernel/src/geom/global_solver.rs` | Pending |
 | [`f3e59bb`](https://github.com/tangency-labs/solidcore/commit/f3e59bbb88c04de0e3831a729979baaa33a5c67d) #34011 solidcore: a perspective-projected curve's derivatives are those of the projected curve | Behavior | N1 | `crates/solidcore-kernel/src/curve/projected_curve.rs` | Verified — wave 1A |
 | [`94e836a`](https://github.com/tangency-labs/solidcore/commit/94e836a8d2ba237692d8d5787ca122cf3d168829) #32926 Surface Extend: Curvature builds every distance on a B-spline edge that it can reach (#32920) | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+1) | Pending |
 | [`819f0e0`](https://github.com/tangency-labs/solidcore/commit/819f0e0c1fe25872c8599e59a8abbf5912961aef) #33814 Spline edit: a dart-shaped flat face whose Coons patch folds at its reflex corner is refused | Behavior | N4 | `crates/solidcore-kernel/src/topology/brep/sheet.rs` (+1) | Pending |
-| [`53a564c`](https://github.com/tangency-labs/solidcore/commit/53a564c38ee938baa80edbc969bae843aaa848f0) #33669 Kernel: degree elevation stays on the curve when two knots are ulps apart | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/crv_tool/p1.rs` (+1) | Pending |
+| [`53a564c`](https://github.com/tangency-labs/solidcore/commit/53a564c38ee938baa80edbc969bae843aaa848f0) #33669 Kernel: degree elevation stays on the curve when two knots are ulps apart | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/crv_tool/p1.rs` (+1) | Verified — wave 1B |
 | [`192fc1a`](https://github.com/tangency-labs/solidcore/commit/192fc1a4ac8f9ac9a93eedc09f02a94458e9a2ba) #33547 Enclose rounding when restricting SSI faces | Behavior | N2 | `crates/solidcore-ssi/src/patch.rs` (+1) | Pending |
 | [`268b844`](https://github.com/tangency-labs/solidcore/commit/268b844f5e11eabd218a0fb0d5f761461c675cff) #33579 solidcore: the bounding box of a 'line' Bezier span of degree 4 or more covers where it runs past its ends (#33569) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p2.rs` | Pending |
 | [`9eda27d`](https://github.com/tangency-labs/solidcore/commit/9eda27dd42675a00796b6683ac88d2ef9462434e) #33577 solidcore: bernstein_roots returns a root on a split point once (#33570) | Behavior | N1 | `crates/solidcore-kernel/src/query/tangent_edge.rs` | Pending |
 | [`f2beb01`](https://github.com/tangency-labs/solidcore/commit/f2beb019394ab8b2ab0343427bd9567fe0123afd) #33136 Kernel: a cone that ends near its apex keeps its frame and its angles when it is read far from the origin | Behavior | N1 | `crates/solidcore-kernel/src/surface/cone/p2.rs` (+1) | Pending |
-| [`df66a8a`](https://github.com/tangency-labs/solidcore/commit/df66a8a326f4382ea607a29caa80511781948c04) #33630 solidcore: deforming a spline's end keeps its side when the tangent asked is the one it has, and reads a rational end's tangent from its points (#33565) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve_n_lib.rs` | Partial — wave 1A (endpoint witnesses; fallback pending) |
+| [`df66a8a`](https://github.com/tangency-labs/solidcore/commit/df66a8a326f4382ea607a29caa80511781948c04) #33630 solidcore: deforming a spline's end keeps its side when the tangent asked is the one it has, and reads a rational end's tangent from its points (#33565) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve_n_lib.rs` | Verified — waves 1A–1B (documented managed input limits) |
 | [`9c12c09`](https://github.com/tangency-labs/solidcore/commit/9c12c091c6b370a711045f18808eefc6be3707d9) #33017 Surface Extend: meet the distance all along the edge, not only at its middle | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+7) | Pending |
 | [`42493ff`](https://github.com/tangency-labs/solidcore/commit/42493ff238f04509967cf967bd63b8061a2d602f) #33964 Forms: Smooth and Even out take bumps and uneven spacing out of the selected points | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+3) | Pending |
 | [`65bc149`](https://github.com/tangency-labs/solidcore/commit/65bc1492204adb5a118b23717c5a4b872008608d) #33475 Kernel: thicken and offset a big spline net several times faster (its patches worked beside each other) | Audit | — | `crates/solidcore-kernel/src/offset/construction/sheets.rs` (+2) | Pending |
@@ -708,7 +734,7 @@ classification is subject to correction from the actual managed comparison.
 | [`76267e0`](https://github.com/tangency-labs/solidcore/commit/76267e068d479577a9b665131ed983019c544478) #32683 STEP import: an edge's tolerance covers its pcurve's gap between the 17 samples (#17740) | Behavior | X2 | `crates/solidcore-kernel/src/curve/line.rs` (+5) | Pending |
 | [`6491347`](https://github.com/tangency-labs/solidcore/commit/64913472b7a0629a98b91168ad2c79bd952e253e) #35284 STEP import: a pcurve's fit slack raises its edge without saying the file is off (#35256) | Behavior | X2 | `crates/solidcore-step/src/assembly.rs` | Pending |
 | [`263a5c9`](https://github.com/tangency-labs/solidcore/commit/263a5c97380df556c014b08b188a921b5747308b) #34147 STEP import: a spline that touches the axis at both ends, turned past half a turn, comes back whole | Behavior | X1 | `crates/solidcore-kernel/src/eval/form.rs` (+6) | Pending |
-| [`f35c421`](https://github.com/tangency-labs/solidcore/commit/f35c421526c6fe5c0d6331da539a8313435739d9) #30509 STEP: a part number and revision survive our own export and import, and placeholders like UNKNOWN are not taken as part numbers | Behavior | X3 | `crates/solidcore-step/src/write.rs` (+2) | Partial — wave 1A (string escaping; product metadata pending) |
+| [`f35c421`](https://github.com/tangency-labs/solidcore/commit/f35c421526c6fe5c0d6331da539a8313435739d9) #30509 STEP: a part number and revision survive our own export and import, and placeholders like UNKNOWN are not taken as part numbers | Behavior | X3 | `crates/solidcore-step/src/write.rs` (+2) | Verified — waves 1A–1B (strings and metadata) |
 
 ### Measurement, queries and tolerances
 
