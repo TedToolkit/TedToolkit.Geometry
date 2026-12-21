@@ -50,6 +50,28 @@ internal sealed class CheckOffsetRegularityTests
         await Assert.That(() => plane.CheckOffsetRegularity(1, cancellationToken: new(true))).Throws<OperationCanceledException>();
     }
 
+    [Test]
+    public async Task Should_certify_original_knot_cells_past_the_refinement_allowance()
+    {
+        // SolidCore's 20,000-patch budget is additional to the original surface cells.
+        // A planar bilinear net tests that distinction without a full aircraft wall fit.
+        const int spans = 142;
+        const int count = spans + 1;
+        var knots = new double[count + 2];
+        for (var i = 0; i < count; i++)
+            knots[i + 1] = i;
+        knots[^1] = spans;
+        var controls = new Point3d[count * count];
+        for (var u = 0; u < count; u++)
+            for (var v = 0; v < count; v++)
+                controls[u * count + v] = new(u, v, 0);
+        var plane = new BSplineSurface(1, 1, controls, knots, knots);
+        var decision = plane.CheckOffsetRegularity(1);
+        await Assert.That(decision.Status).IsEqualTo(SurfaceOffsetRegularity.Regular);
+        await Assert.That(decision.FoldParameters).IsNull();
+        await Assert.That(decision.EstimatedOffsetLimit).IsNull();
+    }
+
     private static async Task Match(BSplineSurface surface, string key, double[] distances, Bounds2d? domain = null)
     {
         var reference = await SolidCoreReference.ReadObservations("offset_regularity", "TEDTOOLKIT_OFFSET_REGULARITY_REFERENCE");

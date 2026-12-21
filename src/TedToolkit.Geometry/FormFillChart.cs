@@ -8,8 +8,6 @@ namespace TedToolkit.Geometry;
 public sealed partial class FormFillChart
 {
     private const int MaximumKnots = 1 << 14;
-    private const int MaximumEvaluationKnots = 1 << 12;
-    private const int MaximumEvaluationControls = 1 << 18;
     private const int MaximumAtlasCells = 256;
     private const double MinimumNormalWeight = 2.2250738585072014e-308;
     private const double DomainRounding = 8 * 2.2204460492503131e-16;
@@ -21,9 +19,6 @@ public sealed partial class FormFillChart
     public FormFillChart(HomogeneousBSplineSurface surface)
     {
         ValidateSurface(surface);
-        if (surface.ControlPoints.Length > MaximumEvaluationControls || surface.KnotsU.Length > MaximumEvaluationKnots ||
-            surface.KnotsV.Length > MaximumEvaluationKnots)
-            throw new ArgumentException("The source exceeds the evaluator's knot or control limits.", nameof(surface));
         Surface = surface;
         Domain = ReadDomain(surface);
         _projector = new(surface);

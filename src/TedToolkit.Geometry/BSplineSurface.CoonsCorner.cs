@@ -195,7 +195,7 @@ public sealed partial class BSplineSurface
         for (var i = 0; i < sides.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ReadCornerSeamScreen(candidate, sides[i], i, limit) is not { } angle)
+            if (ReadCornerSeamScreen(candidate, sides[i], i, limit, cancellationToken) is not { } angle)
                 return false;
             order[i] = (i, angle);
         }

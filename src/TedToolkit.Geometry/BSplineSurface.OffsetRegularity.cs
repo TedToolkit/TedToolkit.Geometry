@@ -59,13 +59,18 @@ public sealed partial class BSplineSurface
         var maximumFormDegree = (rational ? 12L : 8L) * Math.Max(DegreeU, DegreeV) - 4;
         if (maximumFormDegree > BernsteinSurfacePolynomial.MaximumDegree)
             return default;
-        const int maximumPatches = 20_000;
+        const int maximumAdditionalPatches = 20_000;
         const int maximumDepth = 24;
-        var examined = 0;
+        var spansU = ReadSpans(_knotsU, DegreeU, bounds.U);
+        var spansV = ReadSpans(_knotsV, DegreeV, bounds.V);
+        // Account for every original knot cell as well as the refinement allowance.
+        // Stream the original cells to keep their polynomial forms out of the subdivision stack.
+        var budget = (long)spansU.Length * spansV.Length + maximumAdditionalPatches;
+        var examined = 0L;
         var allRegular = true;
         var pending = new Stack<OffsetRegularityCell>();
-        foreach (var (u, spanU) in ReadSpans(_knotsU, DegreeU, bounds.U))
-        foreach (var (v, spanV) in ReadSpans(_knotsV, DegreeV, bounds.V))
+        foreach (var (u, spanU) in spansU)
+        foreach (var (v, spanV) in spansV)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var box = new Bounds2d(u, v);
@@ -81,7 +86,7 @@ public sealed partial class BSplineSurface
             while (pending.TryPop(out var current))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++examined > maximumPatches)
+                if (++examined > budget)
                     return default;
                 if (current.Forms.IsPositive)
                     continue;

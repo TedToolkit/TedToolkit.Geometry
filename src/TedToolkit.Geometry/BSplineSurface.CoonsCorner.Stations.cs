@@ -59,7 +59,7 @@ public sealed partial class BSplineSurface
                 var uv = CornerSideSite(side, t);
                 var point = patch.Evaluate(uv.X, uv.Y);
                 var seed = trace.EvaluateUv(t);
-                var direction = TryReadCornerFoot(trace.Surface, point, seed, out var foot, out _) &&
+                var direction = TryReadCornerFoot(trace.Surface, point, seed, out var foot, out _, cancellationToken) &&
                     TryReadCornerDirection(trace.Surface, foot, out var enclosed) ? enclosed : (RoundedVector3d?)null;
                 at.Add(new(uv, direction));
             }
@@ -158,7 +158,8 @@ public sealed partial class BSplineSurface
         return !someSideRose || candidateUpper <= Math.BitDecrement(heldLower - CoonsCornerResolution);
     }
 
-    private static double? ReadCornerSeamScreen(BSplineSurface patch, CornerPatchSide side, int sideIndex, double limit)
+    private static double? ReadCornerSeamScreen(BSplineSurface patch, CornerPatchSide side, int sideIndex, double limit,
+        CancellationToken cancellationToken)
     {
         var trace = side.Trace!;
         var maximum = 0d;
@@ -170,10 +171,11 @@ public sealed partial class BSplineSurface
         {
             for (var i = 0; i <= intervals; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var t = double.Lerp(from, to, i / (double)intervals);
                 var point = side.Original.Evaluate(t);
-                if (!TryReadCornerFoot(patch, point, CornerSideSite(sideIndex, t), out _, out var first) ||
-                    !TryReadCornerFoot(trace.Surface, point, trace.EvaluateUv(t), out _, out var second))
+                if (!TryReadCornerFoot(patch, point, CornerSideSite(sideIndex, t), out _, out var first, cancellationToken) ||
+                    !TryReadCornerFoot(trace.Surface, point, trace.EvaluateUv(t), out _, out var second, cancellationToken))
                     continue;
                 var angle = Math.Atan2(first.Cross(second).Length, Math.Abs(first.Dot(second)));
                 if (!(angle <= limit))
@@ -186,38 +188,83 @@ public sealed partial class BSplineSurface
     }
 
     private static bool TryReadCornerFoot(BSplineSurface surface, Point3d point, Point2d seed, out Point2d foot,
-        out Vector3d normal)
+        out Vector3d normal, CancellationToken cancellationToken)
     {
-        var domain = surface.ActiveSurfaceBounds;
-        foot = Clamp(seed);
+        foot = default;
         normal = default;
-        var threshold = 1e-12 * Math.Max(1, point.OffsetFrom(default).Length);
-        for (var i = 0; i < 64; i++)
-        {
-            var (at, u, v) = surface.EvaluateWithDerivatives(foot.X, foot.Y);
-            var r = point.OffsetFrom(at);
-            var uu = u.Dot(u);
-            var uv = u.Dot(v);
-            var vv = v.Dot(v);
-            var determinant = u.Cross(v).LengthSquared;
-            if (!(determinant > 1e-24 * uu * vv))
-                return false;
-            var first = u.Dot(r);
-            var second = v.Dot(r);
-            var next = new Point2d(foot.X + (vv * first - uv * second) / determinant,
-                foot.Y + (uu * second - uv * first) / determinant);
-            if (!(double.IsFinite(next.X) && double.IsFinite(next.Y)))
-                return false;
-            next = Clamp(next);
-            var step = u.Scale(next.X - foot.X).Add(v.Scale(next.Y - foot.Y));
-            foot = next;
-            if (step.Length <= threshold)
-                return surface.TryEvaluateNormal(foot.X, foot.Y, out normal, SplineKnotSide.Right, SplineKnotSide.Right);
-        }
-        return false;
+        if (FindCornerFoot(surface, point, seed, cancellationToken) is not { } found)
+            return false;
+        foot = found;
+        return surface.TryEvaluateNormal(foot.X, foot.Y, out normal, SplineKnotSide.Right, SplineKnotSide.Right);
+    }
 
-        Point2d Clamp(Point2d uv) =>
-            new(Math.Clamp(uv.X, domain.Min.X, domain.Max.X), Math.Clamp(uv.Y, domain.Min.Y, domain.Max.Y));
+    // Corner-local normal equations and convergence from solidcore-kernel/src/blend/blend_corner/patch.rs::foot_on_surface.
+    internal static Point2d? FindCornerFoot(BSplineSurface surface, Point3d point, Point2d seed,
+        CancellationToken cancellationToken = default)
+    {
+        const double effectiveZero = 1e-12;
+        const double machineEpsilon = 2.2204460492503131e-16;
+        var domain = surface.ActiveSurfaceBounds;
+        var lo = domain.Min;
+        var hi = domain.Max;
+        var foot = Clamp(seed);
+        double? previousStep = null;
+        for (var i = 0; i < 40; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (at, u, v) = surface.EvaluateWithDerivatives(foot.X, foot.Y, SplineKnotSide.Left, SplineKnotSide.Left);
+            var residual = point.OffsetFrom(at);
+            var a = u.Dot(u);
+            var b = u.Dot(v);
+            var c = v.Dot(v);
+            var ru = u.Dot(residual);
+            var rv = v.Dot(residual);
+            var determinant = a * c - b * b;
+            if (!(determinant > effectiveZero * a * c))
+                return null;
+
+            var du = (c * ru - b * rv) / determinant;
+            var dv = (a * rv - b * ru) / determinant;
+            // At a side where the distance decreases outwards, hold that parameter and solve along the other axis.
+            var holdU = IsOutward(foot.X, ru, lo.X, hi.X);
+            var holdV = IsOutward(foot.Y, rv, lo.Y, hi.Y);
+            if (holdU)
+            {
+                du = 0;
+                dv = holdV ? 0 : rv / c;
+            }
+            else if (holdV)
+            {
+                du = ru / a;
+                dv = 0;
+            }
+
+            var free = new Point2d(foot.X + du, foot.Y + dv);
+            if (!free.IsFinite)
+                return null;
+            var next = Clamp(free);
+            if (next == foot)
+                return foot;
+
+            // Evaluation rounding on small, translated surfaces can stall parameter convergence. A small
+            // residual bounds the spatial foot error and prevents early exit for off-surface queries with small steps.
+            var step = u.Scale(du).Add(v.Scale(dv)).Length;
+            var floor = 64 * machineEpsilon * Math.Max(point.MaximumMagnitude, at.MaximumMagnitude);
+            var uncut = next == free;
+            if (uncut && residual.Length <= floor && step <= floor && previousStep is { } previous && step >= .5 * previous)
+                return foot;
+
+            foot = next;
+            if (uncut && Math.Abs(du) + Math.Abs(dv) <= 4 * effectiveZero * (1 + Math.Abs(foot.X) + Math.Abs(foot.Y)))
+                return foot;
+            previousStep = uncut ? step : null;
+        }
+        return null;
+
+        Point2d Clamp(Point2d uv) => new(Math.Clamp(uv.X, lo.X, hi.X), Math.Clamp(uv.Y, lo.Y, hi.Y));
+
+        static bool IsOutward(double value, double gradient, double min, double max) =>
+            value <= min && gradient < 0 || value >= max && gradient > 0;
     }
 
     private static bool TryReadCornerDirection(BSplineSurface surface, Point2d uv, out RoundedVector3d direction)

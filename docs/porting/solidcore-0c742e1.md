@@ -1,7 +1,7 @@
 # SolidCore migration scope at `0c742e1d`
 
 **Active migration, 2026-12-21.** The [active pin](../../solidcore-pin.json) defines
-the source baseline. The first four verified implementation groups cover N1, Q1 and X3
+the source baseline. The first five implementation groups cover N1, Q1 and X3
 behaviors. The pull request tracks the implementation and Release CI. Use the
 [porting workflow](README.md#batch-workflow) and [main ledger](solidcore.md) when
 implementing and verifying a batch.
@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **14 current-pin items verified, 1 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **15 current-pin items verified, 2 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -416,8 +416,12 @@ recorded witness or its tolerance. The rebuilt solution took 00:00:30.9827156.
 The cumulative repaired targeted run passed **843/843** tests with zero skips in 00:00:03.8196746.
 Evidence is SHA-256-bound in the local `0c742e1-wave1-d2/batch-receipt.json`. After
 wave 1A's full suite passed, the six frozen receipts were replayed in candidate
-order and carried 0 pending rechecks. The next full-suite run is active on
-the cumulative wave 1D candidate.
+order and carried 0 pending rechecks at that time. The wave 1D full suite
+completed in 34m 3s with 18,174/18,177 passing and three failed cases. The
+[current-pin reference workflow](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50731499216)
+and Release build/Sketch checks passed, but two Geometry CI shards failed.
+The three local full-suite failures are preserved in the D2 receipt and
+were subsequently resolved on the distinct frozen wave 1E candidate.
 
 | Batch / upstream | Managed comparison | Target evidence and outstanding scope |
 | --- | --- | --- |
@@ -445,6 +449,40 @@ The observed waves 1A–1C changed 1,055 production C# lines across 25 files and
 fixture serialization and documentation). These are early foundation
 comparisons. Continue revising the original estimate when topology, Boolean,
 blend and offset operation batches supply measured evidence.
+
+## Wave 1E — corner-foot rounding, dense spline nets and inactive carriers
+
+The baseline is `728253f3a6c8206e9c7ab6f3e8f5b25f92b6a1fa`. Frozen Release candidate
+`B3503A512F5BDA164046900D8498B65E8949C43EABF219B7446635777E594B88` contains 999 files, with test assembly SHA-256
+`D3EA530C366DD16C15357964D861AB8C009128CBA9611C5E8AE45FDCE3EB9539`. The solution built in 00:01:07.3125647
+with zero warnings and errors. The cumulative targeted run passed
+**974/974** tests with zero skips in 00:00:37.5325523.
+The three pending full-suite recheck methods from D2 were expanded to their
+complete classes in the combined filter. All three exact stable case IDs
+passed on the later candidate with hash-bound manifest and report evidence.
+The `0c742e1-wave1-e/batch-receipt.json` receipt has zero pending rechecks and
+three resolved cases. The cumulative full-suite run is active on this candidate.
+
+The D2 failures reproduced on B2, C and D2. The frozen cylinder-rim probe
+identified inactive carrier start controls on edges 4 and 5. The repair to
+`Brep.ToroidalNotchCapCurves.cs::ReadRestrictedCircularCarrier` allows only
+validation findings belonging to excluded parts of the original carrier.
+It checks the extracted active span with the new endpoint and coincident-span
+validator and retains the original certified correspondence and edge clock.
+This resolves `OrdinaryCylinderRimDraftParityTests` at 14.78°,
+`TrackedCylinderDraftChordRoundTests` at 14.78°, and
+`TryRoundSelectedToroidalNotchTests` at gap 2.33 without changing the assertions.
+
+| Batch / upstream | Managed comparison | Target evidence and outstanding scope |
+| --- | --- | --- |
+| N1 `69f9f0c` | `CornerFootRoundingTests` and `CoonsCornerRefinementTests` | Pinned corner-specific Newton iteration, held axes, determinant, clamping, previous uncut step and coordinate-rounding convergence floor. The translated rational cylinder and axis/refusal witnesses pass, as do the managed Coons corner callers. Cancellation propagates through the same calls. |
+| N1 `6ed560d` | `LargeSplineNetParityTests`, `LargeSplineNetStepTests`, `SurfaceEvaluationFailureTests` and `CheckOffsetRegularityTests` | Exact 869 × 515 affine Greville control net, boundary pcurves, derivatives, homogeneous/form and tessellation evaluators; 520 × 520 STEP net with every distinct control plus retained million-point refusal. The native evaluator knot cap is 2^18 and the managed point limit follows allocated storage. The planar 20k-plus offset cells prove root-plus-descendant budget capacity. The full 300 × 240 fuselage thickening witness and certificate-versus-budget order still need completion. |
+
+Fifteen of 303 behavior candidates have verified targeted dispositions, two
+have partial evidence and one has a reviewed host-only disposition. Next
+foundation work completes the prism cubic-restriction query under `9eda27d`
+and the offset certificate work under `6ed560d`. Independent Q1 measurement
+queries can proceed while these comparisons run.
 
 ## Delivery and verification
 
@@ -494,7 +532,7 @@ classification is subject to correction from the actual managed comparison.
 | [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Pending |
 | [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Pending |
 | [`4b4994f`](https://github.com/tangency-labs/solidcore/commit/4b4994ffcd1b7033c1e51c8cc7f145626a9e6a3c) #33396 NURBS evaluation: size the curve derivative and basis tables to the degree (same bits) | Audit | — | `crates/solidcore-kernel/src/nurbs/crv_nurb.rs` (+1) | Pending |
-| [`6ed560d`](https://github.com/tangency-labs/solidcore/commit/6ed560d0876738c479f883cf53320cec3bd84fc3) #33464 Kernel: thicken, offset and import spline nets past 2^18 points (an imported 869 × 515 aircraft loft) | Behavior | N1 | `crates/solidcore-kernel/src/eval/spline.rs` (+7) | Pending |
+| [`6ed560d`](https://github.com/tangency-labs/solidcore/commit/6ed560d0876738c479f883cf53320cec3bd84fc3) #33464 Kernel: thicken, offset and import spline nets past 2^18 points (an imported 869 × 515 aircraft loft) | Behavior | N1 | `crates/solidcore-kernel/src/eval/spline.rs` (+7) | Partial — wave 1E (large evaluation, STEP and offset budget evidence; fuselage thickening and certificate order pending) |
 | [`483bbfc`](https://github.com/tangency-labs/solidcore/commit/483bbfc7b4daf6e5fe793f4111cbe75249a99e42) #33484 NURBS surfaces: size the first-derivative tables to each direction's degree (same bits, up to 15% faster on ruled walls) | Audit | — | `crates/solidcore-kernel/src/nurbs/srf_nurb.rs` | Pending |
 | [`fefc5a2`](https://github.com/tangency-labs/solidcore/commit/fefc5a290b4e155e9e50bfcdfe2d821d32ebc357) #33514 solidcore: offset fields, a live edit of a spline surface that follows the surface's later changes | Behavior | N4 | `crates/solidcore-kernel/src/nurbs.rs` (+2) | Pending |
 | [`291d955`](https://github.com/tangency-labs/solidcore/commit/291d95591f096e2212df97e33c324fcbd053c1ad) #33667 solidcore: a translated copy of a fitted trim reads back its proof | Behavior | N2 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Pending |
@@ -520,7 +558,7 @@ classification is subject to correction from the actual managed comparison.
 | [`cca95ef`](https://github.com/tangency-labs/solidcore/commit/cca95eff206aa0dce15396e09ba3a3ffbb919dea) #31971 Extend: Tangent runs off flat, and a strip can stand perpendicular to the surface | Behavior | N3 | `crates/solidcore-kernel/src/eval/surface.rs` (+4) | Pending |
 | [`33a3601`](https://github.com/tangency-labs/solidcore/commit/33a360193e28ed4f2577f07b03890f9bd6788207) #34257 Boundary Surface: a failed curve fit says which curve and why, instead of "status 1001" | Behavior | N3 | `crates/solidcore-kernel/src/geom/spline_space.rs` (+1) | Pending |
 | [`27c9b59`](https://github.com/tangency-labs/solidcore/commit/27c9b59e53c8b038224416c98ae93ae06eb17c93) #34169 solidcore: the degenerate row check measures a row's size, and calls a collapsed row degenerate only where an iso line collapses (#34157) | Behavior | N1 | `crates/solidcore-kernel/src/surface/surface/assert_valid.rs` | Verified — wave 1C |
-| [`69f9f0c`](https://github.com/tangency-labs/solidcore/commit/69f9f0c0e13da0ea77ac3f5fc73ae1763554654a) #33312 Stop corner foot-on-surface Newton at the 3D coordinate rounding floor | Behavior | N1 | `crates/solidcore-kernel/src/blend/blend_corner/patch.rs` (+1) | Pending |
+| [`69f9f0c`](https://github.com/tangency-labs/solidcore/commit/69f9f0c0e13da0ea77ac3f5fc73ae1763554654a) #33312 Stop corner foot-on-surface Newton at the 3D coordinate rounding floor | Behavior | N1 | `crates/solidcore-kernel/src/blend/blend_corner/patch.rs` (+1) | Verified — wave 1E |
 | [`7229f97`](https://github.com/tangency-labs/solidcore/commit/7229f97e6c5e85fb56ea874c3dc84db788769e3d) #34728 Surface Extend: refuse an extension that curls back through the face it extends | Behavior | N3 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Pending |
 | [`5756059`](https://github.com/tangency-labs/solidcore/commit/5756059031507129b8e24733fb753d135919322a) #32327 Forms: make a Form circular about an axis, and keep it circular while you edit | Behavior | N5 | `crates/cad-geom/src/cage_symmetry.rs` (+5) | Pending |
 | [`6f07890`](https://github.com/tangency-labs/solidcore/commit/6f07890c2b4ec1393ec6c9c5e26b43d8bef3daad) #33292 Keep dropped UV trims within tolerance on spherical and analytic NURBS faces | Behavior | N2 | `crates/solidcore-kernel/src/intersect/surface_drop_lib/boundary_moves.rs` (+1) | Pending |
