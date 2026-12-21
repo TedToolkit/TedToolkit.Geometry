@@ -73,19 +73,26 @@ public sealed partial class BSplineSurface
                 1e-14 * worldScale);
             if (original is Line3d line && ProvesLineClear(line))
                 return Finish();
-            if (TryAppendOverlap(range))
+
+            // The original net may have more knot cells than the recursive intersection
+            // budget. Prove that the line cannot meet a cell using its untouched local
+            // control hull before extracting a solver patch or charging the search budget.
+            var screened = ReadLargeLineCells(surfaceBox);
+            if (screened is { Length: 0 })
+                return Finish();
+            if (TryAppendOverlap(range, surfaceBox, screened))
                 return Finish();
 
             SurfacePiece[]? patches = null;
             foreach (var interval in CurveSpans())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (interval != range && TryAppendOverlap(interval))
+                if (interval != range && TryAppendOverlap(interval, surfaceBox, screened))
                     continue;
                 if (!includePoints)
                     continue;
                 var piece = new CurvePiece(curve.Extract(interval));
-                foreach (var patch in patches ??= SurfacePatches().ToArray())
+                foreach (var patch in patches ??= SurfacePatches(screened).ToArray())
                     Intersect(piece, patch);
             }
             return Finish();
@@ -254,13 +261,109 @@ public sealed partial class BSplineSurface
             }
         }
 
-        private IEnumerable<SurfacePiece> SurfacePatches()
+        private readonly record struct LineCandidateCell(Bounds2d Domain, int SpanU, int SpanV, Bounds3d Hull);
+
+        private LineCandidateCell[]? ReadLargeLineCells(Bounds3d surfaceBox)
         {
+            // Keep the existing path for ordinary nets and non-affine curves.
+            if (!(range.Length > 0) || surface.ControlPoints.Length <= 16384 || original is not (Line3d or LineSegment3d))
+                return null;
+            var held = curve.Extract(range);
+            if (held.Degree != 1 || held.ControlPoints.Length != 2 || !held.Weights.IsEmpty)
+                return null;
+            var a = held.ControlPoints[0];
+            var b = held.ControlPoints[1];
+            if (!a.IsFinite || !b.IsFinite)
+                return null;
+            var support = original is Line3d line ? line : original is LineSegment3d segment
+                ? new Line3d(segment.Start, segment.End.OffsetFrom(segment.Start)) : default;
+            var clearance = ((RoundedInterval)Math.Max(tolerance, 32 * _precision) + BoundHeldLineGap(support, held)).High;
+            if (!(clearance >= 0 && double.IsFinite(clearance)) ||
+                !surfaceBox.Min.IsFinite || !surfaceBox.Max.IsFinite)
+                return null;
+            var u = ReadSpans(surface.KnotsU, surface.DegreeU, bounds.U);
+            var v = ReadSpans(surface.KnotsV, surface.DegreeV, bounds.V);
+            var points = surface.ControlPoints;
+            var countV = surface.ControlPointCountV;
+            var candidates = new List<LineCandidateCell>();
+            foreach (var alongU in u)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var alongV in v)
+                {
+                    var box = Bounds3d.Empty;
+                    var startU = alongU.Span - surface.DegreeU;
+                    var startV = alongV.Span - surface.DegreeV;
+                    for (var i = 0; i <= surface.DegreeU; i++)
+                    for (var j = 0; j <= surface.DegreeV; j++)
+                        box = box.Include(points[(startU + i) * countV + startV + j]);
+                    if (SegmentCanMeetBox(a, b, box, clearance))
+                        candidates.Add(new(new(alongU.Interval, alongV.Interval), alongU.Span, alongV.Span, box));
+                }
+            }
+            return candidates.ToArray();
+        }
+
+        private static bool SegmentCanMeetBox(Point3d start, Point3d finish, Bounds3d hull, double clearance)
+        {
+            if (!hull.IsValid)
+                return true;
+            var lower = 0d;
+            var upper = 1d;
+            return Clip(hull.X, start.X, finish.X) && Clip(hull.Y, start.Y, finish.Y) && Clip(hull.Z, start.Z, finish.Z);
+
+            bool Clip(ParameterInterval axis, double a, double b)
+            {
+                var displacement = (RoundedInterval)b - a;
+                var extent = new RoundedInterval(
+                    ((RoundedInterval)axis.Min - clearance - a).Low,
+                    ((RoundedInterval)axis.Max + clearance - a).High);
+                if (displacement.Low <= 0 && displacement.High >= 0)
+                    return a != b || extent.Low <= 0 && extent.High >= 0;
+                var parameter = extent / displacement;
+                if (!parameter.IsFinite)
+                    return true;
+                lower = Math.Max(lower, parameter.Low);
+                upper = Math.Min(upper, parameter.High);
+                return lower <= upper;
+            }
+        }
+
+        private IEnumerable<SurfacePiece> SurfacePatches(LineCandidateCell[]? screened)
+        {
+            if (screened is not null)
+            {
+                foreach (var cell in screened)
+                    yield return new(ReadLocalPatch(cell));
+                yield break;
+            }
             var u = Spans(surface.KnotsU, bounds.U);
             var v = Spans(surface.KnotsV, bounds.V);
             foreach (var alongU in u)
                 foreach (var alongV in v)
                     yield return new(surface.Extract(new Bounds2d(alongU, alongV)));
+        }
+
+        private BSplineSurface ReadLocalPatch(LineCandidateCell cell)
+        {
+            var width = surface.DegreeU + 1;
+            var height = surface.DegreeV + 1;
+            var startU = cell.SpanU - surface.DegreeU;
+            var startV = cell.SpanV - surface.DegreeV;
+            var controls = new Point3d[width * height];
+            var weights = surface.Weights.IsEmpty ? [] : new double[controls.Length];
+            for (var i = 0; i < width; i++)
+            {
+                var offset = (startU + i) * surface.ControlPointCountV + startV;
+                surface.ControlPoints.Slice(offset, height).CopyTo(controls.AsSpan(i * height));
+                if (weights.Length != 0)
+                    surface.Weights.Slice(offset, height).CopyTo(weights.AsSpan(i * height));
+            }
+            // A single span depends only on its p+1 local rows and columns with the
+            // original surrounding knots. Clamp that local net, not the entire source.
+            var local = FromControlNet(surface.DegreeU, surface.DegreeV, controls,
+                surface.KnotsU.Slice(startU, 2 * width), surface.KnotsV.Slice(startV, 2 * height), weights);
+            return local.Extract(cell.Domain);
         }
 
         private static ParameterInterval[] Spans(ReadOnlySpan<double> knots, ParameterInterval interval)
@@ -278,12 +381,25 @@ public sealed partial class BSplineSurface
             return result.ToArray();
         }
 
-        private bool TryAppendOverlap(ParameterInterval span)
+        private bool TryAppendOverlap(ParameterInterval span, Bounds3d surfaceBox, LineCandidateCell[]? screened)
         {
             // Screen a branch over the whole active surface before clipping its UV trace to the query rectangle.
             var active = surface.ValidateActiveDomain(null, nameof(bounds));
             Point2d? previous = null;
             var coincidence = 32 * _precision;
+            if (screened is not null)
+            {
+                // Reject an overlap from a sample proved outside every candidate hull before
+                // invoking an expensive global surface drop at an earlier sample. The cell
+                // list covers the whole active chart only when the query has that domain.
+                foreach (var fraction in new[] { 0d, .25, .5, .75, 1 })
+                {
+                    var point = curve.Evaluate(span.Evaluate(fraction), fraction == 1 ? SplineKnotSide.Left : SplineKnotSide.Right);
+                    if (!SegmentCanMeetBox(point, point, surfaceBox, coincidence) ||
+                        bounds == active && !screened.Any(cell => SegmentCanMeetBox(point, point, cell.Hull, coincidence)))
+                        return false;
+                }
+            }
             foreach (var fraction in new[] { 0d, .25, .5, .75, 1 })
             {
                 cancellationToken.ThrowIfCancellationRequested();

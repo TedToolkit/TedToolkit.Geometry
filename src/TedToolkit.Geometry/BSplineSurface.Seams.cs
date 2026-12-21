@@ -18,7 +18,7 @@ public sealed partial class BSplineSurface
     public bool IsClosed(SurfaceParameterAxis axis, Bounds2d? domain = null, double? distanceTolerance = null)
     {
         var bounds = ValidateClosureQuery(axis, domain, distanceTolerance);
-        return EvaluateClosureCore(axis == SurfaceParameterAxis.U, bounds, distanceTolerance, measureContinuity: false).IsClosed;
+        return ReadClosure(axis, bounds, distanceTolerance, measureContinuity: false).IsClosed;
     }
 
     /// <summary>Checks positional closure and measures one-sided seam continuity through order two.</summary>
@@ -33,7 +33,7 @@ public sealed partial class BSplineSurface
         SurfaceParameterAxis axis, Bounds2d? domain = null, double? distanceTolerance = null)
     {
         var bounds = ValidateClosureQuery(axis, domain, distanceTolerance);
-        return EvaluateClosureCore(axis == SurfaceParameterAxis.U, bounds, distanceTolerance, measureContinuity: true);
+        return ReadClosure(axis, bounds, distanceTolerance, measureContinuity: true);
     }
 
     /// <summary>Checks paired positions and the directions of both tangents across a possible seam.</summary>
@@ -129,6 +129,72 @@ public sealed partial class BSplineSurface
         if (distanceTolerance is { } tolerance)
             ValidatePoleTolerance(tolerance, nameof(distanceTolerance));
         return ValidateActiveDomain(domain, nameof(domain));
+    }
+
+    private ClosureMemo? _closureMemo;
+
+    internal int ClosureMemoCount => Volatile.Read(ref _closureMemo)?.Count ?? 0;
+
+    private (bool IsClosed, SurfaceContinuityLevel Continuity) ReadClosure(SurfaceParameterAxis axis, Bounds2d bounds,
+        double? distanceTolerance, bool measureContinuity)
+    {
+        var key = new ClosureMemoKey(axis, BitConverter.DoubleToInt64Bits(bounds.Min.X), BitConverter.DoubleToInt64Bits(bounds.Min.Y),
+            BitConverter.DoubleToInt64Bits(bounds.Max.X), BitConverter.DoubleToInt64Bits(bounds.Max.Y),
+            distanceTolerance is double tolerance ? BitConverter.DoubleToInt64Bits(tolerance) : null, measureContinuity);
+        var memo = Volatile.Read(ref _closureMemo);
+        if (memo is not null && memo.TryRead(key, out var existing))
+            return existing;
+
+        // Compute outside the lock. An immutable surface and exact query key make concurrent answers identical.
+        var result = EvaluateClosureCore(axis == SurfaceParameterAxis.U, bounds, distanceTolerance, measureContinuity);
+        if (memo is null)
+        {
+            var created = new ClosureMemo();
+            memo = Interlocked.CompareExchange(ref _closureMemo, created, null) ?? created;
+        }
+        memo.Keep(key, result);
+        return result;
+    }
+
+    private readonly record struct ClosureMemoKey(SurfaceParameterAxis Axis, long MinimumU, long MinimumV,
+        long MaximumU, long MaximumV, long? Tolerance, bool MeasureContinuity);
+
+    private sealed class ClosureMemo
+    {
+        private const int Capacity = 8;
+        private readonly List<(ClosureMemoKey Key, (bool IsClosed, SurfaceContinuityLevel Continuity) Result)> _entries = [];
+
+        internal int Count
+        {
+            get { lock (_entries) return _entries.Count; }
+        }
+
+        internal bool TryRead(ClosureMemoKey key, out (bool IsClosed, SurfaceContinuityLevel Continuity) result)
+        {
+            lock (_entries)
+            {
+                foreach (var entry in _entries)
+                    if (entry.Key == key)
+                    {
+                        result = entry.Result;
+                        return true;
+                    }
+            }
+            result = default;
+            return false;
+        }
+
+        internal void Keep(ClosureMemoKey key, (bool IsClosed, SurfaceContinuityLevel Continuity) result)
+        {
+            lock (_entries)
+            {
+                if (_entries.Any(entry => entry.Key == key))
+                    return;
+                if (_entries.Count == Capacity)
+                    _entries.RemoveAt(0);
+                _entries.Add((key, result));
+            }
+        }
     }
 
     private (bool IsClosed, SurfaceContinuityLevel Continuity) EvaluateClosureCore(

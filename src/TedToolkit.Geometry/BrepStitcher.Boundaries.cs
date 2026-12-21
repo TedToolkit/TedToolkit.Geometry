@@ -30,6 +30,7 @@ public static partial class BrepStitcher
         private readonly BrepAdvancedStitchOptions? _advanced;
         private readonly bool _manifoldOnly;
         private readonly bool _fastEdgeCompare;
+        private readonly bool _strictTolerance;
         private readonly bool _closeAtSharedEdges;
         private readonly HashSet<BrepFaceId>? _selectedFaces;
         private readonly bool[]? _retainedOutwardSenses;
@@ -54,7 +55,7 @@ public static partial class BrepStitcher
         public StitchState(Brep source, bool solid, bool wellFormed, BrepAdvancedStitchOptions? advanced = null,
             bool fastEdgeCompare = false, HashSet<BrepFaceId>? selectedFaces = null, bool closeAtSharedEdges = false,
             bool trackOrigins = false, bool trackProvenance = false, ClosureTracking? closureTracking = null,
-            bool[]? retainedOutwardSenses = null, CancellationToken preparedCancellationToken = default)
+            bool[]? retainedOutwardSenses = null, CancellationToken preparedCancellationToken = default, bool strictTolerance = false)
         {
             _source = source;
             _solid = solid;
@@ -62,6 +63,7 @@ public static partial class BrepStitcher
             _advanced = advanced;
             _manifoldOnly = advanced?.ManifoldOnly ?? true;
             _fastEdgeCompare = fastEdgeCompare;
+            _strictTolerance = strictTolerance;
             _closeAtSharedEdges = closeAtSharedEdges;
             _selectedFaces = selectedFaces;
             _retainedOutwardSenses = retainedOutwardSenses;
@@ -262,7 +264,7 @@ public static partial class BrepStitcher
         {
             var vertices = BoundaryVertices();
             double largestZone = 0;
-            if (_vertexTolerances is { } tolerances)
+            if (!_strictTolerance && _vertexTolerances is { } tolerances)
                 foreach (var vertex in vertices)
                     largestZone = Math.Max(largestZone, tolerances[vertex.Index]);
 
@@ -271,7 +273,7 @@ public static partial class BrepStitcher
                 var first = vertices[i];
                 if (Root(first) != first)
                     continue;
-                var firstZone = _vertexTolerances?[first.Index] ?? 0;
+                var firstZone = _strictTolerance ? 0 : _vertexTolerances?[first.Index] ?? 0;
                 // A farther vertex can have a larger tolerance than the next candidate.
                 var searchDistance = Math.Max(tolerance, firstZone + largestZone);
                 for (var j = i + 1; j < vertices.Length; j++)
@@ -283,7 +285,7 @@ public static partial class BrepStitcher
                     if (offset.X / 3 + offset.Y / 3 + offset.Z / 3 > searchDistance)
                         break;
                     var gap = offset.Length;
-                    var zone = Math.Max(tolerance, firstZone + (_vertexTolerances?[second.Index] ?? 0));
+                    var zone = _strictTolerance ? tolerance : Math.Max(tolerance, firstZone + (_vertexTolerances?[second.Index] ?? 0));
                     if (gap > zone || _vertexTolerances is not null && zone > 0 && gap == zone)
                         continue;
                     _vertexGap = Math.Max(_vertexGap, gap);
@@ -400,7 +402,7 @@ public static partial class BrepStitcher
                     var point = Position(vertex);
                     if (box is { } broadPhase && !broadPhase.Contains(point, tolerance))
                         continue;
-                    var zone = _vertexTolerances is null ? tolerance :
+                    var zone = _strictTolerance || _vertexTolerances is null ? tolerance :
                         Math.Max(tolerance, _vertexTolerances[vertex.Index] + edge.Tolerance);
                     if (_vertexTolerances is null &&
                         (point.OffsetFrom(start).Length <= zone || point.OffsetFrom(end).Length <= zone))

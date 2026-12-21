@@ -121,7 +121,7 @@ public static partial class SurfaceIntersections
                 var patch = patches[i];
                 ArgumentNullException.ThrowIfNull(patch, name);
                 cellCount += patch.Pieces.Length;
-                bounds[i] = patch.Surface.GetControlNetBounds();
+                bounds[i] = patch.IntersectionHull;
             }
             return bounds;
         }

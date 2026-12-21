@@ -138,7 +138,7 @@ public sealed partial class SplineImplicitField
         var clear = RoundingThreshold * _coefficientScale;
         var (min, max) = Polynomial.CoefficientBounds;
         if (min > clear || max < -clear)
-            return true;
+            return _analyticSourceProof is not { StrictlyOneSign: false };
 
         var across = requiredAcross ?? SurfaceParameterAxis.V;
         var axis = across == SurfaceParameterAxis.U ? SurfaceParameterAxis.V : SurfaceParameterAxis.U;

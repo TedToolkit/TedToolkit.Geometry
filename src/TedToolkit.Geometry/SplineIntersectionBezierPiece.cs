@@ -17,6 +17,29 @@ public enum SplineIntersectionCellRelation
 
 public readonly partial record struct SplineIntersectionBezierPiece
 {
+    private readonly BSplineSurface? _proofSurface;
+    private readonly SplineIntersectionControlProof? _controlProof;
+
+    internal SplineIntersectionBezierPiece(BSplineSurface surface, bool continuesAfterU, bool continuesAfterV,
+        SplineIntersectionControlProof? controlProof) : this(surface, continuesAfterU, continuesAfterV)
+    {
+        _proofSurface = surface;
+        _controlProof = controlProof;
+    }
+
+    // A public with-expression may replace the positional Surface, invalidating the old enclosure.
+    internal SplineIntersectionControlProof? ControlProof => ReferenceEquals(Surface, _proofSurface) ? _controlProof : null;
+
+    internal Bounds3d ReadIntersectionHull() => ControlProof?.Hull ?? ReadBezierCell().GetControlNetBounds();
+
+    /// <inheritdoc />
+    public bool Equals(SplineIntersectionBezierPiece other) =>
+        EqualityComparer<BSplineSurface>.Default.Equals(Surface, other.Surface) &&
+        ContinuesAfterU == other.ContinuesAfterU && ContinuesAfterV == other.ContinuesAfterV;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Surface, ContinuesAfterU, ContinuesAfterV);
+
     /// <summary>Gets the longest control polygon along a parameter axis.</summary>
     /// <param name="axis">The direction along a row of control points.</param>
     /// <returns>The longest sum of lengths of consecutive edges in that direction.</returns>
@@ -58,7 +81,11 @@ public readonly partial record struct SplineIntersectionBezierPiece
         if (!(range.Min < mid && mid < range.Max))
             throw new ArithmeticException("The cell has no representable interior midpoint.");
         var (lower, upper) = alongU ? cell.SplitU(mid) : cell.SplitV(mid);
-        return (new(lower, alongU || ContinuesAfterU, !alongU || ContinuesAfterV), this with { Surface = upper });
+        var source = cell.ActiveSurfaceBounds;
+        var proof = ControlProof ?? cell.ReadIntersectionControlProof(source);
+        return (new(lower, alongU || ContinuesAfterU, !alongU || ContinuesAfterV,
+                proof.Restrict(source, lower.ActiveSurfaceBounds)),
+            new(upper, ContinuesAfterU, ContinuesAfterV, proof.Restrict(source, upper.ActiveSurfaceBounds)));
     }
 
     /// <summary>Estimates an enclosing cone for the cell's regular normal directions from its derivative controls.</summary>
@@ -66,7 +93,12 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <returns>True if the normal directions fit in an open hemisphere at the working precision.</returns>
     /// <remarks>Collapsed or numerically unresolved directions may prevent establishing a cone.</remarks>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
-    public bool TryGetControlNormalCone(out SurfaceNormalCone3d cone) => TryReadCone(ReadBezierCell(), out cone);
+    public bool TryGetControlNormalCone(out SurfaceNormalCone3d cone)
+    {
+        if (!TryReadCone(ReadBezierCell(), out cone))
+            return false;
+        return ControlProof is not { } proof || proof.TryGetNormalCone(cone.Axis, out cone);
+    }
 
     /// <summary>Checks for separation or transverse normals between two Bézier cells.</summary>
     /// <param name="other">The other cell.</param>
@@ -81,13 +113,15 @@ public readonly partial record struct SplineIntersectionBezierPiece
             throw new ArgumentOutOfRangeException(nameof(padding));
         var a = ReadBezierCell();
         var b = other.ReadBezierCell();
-        var boxA = a.GetControlNetBounds();
-        var boxB = b.GetControlNetBounds();
+        var proofA = ControlProof;
+        var proofB = other.ControlProof;
+        var boxA = ReadIntersectionHull();
+        var boxB = other.ReadIntersectionHull();
         for (var i = 0; i < 3; i++)
             if (Apart(boxA.GetAxis(i), boxB.GetAxis(i), padding))
                 return SplineIntersectionCellRelation.Separated;
-        var hasA = TryReadCone(a, out var first);
-        var hasB = TryReadCone(b, out var second);
+        var hasA = TryGetControlNormalCone(out var first);
+        var hasB = other.TryGetControlNormalCone(out var second);
         var origin = a.ControlPoints[0];
         if (hasA && Separates(first.Axis) || hasB && Separates(second.Axis))
             return SplineIntersectionCellRelation.Separated;
@@ -102,8 +136,8 @@ public readonly partial record struct SplineIntersectionBezierPiece
 
         bool Separates(Vector3d axis)
         {
-            var rangeA = Project(a.ControlPoints, origin, axis);
-            var rangeB = Project(b.ControlPoints, origin, axis);
+            var rangeA = proofA is not null ? proofA.Project(origin, axis) : Project(a.ControlPoints, origin, axis);
+            var rangeB = proofB is not null ? proofB.Project(origin, axis) : Project(b.ControlPoints, origin, axis);
             return rangeA.HasValue && rangeB.HasValue && Apart(rangeA.Value, rangeB.Value, padding);
         }
     }

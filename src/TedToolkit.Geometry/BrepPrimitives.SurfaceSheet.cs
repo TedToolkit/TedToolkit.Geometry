@@ -13,7 +13,7 @@ public static partial class BrepPrimitives
     /// <returns>A sheet with one face. Coincident opposite sides share a seam edge. A collapsed side uses a singular UV trim.</returns>
     /// <exception cref="ArgumentNullException">The spline is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance or modeled rectangle is invalid.</exception>
-    /// <exception cref="NotSupportedException">The rectangle has no valid boundary.</exception>
+    /// <exception cref="NotSupportedException">The spline has a full interior knot break or the rectangle has no valid boundary.</exception>
     public static Brep CreateSurfaceSheet(BSplineSurface surface, Bounds2d? domain = null, double tolerance = Brep.DefaultTolerance)
     {
         ArgumentNullException.ThrowIfNull(surface);
@@ -26,6 +26,7 @@ public static partial class BrepPrimitives
     /// <returns>A one-face sheet retaining the analytic label.</returns>
     /// <exception cref="ArgumentNullException">The form is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
+    /// <exception cref="NotSupportedException">The modeled spline has a full interior knot break or no valid boundary.</exception>
     public static Brep CreateSurfaceSheet(SurfaceSplineForm form, double tolerance = Brep.DefaultTolerance)
     {
         ArgumentNullException.ThrowIfNull(form);
@@ -41,6 +42,8 @@ public static partial class BrepPrimitives
     {
         if (!(tolerance >= 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
+        if (surface.HasInteriorBreaks)
+            throw new NotSupportedException("A sheet requires a continuous spline chart. Extract each side of a full interior break first.");
         var bounds = domain ?? surface.ActiveSurfaceBounds;
         if (!(bounds.Width > 0 && bounds.Height > 0 && bounds.IsBounded && double.IsFinite(bounds.MaximumLength) &&
               surface.ActiveSurfaceBounds.Contains(bounds.Min) && surface.ActiveSurfaceBounds.Contains(bounds.Max)))

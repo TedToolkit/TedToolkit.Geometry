@@ -223,7 +223,7 @@ public static partial class CurveGapQueries
             SplineBasis.ReadKnotMultiplicity(curve.Knots, parameter) > curve.Degree;
     }
 
-    private static bool TryBoundBezierPair(RoundedSplineControl[] first, RoundedSplineControl[] second,
+    internal static bool TryBoundBezierPair(RoundedSplineControl[] first, RoundedSplineControl[] second,
         CancellationToken token, out double upperBound)
     {
         upperBound = 0;

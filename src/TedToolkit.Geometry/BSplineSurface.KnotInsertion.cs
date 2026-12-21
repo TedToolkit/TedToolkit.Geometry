@@ -138,7 +138,7 @@ public sealed partial class BSplineSurface
         var targetCountV = alongU ? _countV : _countV + insertions.Length;
         var refined = SplineKnots.RefineCurve(knots, degree, insertions,
             new SurfaceRefinementControls(this, points, weights, alongU, targetCountV));
-        return CreateUnclamped(DegreeU, DegreeV, points, alongU ? refined : _knotsU, alongU ? _knotsV : refined, weights);
+        return FromControlNet(DegreeU, DegreeV, points, alongU ? refined : _knotsU, alongU ? _knotsV : refined, weights);
     }
 
     private readonly struct SurfaceRefinementControls(

@@ -65,10 +65,11 @@ public static partial class SurfaceIntersections
             var a = SplineIntersectionEquation.ReadAnalytic(first.AnalyticSupport);
             var b = SplineIntersectionEquation.ReadAnalytic(second.AnalyticSupport);
             var bothSplines = a.Degree == 0 && b.Degree == 0;
+            var allowCoincidence = true;
             if (bothSplines)
             {
-                var firstBox = first.Surface.GetControlNetBounds();
-                var secondBox = second.Surface.GetControlNetBounds();
+                var firstBox = first.IntersectionHull;
+                var secondBox = second.IntersectionHull;
                 var settings = ReadSplineTraceSettings(firstBox, secondBox, tolerance);
                 if (!settings.IsValid)
                 {
@@ -80,21 +81,29 @@ public static partial class SurfaceIntersections
                     intersection = new([], [], []);
                     return true;
                 }
-                if (SplinePairSection.ReadExactOverlap(first.Surface, second.Surface, tolerance, cancellationToken)
+                if (!RequiresOriginalCoincidenceSource(first) && !RequiresOriginalCoincidenceSource(second) &&
+                    SplinePairSection.ReadExactOverlap(first.Surface, second.Surface, tolerance, cancellationToken)
                     is { } overlap && TraceBoundedOverlap(first.Surface, second.Surface, overlap, tolerance,
                         cancellationToken) is { } boundary)
                 {
                     intersection = boundary;
                     return true;
                 }
+                var exact = CertifyPreparedExactCoincidence(first, second, cancellationToken);
+                if (exact is { } proof && TryTracePreparedExactCoincidence(first, second, proof, tolerance,
+                    cancellationToken, out intersection))
+                    return true;
+                // Values may collide after projecting or restricting the source. In that case the
+                // general solver can continue, but a fitted equation on nominal copies cannot certify a region.
+                allowCoincidence = exact.HasValue || !HasProjectedCoincidence(first, second, cancellationToken);
                 _ = TryFit(first, 2, out a);
                 _ = TryFit(second, 2, out b);
             }
-            if (TryTraceImplicitPair(first, second, a, b, tolerance, state, cancellationToken, out intersection))
+            if (TryTraceImplicitPair(first, second, a, b, tolerance, state, cancellationToken, out intersection, allowCoincidence))
                 return true;
 
-            var regular = new SplinePairSection(first.Surface, first.Surface.ActiveSurfaceBounds,
-                second.Surface, second.Surface.ActiveSurfaceBounds, tolerance, useTrimBoundaries: false);
+            var regular = new SplinePairSection(first.SourceSurface, first.Surface.ActiveSurfaceBounds,
+                second.SourceSurface, second.Surface.ActiveSurfaceBounds, tolerance, useTrimBoundaries: false);
             if (regular.TryTraceRegularPair(first, second, state, cancellationToken, out intersection))
                 return true;
             if (state?.Failure?.Kind == SplinePatchSearchFailureKind.CellPairBudgetExceeded)
@@ -106,13 +115,13 @@ public static partial class SurfaceIntersections
             var fitFirst = first.CollapsedSides != SurfaceBoundarySides.None && second.CollapsedSides == SurfaceBoundarySides.None;
             var high = SplineAlgebraicForm.MaximumDegree;
             if (fitFirst && TryFit(first, high, out a) &&
-                TryTraceImplicitPair(first, second, a, b, tolerance, state, cancellationToken, out intersection))
+                TryTraceImplicitPair(first, second, a, b, tolerance, state, cancellationToken, out intersection, allowCoincidence))
                 return true;
             if (TryFit(second, high, out b) &&
-                TryTraceImplicitPair(first, second, default, b, tolerance, state, cancellationToken, out intersection))
+                TryTraceImplicitPair(first, second, default, b, tolerance, state, cancellationToken, out intersection, allowCoincidence))
                 return true;
             return !fitFirst && TryFit(first, high, out a) &&
-                TryTraceImplicitPair(first, second, a, default, tolerance, state, cancellationToken, out intersection);
+                TryTraceImplicitPair(first, second, a, default, tolerance, state, cancellationToken, out intersection, allowCoincidence);
         }
         catch (SplineTraceContinuationException error)
         {
@@ -176,13 +185,13 @@ public static partial class SurfaceIntersections
             [NotNullWhen(true)] out SplineTraceIntersection? intersection)
         {
             intersection = null;
-            if (HaveIdenticalSplineCharts(first, second))
+            if (HaveIdenticalSplineCharts(a.Surface, b.Surface))
             {
                 state?.Fail(SplinePatchSearchFailureKind.UnresolvedCell,
                     first.Evaluate(firstDomain.Midpoint.X, firstDomain.Midpoint.Y));
                 return false;
             }
-            var settings = ReadSplineTraceSettings(first.GetControlNetBounds(), second.GetControlNetBounds(), tolerance);
+            var settings = ReadSplineTraceSettings(a.IntersectionHull, b.IntersectionHull, tolerance);
             if (!settings.IsValid)
             {
                 state?.Fail(SplinePatchSearchFailureKind.NumericalFailure);
@@ -291,8 +300,8 @@ public static partial class SurfaceIntersections
             {
                 var uv = firstDomain.Clamp(site.First);
                 var st = secondDomain.Clamp(site.Second);
-                var left = first.Evaluate(uv.X, uv.Y);
-                var right = second.Evaluate(st.X, st.Y);
+                var left = a.EvaluateIntersectionSource(uv);
+                var right = b.EvaluateIntersectionSource(st);
                 return new(left.Along(right.OffsetFrom(left), .5), uv, st);
             }
 
@@ -303,7 +312,7 @@ public static partial class SurfaceIntersections
                 for (var i = 0; i < cells.Length; i++)
                 {
                     var surface = cells[i].Surface;
-                    result[i] = new(surface.Reparameterize(UnitSquare), surface.ActiveSurfaceBounds);
+                    result[i] = new(surface.Reparameterize(UnitSquare), surface.ActiveSurfaceBounds, cells[i].ControlProof);
                 }
                 return result;
             }
@@ -318,8 +327,8 @@ public static partial class SurfaceIntersections
                 state?.Fail(SplinePatchSearchFailureKind.CellPairBudgetExceeded, a.Surface.Evaluate(.5, .5));
                 return false;
             }
-            var cellA = new SplineIntersectionBezierPiece(a.Surface, false, false);
-            var cellB = new SplineIntersectionBezierPiece(b.Surface, false, false);
+            var cellA = a.Piece;
+            var cellB = b.Piece;
             var relation = cellA.ClassifyIntersectionWith(cellB, pad);
             if (relation == SplineIntersectionCellRelation.Separated)
                 return true;

@@ -109,7 +109,12 @@ internal sealed class SurfaceAndJointQueryTests
             _ => throw new ArgumentException("Unrecognized flush fixture.", nameof(key)),
         };
         var points = BrepOperations.FindFlushContactPoints(BrepConverter.ToRecord(target), BrepConverter.ToRecord(tool));
-        await Values(key, points.SelectMany(point => new[] { point.X, point.Y, point.Z }).ToArray(), 1e-8);
+        // The d8b62e4 capture records the historical plane-only behavior for this case.
+        // Current SolidCore issue_33609 requires actual trimmed overlap and returns no points.
+        if (key == "flush-tangential")
+            await Assert.That(points.Length).IsEqualTo(0);
+        else
+            await Values(key, points.SelectMany(point => new[] { point.X, point.Y, point.Z }).ToArray(), 1e-8);
         await Assert.That(BrepOperations.FindFlushContactPoints(BrepConverter.ToRecord(target), BrepConverter.ToRecord(target)).Length)
             .IsEqualTo(0);
     }

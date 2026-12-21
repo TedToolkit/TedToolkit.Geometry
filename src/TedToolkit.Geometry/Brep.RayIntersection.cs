@@ -83,11 +83,12 @@ public sealed partial class Brep
     }
 
     private void CollectPointFaceContacts(Point3d point, double tolerance, double bodyTolerance, List<RayContact> contacts,
-        PreparedBrepRayQueries preparation)
+        PreparedBrepRayQueries preparation, int[]? candidates = null)
     {
         var options = new SurfacePointSearchOptions(SurfacePointQuery.Intersect, tolerance + bodyTolerance);
-        for (var i = 0; i < _faces.Length; i++)
+        for (var index = 0; index < (candidates?.Length ?? _faces.Length); index++)
         {
+            var i = candidates?[index] ?? index;
             var face = _faces[i];
             var surface = face.Surface;
             foreach (var hit in surface.SolvePoint(point, options))
@@ -99,10 +100,11 @@ public sealed partial class Brep
         }
     }
 
-    private void CollectPointVertexContacts(Point3d point, double tolerance, List<RayContact> contacts)
+    private void CollectPointVertexContacts(Point3d point, double tolerance, List<RayContact> contacts, int[]? candidates = null)
     {
-        for (var i = 0; i < _vertices.Length; i++)
+        for (var index = 0; index < (candidates?.Length ?? _vertices.Length); index++)
         {
+            var i = candidates?[index] ?? index;
             var position = _vertices[i].Point;
             var distance = position.OffsetFrom(point).Length;
             if (distance <= tolerance)
@@ -110,11 +112,12 @@ public sealed partial class Brep
         }
     }
 
-    private void CollectPointEdgeContacts(Point3d point, double tolerance, List<RayContact> contacts)
+    private void CollectPointEdgeContacts(Point3d point, double tolerance, List<RayContact> contacts, int[]? candidates = null)
     {
         var edgeOptions = new CurvePointSearchOptions(CurvePointQuery.Intersect, tolerance);
-        for (var i = 0; i < _edges.Length; i++)
+        for (var index = 0; index < (candidates?.Length ?? _edges.Length); index++)
         {
+            var i = candidates?[index] ?? index;
             var edge = _edges[i];
             foreach (var hit in BrepCurveGeometry.SolvePoint(edge, point, edgeOptions))
                 contacts.Add(new(new(BrepRayHitKind.Edge, i, hit.Point, hit.Distance), EdgeParameter: hit.Parameters.Min, EdgeSide: hit.Side));

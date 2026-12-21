@@ -25,7 +25,7 @@ public sealed partial class BSplineSurface
             if (!points[i].IsFinite)
                 throw new ArithmeticException("A transformed surface control point exceeds the finite range.");
         }
-        return CreateUnclamped(DegreeU, DegreeV, points, _knotsU, _knotsV, _weights);
+        return FromControlNet(DegreeU, DegreeV, points, _knotsU, _knotsV, _weights);
     }
 
     /// <summary>Reflects the surface across a plane while retaining its UV parameterization.</summary>

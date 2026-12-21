@@ -8,7 +8,7 @@ public sealed partial class BSplineSurface
     /// <summary>Extracts an exact rectangular patch in the original parameterization.</summary>
     /// <param name="domain">A UV rectangle of positive width and height inside the active domain.</param>
     /// <returns>The patch clamped on all four edges, or this surface when it is already clamped and the domains match.</returns>
-    /// <remarks>At the patch boundary the first partials are taken from inside the patch.</remarks>
+    /// <remarks>At the patch boundary both positions and first partials are taken from inside the patch.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The rectangle is empty, degenerate, or outside the active surface domain.</exception>
     /// <exception cref="ArithmeticException">A boundary cannot be represented with finite controls and positive weights.</exception>
     public BSplineSurface Extract(Bounds2d domain)
@@ -28,7 +28,7 @@ public sealed partial class BSplineSurface
     /// <param name="parameter">A finite parameter strictly inside the active U domain.</param>
     /// <param name="snapTolerance">Zero uses the exact parameter. A positive finite distance snaps to the first active knot strictly within that distance.</param>
     /// <returns>The lower- and higher-U pieces, clamped at their shared edge.</returns>
-    /// <remarks>Exterior knots at the original edges are preserved. First partials at the cut are evaluated from inside each piece.</remarks>
+    /// <remarks>Exterior knots at the original edges are preserved. Positions and first partials at the cut are evaluated from inside each piece.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid, or the input or snapped parameter is outside the open U domain.</exception>
     public (BSplineSurface Lower, BSplineSurface Upper) SplitU(double parameter, double snapTolerance = 0) =>
         SplitAxis(alongU: true, parameter, snapTolerance);
@@ -37,7 +37,7 @@ public sealed partial class BSplineSurface
     /// <param name="parameter">A finite parameter strictly inside the active V domain.</param>
     /// <param name="snapTolerance">Zero uses the exact parameter. A positive finite distance snaps to the first active knot strictly within that distance.</param>
     /// <returns>The lower- and higher-V pieces, clamped at their shared edge.</returns>
-    /// <remarks>Exterior knots at the original edges are preserved. First partials at the cut are evaluated from inside each piece.</remarks>
+    /// <remarks>Exterior knots at the original edges are preserved. Positions and first partials at the cut are evaluated from inside each piece.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid, or the input or snapped parameter is outside the open V domain.</exception>
     public (BSplineSurface Lower, BSplineSurface Upper) SplitV(double parameter, double snapTolerance = 0) =>
         SplitAxis(alongU: false, parameter, snapTolerance);
@@ -81,7 +81,7 @@ public sealed partial class BSplineSurface
 
             // Each row or column undergoes the same one-dimensional knot operation.
             // The curve editor blends the Cartesian controls with their rational weights.
-            var edited = edit(BSplineCurve.CreateUnclamped(degree, points, knots, weights));
+            var edited = edit(BSplineCurve.FromControlNet(degree, points, knots, weights));
             if (edited.First is not { } primary)
                 return default;
             first ??= new(primary, lineCount, alongU);
@@ -117,7 +117,7 @@ public sealed partial class BSplineSurface
         }
 
         public BSplineSurface Build(BSplineSurface source) =>
-            CreateUnclamped(alongU ? _degree : source.DegreeU, alongU ? source.DegreeV : _degree, _points,
+            FromControlNet(alongU ? _degree : source.DegreeU, alongU ? source.DegreeV : _degree, _points,
                 alongU ? _knots : source._knotsU, alongU ? source._knotsV : _knots, _weights);
     }
 }

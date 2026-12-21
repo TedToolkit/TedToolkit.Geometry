@@ -83,14 +83,18 @@ public sealed partial class Brep
         return default;
     }
 
-    private BrepClosestPoint? FindPointBoundary(Point3d point, double tolerance, double bodyTolerance, PreparedBrepRayQueries preparation)
+    private BrepClosestPoint? FindPointBoundary(Point3d point, double tolerance, double bodyTolerance, PreparedBrepRayQueries preparation,
+        bool useCachedIndex = false)
     {
         var contacts = new List<RayContact>();
-        CollectPointVertexContacts(point, tolerance, contacts);
+        CollectPointVertexContacts(point, tolerance, contacts,
+            useCachedIndex ? preparation.FindVertexCandidates(point, tolerance) : null);
         if (contacts.Count == 0)
-            CollectPointEdgeContacts(point, tolerance, contacts);
+            CollectPointEdgeContacts(point, tolerance, contacts,
+                useCachedIndex ? preparation.FindEdgeCandidates(point, tolerance) : null);
         if (contacts.Count == 0)
-            CollectPointFaceContacts(point, tolerance, bodyTolerance, contacts, preparation);
+            CollectPointFaceContacts(point, tolerance, bodyTolerance, contacts, preparation,
+                useCachedIndex ? preparation.FindFaceCandidates(point, tolerance + bodyTolerance) : null);
         if (contacts.Count == 0)
             return null;
 

@@ -161,6 +161,70 @@ internal sealed class BrepShellContainmentTests
         await Assert.That(() => body.GetShellBounds(outer, cancellationToken: cancel.Token)).Throws<OperationCanceledException>();
     }
 
+    [Test]
+    public async Task Should_keep_crossings_of_disjoint_thin_shells_distinct_from_each_others_tolerance_zones()
+    {
+        // Native topology/shell.rs::thin_shell_face_tol_cap_separates_disjoint_shells_only:
+        // the 2e-5 gap exceeds either face's 1e-5 zone but lies within their sum.
+        const double gap = 2e-5;
+        const double faceTolerance = 1e-5;
+        var outerBody = BrepPrimitives.CreateBox(Frame3d.Identity, 1, 1, 1);
+        var cavityBody = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(gap, gap, gap)),
+            1 - 2 * gap, 1 - 2 * gap, 1 - 2 * gap);
+        // The same ray also crosses an unrelated, more tolerant shell. Its stored zone
+        // must not cause the two nearby boundaries to be treated as a single crossing.
+        var distantBody = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(-11, 0, 0)), 1, 3, 3);
+        var gathered = BrepStitcher.Compose([outerBody, cavityBody, distantBody]);
+        var faces = gathered.Faces.ToArray();
+        for (var i = 0; i < faces.Length; i++)
+            faces[i] = faces[i].WithTolerance(i < outerBody.Faces.Length + cavityBody.Faces.Length ? faceTolerance : 1e-3);
+
+        var shells = gathered.Shells.ToArray();
+        var regions = gathered.Regions.ToArray();
+        var exteriors = regions[0].Shells.ToArray();
+        regions[0] = new(true, [exteriors[0], exteriors[2]]);
+        var outer = regions[1].Shells[0];
+        var cavity = exteriors[1];
+        var voidShell = regions[2].Shells[0];
+        var distant = regions[3].Shells[0];
+        shells[cavity.Index] = new(new(1), shells[cavity.Index].Faces.ToArray());
+        regions[1] = new(false, [outer, cavity]);
+        regions[2] = new(false, [voidShell], isVoid: true);
+        var body = new Brep(gathered.Vertices.ToArray(), gathered.Edges.ToArray(), gathered.Loops.ToArray(), faces,
+            shells, regions, gathered.Tolerance);
+        await Assert.That(body.CheckTopology()).IsEmpty();
+
+        await Assert.That(body.ClassifyShellContainment(cavity, outer)).IsEqualTo(BrepShellContainment.DirectlyInside);
+        await Assert.That(body.ClassifyShellContainment(cavity, null)).IsEqualTo(BrepShellContainment.Outside);
+        await Assert.That(body.ClassifyShellContainment(outer, cavity)).IsEqualTo(BrepShellContainment.Outside);
+
+        var origin = new Point3d(2 * gap, .5, .5);
+        var probe = new BrepShellId(body.Shells.Length);
+        var withProbe = AddProbeShell(body, origin, owner: new(2));
+        await Assert.That(withProbe.ClassifyShellContainment(probe, voidShell)).IsEqualTo(BrepShellContainment.DirectlyInside);
+        await Assert.That(withProbe.ClassifyShellContainment(probe, outer)).IsEqualTo(BrepShellContainment.Outside);
+
+        var direction = new Vector3d(1, 0, 0);
+        var forward = body.FindFaceHits(origin, direction);
+        var reverse = body.FindFaceHits(origin, direction.Scale(-1));
+        await Assert.That(forward.Length).IsEqualTo(2);
+        await Assert.That(reverse.Length).IsEqualTo(4);
+        await Assert.That(forward[0].Point.X).IsEqualTo(1 - gap).Within(1e-10);
+        await Assert.That(forward[1].Point.X).IsEqualTo(1).Within(1e-10);
+        await Assert.That(reverse[0].Point.X).IsEqualTo(gap).Within(1e-10);
+        await Assert.That(reverse[1].Point.X).IsEqualTo(0).Within(1e-10);
+        await Assert.That(forward[1].Distance).IsGreaterThan(forward[0].Distance);
+        var crossingGap = reverse[1].Distance - reverse[0].Distance;
+        await Assert.That(crossingGap).IsEqualTo(gap).Within(1e-14);
+        await Assert.That(crossingGap).IsGreaterThan(faceTolerance);
+        await Assert.That(crossingGap).IsLessThanOrEqualTo(2 * faceTolerance);
+        await Assert.That(body.GetShell(distant).Faces.ToArray().Any(use => use.Face == reverse[2].Face)).IsTrue();
+        await Assert.That(body.GetShell(distant).Faces.ToArray().Any(use => use.Face == reverse[3].Face)).IsTrue();
+        await Assert.That(body.GetFace(forward[0].Face).Tolerance).IsEqualTo(faceTolerance);
+        await Assert.That(body.GetFace(forward[1].Face).Tolerance).IsEqualTo(faceTolerance);
+        await Assert.That(body.GetFace(reverse[2].Face).Tolerance).IsEqualTo(1e-3);
+    }
+
     private static Brep MakeCavity(bool moved, bool withIsland = false)
     {
         var envelope = BrepPrimitives.CreateBox(Frame3d.Identity, 12, 12, 12);

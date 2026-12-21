@@ -11,7 +11,7 @@ public static partial class SurfaceIntersections
     private static bool TryTraceImplicitPair(PreparedSplineIntersectionPatch first, PreparedSplineIntersectionPatch second,
         SplineIntersectionEquation firstEquation, SplineIntersectionEquation secondEquation,
         double tolerance, SplinePatchSearchState? state, CancellationToken cancellationToken,
-        [NotNullWhen(true)] out SplineTraceIntersection? intersection)
+        [NotNullWhen(true)] out SplineTraceIntersection? intersection, bool allowCoincidence)
     {
         intersection = null;
         if (firstEquation.Degree == 0 && secondEquation.Degree == 0)
@@ -20,7 +20,7 @@ public static partial class SurfaceIntersections
             Rank(first, firstEquation).CompareTo(Rank(second, secondEquation)) >= 0;
         try
         {
-            return TryTraceCoincidentPair(first, second, firstEquation, secondEquation, tolerance, state, cancellationToken, out intersection) ||
+            return allowCoincidence && TryTraceCoincidentPair(first, second, firstEquation, secondEquation, tolerance, state, cancellationToken, out intersection) ||
                 new ImplicitPairTracer(first, second, parametricIsFirst, parametricIsFirst ? secondEquation : firstEquation,
                     tolerance, cancellationToken).Run(state, out intersection);
         }
@@ -49,8 +49,8 @@ public static partial class SurfaceIntersections
         internal bool Run(SplinePatchSearchState? state, [NotNullWhen(true)] out SplineTraceIntersection? intersection)
         {
             intersection = null;
-            var boundsA = _parametric.Surface.GetControlNetBounds();
-            var boundsB = _implicit.Surface.GetControlNetBounds();
+            var boundsA = _parametric.IntersectionHull;
+            var boundsB = _implicit.IntersectionHull;
             _implicitBounds = boundsB;
             _settings = ReadSplineTraceSettings(boundsA, boundsB, tolerance);
             if (!_settings.IsValid)
@@ -63,7 +63,7 @@ public static partial class SurfaceIntersections
             foreach (var cell in _parametric.Pieces.Span)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!cell.Surface.GetControlNetBounds().Expand(_settings.Padding).TryIntersect(boundsB, out _))
+                if (!cell.ReadIntersectionHull().Expand(_settings.Padding).TryIntersect(boundsB, out _))
                     continue;
                 if (!cell.TryTraceImplicitCell(equation, tolerance, out var trace, cancellationToken))
                     return false;

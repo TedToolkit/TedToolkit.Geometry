@@ -36,7 +36,7 @@ public sealed partial class Brep
             return [];
 
         var ray = new Line3d(origin, unit);
-        var bounds = GetBounds(modelTolerance: Tolerance);
+        var bounds = preparation.ReadBodyBounds();
         if (bounds.HasNegativeVolume)
             return [];
         var far = 0d;
@@ -62,7 +62,7 @@ public sealed partial class Brep
             var face = _faces[i];
             var id = new BrepFaceId(i);
             var surface = face.Surface;
-            var box = face.Plane is null ? surface.GetControlNetBounds() : GetFaceBounds(face, false, face.Tolerance);
+            var box = preparation.ReadFaceRayBounds(id);
             if (!MayMeetFaceRayBox(ray, far, box, pad))
                 continue;
             var region = preparation.ReadRegion(id);
@@ -93,7 +93,7 @@ public sealed partial class Brep
             if (!double.IsFinite(station))
                 throw new ArithmeticException("A ray contact lies at no finite station.");
             var distance = Math.Max(0, station);
-            var boundary = FindPointBoundary(point, zone, 0, preparation);
+            var boundary = FindPointBoundary(point, zone, 0, preparation, useCachedIndex: true);
             if (boundary is { Vertex: { } vertex })
             {
                 var (faces, _) = ReadRayVertexIncidence(vertex);
@@ -127,7 +127,7 @@ public sealed partial class Brep
             if (!(zone < at && at < far - zone))
                 return;
             var point = ray.Evaluate(at);
-            var boundary = FindPointBoundary(point, zone, 0, preparation);
+            var boundary = FindPointBoundary(point, zone, 0, preparation, useCachedIndex: true);
             var atSeamOrPole = boundary switch
             {
                 { Edge: { } edge } => IsFaceOnBothSidesOfEdge(face, edge),

@@ -79,6 +79,10 @@ public sealed partial class SplineImplicitField
         if (!_hasScale || !(resolution > 0 && double.IsFinite(size)) ||
             Polynomial.MaximumAbsoluteCoefficient <= RoundingThreshold * _coefficientScale)
             return false;
+        var (min, max) = Polynomial.CoefficientBounds;
+        var clear = RoundingThreshold * _coefficientScale;
+        if (_analyticSourceProof is { StrictlyOneSign: false } && (min > clear || max < -clear))
+            return false;
         var (field, poles) = DivideCollapsedEdges(surface);
         return new FieldTrace(surface, equation, Domain, tolerance, resolution, cancellationToken).Run(field, poles, out trace);
     }

@@ -14,8 +14,8 @@ public static partial class SurfaceIntersections
         [NotNullWhen(true)] out SplineTraceIntersection? intersection)
     {
         intersection = null;
-        var a = first.Surface.GetControlNetBounds();
-        var b = second.Surface.GetControlNetBounds();
+        var a = first.IntersectionHull;
+        var b = second.IntersectionHull;
         var settings = ReadSplineTraceSettings(a, b, tolerance);
         if (!settings.IsValid || !a.Expand(settings.Padding).TryIntersect(b, out _))
             return false;

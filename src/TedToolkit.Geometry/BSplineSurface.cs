@@ -41,7 +41,7 @@ public sealed partial class BSplineSurface : ISurface3d
     private BSplineSurface(
         int degreeU, int degreeV, ReadOnlySpan<Point3d> controlPoints,
         ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, ReadOnlySpan<double> weights,
-        bool requireClamped)
+        bool requireClamped, bool allowBreaks = false)
     {
         if (degreeU < 1 || knotsU.Length < 2L * degreeU + 2)
             throw new ArgumentOutOfRangeException(nameof(degreeU));
@@ -67,8 +67,9 @@ public sealed partial class BSplineSurface : ISurface3d
                 throw new ArgumentException("Weights must be positive and finite.", nameof(weights));
         }
 
-        SplineBasis.ValidateKnots(knotsU, degreeU, countU, nameof(knotsU), requireClamped);
-        SplineBasis.ValidateKnots(knotsV, degreeV, countV, nameof(knotsV), requireClamped);
+        SplineBasis.ValidateKnots(knotsU, degreeU, countU, nameof(knotsU), requireClamped, allowBreaks);
+        SplineBasis.ValidateKnots(knotsV, degreeV, countV, nameof(knotsV), requireClamped, allowBreaks);
+        HasInteriorBreaks = allowBreaks && (HasFullBreak(knotsU, degreeU, countU) || HasFullBreak(knotsV, degreeV, countV));
         DegreeU = degreeU;
         DegreeV = degreeV;
         _countV = countV;
@@ -90,6 +91,33 @@ public sealed partial class BSplineSurface : ISurface3d
         int degreeU, int degreeV, ReadOnlySpan<Point3d> controlPoints,
         ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, ReadOnlySpan<double> weights = default) =>
         new(degreeU, degreeV, controlPoints, knotsU, knotsV, weights, requireClamped: false);
+
+    /// <summary>Creates a surface whose expanded knot vectors may have unclamped ends and full interior breaks.</summary>
+    /// <param name="degreeU">The positive polynomial degree in U.</param>
+    /// <param name="degreeV">The positive polynomial degree in V.</param>
+    /// <param name="controlPoints">Finite Cartesian controls, with V varying fastest.</param>
+    /// <param name="knotsU">Finite nondecreasing U knots, with multiplicity at most degree plus one.</param>
+    /// <param name="knotsV">Finite nondecreasing V knots, with multiplicity at most degree plus one.</param>
+    /// <param name="weights">Empty for a polynomial surface or one positive finite weight per control point.</param>
+    /// <remarks>At a full-multiplicity interior knot the limits from the two sides may differ. Default evaluation uses the
+    /// right side. The explicit side overload of <see cref="EvaluateWithDerivatives(double, double, SplineKnotSide, SplineKnotSide)"/>
+    /// reads either owning limit.</remarks>
+    /// <exception cref="ArgumentException">The data is invalid or an active domain has zero width.</exception>
+    public static BSplineSurface FromControlNet(int degreeU, int degreeV, ReadOnlySpan<Point3d> controlPoints,
+        ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, ReadOnlySpan<double> weights = default) =>
+        new(degreeU, degreeV, controlPoints, knotsU, knotsV, weights, requireClamped: false, allowBreaks: true);
+
+    internal bool HasInteriorBreaks { get; }
+
+    private static bool HasFullBreak(ReadOnlySpan<double> knots, int degree, int count)
+    {
+        var start = knots[degree];
+        var end = knots[count];
+        for (var i = degree + 1; i < count - degree; i++)
+            if (knots[i] > start && knots[i] < end && knots[i] == knots[i + degree])
+                return true;
+        return false;
+    }
 
     /// <summary>Gets the polynomial degree in U.</summary>
     public int DegreeU { get; }

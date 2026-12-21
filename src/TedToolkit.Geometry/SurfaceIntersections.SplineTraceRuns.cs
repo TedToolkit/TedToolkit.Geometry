@@ -420,6 +420,39 @@ public static partial class SurfaceIntersections
             return node;
         }
 
+        internal Point3d ReadFitPoint(int side, Point2d uv) => _charts[side].EvaluateIntersectionSource(uv);
+
+        internal bool TryReadFitJet(int side, Point2d uv, Point2d toward, out TraceJet jet)
+        {
+            var chart = _charts[side];
+            var domain = chart.Surface.ActiveSurfaceBounds;
+            jet = default;
+            if (!uv.IsFinite || !domain.Contains(uv))
+                return false;
+            var sideU = ReadSide(uv.X, toward.X, domain.Min.X, domain.Max.X);
+            var sideV = ReadSide(uv.Y, toward.Y, domain.Min.Y, domain.Max.Y);
+            if (chart.HomogeneousSource is not { } source)
+                return TryReadTraceJet(chart.SourceSurface, uv, allowContinuation: false, out jet, sideU, sideV);
+
+            Span<Vector3d> partials = stackalloc Vector3d[2];
+            try
+            {
+                var point = source.EvaluateDerivatives(uv.X, uv.Y, 1, partials, sideU, sideV);
+                if (!point.IsFinite || !partials[0].TryNormalizeDirection(out var v) ||
+                    !partials[1].TryNormalizeDirection(out var u) || !u.Cross(v).TryNormalizeDirection(out var normal))
+                    return false;
+                jet = new(point, partials[1], partials[0], normal);
+                return true;
+            }
+            catch (ArithmeticException)
+            {
+                return false;
+            }
+
+            static SplineKnotSide ReadSide(double at, double toward, double low, double high) =>
+                at == low || at != high && toward > at ? SplineKnotSide.Right : SplineKnotSide.Left;
+        }
+
         private Point3d Evaluate(SurfaceIntersectionSample node, int side)
         {
             var uv = GetParameters(node, side);

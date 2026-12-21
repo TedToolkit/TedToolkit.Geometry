@@ -57,8 +57,8 @@ public static partial class SurfaceIntersections
                 cancellationToken.ThrowIfCancellationRequested();
                 if (a.Hull.IsDisjointFrom(b.Hull, padding))
                     continue;
-                var cellA = new SplineIntersectionBezierPiece(a.Surface, false, false);
-                var cellB = new SplineIntersectionBezierPiece(b.Surface, false, false);
+                var cellA = a.Piece;
+                var cellB = b.Piece;
                 if (cellA.ClassifyIntersectionWith(cellB, padding) == SplineIntersectionCellRelation.Unresolved)
                     _stationarySeedPairs.Add(new(a.Domain, b.Domain));
             }

@@ -152,7 +152,7 @@ public static partial class SurfaceConverter
     internal static SplineSurfaceRecord WriteSpline(BSplineSurface surface) => new(surface.DegreeU, surface.DegreeV,
         Write(surface.ControlPoints), [.. surface.KnotsU], [.. surface.KnotsV], [.. surface.Weights]);
 
-    internal static BSplineSurface ReadSpline(SplineSurfaceRecord surface) => BSplineSurface.CreateUnclamped(
+    internal static BSplineSurface ReadSpline(SplineSurfaceRecord surface) => BSplineSurface.FromControlNet(
         surface.DegreeU, surface.DegreeV, Read(surface.Controls), surface.KnotsU.AsSpan(), surface.KnotsV.AsSpan(), surface.Weights.AsSpan());
 
     internal static HomogeneousBSplineSurface ReadHomogeneousSpline(HomogeneousSplineSurfaceRecord surface)

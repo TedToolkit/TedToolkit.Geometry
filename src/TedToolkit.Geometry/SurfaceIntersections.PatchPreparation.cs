@@ -3,7 +3,7 @@
 namespace TedToolkit.Geometry;
 
 /// <summary>A Bézier cell with the continuation information used to trace across its upper edges.</summary>
-/// <param name="Surface">The exact cell in the source chart's coordinates.</param>
+/// <param name="Surface">The nominal Bézier cell in the source chart's coordinates.</param>
 /// <param name="ContinuesAfterU">Whether the chart continues after the upper U edge, including across a seam.</param>
 /// <param name="ContinuesAfterV">Whether the chart continues after the upper V edge, including across a seam.</param>
 public readonly partial record struct SplineIntersectionBezierPiece(BSplineSurface Surface, bool ContinuesAfterU, bool ContinuesAfterV);
@@ -11,20 +11,29 @@ public readonly partial record struct SplineIntersectionBezierPiece(BSplineSurfa
 /// <summary>A bounded spline chart decomposed for surface intersection.</summary>
 public sealed partial class PreparedSplineIntersectionPatch
 {
-    internal PreparedSplineIntersectionPatch(BSplineSurface surface, SplineIntersectionBezierPiece[] pieces,
+    internal PreparedSplineIntersectionPatch(BSplineSurface surface, BSplineSurface sourceSurface, SplineIntersectionBezierPiece[] pieces,
         SurfaceSeamDirections closedDirections, SurfaceBoundarySides collapsedSides, ISurface3d? analyticSupport,
-        SurfaceSplineForm? analyticForm)
+        SurfaceSplineForm? analyticForm, HomogeneousBSplineSurface? homogeneousSource)
     {
         Surface = surface;
+        SourceSurface = sourceSurface;
+        HomogeneousSource = homogeneousSource;
         Pieces = pieces;
         ClosedDirections = closedDirections;
         CollapsedSides = collapsedSides;
         AnalyticSupport = analyticSupport;
         AnalyticForm = analyticForm;
-        _size = surface.GetControlNetBounds().Size.Length;
+        var hull = pieces[0].ReadIntersectionHull();
+        foreach (var piece in pieces.AsSpan(1))
+        {
+            var other = piece.ReadIntersectionHull();
+            hull = hull.Include(other.Min).Include(other.Max);
+        }
+        IntersectionHull = hull;
+        _size = hull.Size.Length;
     }
 
-    /// <summary>Gets the exact spline over the requested UV rectangle.</summary>
+    /// <summary>Gets the nominal spline over the applied UV rectangle.</summary>
     public BSplineSurface Surface { get; }
 
     /// <summary>Gets the cells in increasing V span order, with U varying fastest.</summary>
@@ -40,6 +49,21 @@ public sealed partial class PreparedSplineIntersectionPatch
     public ISurface3d? AnalyticSupport { get; }
 
     internal SurfaceSplineForm? AnalyticForm { get; }
+    internal BSplineSurface SourceSurface { get; }
+    internal HomogeneousBSplineSurface? HomogeneousSource { get; }
+    internal Bounds3d IntersectionHull { get; }
+
+    internal Point3d EvaluateIntersectionSource(Point2d uv)
+    {
+        var bounds = Surface.ActiveSurfaceBounds;
+        var sideU = uv.X == bounds.Max.X ? SplineKnotSide.Left : SplineKnotSide.Right;
+        var sideV = uv.Y == bounds.Max.Y ? SplineKnotSide.Left : SplineKnotSide.Right;
+        if (HomogeneousSource is { } homogeneous)
+            return homogeneous.EvaluateDerivatives(uv.X, uv.Y, 0, Span<Vector3d>.Empty, sideU, sideV);
+        return SourceSurface.HasInteriorBreaks && (sideU == SplineKnotSide.Left || sideV == SplineKnotSide.Left)
+            ? SourceSurface.EvaluateDerivatives(uv.X, uv.Y, 0, Span<Vector3d>.Empty, sideU, sideV)
+            : SourceSurface.Evaluate(uv.X, uv.Y);
+    }
 }
 
 public static partial class SurfaceIntersections
@@ -49,11 +73,12 @@ public static partial class SurfaceIntersections
     /// <param name="domain">The positive-area working rectangle in the original chart, or null to use the full domain.</param>
     /// <returns>The bounded chart, its boundary classification, and its cells with continuation information.</returns>
     /// <remarks>
-    /// The working control net is clamped at the rectangle before boundary classification. Opposite sides must agree in both
-    /// position and weight to form a seam. Each cell retains its original UV coordinates for trace witnesses.
+    /// The requested rectangle is intersected with the active chart and cuts within 10^-12 of an axis length from its
+    /// natural edge keep that edge. The nominal control net is clamped before boundary classification. Each cell retains
+    /// its original UV coordinates and an independent enclosure from the unprojected source for intersection tests.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The working rectangle is outside the active chart or degenerate.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The working rectangle has no positive-area overlap with the active chart.</exception>
     /// <exception cref="ArithmeticException">The restricted or decomposed net cannot be represented.</exception>
     public static PreparedSplineIntersectionPatch PrepareSplineIntersectionPatch(BSplineSurface surface, Bounds2d? domain = null) =>
         PrepareSplineIntersectionPatchCore(surface, domain, null, null);
@@ -95,8 +120,16 @@ public static partial class SurfaceIntersections
         ISurface3d? analyticSupport, SurfaceSplineForm? analyticForm)
     {
         ArgumentNullException.ThrowIfNull(surface);
-        surface = surface.Extract(domain ?? surface.ActiveSurfaceBounds);
+        var applied = ApplySplineIntersectionDomain(surface.ActiveSurfaceBounds, Math.Max(surface.DegreeU, surface.DegreeV),
+            domain ?? surface.ActiveSurfaceBounds);
+        return PrepareAppliedIntersectionPatch(surface.Extract(applied), surface, surface.ReadIntersectionControlProof,
+            analyticSupport, analyticForm, null);
+    }
 
+    private static PreparedSplineIntersectionPatch PrepareAppliedIntersectionPatch(BSplineSurface surface, BSplineSurface source,
+        Func<Bounds2d, SplineIntersectionControlProof> readProof, ISurface3d? analyticSupport, SurfaceSplineForm? analyticForm,
+        HomogeneousBSplineSurface? homogeneousSource)
+    {
         var points = surface.ControlPoints;
         var weights = surface.Weights;
         var width = surface.ControlPointCountU;
@@ -130,9 +163,37 @@ public static partial class SurfaceIntersections
         var pieces = new SplineIntersectionBezierPiece[grid.Length];
         for (var v = 0; v < countV; v++)
         for (var u = 0; u < countU; u++)
-            pieces[v * countU + u] = new(grid[u, v], u + 1 < countU || closedU, v + 1 < countV || closedV);
+        {
+            var cell = grid[u, v];
+            pieces[v * countU + u] = new(cell, u + 1 < countU || closedU, v + 1 < countV || closedV,
+                readProof(cell.ActiveSurfaceBounds));
+        }
 
-        return new(surface, pieces, closure, collapsed, analyticSupport, analyticForm);
+        return new(surface, source, pieces, closure, collapsed, analyticSupport, analyticForm, homogeneousSource);
+    }
+
+    private static Bounds2d ApplySplineIntersectionDomain(Bounds2d natural, int maximumDegree, Bounds2d domain)
+    {
+        var lowerU = Math.Max(domain.Min.X, natural.Min.X);
+        var upperU = Math.Min(domain.Max.X, natural.Max.X);
+        var lowerV = Math.Max(domain.Min.Y, natural.Min.Y);
+        var upperV = Math.Min(domain.Max.Y, natural.Max.Y);
+        if (!(lowerU < upperU && lowerV < upperV))
+            throw new ArgumentOutOfRangeException(nameof(domain), "The working rectangle is outside the active spline chart.");
+
+        var u = ApplyAxis(lowerU, upperU, natural.U);
+        var v = ApplyAxis(lowerV, upperV, natural.V);
+        var applied = new Bounds2d(u, v);
+        if (applied != natural && maximumDegree > 17)
+            throw new ArithmeticException("The spline intersection restriction exceeds the kernel split degree limit.");
+        return applied;
+
+        static ParameterInterval ApplyAxis(double lower, double upper, ParameterInterval natural)
+        {
+            var tolerance = 1e-12 * (natural.Max - natural.Min);
+            return new(lower > natural.Min + tolerance ? lower : natural.Min,
+                upper < natural.Max - tolerance ? upper : natural.Max);
+        }
     }
 
     private static bool SeamRowsMatch(ReadOnlySpan<Point3d> points, ReadOnlySpan<double> weights,

@@ -251,6 +251,12 @@ public sealed partial class Brep
         else if (thickness < 0 && openFaces.Length == 1 &&
                  TryShellDrainPocket(openFaces[0], -thickness, reach, cancellationToken, lineage) is { } drainPocket)
             shell = drainPocket;
+        else if (lineage is null && thickness < 0 && openFaces.Length == 1 &&
+                 TryShellAnnularSectorSphericalCut(openFaces[0], -thickness, reach, cancellationToken) is { } annularCut)
+        {
+            shell = annularCut;
+            allowCurvedProof = true;
+        }
         else
         {
             if (lineage is null && thickness < 0 && openFaces.Length == 1 &&

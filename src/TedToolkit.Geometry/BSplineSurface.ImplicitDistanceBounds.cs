@@ -95,12 +95,87 @@ public sealed partial class BSplineSurface
     private static bool IsRadialCellWithin(ProofControl[] controls, SquareBernsteinGrid product, RoundedVector3d axis,
         double radius, double slope, double reach)
     {
+        if (!TryReadRadialResidual(controls, product, axis, radius, slope, out var residual, out var radiusHull))
+            return false;
+        // Dividing by a lower bound on |r| bounds |rho - |r||. A cell spanning the apex has no such divisor.
+        var radiusFloor = Math.Max(0, Math.Max(radiusHull.Low, -radiusHull.High));
+        return radiusFloor > 0 && residual.High <= ((Interval)reach).TightMultiply(radiusFloor).Low;
+    }
+
+    internal static bool TryBoundRadialCurveSegment(RoundedSplineControl[] net, Frame3d frame, double radius, double slope,
+        out double bound)
+    {
+        bound = 0;
+        var degree = net.Length - 1;
+        if (degree < 0 || degree > ProjectedBoundDegree)
+            return false;
+
+        // Work against an orthonormal frame and also enclose the difference from
+        // its radial and axial generators to the authored surface's generators.
+        var authoredX = new RoundedVector3d(frame.XAxis);
+        var authoredY = new RoundedVector3d(frame.YAxis);
+        var authoredZ = new RoundedVector3d(frame.ZAxis);
+        var length = authoredZ.ScaledLength();
+        if (!(length.Low > 0 && length.IsFinite))
+            return false;
+        var axis = authoredZ / length;
+        var flatX = authoredX - axis * authoredX.Dot(axis);
+        var xLength = flatX.ScaledLength();
+        if (!(xLength.Low > 0 && xLength.IsFinite))
+            return false;
+        var x = flatX / xLength;
+        var y = axis.Cross(x);
+        var axisError = (authoredZ - axis).ScaledLength().High;
+        var radialError = (authoredX - x).ScaledLength().TightAdd((authoredY - y).ScaledLength());
+
+        var controls = new ProofControl[net.Length];
+        var origin = new RoundedVector3d(frame.Origin);
+        var heightMagnitude = 0d;
+        for (var i = 0; i < controls.Length; i++)
+        {
+            var control = net[i];
+            if (!(control.Weight.Low > 0 && control.Weight.IsFinite))
+                return false;
+            var point = new RoundedVector3d(control.X, control.Y, control.Z) - origin * control.Weight;
+            var height = point.Dot(axis).TightDivide(control.Weight);
+            if (!height.IsFinite)
+                return false;
+            heightMagnitude = Math.Max(heightMagnitude, height.Magnitude);
+            controls[i] = new(point, control.Weight);
+        }
+        if (!TryReadRadialResidual(controls, new(degree, 0), axis, radius, slope, out var residual, out var radiusHull))
+            return false;
+
+        // Native curve_off_bound first bounds |rho - |r|| by |F| / |r|min.
+        // The resulting upper bound also gives a lower bound on rho + |r|,
+        // allowing a second, tighter division away from the apex.
+        var floor = Math.Max(0, Math.Max(radiusHull.Low, -radiusHull.High));
+        if (!(floor > 0))
+            return false;
+        var first = residual.TightDivide(floor);
+        if (!first.IsFinite)
+            return false;
+        var across = ((Interval)floor).TightMultiply(2).TightSubtract(first.High);
+        var radial = across.Low > 0 ? Math.Min(first.High, residual.TightDivide(across).High) : first.High;
+        var slack = ((Interval)axisError).TightMultiply(heightMagnitude)
+            .TightAdd(radialError.TightMultiply(radiusHull.Magnitude));
+        var result = ((Interval)radial).TightAdd(slack);
+        if (!result.IsFinite)
+            return false;
+        bound = result.High;
+        return true;
+    }
+
+    private static bool TryReadRadialResidual(ProofControl[] controls, SquareBernsteinGrid product, RoundedVector3d axis,
+        double radius, double slope, out Interval residual, out Interval radiusHull)
+    {
+        residual = default;
         var x = new Interval[controls.Length];
         var y = new Interval[controls.Length];
         var z = new Interval[controls.Length];
         var radii = new Interval[controls.Length];
         var minimumWeight = double.PositiveInfinity;
-        var radiusHull = new Interval(double.PositiveInfinity, double.NegativeInfinity);
+        radiusHull = new Interval(double.PositiveInfinity, double.NegativeInfinity);
         for (var i = 0; i < controls.Length; i++)
         {
             var (p, w) = controls[i];
@@ -124,9 +199,7 @@ public sealed partial class BSplineSurface
                 return false;
             largest = Math.Max(largest, f.Magnitude);
         }
-        // Dividing by a lower bound on |r| bounds |rho - |r||. A cell spanning the apex has no such divisor.
-        var residual = ((Interval)largest).TightDivide(((Interval)minimumWeight).TightMultiply(minimumWeight));
-        var radiusFloor = Math.Max(0, Math.Max(radiusHull.Low, -radiusHull.High));
-        return radiusFloor > 0 && residual.IsFinite && residual.High <= ((Interval)reach).TightMultiply(radiusFloor).Low;
+        residual = ((Interval)largest).TightDivide(((Interval)minimumWeight).TightMultiply(minimumWeight));
+        return residual.IsFinite && radiusHull.IsFinite;
     }
 }

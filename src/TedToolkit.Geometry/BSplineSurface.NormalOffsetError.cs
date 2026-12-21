@@ -28,36 +28,71 @@ public sealed partial class BSplineSurface
         var vSpans = ReadSpans(candidate._knotsV, OffsetFitDegree, candidate.ActiveSurfaceBounds.V);
         var sign = Math.Sign(distance);
         var magnitude = Math.Abs(distance);
-        var remaining = 1 << 16;
-        foreach (var (u, fitU) in uSpans)
+        var mappedUSpans = ReadMappedSpans(uSpans, alongU: true);
+        var mappedVSpans = ReadMappedSpans(vSpans, alongU: false);
+
+        // Every cell of the allocated net has an independent root certificate. Keep the old
+        // subdivision allowance for descendants, so even a regular net beyond 65536 cells is read whole.
+        var remainingDescendants = 1 << 16;
+        var rootCount = (long)uSpans.Length * vSpans.Length;
+        var parallel = rootCount > OffsetPreparationBatchSize;
+        var window = parallel ? OffsetPreparationBatchSize : 1;
+        for (long first = 0; first < rootCount; first += window)
         {
-            var mappedU = new ParameterInterval(SnapOffsetParameter(true, map.Origin.X, map.Scale.X, u.Min),
-                SnapOffsetParameter(true, map.Origin.X, map.Scale.X, u.Max));
-            if (!TryReadOffsetBaseSpan(_knotsU, DegreeU, mappedU, out var baseU))
-                return false;
-            foreach (var (v, fitV) in vSpans)
+            var count = (int)Math.Min(window, rootCount - first);
+            var roots = MapOffsetWork(count, parallel, i => PrepareMappedRoot(first + i), cancellationToken);
+            foreach (var root in roots)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var mappedV = new ParameterInterval(SnapOffsetParameter(false, map.Origin.Y, map.Scale.Y, v.Min),
-                    SnapOffsetParameter(false, map.Origin.Y, map.Scale.Y, v.Max));
-                if (!TryReadOffsetBaseSpan(_knotsV, DegreeV, mappedV, out var baseV))
-                    return false;
-                var origin = _controlPoints[(baseU - DegreeU) * _countV + baseV - DegreeV];
-                var basis = OffsetPolynomialPatch.Read(ExtractSectionControls(this, new(mappedU, mappedV), baseU, baseV, origin, 1),
-                    DegreeU, DegreeV, _weights.Length != 0);
-                var controls = ExtractSectionControls(candidate, new(u, v), fitU, fitV, origin, 1);
-                OrientOffsetControls(controls, map.Scale.X < 0, map.Scale.Y < 0);
-                var fit = OffsetPolynomialPatch.Read(controls, OffsetFitDegree, OffsetFitDegree, rational: false).Numerator;
-                if (!Certify(OffsetErrorForms.Read(basis, fit, sign, magnitude), 0))
+                var prepared = root.Read();
+                if (!prepared.Mapped || prepared.Uncertified is { } error && !Certify(error, 0))
                     return false;
             }
         }
         return true;
 
+        OffsetWorkResult<(ParameterInterval Interval, int Span)?>[] ReadMappedSpans(
+            (ParameterInterval Interval, int Span)[] spans, bool alongU)
+        {
+            var knots = alongU ? _knotsU : _knotsV;
+            var axisDegree = alongU ? DegreeU : DegreeV;
+            var origin = alongU ? map.Origin.X : map.Origin.Y;
+            var scale = alongU ? map.Scale.X : map.Scale.Y;
+            // Defer each axis result until its first root reads it, so an invalid later span
+            // does not take precedence over an earlier cell's failed certificate or exception.
+            return MapOffsetWork<(ParameterInterval Interval, int Span)?>(spans.Length, false, i =>
+            {
+                var interval = spans[i].Interval;
+                var range = new ParameterInterval(SnapOffsetParameter(alongU, origin, scale, interval.Min),
+                    SnapOffsetParameter(alongU, origin, scale, interval.Max));
+                return TryReadOffsetBaseSpan(knots, axisDegree, range, out var span) ? (range, span) : null;
+            }, cancellationToken);
+        }
+
+        PreparedMappedOffsetRoot PrepareMappedRoot(long index)
+        {
+            var i = (int)(index / vSpans.Length);
+            var j = (int)(index % vSpans.Length);
+            var (u, fitU) = uSpans[i];
+            var (v, fitV) = vSpans[j];
+            if (mappedUSpans[i].Read() is not { } mappedBaseU || mappedVSpans[j].Read() is not { } mappedBaseV)
+                return default;
+            var (mappedU, baseU) = mappedBaseU;
+            var (mappedV, baseV) = mappedBaseV;
+            var origin = _controlPoints[(baseU - DegreeU) * _countV + baseV - DegreeV];
+            var basis = OffsetPolynomialPatch.Read(ExtractSectionControls(this, new(mappedU, mappedV), baseU, baseV, origin, 1),
+                DegreeU, DegreeV, _weights.Length != 0);
+            var controls = ExtractSectionControls(candidate, new(u, v), fitU, fitV, origin, 1);
+            OrientOffsetControls(controls, map.Scale.X < 0, map.Scale.Y < 0);
+            var fit = OffsetPolynomialPatch.Read(controls, OffsetFitDegree, OffsetFitDegree, rational: false).Numerator;
+            var error = OffsetErrorForms.Read(basis, fit, sign, magnitude);
+            return new(true, error.Bound(magnitude) <= tolerance ? null : error);
+        }
+
         bool Certify(OffsetErrorForms error, int depth)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (remaining-- <= 0)
+            if (depth != 0 && remainingDescendants-- <= 0)
                 return false;
             if (error.Bound(magnitude) <= tolerance)
                 return true;
@@ -67,6 +102,8 @@ public sealed partial class BSplineSurface
             return Certify(first, depth + 1) && Certify(second, depth + 1);
         }
     }
+
+    private readonly record struct PreparedMappedOffsetRoot(bool Mapped, OffsetErrorForms? Uncertified);
 
     internal double SnapOffsetParameter(bool alongU, double origin, double scale, double parameter)
     {
@@ -109,13 +146,28 @@ public sealed partial class BSplineSurface
     private (double Bound, List<double> AddU, List<double> AddV) ReadOffsetFitError(BSplineSurface candidate, int sign,
         double distance, double tolerance, CancellationToken cancellationToken)
     {
+        var uSpans = ReadSpans(candidate._knotsU, OffsetFitDegree, candidate.ActiveSurfaceBounds.U);
+        var vSpans = ReadSpans(candidate._knotsV, OffsetFitDegree, candidate.ActiveSurfaceBounds.V);
+        var rows = MapOffsetWork(uSpans.Length, (long)uSpans.Length * vSpans.Length > OffsetPreparationBatchSize,
+            ReadRow, cancellationToken);
         var worst = 0d;
         var addU = new List<double>();
         var addV = new List<double>();
-        var uSpans = ReadSpans(candidate._knotsU, OffsetFitDegree, candidate.ActiveSurfaceBounds.U);
-        var vSpans = ReadSpans(candidate._knotsV, OffsetFitDegree, candidate.ActiveSurfaceBounds.V);
-        foreach (var (u, fitU) in uSpans)
+        foreach (var row in rows)
         {
+            var (bound, splitU, splitV) = row.Read();
+            worst = Math.Max(worst, bound);
+            addU.AddRange(splitU);
+            addV.AddRange(splitV);
+        }
+        return (worst, addU, addV);
+
+        (double Bound, List<double> AddU, List<double> AddV) ReadRow(int index)
+        {
+            var (u, fitU) = uSpans[index];
+            var rowWorst = 0d;
+            var rowAddU = new List<double>();
+            var rowAddV = new List<double>();
             var basisU = SplineBasis.FindSpan(_knotsU, DegreeU, u.Min);
             foreach (var (v, fitV) in vSpans)
             {
@@ -141,15 +193,15 @@ public sealed partial class BSplineSurface
                     if (bound > tolerance)
                     {
                         if (alongU <= alongV)
-                            AddMidpoint(u, addU);
+                            AddMidpoint(u, rowAddU);
                         if (alongV < alongU || !double.IsFinite(alongU) && !double.IsFinite(alongV))
-                            AddMidpoint(v, addV);
+                            AddMidpoint(v, rowAddV);
                     }
                 }
-                worst = Math.Max(worst, bound);
+                rowWorst = Math.Max(rowWorst, bound);
             }
+            return (rowWorst, rowAddU, rowAddV);
         }
-        return (worst, addU, addV);
 
         double BoundHalves(OffsetErrorForms source)
         {

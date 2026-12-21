@@ -72,6 +72,81 @@ internal sealed class CheckOffsetRegularityTests
         await Assert.That(decision.EstimatedOffsetLimit).IsNull();
     }
 
+    [Test]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task Should_prove_regular_parabolic_offsets_on_unsteppable_parameter_boxes(bool narrowU, bool narrowV)
+    {
+        var h = Math.BitIncrement(1d);
+        double[] u = narrowU ? [1, 1, 1, h, h, h] : [0, 0, 0, 1, 1, 1];
+        double[] v = narrowV ? [1, 1, h, h] : [0, 0, 1, 1];
+        var surface = NarrowParabola(u, v, 2);
+
+        // The parabola's apex radius is 10. Its determinant forms need refinement
+        // even when the available physical parameter grid has no interior point.
+        var regular = surface.CheckOffsetRegularityCounted(9.5, out var examined);
+        await Assert.That(regular.Status).IsEqualTo(SurfaceOffsetRegularity.Regular);
+        await Assert.That(examined).IsGreaterThan(1L);
+        await Assert.That(examined).IsLessThanOrEqualTo(129L);
+
+        if (!narrowU)
+        {
+            await Assert.That(surface.CheckOffsetRegularity(5).Status).IsEqualTo(SurfaceOffsetRegularity.Regular);
+            await Assert.That(surface.CheckOffsetRegularity(11).Status).IsEqualTo(SurfaceOffsetRegularity.Fold);
+        }
+    }
+
+    [Test]
+    public async Task Should_give_each_narrow_knot_span_its_own_refinement_cap()
+    {
+        const int spans = 40;
+        var v = new double[spans + 3];
+        v[0] = v[1] = 1;
+        for (var i = 2; i <= spans + 1; i++)
+            v[i] = Math.BitIncrement(v[i - 1]);
+        v[^1] = v[^2];
+        var surface = NarrowParabola([0, 0, 0, 1, 1, 1], v, spans + 1);
+        var regular = surface.CheckOffsetRegularityCounted(9.5, out var examined);
+        await Assert.That(regular.Status).IsEqualTo(SurfaceOffsetRegularity.Regular);
+        await Assert.That(examined).IsGreaterThan(spans);
+        await Assert.That(examined).IsLessThanOrEqualTo(spans * 129L);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_bound_the_narrow_search_of_a_vanishing_normal_corner(bool bothAxesNarrow)
+    {
+        // The quadratic Bernstein controls for the native complex-square patch
+        // (u²-v², 2uv, 0) have a zero normal at the minimum-parameter corner.
+        double[] square = [0, 0, 1];
+        double[] linear = [0, .5, 1];
+        var points = new Point3d[9];
+        for (var i = 0; i < 3; i++)
+        for (var j = 0; j < 3; j++)
+            points[3 * i + j] = new(square[i] - square[j], 2 * linear[i] * linear[j], 0);
+        var h = Math.BitIncrement(1d);
+        double[] u = [1, 1, 1, h, h, h];
+        double[] v = bothAxesNarrow ? u : [0, 0, 0, 1, 1, 1];
+        var surface = new BSplineSurface(2, 2, points, u, v);
+        var unresolved = surface.CheckOffsetRegularityCounted(.5, out var examined);
+        await Assert.That(unresolved.Status).IsEqualTo(SurfaceOffsetRegularity.Unproven);
+        await Assert.That(unresolved.FoldParameters).IsNull();
+        await Assert.That(examined).IsGreaterThan(1L);
+        await Assert.That(examined).IsLessThanOrEqualTo(129L);
+    }
+
+    private static BSplineSurface NarrowParabola(double[] u, double[] v, int countV)
+    {
+        Point2d[] parabola = [new(-10, 0), new(0, 10), new(10, 0)];
+        var controls = new Point3d[parabola.Length * countV];
+        for (var i = 0; i < parabola.Length; i++)
+        for (var j = 0; j < countV; j++)
+            controls[i * countV + j] = new(parabola[i].X, parabola[i].Y, 20 * j);
+        return new(2, 1, controls, u, v);
+    }
+
     private static async Task Match(BSplineSurface surface, string key, double[] distances, Bounds2d? domain = null)
     {
         var reference = await SolidCoreReference.ReadObservations("offset_regularity", "TEDTOOLKIT_OFFSET_REGULARITY_REFERENCE");

@@ -22,7 +22,7 @@ public sealed partial class BSplineSurface
         var v = SplineKnots.MapAxis(_knotsV, DomainV, domain.V);
         return u == _knotsU && v == _knotsV
             ? this
-            : CreateUnclamped(DegreeU, DegreeV, _controlPoints, u, v, _weights);
+            : FromControlNet(DegreeU, DegreeV, _controlPoints, u, v, _weights);
     }
 
     /// <summary>Returns the surface with the U and V parameters exchanged.</summary>
@@ -42,7 +42,7 @@ public sealed partial class BSplineSurface
                     weights[target] = _weights[source];
             }
 
-        return CreateUnclamped(DegreeV, DegreeU, points, _knotsV, _knotsU, weights);
+        return FromControlNet(DegreeV, DegreeU, points, _knotsV, _knotsU, weights);
     }
 
     /// <summary>Returns the surface traced in reverse along U.</summary>
@@ -72,7 +72,7 @@ public sealed partial class BSplineSurface
 
         var u = alongU ? SplineKnots.ReverseKnots(_knotsU) : _knotsU;
         var v = alongU ? _knotsV : SplineKnots.ReverseKnots(_knotsV);
-        return CreateUnclamped(DegreeU, DegreeV, points, u, v, weights);
+        return FromControlNet(DegreeU, DegreeV, points, u, v, weights);
     }
 
 }
