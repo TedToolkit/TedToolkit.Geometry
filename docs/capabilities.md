@@ -281,6 +281,14 @@ checks ordered orientation and plane height, while
 `BrepMesh.IsPlacedCopy` compares the indexed geometry and transformed normals
 of a mesh under a given placement.
 
+`CurveLength.GetLengthAndMidpoint` and `CurveOperations.GetLengthAndMidpoint`
+return a curve's measured arc length and its halfway position over a bounded
+parameter interval. `DrawingLineGeometry`, `DrawingLoopGeometry` and
+`DrawingCentreLineGeometry` expose reusable planar view clipping, straight-run
+and circle recognition, alignment and dimension stroke geometry.
+`BrepHistory.SubstituteOperands` composes every operand's originating lineage
+in canonical record order.
+
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
 parameter interval and a work counter. For example, a direction of (−2, 0, 0)

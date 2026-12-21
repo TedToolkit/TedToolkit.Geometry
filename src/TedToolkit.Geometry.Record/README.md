@@ -34,6 +34,7 @@ The segment retains its portable curve type and endpoint coordinates after JSON 
 | Store curves and surfaces | Analytic and spline curve records, surface records and parameter/trim intervals. |
 | Store B-rep structure | `BrepRecord`, vertex/edge/loop/face/shell/region tables, orientation and tolerance metadata. |
 | Exchange operation data | Portable profiles, measures, modeling inputs, history, results and typed refusal records. |
+| Compose feature lineage | `BrepHistory.SubstituteOperands` composes originating histories in source order with canonical face and edge lineage. |
 | Validate portable data | `ValidateStructure` checks supported record structure before consumption. [Record model](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/geometry-model.md) |
 
 ## Related packages

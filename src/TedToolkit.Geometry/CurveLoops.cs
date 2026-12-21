@@ -145,11 +145,15 @@ public static partial class CurveLoops
         var joinTolerance = Math.Max(tolerance, halfSize.Scale(.001).Length);
         var reference = bounds.Min.Midpoint(bounds.Max);
         var globalScale = Math.Max(halfSize.MaximumMagnitude, double.Epsilon);
+        var faceRadius = halfSize.Length;
         var seen = new bool[curves.Length];
         var uses = new OrientedCurveIndex[curves.Length];
         var counts = new List<int>();
         var samples = new List<Point3d>();
         var normal = default(Vector3d);
+        var areaSum = default(Vector3d);
+        var areaMagnitude = 0d;
+        var areaScale = 0d;
         Vector3d? turnNormal = null;
         var sum = default(Vector3d);
         var sampleCount = 0L;
@@ -189,17 +193,42 @@ public static partial class CurveLoops
                     entrance = candidates[0];
             } while (entrance != first);
 
-            if (!TryGetLoopNormal(samples, out var direction))
+            if (!TryGetLoopNormal(samples, faceRadius, tolerance, out var direction,
+                    out var loopArea, out var loopAreaMagnitude, out var loopScale))
                 return false;
             if (counts.Count == 0)
                 normal = direction;
             else
                 normal = normal.Add(direction.Scale(normal.Dot(direction) < 0 ? -1 : 1)).Scale(.5);
+
+            // Scale by the largest individual loop encountered, not the distance between
+            // loops. Align before rescaling so a small preceding loop still supplies its sign.
+            var sign = areaSum.TryNormalizeDirection(out var previousAreaDirection) &&
+                loopArea.TryNormalizeDirection(out var loopAreaDirection) &&
+                previousAreaDirection.Dot(loopAreaDirection) < 0 ? -1 : 1;
+            if (loopScale > areaScale)
+            {
+                var prior = areaScale / loopScale;
+                areaSum = areaSum.Scale(prior).Scale(prior);
+                areaMagnitude = areaMagnitude * prior * prior;
+                areaScale = loopScale;
+            }
+            var relative = loopScale / areaScale;
+            areaSum = areaSum.Add(loopArea.Scale(sign * relative).Scale(relative));
+            areaMagnitude += loopAreaMagnitude * relative * relative;
             counts.Add(used - preceding);
             for (var i = 0; i < samples.Count; i += 2)
                 sum = sum.Add(samples[i].OffsetFrom(reference).Divide(globalScale));
             sampleCount += samples.Count / 2;
         }
+
+        // Each closed loop contributes its chord area, aligned with the accumulated
+        // direction. A small hole with a near-tolerance join cannot tilt the plane as
+        // much as a large outer loop. Retain the unit-normal average if the sum has no
+        // certified direction. The common power-of-two scale preserves relative areas.
+        if (counts.Count > 1 && areaSum.TryGetLengthAndDirection(out var areaLength, out var areaDirection) &&
+            areaLength > 2 * ChordAreaRounding(checked((int)(sampleCount + counts.Count + 4)), areaMagnitude))
+            normal = areaDirection;
 
         var origin = reference.Along(sum.Divide(sampleCount), globalScale);
         if (!origin.IsFinite || !normal.TryNormalizeDirection(out var unitNormal))
@@ -352,22 +381,70 @@ public static partial class CurveLoops
         }
     }
 
-    private static bool TryGetLoopNormal(List<Point3d> points, out Vector3d normal)
+    private static bool TryGetLoopNormal(List<Point3d> points, double faceRadius, double tolerance,
+        out Vector3d normal, out Vector3d chordArea, out double chordMagnitude, out double loopScale)
     {
         var bounds = new Bounds3d(points[0]);
         foreach (var point in points)
             bounds = bounds.Include(point);
-        var anchor = bounds.Min.Midpoint(bounds.Max);
-        var scale = Math.Max(HalfSize(bounds).MaximumMagnitude, double.Epsilon);
-        var sum = default(Vector3d);
+        var anchor = points[0];
+        loopScale = PowerOfTwoScale(Math.Max(HalfSize(bounds).MaximumMagnitude, double.Epsilon));
+        chordArea = default;
+        chordMagnitude = 0d;
+        var newell = default(Vector3d);
+        var newellMagnitude = 0d;
         for (var i = 0; i < points.Count; i += 2)
         {
-            var a = points[i].OffsetFrom(anchor).Divide(scale);
-            var b = points[i + 1].OffsetFrom(anchor).Divide(scale);
-            sum = sum.Add(new((a.Y - b.Y) * (a.Z + b.Z), (a.Z - b.Z) * (a.X + b.X), (a.X - b.X) * (a.Y + b.Y)));
+            var p = points[i];
+            var q = points[i + 1];
+            newell = newell.Add(new((p.Y - q.Y) * (p.Z + q.Z), (p.Z - q.Z) * (p.X + q.X),
+                (p.X - q.X) * (p.Y + q.Y)));
+            var ax = Math.Abs(p.X) + Math.Abs(q.X);
+            var ay = Math.Abs(p.Y) + Math.Abs(q.Y);
+            var az = Math.Abs(p.Z) + Math.Abs(q.Z);
+            newellMagnitude += ay * az + az * ax + ax * ay;
+
+            // Relative to an actual loop point, every chord of an exactly planar loop
+            // lies in that plane even when the adjoining curve endpoints only meet within
+            // tolerance. Power-of-two normalization keeps the cross products representable.
+            var a = ScaledOffset(p, anchor, loopScale);
+            var b = ScaledOffset(q, anchor, loopScale);
+            chordArea = chordArea.Add(a.Cross(b));
+            chordMagnitude += a.Length * b.Length;
         }
-        return sum.TryNormalizeDirection(out normal);
+
+        var pairs = points.Count / 2;
+        var rounding = ChordAreaRounding(checked(pairs + 5), chordMagnitude);
+        if (!(chordArea.TryGetLengthAndDirection(out var areaLength, out var areaDirection) &&
+              double.IsFinite(rounding) && areaLength > 2 * rounding))
+            return newell.TryUnitize(out normal);
+
+        // Native preserves the original Newell result when the rounding certificate
+        // is small across the whole face and both computed normals agree. Otherwise
+        // the translation-invariant chord area is the certified direction.
+        var newellRounding = CertifiedGeometry.Gamma(checked(pairs + 3)) * newellMagnitude;
+        var keepNewell = newell.TryUnitize(out var newellDirection) &&
+            newell.TryGetLengthAndDirection(out var newellLength, out _) && double.IsFinite(newellRounding) &&
+            double.IsFinite(newellLength) && newellLength > 2 * newellRounding &&
+            2 * newellRounding * faceRadius < newellLength * tolerance && newellDirection.Dot(areaDirection) > 0 &&
+            newellDirection.Cross(areaDirection).Length <= 2 * (newellRounding / newellLength + rounding / areaLength);
+        normal = keepNewell ? newellDirection : areaDirection;
+        return true;
+
+        static Vector3d ScaledOffset(Point3d a, Point3d b, double scale) => new(
+            Difference(a.X, b.X, scale), Difference(a.Y, b.Y, scale), Difference(a.Z, b.Z, scale));
+
+        static double Difference(double a, double b, double scale)
+        {
+            var delta = a - b;
+            return double.IsFinite(delta) ? delta / scale : a / scale - b / scale;
+        }
     }
+
+    private static double PowerOfTwoScale(double magnitude) => Math.ScaleB(1, Math.ILogB(magnitude));
+
+    private static double ChordAreaRounding(int operations, double magnitude) =>
+        Math.Sqrt(3) * CertifiedGeometry.Gamma(operations) * magnitude;
 
     private static Bounds3d GetCurveBounds(BSplineCurve curve)
     {

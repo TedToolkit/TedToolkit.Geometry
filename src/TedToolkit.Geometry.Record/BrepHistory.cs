@@ -107,82 +107,174 @@ public sealed class BrepHistory
             throw new ArgumentOutOfRangeException(nameof(operandIndex));
         var delta = inner.OperandCount - 1;
         var count = checked(OperandCount + delta);
-        int Outer(int index) => index < operandIndex ? index : checked(index + delta);
-        int Inner(int index) => checked(operandIndex + index);
-        BrepFaceHistory InnerFace(int index) => (uint)index < (uint)inner.Faces.Length ? inner.Faces[index]
-            : throw new InvalidOperationException("A face origin lies outside the substituted result.");
-        BrepEdgeHistory InnerEdge(int index) => (uint)index < (uint)inner.Edges.Length ? inner.Edges[index]
-            : throw new InvalidOperationException("An edge origin lies outside the substituted result.");
+        var substitution = new Substitution(
+            index => index == operandIndex ? (inner, operandIndex) : null,
+            index => index < operandIndex ? index : checked(index + delta));
+        return ApplySubstitution(count, substitution.MapFace, substitution);
+    }
 
-        (IEnumerable<BrepHistoryFaceOrigin> Origins, bool Kept) MapFace(BrepHistoryFaceOrigin origin)
+    /// <summary>Replaces every operand with its originating history in one pass.</summary>
+    /// <param name="operands">The history of each operand in outer operand order. Their operand lists are concatenated.</param>
+    /// <returns>The composed lineage in the original result order.</returns>
+    /// <exception cref="ArgumentException">The number of histories differs from the outer operand count or an entry is null.</exception>
+    /// <exception cref="InvalidOperationException">A source index is absent or its lineage cannot be expressed.</exception>
+    public BrepHistory SubstituteOperands(ReadOnlySpan<BrepHistory> operands)
+    {
+        if (operands.Length != OperandCount)
+            throw new ArgumentException("The number of histories must equal the operand count.", nameof(operands));
+        if (operands.IsEmpty)
+            return this;
+        var histories = operands.ToArray();
+        var offsets = new int[histories.Length];
+        var count = 0;
+        for (var i = 0; i < histories.Length; i++)
         {
-            if (origin.OperandIndex != operandIndex)
-                return ([origin.MapOperand(Outer)], true);
+            var history = histories[i] ?? throw new ArgumentException("An operand history is null.", nameof(operands));
+            offsets[i] = count;
+            count = checked(count + history.OperandCount);
+        }
+        var substitution = new Substitution(
+            index => (uint)index < (uint)histories.Length ? (histories[index], offsets[index]) : null,
+            index => checked(index - histories.Length + count));
+        return ApplySubstitution(count, face => substitution.MapFaceAfterSteps(face, histories.Length), substitution);
+    }
+
+    private BrepHistory ApplySubstitution(int count, Func<BrepFaceHistory, BrepFaceHistory> mapFace, Substitution substitution)
+    {
+        var faces = ImmutableArray.CreateBuilder<BrepFaceHistory>(Faces.Length);
+        foreach (var face in Faces)
+            faces.Add(mapFace(face));
+        MarkSharedSplits(faces);
+        var edges = ImmutableArray.CreateBuilder<BrepEdgeHistory>(Edges.Length);
+        foreach (var edge in Edges)
+            edges.Add(substitution.MapEdge(edge));
+        return new(count, faces.MoveToImmutable(), edges.MoveToImmutable());
+    }
+
+    private static BrepHistoryChange ComposedChange(BrepHistoryChange before, bool kept, int origins, bool fromFace) =>
+        before == BrepHistoryChange.Generated || !fromFace ? BrepHistoryChange.Generated :
+        origins > 1 ? BrepHistoryChange.Merged : kept ? BrepHistoryChange.Kept : BrepHistoryChange.Modified;
+
+    private sealed class Substitution(Func<int, (BrepHistory History, int Offset)?> inner, Func<int, int> outer)
+    {
+        private static BrepFaceHistory InnerFace(BrepHistory history, int index) =>
+            (uint)index < (uint)history.Faces.Length ? history.Faces[index]
+                : throw new InvalidOperationException("A face origin lies outside the substituted result.");
+
+        private static BrepEdgeHistory InnerEdge(BrepHistory history, int index) =>
+            (uint)index < (uint)history.Edges.Length ? history.Edges[index]
+                : throw new InvalidOperationException("An edge origin lies outside the substituted result.");
+
+        private (IEnumerable<BrepHistoryFaceOrigin> Origins, bool Kept) MapOrigin(BrepHistoryFaceOrigin origin)
+        {
+            if (origin.OperandIndex is not int operand || inner(operand) is not { } replacement)
+                return ([origin.MapOperand(outer)], true);
+            int Lift(int index) => checked(replacement.Offset + index);
             switch (origin.Kind)
             {
                 case BrepHistoryFaceOriginKind.Face:
-                    var face = InnerFace(origin.Index);
-                    return (face.Origins.Select(origin => origin.MapOperand(Inner)), face.Change == BrepHistoryChange.Kept);
+                    var face = InnerFace(replacement.History, origin.Index);
+                    return (face.Origins.Select(source => source.MapOperand(Lift)), face.Change == BrepHistoryChange.Kept);
                 case BrepHistoryFaceOriginKind.Offset:
-                    var faces = InnerFace(origin.Index).Origins;
-                    if (faces is [{ Kind: BrepHistoryFaceOriginKind.Face, OperandIndex: int operand } source])
-                        return ([BrepHistoryFaceOrigin.Offset(Inner(operand), source.Index)], true);
+                    var faces = InnerFace(replacement.History, origin.Index).Origins;
+                    if (faces is [{ Kind: BrepHistoryFaceOriginKind.Face, OperandIndex: int sourceOperand } source])
+                        return ([BrepHistoryFaceOrigin.Offset(Lift(sourceOperand), source.Index)], true);
                     throw new InvalidOperationException("An offset origin requires exactly one substituted source face.");
                 case BrepHistoryFaceOriginKind.Edge:
-                    if (InnerEdge(origin.Index).Origins is [BrepHistoryEdgeOrigin.Edge edge])
-                        return ([BrepHistoryFaceOrigin.Edge(Inner(edge.OperandIndex), edge.EdgeIndex)], true);
-                    throw new InvalidOperationException("A blend origin requires exactly one substituted source edge.");
+                    var edges = InnerEdge(replacement.History, origin.Index).Origins;
+                    if (edges.IsEmpty || edges.Any(edge => edge is not BrepHistoryEdgeOrigin.Edge))
+                        throw new InvalidOperationException("A blend origin requires a substituted edge derived from operand edges.");
+                    return (edges.Cast<BrepHistoryEdgeOrigin.Edge>().Select(edge =>
+                        BrepHistoryFaceOrigin.Edge(Lift(edge.OperandIndex), edge.EdgeIndex)), true);
                 default:
                     throw new InvalidOperationException("Only body origins can refer to a substituted operand.");
             }
         }
 
-        BrepHistorySide MapSide(BrepHistorySide side)
-        {
-            var origins = side.Origins.SelectMany(origin => MapFace(origin).Origins).ToArray();
-            return origins.Length == 0
-                ? throw new InvalidOperationException("A meeting side lost all of its origins during substitution.")
-                : new(origins);
-        }
-
-        var faces = ImmutableArray.CreateBuilder<BrepFaceHistory>(Faces.Length);
-        foreach (var face in Faces)
+        internal BrepFaceHistory MapFace(BrepFaceHistory face)
         {
             var origins = new SortedSet<BrepHistoryFaceOrigin>();
             var kept = face.Change == BrepHistoryChange.Kept;
             foreach (var origin in face.Origins)
             {
-                var mapped = MapFace(origin);
+                var mapped = MapOrigin(origin);
                 origins.UnionWith(mapped.Origins);
                 kept &= mapped.Kept;
             }
-            var change = face.Change == BrepHistoryChange.Generated || !origins.Any(origin => origin.Kind == BrepHistoryFaceOriginKind.Face)
-                ? BrepHistoryChange.Generated : origins.Count > 1 ? BrepHistoryChange.Merged :
-                kept ? BrepHistoryChange.Kept : BrepHistoryChange.Modified;
-            faces.Add(new([..origins], change));
+            return new([..origins], ComposedChange(face.Change, kept, origins.Count,
+                origins.Any(origin => origin.Kind == BrepHistoryFaceOriginKind.Face)));
         }
-        MarkSharedSplits(faces);
 
-        var edges = ImmutableArray.CreateBuilder<BrepEdgeHistory>(Edges.Length);
-        foreach (var edge in Edges)
+        internal BrepFaceHistory MapFaceAfterSteps(BrepFaceHistory face, int operandCount)
+        {
+            // Reproduce the face change at each relevant last-to-first substitution. The final
+            // origins use lifted indices throughout, and the last shared-origin pass marks splits.
+            int Step(BrepHistoryFaceOrigin origin) => origin.OperandIndex is int operand &&
+                (uint)operand < (uint)operandCount ? operand : -1;
+            static bool IsFace(BrepHistoryFaceOrigin origin) => origin.Kind == BrepHistoryFaceOriginKind.Face;
+
+            var distinct = face.Origins.Distinct().ToArray();
+            var pending = distinct.Where(origin => Step(origin) >= 0).OrderByDescending(Step).ToArray();
+            var origins = new SortedSet<BrepHistoryFaceOrigin>();
+            foreach (var origin in distinct.Where(origin => Step(origin) < 0))
+                origins.UnionWith(MapOrigin(origin).Origins);
+
+            var mappedFaces = origins.Count(IsFace);
+            var pendingFaces = pending.Count(IsFace);
+            var done = 0;
+            var change = face.Change;
+            if (pending.Length == 0 || Step(pending[0]) != operandCount - 1)
+                change = ComposedChange(change, change == BrepHistoryChange.Kept,
+                    origins.Count + pending.Length, mappedFaces + pendingFaces > 0);
+            while (done < pending.Length)
+            {
+                var step = Step(pending[done]);
+                var kept = change == BrepHistoryChange.Kept;
+                do
+                {
+                    var origin = pending[done++];
+                    var mapped = MapOrigin(origin);
+                    kept &= mapped.Kept;
+                    if (IsFace(origin))
+                        pendingFaces--;
+                    foreach (var value in mapped.Origins)
+                        if (origins.Add(value) && IsFace(value))
+                            mappedFaces++;
+                }
+                while (done < pending.Length && Step(pending[done]) == step);
+                change = ComposedChange(change, kept, origins.Count + pending.Length - done,
+                    mappedFaces + pendingFaces > 0);
+            }
+            return new([..origins], change);
+        }
+
+        private BrepHistorySide MapSide(BrepHistorySide side)
+        {
+            var origins = side.Origins.SelectMany(origin => MapOrigin(origin).Origins).ToArray();
+            return origins.Length == 0
+                ? throw new InvalidOperationException("A meeting side lost all of its origins during substitution.")
+                : new(origins);
+        }
+
+        internal BrepEdgeHistory MapEdge(BrepEdgeHistory edge)
         {
             var origins = new SortedSet<BrepHistoryEdgeOrigin>();
             foreach (var origin in edge.Origins)
                 switch (origin)
                 {
-                    case BrepHistoryEdgeOrigin.Edge e when e.OperandIndex == operandIndex:
-                        origins.UnionWith(InnerEdge(e.EdgeIndex).Origins.Select(origin => origin.MapOperand(Inner)));
+                    case BrepHistoryEdgeOrigin.Edge source when inner(source.OperandIndex) is { } replacement:
+                        origins.UnionWith(InnerEdge(replacement.History, source.EdgeIndex).Origins.Select(value =>
+                            value.MapOperand(index => checked(replacement.Offset + index))));
                         break;
                     case BrepHistoryEdgeOrigin.Meeting meeting:
                         origins.Add(new BrepHistoryEdgeOrigin.Meeting(MapSide(meeting.First), MapSide(meeting.Second)));
                         break;
                     default:
-                        origins.Add(origin.MapOperand(Outer));
+                        origins.Add(origin.MapOperand(outer));
                         break;
                 }
-            edges.Add(edge with { Origins = [..origins] });
+            return edge with { Origins = [..origins] };
         }
-        return new(count, faces.MoveToImmutable(), edges.MoveToImmutable());
     }
 
     /// <summary>Maps existing operands to a new list, where null drops an unreferenced operand.</summary>
@@ -223,9 +315,7 @@ public sealed class BrepHistory
         foreach (var operand in operands)
             if (operand is null || operand.OperandCount != common)
                 throw new ArgumentException("All operand histories must have the same original operand count.", nameof(operands));
-        var result = this;
-        for (var i = operands.Length - 1; i >= 0; i--)
-            result = result.SubstituteOperand(i, operands[i]);
+        var result = SubstituteOperands(operands);
         var count = common.GetValueOrDefault();
         var map = new int?[result.OperandCount];
         for (var i = 0; i < map.Length; i++)
