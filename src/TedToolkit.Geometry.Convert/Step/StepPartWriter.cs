@@ -12,6 +12,13 @@ namespace TedToolkit.Geometry.Convert.Step;
 /// <param name="DistanceUncertaintyMillimeters">An optional body-wide uncertainty combined with the vertex tolerances.</param>
 public sealed record StepPartBody(BrepRecord Record, string Name = "", double DistanceUncertaintyMillimeters = 0)
 {
+    /// <summary>Gets the optional surface color for each emitted solid and the surface model.</summary>
+    public StepSurfaceColor? Color { get; init; }
+
+    /// <summary>Gets the authored surface colors of individual record faces, in input order.</summary>
+    /// <remarks>A face without an emitted STEP instance has no style attachment.</remarks>
+    public ImmutableArray<StepFaceColor> FaceColors { get; init; } = [];
+
     /// <summary>Gets the optional AP242 presentation layer name for the body's solids and surface model.</summary>
     /// <remarks>Leading and trailing whitespace is removed. A blank name leaves the body unassigned.</remarks>
     public string? LayerName { get; init; }

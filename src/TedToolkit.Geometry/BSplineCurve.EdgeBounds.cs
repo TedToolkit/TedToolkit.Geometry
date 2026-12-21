@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
+// SPDX-License-Identifier: Apache-2.0
 // Adapts SmBSplineCurve::CalculateBoundingBox and SmCurve::CalculateTightBoundingBox in USD BRep v1.0.2.
+// The Bézier line shortcut follows solidcore-kernel/src/nurbs/b_spline_curve/p2.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -9,7 +12,7 @@ public sealed partial class BSplineCurve
     {
         if (IsClamped && _controlPoints.Length == Degree + 1)
         {
-            if (HasUniformLinearSamples())
+            if (CanEncloseWithLineEndpoints())
                 return new(Evaluate(interval.Min), Evaluate(interval.Max));
 
             // The native control enclosure subdivides a single quadratic or cubic on its full domain.
@@ -79,6 +82,54 @@ public sealed partial class BSplineCurve
     }
 
     private static readonly Vector3d[] EdgeBoundsAxes = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
+
+    private bool CanEncloseWithLineEndpoints()
+    {
+        // Four uniform samples determine a cubic polynomial or a rational quadratic.
+        // Higher degrees also have to keep their Euclidean controls on the endpoint
+        // segment, otherwise the curve can run past the ends between the samples.
+        var fixedBySamples = Degree <= (_weights.Length == 0 ? 3 : 2);
+        var tolerance = Line3d.EffectiveZero * (1 + _controlPoints[0].MaximumMagnitude);
+        return (fixedBySamples || HasStraightControlPolygon(tolerance)) && HasUniformLinearSamples();
+    }
+
+    private bool HasStraightControlPolygon(double tolerance)
+    {
+        // NLib Curve::is_line: each perpendicular foot must lie on the chord
+        // extended by the tolerance at both ends.
+        var start = _controlPoints[0];
+        var end = _controlPoints[^1];
+        var chord = end.OffsetFrom(start);
+        var length = chord.Length;
+        if (!double.IsFinite(length))
+            return false;
+
+        var interior = _controlPoints.AsSpan(1, _controlPoints.Length - 2);
+        if (length <= tolerance)
+            foreach (var point in interior)
+                if (point.OffsetFrom(start).Length > tolerance)
+                    return false;
+
+        var direction = chord.TryNormalizeDirection(out var unit) ? unit : chord;
+        var extendedLength = length + tolerance;
+        var lower = end.Along(direction, -extendedLength);
+        var upper = start.Along(direction, extendedLength);
+        if (!lower.IsFinite || !upper.IsFinite)
+            return false;
+        var segment = new LineSegment3d(lower, upper);
+        try
+        {
+            foreach (var point in interior)
+                if (!segment.TryGetPerpendicularDistanceTo(point, out var distance) || distance > tolerance)
+                    return false;
+        }
+        catch (ArithmeticException)
+        {
+            // A failed perpendicular distance cannot establish a straight polygon.
+            return false;
+        }
+        return true;
+    }
 
     private bool HasUniformLinearSamples()
     {

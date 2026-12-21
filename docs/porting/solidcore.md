@@ -10,7 +10,7 @@ at `d8b62e4f`. Current source inventory follows the pinned Cargo workspace.
 ## Current-pin foundation evidence (0c742e1d)
 
 The [wave 1A receipt summary](solidcore-0c742e1.md#wave-1a--foundation-comparisons)
-records the first frozen candidate and [wave 1B](solidcore-0c742e1.md#wave-1b--spline-and-exchange-foundations) records the second, including targeted Release outcomes.
+records the first frozen candidate. [Wave 1B](solidcore-0c742e1.md#wave-1b--spline-and-exchange-foundations) and [wave 1C](solidcore-0c742e1.md#wave-1c--curve-bounds-surface-checks-and-presentation-styles) record the subsequent targeted Release outcomes.
 
 | Module | Pinned source | Comparison | Scope |
 | --- | --- | --- | --- |
@@ -22,6 +22,10 @@ records the first frozen candidate and [wave 1B](solidcore-0c742e1.md#wave-1b--s
 | Kernel | `solidcore-kernel/src/nurbs/crv_tool/p1.rs` and `solidcore-kernel/src/nurbs/srf_tool/p2.rs` | [ULP-separated elevation tests](../../tests/TedToolkit.Geometry.Tests/SplineElevationUlpTests.cs) replay pinned Rust curve and surface degree elevation regressions. | Verified for close-knot curve and surface configurations, exact C0 control preservation and signed/zero homogeneous extensions. The managed surface path elevates each row using the robust plan. |
 | Kernel | `solidcore-kernel/src/nurbs/b_spline_curve/p3.rs` | [Edge geometry](../../tests/TedToolkit.Geometry.Tests/BrepTests/CheckEdgeGeometryTests.cs) and [trim tests](../../tests/TedToolkit.Geometry.Tests/BrepTests/CheckEdgeTrimTests.cs) replay the pinned SolidCore endpoint pair/zero-speed cases. | Verified independent start/end findings and collapse, tangent and planar exemptions on the recorded spatial and UV curves. |
 | Record, Convert | `solidcore-step/src/write/product.rs` and SolidCraft `crates/kernel-solidcore/src/step_in/mod.rs` | [Product metadata tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepProductMetadataTests.cs) replay the pinned SolidCore writer and SolidCraft importer witnesses. | Verified the resolved authored part number and revision on single products, assembly definitions, and imported bodies, plus property precedence and text usability. |
+| Kernel | `solidcore-kernel/src/nurbs/b_spline_curve/p2.rs` | [Bézier enclosure tests](../../tests/TedToolkit.Geometry.Tests/BezierControlBoundsParityTests.cs) reproduce the pinned Rust overshoot and straight-control witnesses. | Verified higher-degree edge and oriented bounds for polynomial and positive rational curves, including exact straight and clipped controls. |
+| Kernel, Ops | `solidcore-kernel/src/query/tangent_edge.rs` and `solidcore-sweep/src/sweep/stations.rs` | [Bernstein plane contact tests](../../tests/TedToolkit.Geometry.Tests/BernsteinPlaneContactParityTests.cs) compare the four pinned Rust root sequences and public rail crossing/refusal behavior. | Verified root multiplicity deduplication and rail crossing on the recorded inputs. The separate prism candidate inversion path remains open. |
+| Kernel | `solidcore-kernel/src/surface/surface/assert_valid.rs` | [Control net tests](../../tests/TedToolkit.Geometry.Tests/BSplineSurfaceTests/CheckControlNetTests.cs) replay the current SolidCore degenerate-row and pole-fan witnesses. | Verified size-based detection, tolerance and iso-line support, including the pinned row scan and higher-priority internal-pole finding. |
+| Convert, Record | `solidcore-step/src/write/product.rs` | [Presentation style tests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepPresentationStyleWriterTests.cs) replay the pinned Rust color and transparency entities and managed public style reading. | Verified the opaque and transparent body/face styles, shared entity chain, distinct attachments and invalid inputs. |
 
 The `step-file-import` probe runs the renamed `solidcore-step-export` crate.
 The [STEP file input and topology regressions](../../tests/TedToolkit.Geometry.Tests/StepTests/StepFileTopologyTests.cs)

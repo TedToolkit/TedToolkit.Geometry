@@ -43,6 +43,7 @@ public static partial class StepAssemblyWriter
             !double.IsFinite(body.DistanceUncertaintyMillimeters) || body.DistanceUncertaintyMillimeters < 0)
             throw new ArgumentException($"Body {bodyIndex} of product {productIndex} requires a record, name and finite nonnegative uncertainty.");
         body.Record.ValidateStructure();
+        ValidateBodyColors(body);
         var uncertainty = Math.Max(MinimumUncertainty, body.DistanceUncertaintyMillimeters);
         foreach (var vertex in body.Record.Vertices)
             uncertainty = Math.Max(uncertainty, vertex.Tolerance);
@@ -65,7 +66,7 @@ public static partial class StepAssemblyWriter
 
     private static ImmutableArray<StepBrepItems> AddBodies(StepPart21Writer writer, StepGeometryWriter geometry,
         ReadOnlySpan<StepPartBody> bodies, ReadOnlySpan<double> accuracies, ulong[] units, Dictionary<double, ulong> contexts,
-        ulong origin, ulong root, Text name)
+        ulong origin, ulong root, Text name, List<ulong> styled)
     {
         var solids = new List<ShapeRun>();
         var sheets = new List<ShapeRun>();
@@ -83,6 +84,7 @@ public static partial class StepAssemblyWriter
             if (writer.NonFiniteRealCount != before)
                 throw new ArgumentException($"Body {i} cannot be written with finite STEP coordinates.", nameof(bodies));
             output.Add(items);
+            AddBodyStyles(writer, body, items, styled);
             if (!contexts.TryGetValue(accuracies[i], out var bodyContext))
             {
                 bodyContext = AddContext(writer, units, accuracies[i], contexts.Count + 1);

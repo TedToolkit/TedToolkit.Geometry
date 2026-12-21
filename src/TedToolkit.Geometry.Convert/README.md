@@ -29,7 +29,7 @@ The round trip preserves the supported geometry and topology of the box. Passing
 | What you can do | How to start |
 | --- | --- |
 | Move between runtime and portable geometry | `BrepConverter`, `CurveConverter` and related converters preserve supported geometry, trim and identity data. |
-| Read and write STEP | Supported analytic and spline bodies, topology, units, material information and product part number/revision metadata. [STEP exchange](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/porting/step-exchange.md) |
+| Read and write STEP | Supported analytic and spline bodies, topology, units, product identifiers, material information and transparent body/face colors. [STEP exchange](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/porting/step-exchange.md) |
 | Read legacy BREP and CADIR geometry | Supported native/legacy record representations and their documented limits. |
 | Exchange operation and domain data | Converters cover profile, surface, thread, weld and other supported geometry records. [Capability index](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md) |
 

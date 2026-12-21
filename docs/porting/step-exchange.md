@@ -818,6 +818,15 @@ bodies with equal accuracy share a representation within their shape kind.
 Callers can supply an accumulated body or edge tolerance through
 `StepPartBody.DistanceUncertaintyMillimeters`.
 
+Set `StepPartBody.Color` for a body surface color, and `StepPartBody.FaceColors`
+for ordered overrides by zero-based record face index. `StepSurfaceColor`
+accepts red, green, blue and opacity components from zero to one plus an
+optional color name. Opacity one writes the fill style alone. A lower opacity
+writes `SURFACE_STYLE_TRANSPARENT` with `1 - opacity` inside the
+`SURFACE_STYLE_RENDERING_WITH_PROPERTIES` property list. This is shared by
+part and assembly B-rep output. `StepProductStructure` reads the authored
+color and opacity from the same presentation structure.
+
 TUnit checks the emitted header, order of linked representations, units,
 uncertainty, and face mappings. The sample contains several boxes, a sheet
 with a hole, and an empty body. Reopened shapes retain their analytic area

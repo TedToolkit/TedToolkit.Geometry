@@ -8,7 +8,8 @@ public sealed partial class BSplineCurve
 {
     /// <summary>Encloses the active curve in a basis chosen from its control polygon.</summary>
     /// <remarks>The basis uses the largest triangle among up to seven controls. A single quadratic or cubic
-    /// span is split once for tighter bounds. Single spans recognized as uniform lines use their endpoints.</remarks>
+    /// span is split once for tighter bounds. Uniform lines use their endpoints when four samples
+    /// determine the curve, or its control polygon stays straight between the endpoints.</remarks>
     /// <exception cref="ArithmeticException">A control polygon coordinate or basis exceeds the finite range.</exception>
     public PseudoBox3d GetOrientedControlBounds() => GetSubdivisionControlBounds().Oriented;
 
@@ -17,7 +18,7 @@ public sealed partial class BSplineCurve
         var bounds = new CurveEnclosureAccumulator(ChooseControlPolygonBasis());
         if (IsClamped && _controlPoints.Length == Degree + 1)
         {
-            if (HasUniformLinearSamples())
+            if (CanEncloseWithLineEndpoints())
             {
                 bounds.IncludePosition(Evaluate(DomainStart));
                 bounds.IncludePosition(Evaluate(DomainEnd));

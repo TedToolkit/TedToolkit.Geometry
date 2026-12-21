@@ -96,6 +96,7 @@ public static partial class StepAssemblyWriter
         var definitionIds = new ulong[products.Length];
         var output = new StepProductExport?[products.Length];
         var productIds = new List<ulong>();
+        var styled = new List<ulong>();
         for (var i = 0; i < products.Length; i++)
         {
             if (heights[i] == 0)
@@ -106,7 +107,8 @@ public static partial class StepAssemblyWriter
                 origin, placements[i], context, productContexts);
             productIds.Add(id);
             definitionIds[i] = definition;
-            var bodyItems = AddBodies(writer, geometry, product.Bodies.AsSpan(), accuracies[i], units, contexts, origin, representation, name);
+            var bodyItems = AddBodies(writer, geometry, product.Bodies.AsSpan(), accuracies[i], units, contexts,
+                origin, representation, name, styled);
             output[i] = new(representation, bodyItems);
         }
 
@@ -125,6 +127,8 @@ public static partial class StepAssemblyWriter
                     output[child]!.ShapeRepresentationId, origin, placements[parent][slot]);
             }
         }
+        if (styled.Count != 0)
+            writer.AddDistinct("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION", Empty, References(styled), new Reference(context));
         AddPresentationLayers(writer, products, output);
         return new(writer.WriteFile(Ap242Header(header)), output[rootProductIndex]!.ShapeRepresentationId, [.. output]);
     }
