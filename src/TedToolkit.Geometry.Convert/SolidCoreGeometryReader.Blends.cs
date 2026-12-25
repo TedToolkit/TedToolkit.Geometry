@@ -78,11 +78,13 @@ internal sealed partial class SolidCoreGeometryReader
     {
         Fields(support, ["Nurbs"]);
         var nurbs = Member(support, "Nurbs");
-        Fields(nurbs, ["kind", "form", "revolution"]);
+        Fields(nurbs, ["kind", "form", "revolution", "plane"]);
         var kind = EnumValue<BlendSupportKindRecord>(Member(nurbs, "kind"));
         var form = ReadBlendForm(Member(nurbs, "form"));
         if (Optional(nurbs, "revolution") is { } revolution)
             VerifyBlendRevolution(kind, form, revolution);
+        if (Optional(nurbs, "plane") is { } plane)
+            VerifyBlendPlane(kind, form, plane);
         return (kind, form);
     }
 

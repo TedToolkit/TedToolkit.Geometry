@@ -169,7 +169,8 @@ public static partial class BrepTessellator
         private readonly HashSet<Coordinate3> _snapPositions = [];
         private readonly Dictionary<Coordinate3, int> _snapVertices = [];
         private Dictionary<int, SortedDictionary<double, AdaptiveEdgeSampling.EdgeSample>> _splitSamples = [];
-        private readonly SurfaceMeshSizing.MeshSizes? _sizes = options is { UseFaceSizing: true } or { UsesFaceRefinement: true }
+        private readonly SurfaceMeshSizing.MeshSizes? _sizes = options is
+            { UseFaceSizing: true } or { UsesFaceRefinement: true } or { CompactPlanarFaces: true }
             ? SurfaceMeshSizing.Measure(body, options, refusals?.Edges.Keys.ToHashSet(), refusals?.Faces.Keys.ToHashSet(),
                 refusals?.EdgeExtentProbes) : null;
         private AdaptiveEdgeRead[]? _strictEdgeReads;
@@ -542,7 +543,13 @@ public static partial class BrepTessellator
             }
             if (options is { UseQualityMeshSizing: true } quality && loops.Length > 1 && face.Plane is null)
                 loops = OmitEmptyPoleLoops(id, face.Surface, loops, quality.ChordTolerance);
-            if (SurfaceMeshSizing.IsPlanar(face))
+            if (options is { CompactPlanarFaces: true } && face.Plane is not null)
+            {
+                FillConstrained(id, loops, reverse, planar: true, refine: false, compact: true);
+                return;
+            }
+            if (SurfaceMeshSizing.IsPlanar(face) &&
+                (options is not { CompactPlanarFaces: true } || face.Plane is not null))
             {
                 var refine = options is { UsesFaceRefinement: true, MaximumEdgeLength: not null } or
                     { MinimumTriangleAngleRadians: not null } or { MaximumEdgeLengthAt: not null };
@@ -605,7 +612,7 @@ public static partial class BrepTessellator
 
         private void FillConstrained(BrepFaceId face, BrepLoopId[] loops, bool reverse, bool planar, bool refine,
             BrepTessellationOptions? fixedSphereSettings = null, PocketSphere? pocketSphere = null,
-            Point3d? fixedVoidSphereCenter = null, SphericalCapChart? fixedSphericalCap = null)
+            Point3d? fixedVoidSphereCenter = null, SphericalCapChart? fixedSphericalCap = null, bool compact = false)
         {
             var surfaceFace = body.GetFace(face);
             var heldBoundarySettings = fixedSphereSettings ?? pocketSphere?.Settings ?? fixedSphericalCap?.Options;
@@ -628,7 +635,7 @@ public static partial class BrepTessellator
             var outgoingVertexParameters = options is not null && !planar && periodic == default && !_readAuthoredGuideTrimParameters
                 ? new Dictionary<BrepVertexId, (Point2d Uv, double LiftLimit)>() : null;
             var singularVertices = outgoingVertexParameters is null ? null : ReadSingularVertices();
-            Dictionary<PlanarTriangulation.Side, ChartSpan>? splitEdges = _requestBoundarySplits ? [] : null;
+            Dictionary<PlanarTriangulation.Side, ChartSpan>? splitEdges = !compact && _requestBoundarySplits ? [] : null;
             var boundary = new Node[loops.Length][];
             var ends = new Point2d[loops.Length];
             var spans = settings is not null ? new ChartSpan?[loops.Length][] : null;
@@ -785,7 +792,12 @@ public static partial class BrepTessellator
             PlanarTriangulation.ChartTriangle[] triangles;
             var reducedFacets = false;
             IReadOnlyList<Point2d> vertexParameters = points;
-            if (refine)
+            if (compact)
+            {
+                triangles = PlanarTriangulation.Triangulate(points, rings)
+                    ?? throw Unsupported(face.Index, "the planar boundary constraints cannot be triangulated");
+            }
+            else if (refine)
             {
                 var held = vertices.Select(index => _vertices[index]).Select(p => new Point3d(p.X, p.Y, p.Z)).ToArray();
                 var result = new SurfaceChartRefinement(surfaceFace, _sizes!.Faces[face.Index], options!, face.Index, periodic)
@@ -1110,59 +1122,51 @@ public static partial class BrepTessellator
             var budget = Math.Min(settings.MaximumInteriorPointsPerFace, StructuredFaceGrid.MaximumGridPoints);
             Vector2d? speed = null;
             var order = rings.Length == 1 ? rings[0] : null;
-            FaceChartGrid? result = null;
-            BrepFaceGridThinning? thinning = null;
-            if (order is not null)
+            if (points.Count == 0)
+                return null;
+            var contour = order is null ? null : Array.ConvertAll(order, i => points[i]);
+            var grid = contour is null ? null : StructuredFaceGrid.TryCreate(contour);
+            var bounds = grid?.Domain ?? new Bounds2d(points.Min(p => p.X), points.Min(p => p.Y),
+                points.Max(p => p.X), points.Max(p => p.Y));
+            FaceGridDivision? division = null;
+            if ((grid is not null || budget > 0) && bounds.Width > 0 && double.IsFinite(bounds.Width) &&
+                bounds.Height > 0 && double.IsFinite(bounds.Height))
+                division = new(evaluator, bounds, tolerance, maximumLength, contour is null ? points : contour);
+            var result = grid is null ? null : division?.CreateRectangularGrid(grid, budget);
+            if (result is null && budget > 0 && order is not null)
             {
-                var boundary = Array.ConvertAll(order, i => points[i]);
-                if (StructuredFaceGrid.TryCreate(boundary) is { } grid)
-                    result = CreateRectangularGrid(evaluator, grid, budget, tolerance, maximumLength, out thinning);
-                if (result is null && budget > 0)
-                {
-                    var spatial = Array.ConvertAll(order, Spatial);
-                    result = CoonsFaceGrid.TryCreate(boundary, spatial, Speed(), budget, length, Fine);
-                }
+                var spatial = Array.ConvertAll(order, Spatial);
+                result = CoonsFaceGrid.TryCreate(contour!, spatial, Speed(), budget, length, Fine);
             }
-            if (result is null && budget > 0 && points.Count > 0)
+            if (result is null && budget > 0 && division is not null &&
+                division.Lines(SurfaceParameterAxis.U) is { } us && division.Lines(SurfaceParameterAxis.V) is { } vs)
             {
                 order = null;
-                var bounds = new Bounds2d(points.Min(p => p.X), points.Min(p => p.Y), points.Max(p => p.X), points.Max(p => p.Y));
-                if (bounds.Width > 0 && double.IsFinite(bounds.Width) && bounds.Height > 0 && double.IsFinite(bounds.Height))
+                var metric = Speed();
+                // mesher/mod.rs::plan_or_fill excludes lengthwise patch cuts on every curved face
+                // without a clear lattice site. A strip curved across still needs its trimmed grid.
+                var stripSites = !planar && double.IsFinite(length)
+                    ? points.ConvertAll(p => new Point2d((p.X - bounds.Min.X) * metric.X, (p.Y - bounds.Min.Y) * metric.Y))
+                    : null;
+                var room = stripSites is null || InteriorLattice.HasRoom(stripSites, rings, length);
+                if (planar ? rings.Length == 1 : room)
                 {
-                    var u = SurfaceGridSubdivision.Divide(evaluator, SurfaceParameterAxis.U, bounds, tolerance, maximumLength);
-                    var v = SurfaceGridSubdivision.Divide(evaluator, SurfaceParameterAxis.V, bounds, tolerance, maximumLength);
-                    if (!u.ReachedLimit && !v.ReachedLimit)
-                    {
-                        var metric = Speed();
-                        var us = u.Parameters.ToArray();
-                        var vs = v.Parameters.ToArray();
-                        thinning = NurbsMeshGrid.ThinFaceGrid(ref us, ref vs);
-                        var stripSites = !planar && (us.Length == 2 || vs.Length == 2) && double.IsFinite(length)
-                            ? points.ConvertAll(p => new Point2d((p.X - bounds.Min.X) * metric.X, (p.Y - bounds.Min.Y) * metric.Y))
-                            : null;
-                        if (stripSites is not null && !InteriorLattice.HasRoom(stripSites, rings, length))
-                        {
-                            // A strip with no clear lattice site uses its sampled boundary and the same curved sag pass.
-                            if (PlanarTriangulation.Triangulate(stripSites, rings) is not { } strip)
-                                return null;
-                            result = new([], strip);
-                        }
-                        else
-                        {
-                            if (!planar || rings.Length == 1)
-                            {
-                                var spatial = Enumerable.Range(0, points.Count).Select(Spatial).ToArray();
-                                result = FaceChartPatchMesher.TryCreate(points, rings, spatial, us, vs, metric, length,
-                                    support.Plane is not null, budget, Fine, Evaluate, RefinePatch);
-                            }
-                            if (result is null)
-                            {
-                                var traces = FaceChartTraces.FromBoundary(points, rings, metric, maximumLength is { } h ? .25 * h : 0);
-                                var traceSpans = Array.ConvertAll(traces, t => t.Span);
-                                result = TrimmedFaceGrid.TryCreate(points, rings, us, vs, metric, traceSpans, budget);
-                            }
-                        }
-                    }
+                    var spatial = Enumerable.Range(0, points.Count).Select(Spatial).ToArray();
+                    result = FaceChartPatchMesher.TryCreate(points, rings, spatial, us, vs, metric, length,
+                        support.Plane is not null, budget, Fine, Evaluate, RefinePatch);
+                }
+                if (result is null && (room || us.Length > 2 && vs.Length > 2))
+                {
+                    var traces = FaceChartTraces.FromBoundary(points, rings, metric, maximumLength is { } h ? .25 * h : 0);
+                    var traceSpans = Array.ConvertAll(traces, t => t.Span);
+                    result = TrimmedFaceGrid.TryCreate(points, rings, us, vs, metric, traceSpans, budget);
+                }
+                if (result is null && !room)
+                {
+                    // A strip with no retained cells still needs the curved sag pass on its boundary fill.
+                    if (PlanarTriangulation.Triangulate(stripSites!, rings) is not { } strip)
+                        return null;
+                    result = new([], strip);
                 }
             }
             if (result is null || result.Interior.Length > budget)
@@ -1202,7 +1206,7 @@ public static partial class BrepTessellator
                 if (sag.Apply(boundary, held, result, settings.ChordTolerance, budget - result.Interior.Length) is not { } refined)
                     return null;
                 result = refined.Grid;
-                sagLimit = sag.MeasureLimit(face, boundary, held, refined, settings.ChordTolerance, thinning);
+                sagLimit = sag.MeasureLimit(face, boundary, held, refined, settings.ChordTolerance, division?.Thinning);
 
                 bool Collapsed(int a, int b) => a < held.Length && b < held.Length && held[a] == held[b];
 
@@ -1299,37 +1303,6 @@ public static partial class BrepTessellator
                 {
                     return null;
                 }
-            }
-        }
-
-        private static FaceChartGrid? CreateRectangularGrid(ISurface3d surface, StructuredFaceGrid grid, int budget,
-            MeshTolerance tolerance, double? maximumLength, out BrepFaceGridThinning? thinning)
-        {
-            thinning = null;
-            var u = Divide(SurfaceParameterAxis.U, null);
-            var v = Divide(SurfaceParameterAxis.V, null);
-            if (u is null || v is null)
-                return null;
-            thinning = NurbsMeshGrid.ThinFaceGrid(ref u, ref v);
-            u = grid.AlignedLines(alongU: true) is { } alignedU ? Divide(SurfaceParameterAxis.U, alignedU) : u;
-            v = grid.AlignedLines(alongU: false) is { } alignedV ? Divide(SurfaceParameterAxis.V, alignedV) : v;
-            if (u is null || v is null)
-                return null;
-            var alongU = u.Length > 2 && v.Length == 2;
-            var alongV = v.Length > 2 && u.Length == 2;
-            if ((alongU || alongV) && grid.Strip(alongU) is { } strip)
-                return new([], strip);
-            if ((long)Math.Max(1, u.Length - 2) * Math.Max(1, v.Length - 2) > budget)
-                return null;
-            return grid.Triangulate(StructuredFaceGrid.InteriorLines(u, grid.Domain.U),
-                StructuredFaceGrid.InteriorLines(v, grid.Domain.V));
-
-            double[]? Divide(SurfaceParameterAxis axis, double[]? anchors)
-            {
-                if (anchors is { Length: > SurfaceGridSubdivision.DefaultMaximumLines - 2 })
-                    return null;
-                var lines = SurfaceGridSubdivision.Divide(surface, axis, grid.Domain, tolerance, maximumLength, anchors: anchors);
-                return lines.ReachedLimit ? null : lines.Parameters.ToArray();
             }
         }
 

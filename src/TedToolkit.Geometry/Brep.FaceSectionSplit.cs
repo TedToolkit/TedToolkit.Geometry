@@ -63,7 +63,8 @@ public sealed partial class Brep
                 throw new InvalidOperationException("The UV section endpoints do not identify the requested face vertices.");
             var firstInterval = 0;
             var lastInterval = partition.Length - 1;
-            if (mergeEndpointRoundoff && start != end)
+            var allowsConicalEndpointRoundoff = fitSectionEndpoints && face.SurfaceLabel is ConeFaceLabel;
+            if ((mergeEndpointRoundoff || allowsConicalEndpointRoundoff) && start != end)
             {
                 // A shallow rim crossing can give both the authored endpoint and its solved contact
                 // distinct floating-point parameters at the same vertex. Keep the trim and its bounds.
@@ -257,7 +258,13 @@ public sealed partial class Brep
                 if (!(control.Weight.Low > 0 && (control.Project() - anchor).ScaledLength().High <= region.Resolution))
                     return false;
             }
-            return true;
+            if (mergeEndpointRoundoff)
+                return true;
+
+            // A conical chart can repeat the cap station where the fitted section starts with a tangential component.
+            var endpointVertex = GetVertex(vertex);
+            var limit = Math.Min(tolerance, Math.Max(Tolerance, endpointVertex.Tolerance));
+            return section.Curve.TryBoundDistanceToPoint(part.Parameters, endpointVertex.Point, out var gap) && gap <= limit;
         }
 
         BrepLoop ReadPath(int from, int to, bool reversed)

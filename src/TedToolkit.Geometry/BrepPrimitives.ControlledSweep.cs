@@ -48,9 +48,9 @@ public static partial class BrepPrimitives
             throw new ArgumentOutOfRangeException(nameof(modelTolerance));
         cancellationToken.ThrowIfCancellationRequested();
         if (!path.CornerFractions.IsEmpty)
-            throw new NotSupportedException("A controlled sweep solid requires tangent joins between path pieces.");
+            throw new NotSupportedException("A controlled sweep cannot follow a path with corners. Adjacent pieces must meet tangentially.");
         if (path.IsClosed)
-            throw new NotSupportedException("A controlled sweep solid requires an open path.");
+            throw new NotSupportedException("A controlled sweep cannot follow a closed path.");
 
         options ??= new();
         var laws = options with

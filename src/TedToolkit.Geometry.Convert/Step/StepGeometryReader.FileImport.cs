@@ -202,8 +202,7 @@ public sealed partial class StepGeometryReader
             return AssembleShells(item.EntityId, [ReadShellDefinition(shellId)], solid: false, trace);
         if (_exchange.Entities[item.SourceId].Name == "SHELL_BASED_SURFACE_MODEL")
             return AssembleShells(item.EntityId, ReadSurfaceModelDefinitions(item.SourceId), solid: false, trace);
-        var record = AssembleShells(item.EntityId, ReadSolidDefinitions(item.EntityId), solid: true, trace);
-        return OrientSolidShells(item.EntityId, record, certify: trace.RemovedSlivers.Count > 0);
+        return ReadAssembledSolid(item.EntityId, ReadSolidDefinitions(item.EntityId), trace);
     }
 
     private static IEnumerable<StepImportItem> ReadImportItems(StepExchange exchange, StepEntity source)
@@ -274,12 +273,15 @@ public sealed partial class StepGeometryReader
     {
         internal int Remaining { get; private set; } = remaining;
         internal bool WasReadAsSheets { get; set; }
+        internal bool RecoveredExteriorVoidFacets { get; set; }
         internal ulong? FailedFace { get; set; }
         internal ulong? FaceWithoutPlanarArea { get; set; }
         internal ImmutableArray<StepSliverRequest> SliverRepairs { get; init; } = [];
         internal List<ulong> RemovedSlivers { get; } = [];
         internal ImmutableArray<ulong>.Builder FaceOrigins { get; } = ImmutableArray.CreateBuilder<ulong>();
         internal int FoldedWallCount { get; set; }
+        internal int RebuiltWallCount { get; set; }
+        internal double HighestRebuiltWall { get; set; }
         internal int JoinedLoopCount { get; set; }
         private (ulong Face, Coordinate3 Witness)? _firstUnjoined;
         private int _facesWithUnjoinedLoops;
@@ -292,6 +294,8 @@ public sealed partial class StepGeometryReader
 
         internal ImmutableArray<string> WithGeometryNotes(ImmutableArray<string> notes, double tolerance)
         {
+            if (RecoveredExteriorVoidFacets)
+                notes = notes.Add("doubled void shells outside the outer shell are kept as open surfaces");
             if (FoldedWallCount > 0)
             {
                 // Assembly::finish_as_given prints the selected working tolerance in decimal model units.
@@ -300,6 +304,9 @@ public sealed partial class StepGeometryReader
                 var note = FormattableString.Invariant($"{FoldedWallCount} walls no wider than {workingTolerance} mm left out (an outline running out and back along itself)");
                 notes = notes.Insert(RemovedSlivers.Count == 0 ? 0 : notes.Length, note);
             }
+            if (RebuiltWallCount > 0)
+                notes = notes.Add(FormattableString.Invariant(
+                    $"{RebuiltWallCount} walls of steps up to {HighestRebuiltWall:F3} mm deep built again (the file bounds each step's floor by the edges of the face above it)"));
             if (JoinedLoopCount > 0)
                 notes = notes.Add(FormattableString.Invariant($"{JoinedLoopCount} touching loops joined their neighboring face bounds."));
             if (_firstUnjoined is not { } first)

@@ -4,7 +4,7 @@
 
 use std::{collections::HashMap, f64::consts::{FRAC_PI_2, PI, TAU}};
 use serde_json::json;
-use solidcore_ops::{body::Body, mesh::reconstruct_mesh};
+use solidcore_ops::{body::Body, mesh_fit::reconstruct_mesh};
 use solidcore_record::{Vec3, brep::Surface};
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 

@@ -27,16 +27,26 @@ public static partial class ExactRoundBuilder
         var radial = body.GetRadialEdgeUses(selected);
         if (radial.Length != 2 || radial[0].Face == radial[1].Face ||
             !TryReadOpenCap(body, radial[0].Face, radial[1].Face, selected, start, out var capStart) ||
-            !TryReadOpenCap(body, radial[0].Face, radial[1].Face, selected, end, out var capEnd) || capStart.Id == capEnd.Id ||
+            !TryReadOpenCap(body, radial[0].Face, radial[1].Face, selected, end, out var capEnd))
+            return false;
+        var neutral = default(BrepFaceId);
+        var draftedChord = !chamfer && !requireRegularPair && !requireLocalCylinderEnd && !requireTangentCylinderEnd &&
+            source.MassAttribute is null && body.GetVertex(start).MassAttribute is null && body.GetVertex(end).MassAttribute is null &&
+            TryReadDraftedCylinderChord(body, radial[0].Face, radial[1].Face, capStart.Id, capEnd.Id, start, end,
+                tolerance, out neutral);
+        if ((capStart.Id == capEnd.Id && !draftedChord) ||
             requireTangentCylinderEnd && IsLabelledCylinder(capStart.Id) == IsLabelledCylinder(capEnd.Id) ||
             !TryChartOpenBlendPlanes(body, [radial[0].Face, radial[1].Face, capStart.Id, capEnd.Id], tolerance, out body) ||
             !ReadPlane(radial[0].Face, out var first) || !ReadPlane(radial[1].Face, out var second))
             return false;
         var origin = body.GetVertex(start).Point;
         var last = body.GetVertex(end).Point;
-        var side = ReadOpenRoundSide(first, second, capStart.FirstEnd, capStart.SecondEnd, origin);
-        if (side == 0 || requireLocalCylinderEnd && side != 1 ||
-            side != ReadOpenRoundSide(first, second, capEnd.FirstEnd, capEnd.SecondEnd, last) ||
+        if (draftedChord && (!ReferenceEquals(authoredBody, body) || !IsCoordinateAxis(axis) &&
+            !TryReadPairedCylinderGuideAxis(body, selected, source, origin, last, tolerance / 16, default, out axis)))
+            return false;
+        var side = ReadSide(capStart, start, origin);
+        if (side == 0 || (requireLocalCylinderEnd || draftedChord) && side != 1 ||
+            side != ReadSide(capEnd, end, last) ||
             !TryBuildStraightBlendSection(first, second, origin, last, axis, side, size, chamfer, tolerance, out var section, out var label))
             return false;
 
@@ -84,7 +94,7 @@ public static partial class ExactRoundBuilder
                 !StaysOnTransverseCylinderBranch(surface, cylinder, body.GetVertex(contact).Point, axis, tolerance))
                 return false;
         }
-        var tangentRound = !requireLocalCylinderEnd && (a.UsesHeldEndClocks || b.UsesHeldEndClocks);
+        var tangentRound = !draftedChord && !requireLocalCylinderEnd && (a.UsesHeldEndClocks || b.UsesHeldEndClocks);
         if (requireTangentCylinderEnd && a.UsesHeldEndClocks == b.UsesHeldEndClocks)
             return false;
         if (tangentRound && (!ReferenceEquals(authoredBody, body) ||
@@ -93,10 +103,34 @@ public static partial class ExactRoundBuilder
             return false;
         if (!TryAssembleOpenRound(body, selected, start, end, first, second, a, b, surface, label, out var candidate,
                 contactReach: regularStart && regularEnd || requireLocalCylinderEnd || tangentRound ? tolerance / 8 : 0,
-                preserveLocalEndClocks: requireLocalCylinderEnd || tangentRound))
+                preserveLocalEndClocks: draftedChord || requireLocalCylinderEnd || tangentRound,
+                combineOpposedHeldCuts: draftedChord && a.Loop == b.Loop))
             return false;
         if (tangentRound)
             return TryCertifyTangentCylinderRound(body, candidate, selected, a, b, tolerance, out rounded);
+        if (draftedChord)
+        {
+            var validation = candidate.CheckBrep(BrepValidationLevel.Full);
+            if (!validation.IsValid)
+            {
+                BrepVertexId[] contacts = [start, end, new(body.Vertices.Length), new(body.Vertices.Length + 1)];
+                if (!validation.GeometryChecked || validation.ToleranceGaps is not { UnmeasuredGapCount: 0 } gaps ||
+                    validation.Findings.Any(finding => finding.Severity != BrepValidationSeverity.Warning &&
+                        (finding.Kind != BrepValidationKind.ToleranceGap || finding.Entity != BrepTopologyEntity.Vertex ||
+                            !contacts.Contains(new(finding.Index)))))
+                    return false;
+                foreach (var issue in gaps.Issues)
+                    if (issue.Vertex is not { } vertex || !contacts.Contains(vertex))
+                        return false;
+
+                var covered = candidate.WithCoveredSweepSewingVertexRoundoff(tolerance / 8);
+                if (ReferenceEquals(candidate, covered) || !covered.CheckBrep(BrepValidationLevel.Full).IsValid)
+                    return false;
+                candidate = covered;
+            }
+            if (!candidate.CheckOutwardSolid().IsOutward)
+                return false;
+        }
         rounded = candidate;
         return true;
 
@@ -105,6 +139,13 @@ public static partial class ExactRoundBuilder
         {
             result = null;
             regular = false;
+            if (draftedChord)
+            {
+                if (!TryFitDraftedCylinderChordEnd(body, cap, vertex, neutral, axis, surface, tolerance, out result))
+                    return false;
+                regular = true;
+                return true;
+            }
             if (ReadPlane(cap.Id, out var plane))
             {
                 var cosine = axis.Dot(plane.Inward);
@@ -136,6 +177,25 @@ public static partial class ExactRoundBuilder
             (cap.SurfaceLabel is CylinderFaceLabel || cap.Surface.RecognizeAnalyticSupport(tolerance) is CylinderSurface3d);
         bool IsLabelledCylinder(BrepFaceId id) => body.GetFace(id).SurfaceLabel is CylinderFaceLabel;
 
+        int ReadSide(OpenCapSite cap, BrepVertexId vertex, Point3d point)
+        {
+            if (!draftedChord)
+                return ReadOpenRoundSide(first, second, cap.FirstEnd, cap.SecondEnd, point);
+
+            // On the merged wall a single curved end edge can connect both chord corners.
+            // Its far vertex lies on the chord, so test each edge's local departure instead.
+            return DepartsInto(cap.First, vertex, second.Inward) && DepartsInto(cap.Second, vertex, first.Inward) ? 1 : 0;
+        }
+
+        bool DepartsInto(BrepEdgeId id, BrepVertexId vertex, Vector3d inward)
+        {
+            var edge = body.GetEdge(id);
+            var atStart = edge.StartVertex == vertex;
+            var tangent = (atStart ? edge.Curve.EvaluateJet(edge.Interval.Min, SplineKnotSide.Right).FirstDerivative :
+                edge.Curve.EvaluateJet(edge.Interval.Max, SplineKnotSide.Left).FirstDerivative.Scale(-1));
+            return tangent.TryNormalizeDirection(out var direction) && direction.Dot(inward) > AngularRoundoff;
+        }
+
         bool ReadPlane(BrepFaceId id, [NotNullWhen(true)] out PlanarTaperFace? plane)
         {
             plane = null;
@@ -143,7 +203,7 @@ public static partial class ExactRoundBuilder
                 return false;
             foreach (var use in material.Faces)
                 if (use.Face == id)
-                    return TryReadPlanarRoundFace(body, use, tolerance, out plane);
+                    return TryReadPlanarRoundFace(body, use, tolerance, out plane, allowTwoTrimFace: draftedChord);
             return false;
         }
 

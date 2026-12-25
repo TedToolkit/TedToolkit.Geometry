@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Convert" />
+    <InternalsVisibleTo Include="TedToolkit.Geometry.Tess" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />

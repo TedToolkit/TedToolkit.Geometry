@@ -156,6 +156,11 @@ public sealed record FaceRecord([property: JsonIgnore(Condition = JsonIgnoreCond
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SurfaceRecord? SurfaceLabel { get; init; }
 
+    /// <summary>Gets the original weighted control net of an imported rational face, when retained.</summary>
+    /// <remarks>Readers must check this form against the current spline before using it after edits or exchange.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HomogeneousSplineSurfaceRecord? NativeRationalForm { get; init; }
+
     /// <summary>Gets the optional certified round carried by an analytic cylindrical label.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExactRoundSurfaceRecord? ExactRoundDefinition { get; init; }
@@ -172,7 +177,7 @@ public sealed record FaceRecord([property: JsonIgnore(Condition = JsonIgnoreCond
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NativeScrewSweepProvenanceRecord? NativeScrewSweepProvenance { get; init; }
 
-    /// <summary>Gets the retained draft definition associated with this conic wall.</summary>
+    /// <summary>Gets the retained draft definition associated with this planar or conic face.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DraftFaceDefinitionRecord? Draft { get; init; }
 
@@ -319,6 +324,7 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
                     ValidateFaceLabel(label);
                 }
             }
+            face.NativeRationalForm?.ValidateStructure();
             face.ProceduralBlend?.ValidateStructure();
             if (face.ExactRoundDefinition is { } exact)
             {
@@ -340,9 +346,11 @@ public sealed partial record BrepRecord(int Version, ImmutableArray<VertexRecord
             }
             if (face.Draft is { } draft)
             {
-                Require(face.SurfaceLabel is (CylinderSurfaceRecord or ConeSurfaceRecord) && face.ProceduralBlend is null,
-                    "A wall draft requires a radial face label and one construction rule.");
                 draft.ValidateStructure();
+                var supportMatches = draft.Source.Support is PlanarSurfaceRecord ? face.Plane is not null :
+                    face.SurfaceLabel is CylinderSurfaceRecord or ConeSurfaceRecord;
+                Require(supportMatches && face.ProceduralBlend is null,
+                    "A draft requires a matching planar or radial face support and one construction rule.");
             }
             foreach (var loop in face.Loops)
                 CheckIndex(loop, Loops.Length);

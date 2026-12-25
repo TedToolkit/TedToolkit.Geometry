@@ -89,7 +89,8 @@ internal sealed partial class ProtoTopologyManager
             {
                 hit = analytic ?? SurfaceIntersections.IntersectSplineSupports(a.Face.Surface, a.Domain, b.Face.Surface, b.Domain,
                     tolerance, useTrimBoundaries: true,
-                    preferRegularRuledSections: preferRegularRuledSections && a.Face.SurfaceLabel is CylinderFaceLabel);
+                    preferRegularRuledSections: preferRegularRuledSections && a.Face.SurfaceLabel is CylinderFaceLabel,
+                    cancellationToken: cancellationToken);
             }
             catch (ArithmeticException)
             {

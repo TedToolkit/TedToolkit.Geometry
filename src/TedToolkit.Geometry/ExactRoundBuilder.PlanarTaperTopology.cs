@@ -78,7 +78,7 @@ public static partial class ExactRoundBuilder
     }
 
     private static bool TryReadPlanarRoundFace(Brep body, BrepFaceUse side, double tolerance,
-        [NotNullWhen(true)] out PlanarTaperFace? planar)
+        [NotNullWhen(true)] out PlanarTaperFace? planar, bool allowTwoTrimFace = false)
     {
         planar = null;
         var face = body.GetFace(side.Face);
@@ -86,7 +86,7 @@ public static partial class ExactRoundBuilder
             return false;
         var id = face.Loops[0];
         var loop = body.GetLoop(id);
-        if (loop.Edges.Length < 3 || loop.Edges.Length != loop.TrimCount)
+        if (loop.Edges.Length < (allowTwoTrimFace ? 2 : 3) || loop.Edges.Length != loop.TrimCount)
             return false;
         var uses = loop.Edges.ToArray();
         var corners = new Point3d[uses.Length];

@@ -11,6 +11,171 @@ internal sealed class PortableStitchTests
     private static readonly Vector3d Y = new(0, 1, 0);
     private static readonly Vector3d Z = new(0, 0, 1);
 
+    // solidcore-ops/tests/stitch.rs::sheets_sewn_across_a_wide_gap_pass_the_check_on_their_edge_tolerances
+    [Test]
+    [Arguments(.02)]
+    [Arguments(.05)]
+    [Arguments(.1)]
+    public async Task Should_cover_the_widest_sewn_item_and_keep_the_second_stitch_stable(double tolerance)
+    {
+        var first = Square(0, 2);
+        var second = Square(2 + .95 * tolerance, 2);
+        var before = BodyTolerance(first);
+        var sewn = BrepOperations.Sew([first, second], tolerance);
+        await CheckJoinedSquares(sewn);
+        var after = BodyTolerance(sewn.Body);
+        if (tolerance > .04)
+            await Assert.That(after).IsGreaterThan(before);
+        else
+            await Assert.That(after).IsGreaterThanOrEqualTo(before);
+        var items = ItemTolerances(sewn.Body);
+        await Assert.That(after).IsEqualTo(items[^1] * 1.01 / 1000);
+        await Assert.That(items[0]).IsEqualTo(after);
+        var seam = sewn.Body.Edges.Single(edge => edge.Uses!.Value.Length == 2);
+        var gap = (2 + .95 * tolerance) - 2;
+        await Assert.That(seam.Tolerance).IsGreaterThanOrEqualTo(gap);
+        await Assert.That(seam.Tolerance).IsLessThan(gap * (1 + 1e-12));
+        await Assert.That(sewn.Body.Vertices[seam.StartVertex!.Value].Tolerance).IsEqualTo(seam.Tolerance);
+        await Assert.That(sewn.Body.Vertices[seam.EndVertex!.Value].Tolerance).IsEqualTo(seam.Tolerance);
+        var reversed = BrepOperations.Sew([second, first], tolerance);
+        await CheckJoinedSquares(reversed);
+        await Assert.That(BodyTolerance(reversed.Body)).IsEqualTo(after);
+        await Assert.That(ItemTolerances(reversed.Body).SequenceEqual(items)).IsTrue();
+
+        var again = BrepOperations.Stitch(sewn.Body, tolerance);
+        await CheckJoinedSquares(again);
+        await Assert.That(BodyTolerance(again.Body)).IsEqualTo(after);
+        await Assert.That(ItemTolerances(again.Body).SequenceEqual(items)).IsTrue();
+        await Assert.That(again.OpenEdges.SequenceEqual(sewn.OpenEdges)).IsTrue();
+        await Assert.That(BodyTolerance(first)).IsEqualTo(before);
+        await Assert.That(BodyTolerance(second)).IsEqualTo(before);
+        await Assert.That(first.Edges.Length).IsEqualTo(4);
+        await Assert.That(second.Edges.Length).IsEqualTo(4);
+    }
+
+    // The two boundary lines are separated, but the retained one is inside the
+    // opposite chart. The over-limit side bound fails the face-distance gate.
+    [Test]
+    public async Task Should_decline_a_wide_side_bound_on_overlapping_planar_charts()
+    {
+        var sewn = BrepOperations.Sew([Square(0, 2), Square(2 - .019, 2)], .02);
+        await Assert.That(sewn.Body.Edges.Length).IsEqualTo(7);
+        var seam = sewn.Body.Edges.Single(edge => edge.Uses!.Value.Length == 2);
+        await Assert.That(BodyTolerance(sewn.Body)).IsGreaterThan(Brep.DefaultTolerance);
+        await Assert.That(seam.Tolerance).IsEqualTo(BodyTolerance(sewn.Body));
+    }
+
+    // The stitch distance still decides which edges are eligible before any tolerance growth.
+    [Test]
+    public async Task Should_only_sew_the_half_unit_gap_when_the_request_exceeds_it()
+    {
+        var first = Square(0, 10);
+        var second = Square(10.5, 10);
+        var apart = BrepOperations.Sew([first, second], .1);
+        await Assert.That(apart.IsClosed).IsFalse();
+        await Assert.That(apart.Body.Faces.Length).IsEqualTo(2);
+        await Assert.That(apart.Body.Edges.Length).IsEqualTo(8);
+        await Assert.That(apart.OpenEdges.Select(id => id.Index).SequenceEqual(Enumerable.Range(0, 8))).IsTrue();
+        await Assert.That(BodyTolerance(apart.Body)).IsEqualTo(BodyTolerance(first));
+        await Assert.That(BrepOperations.Check(apart.Body, BrepValidationLevel.Full, BrepToleranceScope.Stitched).IsValid).IsTrue();
+
+        var joined = BrepOperations.Sew([first, second], 1);
+        await CheckJoinedSquares(joined);
+        var edges = joined.Body.Edges;
+        var seam = Enumerable.Range(0, edges.Length)
+            .Single(i => InsideGap(edges[i].StartVertex!.Value) && InsideGap(edges[i].EndVertex!.Value));
+        await Assert.That(joined.OpenEdges.Contains(new(seam))).IsFalse();
+
+        bool InsideGap(int index) => joined.Body.Vertices[index].Point.X is >= 10 and <= 10.5;
+    }
+
+    [Test]
+    [Arguments("face")]
+    [Arguments("edge")]
+    [Arguments("vertex")]
+    public async Task Should_cover_a_preexisting_tolerance_starting_at_the_ratio_limit(string kind)
+    {
+        var sheet = Square(0, 2);
+        var before = BodyTolerance(sheet);
+        var threshold = 1000 * before;
+        foreach (var value in new[] { Math.BitDecrement(threshold), threshold, Math.BitIncrement(threshold) })
+        {
+            var source = kind switch
+            {
+                "face" => sheet with { Faces = sheet.Faces.SetItem(0, sheet.Faces[0] with { Tolerance = value }) },
+                "edge" => sheet with { Edges = sheet.Edges.SetItem(0, sheet.Edges[0] with { Tolerance = value }) },
+                _ => sheet with { Vertices = sheet.Vertices.SetItem(0, sheet.Vertices[0] with { Tolerance = value }) },
+            };
+            var original = ItemTolerances(source);
+            var result = BrepOperations.Stitch(source, 1e-6).Body;
+            var expected = value < threshold ? before : value * 1.01 / 1000;
+            await Assert.That(BodyTolerance(result)).IsEqualTo(expected);
+            var wanted = value < threshold ? original : original.Select(t => Math.Max(t, expected)).ToArray();
+            await Assert.That(ItemTolerances(result).SequenceEqual(wanted)).IsTrue();
+            await Assert.That(ItemTolerances(source).SequenceEqual(original)).IsTrue();
+            await Assert.That(BodyTolerance(source)).IsEqualTo(before);
+        }
+    }
+
+    [Test]
+    public async Task Should_preserve_an_explicitly_exact_sheet_when_no_seam_needs_cover()
+    {
+        var sheet = Square(0, 2) with { Tolerance = 0 };
+        var result = BrepOperations.Stitch(sheet, 1e-6);
+        await Assert.That(BodyTolerance(result.Body)).IsEqualTo(0d);
+        await Assert.That(ItemTolerances(result.Body).All(t => t == 0)).IsTrue();
+    }
+
+    // #31023. The loose square uses the model-space sides on the same [-10,10] plane as the native case.
+    [Test]
+    public async Task Should_keep_the_tightest_body_zone_in_either_sheet_order()
+    {
+        var tight = Square(0, 1);
+        var plane = new PlanarSurface3d(default, X, Y).CreatePatch(new(-10, -10, 10, 10));
+        Point3d[] corners = [new(1, 0, 0), new(2, 0, 0), new(2, 1, 0), new(1, 1, 0)];
+        ImmutableArray<ICurve3d> loop = [.. Enumerable.Range(0, 4).Select(i =>
+            new LineSegment3d(corners[i], corners[(i + 1) % 4]))];
+        var loose = BrepConverter.ToRecord(BrepPrimitives.CreateTrimmedSurfaceSheet(plane, [loop], .01));
+        await Assert.That(BodyTolerance(tight)).IsLessThan(BodyTolerance(loose));
+        var forward = await SewInOrder(tight, loose);
+        var reverse = await SewInOrder(loose, tight);
+        await Assert.That(BodyTolerance(forward)).IsEqualTo(BodyTolerance(reverse));
+        await Assert.That(BodyTolerance(forward)).IsLessThan(1e-4);
+        await Assert.That(ItemTolerances(forward).SequenceEqual(ItemTolerances(reverse))).IsTrue();
+        await Assert.That(BodyTolerance(loose)).IsEqualTo(.01);
+
+        async Task<BrepRecord> SewInOrder(BrepRecord a, BrepRecord b)
+        {
+            var gathered = BrepOperations.Gather([a, b]);
+            await Assert.That(BodyTolerance(gathered)).IsEqualTo(BodyTolerance(tight));
+            var original = ItemTolerances(a).Concat(ItemTolerances(b)).Order();
+            await Assert.That(ItemTolerances(gathered).SequenceEqual(original)).IsTrue();
+            var result = BrepOperations.Sew([a, b], 1e-6);
+            await CheckJoinedSquares(result, BrepToleranceScope.Body);
+            return result.Body;
+        }
+    }
+
+    private static BrepRecord Square(double x, double size) =>
+        BrepConverter.ToRecord(Sheet(new(x, 0, 0), X, Y, size, size));
+
+    private static double BodyTolerance(BrepRecord record) => record.Tolerance ?? Brep.DefaultTolerance;
+
+    private static double[] ItemTolerances(BrepRecord record) => record.Faces.Select(f => f.Tolerance)
+        .Concat(record.Edges.Select(e => e.Tolerance)).Concat(record.Vertices.Select(v => v.Tolerance)).Order().ToArray();
+
+    private static async Task CheckJoinedSquares(BrepSewResult sewn, BrepToleranceScope scope = BrepToleranceScope.Stitched)
+    {
+        await Assert.That(sewn.IsClosed).IsFalse();
+        var body = sewn.Body;
+        await Assert.That((body.Faces.Length, body.Edges.Length, body.Vertices.Length)).IsEqualTo((2, 7, 6));
+        await Assert.That(sewn.OpenEdges.Length).IsEqualTo(6);
+        var oneUse = Enumerable.Range(0, body.Edges.Length).Where(i => body.Edges[i].Uses!.Value.Length == 1);
+        await Assert.That(sewn.OpenEdges.Select(id => id.Index).SequenceEqual(oneUse)).IsTrue();
+        var report = BrepOperations.Check(body, BrepValidationLevel.Full, scope);
+        await Assert.That(report.IsValid).IsTrue().Because($"Stitch findings: {string.Join(", ", report.Findings)}");
+    }
+
     [Test]
     public async Task Should_gather_each_referenced_record_once_with_distinct_topology()
     {

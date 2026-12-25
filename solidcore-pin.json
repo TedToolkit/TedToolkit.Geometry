@@ -1,8 +1,16 @@
 {
   "repository": "https://github.com/tangency-labs/solidcore",
-  "commit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+  "commit": "374713f0db90d910aedfb1c2a0dd08a6499b13fd",
   "rustToolchain": "1.99.1",
   "legacyFixtureCommit": "3a3183ea2553b5744f9a55b0b7fcf1de640c7f7a",
-  "solidcraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
-  "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1"
+  "solidcraftCommit": "7fce0d93edac1abe7449310e31bebde8cce3a7df",
+  "sourceTree": "f112485ab5d06b631dc2192e92a58d9bf4713992",
+  "historicalFixturePins": [
+    {
+      "commit": "d8b62e4fedef39826d12e5956c7ebcd4402c23e6",
+      "rustToolchain": "1.99.1",
+      "solidCraftCommit": "13a6beea21ffc0b256c746c4d794a2e9fa572c89",
+      "sourceTree": "61967f24afbc4a30f2de219c84eb7c8329f210c1"
+    }
+  ]
 }

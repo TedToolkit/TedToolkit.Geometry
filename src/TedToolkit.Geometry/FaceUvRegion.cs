@@ -253,15 +253,17 @@ internal sealed partial class FaceUvRegion
     }
 
     internal double[] FindCurveCuts(BSplineCurve curve, out double parameterResolution, CancellationToken cancellationToken,
-        Bounds2d? chart = null) => FindCurveCuts(curve, _loops, out parameterResolution, cancellationToken, chart);
+        Bounds2d? chart = null, bool preferTrimContacts = false) =>
+        FindCurveCuts(curve, _loops, out parameterResolution, cancellationToken, chart, preferTrimContacts);
 
     private double[] FindCurveCuts(BSplineCurve curve, ReadOnlySpan<TrimLoop> loops, out double parameterResolution,
-        CancellationToken cancellationToken, Bounds2d? chart = null)
+        CancellationToken cancellationToken, Bounds2d? chart = null, bool preferTrimContacts = false)
     {
         var range = new ParameterInterval(curve.DomainStart, curve.DomainEnd);
         var sites = new SortedSet<double> { range.Min, range.Max };
         var resolution = ParameterResolution(range);
         parameterResolution = resolution;
+        List<BSplineCurve>? contactedLineTrims = null;
         foreach (var knot in curve.Knots)
             if (range.Min < knot && knot < range.Max && curve.HasPointQueryBreak(knot))
                 sites.Add(knot);
@@ -272,6 +274,9 @@ internal sealed partial class FaceUvRegion
                 if (ReferenceEquals(curve, trim.Curve))
                     continue;
                 var contacts = curve.IntersectCurve(trim.Curve, _resolution);
+                if (preferTrimContacts && trim.Curve.Degree == 1 && trim.Curve.ControlPoints.Length == 2 &&
+                    (contacts.Points.Length != 0 || contacts.LinearOverlaps.Length != 0 || contacts.CurvedOverlaps.Length != 0))
+                    (contactedLineTrims ??= []).Add(trim.Curve);
                 foreach (var point in contacts.Points)
                     AddSite(point.FirstParameter);
                 foreach (var match in contacts.LinearOverlaps.Concat(contacts.CurvedOverlaps))
@@ -285,10 +290,10 @@ internal sealed partial class FaceUvRegion
             var hull = Bounds2d.Empty;
             foreach (var point in curve.ControlPoints)
                 hull = hull.Include(new(point.X, point.Y));
-            AddChartSide(domain.Min.X, hull.Min.X, hull.Max.X, isU: true);
-            AddChartSide(domain.Max.X, hull.Min.X, hull.Max.X, isU: true);
-            AddChartSide(domain.Min.Y, hull.Min.Y, hull.Max.Y, isU: false);
-            AddChartSide(domain.Max.Y, hull.Min.Y, hull.Max.Y, isU: false);
+            AddChartSide(domain.Min.X, isU: true, hull);
+            AddChartSide(domain.Max.X, isU: true, hull);
+            AddChartSide(domain.Min.Y, isU: false, hull);
+            AddChartSide(domain.Max.Y, isU: false, hull);
         }
         return sites.ToArray();
 
@@ -299,11 +304,30 @@ internal sealed partial class FaceUvRegion
                 sites.Add(parameter);
         }
 
-        void AddChartSide(double value, double minimum, double maximum, bool isU)
+        void AddChartSide(double value, bool isU, Bounds2d hull)
         {
+            var minimum = isU ? hull.Min.X : hull.Min.Y;
+            var maximum = isU ? hull.Max.X : hull.Max.Y;
             if (!(minimum < maximum && minimum <= value && value <= maximum))
                 return;
             cancellationToken.ThrowIfCancellationRequested();
+            if (contactedLineTrims is not null)
+            {
+                // The bounded trim solve already covers this chart side across the curve's entire hull.
+                var transverseMin = isU ? hull.Min.Y : hull.Min.X;
+                var transverseMax = isU ? hull.Max.Y : hull.Max.X;
+                foreach (var trim in contactedLineTrims)
+                {
+                    var start = trim.ControlPoints[0];
+                    var end = trim.ControlPoints[1];
+                    if ((isU ? start.X : start.Y) != value || (isU ? end.X : end.Y) != value)
+                        continue;
+                    var first = isU ? start.Y : start.X;
+                    var second = isU ? end.Y : end.X;
+                    if (Math.Min(first, second) <= transverseMin && transverseMax <= Math.Max(first, second))
+                        return;
+                }
+            }
             var plane = isU ? new Plane3d(new(value, 0, 0), new(1, 0, 0)) : new Plane3d(new(0, value, 0), new(0, 1, 0));
             foreach (var part in curve.ClassifyAgainstPlane(plane))
             {

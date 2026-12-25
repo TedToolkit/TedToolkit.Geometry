@@ -72,8 +72,10 @@ public enum DraftSurfaceRefusal
     AxisInNeutralPlane,
     /// <summary>The spline chart does not establish the orientation of the cone.</summary>
     SenseNotProved,
-    /// <summary>A radius vanishes or exceeds finite coordinate precision.</summary>
+    /// <summary>The drafted wall closes within the face's span or its chart cannot be constructed.</summary>
     ConeCloses,
+    /// <summary>The neutral plane reaches the source cone's apex or lies beyond it, leaving no hinge circle.</summary>
+    NeutralPlanePastApex,
 }
 
 /// <summary>Retains a drafted analytic support, its spline chart, and the data that derives it.</summary>
