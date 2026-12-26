@@ -43,6 +43,33 @@ public sealed partial class TSplineSurface3d
         return (position % _mesh.Nu, position / _mesh.Nu);
     }
 
+    /// <summary>Gets the authored parameter pair for a control, including the frame.</summary>
+    /// <param name="vertex">Zero-based index in the complete control net.</param>
+    /// <returns>The two line values, or null if the index does not identify a control.</returns>
+    /// <remarks>Frame parameters can lie outside the active chart. A repeated knot can give
+    /// distinct vertices the same parameters. Use <see cref="GetVertexIndices"/> to distinguish them.</remarks>
+    public Point2d? GetVertexParameter(int vertex)
+    {
+        if ((uint)vertex >= (uint)_mesh.Anchors.Length)
+            return null;
+        var (i, j) = GetVertexIndices(vertex);
+        return new Point2d(_mesh.U[i], _mesh.V[j]);
+    }
+
+    /// <summary>Checks one edge of the index grid, including edges in the frame.</summary>
+    /// <param name="column">U line of the start site.</param>
+    /// <param name="row">V line of the start site.</param>
+    /// <param name="alongU">True for a step to the next column, false for a step to the next row.</param>
+    /// <returns>True if the unit edge belongs to an authored run. A run can pass through
+    /// sites with no vertex. An edge outside the grid always returns false.</returns>
+    public bool HasMeshEdge(int column, int row, bool alongU)
+    {
+        if ((uint)column >= (uint)_mesh.Nu || (uint)row >= (uint)_mesh.Nv)
+            return false;
+        var site = row * _mesh.Nu + column;
+        return alongU ? column + 1 < _mesh.Nu && _mesh.Rows[site] : row + 1 < _mesh.Nv && _mesh.Columns[site];
+    }
+
     /// <summary>Marks hidden frame vertices by control index.</summary>
     /// <returns>One flag per control, including the hidden corners.</returns>
     public bool[] GetFrameVertices()

@@ -134,22 +134,37 @@ public sealed class FormBodyPullTarget
         cancellationToken.ThrowIfCancellationRequested();
         if (!(Math.Abs(offset) <= 1000) || IsSheet && offset < 0)
             throw new ArgumentOutOfRangeException(nameof(offset));
+        return StartMeeting(point, offset, Meet(point, direction, cancellationToken));
+    }
+
+    // An orbit elects its leader by the kernel's contact distance before side
+    // classification, even if only another member could start an offset walk.
+    internal readonly record struct Meeting(FormBodyPullStatus Status, BrepFaceHit? Hit = null, Vector3d? Line = null);
+
+    internal Meeting Meet(Point3d point, Vector3d? direction, CancellationToken cancellationToken)
+    {
         if (!point.IsFinite || point.MaximumMagnitude > 100_000)
             return new(FormBodyPullStatus.Unmeasured);
         if (direction is { } line)
-            return StartLine(point, line, offset, cancellationToken);
-
-        BrepFaceHit? meeting;
+            return MeetLine(point, line, cancellationToken);
         try
         {
-            meeting = Nearest(point, selectedOnly: true, cancellationToken);
+            return Nearest(point, selectedOnly: true, cancellationToken) is { } hit
+                ? new(FormBodyPullStatus.Ready, hit)
+                : new(FormBodyPullStatus.Unmeasured);
         }
         catch (Exception error) when (Unresolved(error))
         {
             return new(FormBodyPullStatus.Unmeasured);
         }
-        if (meeting is not { } hit)
-            return new(FormBodyPullStatus.Unmeasured);
+    }
+
+    internal FormBodyPullStart StartMeeting(Point3d point, double offset, Meeting meeting)
+    {
+        if (meeting.Hit is not { } hit)
+            return new(meeting.Status);
+        if (meeting.Line is { } direction)
+            return StartLine(point, hit, direction, offset);
 
         // The original point can be outside even though the short segment at the chosen
         // foot is inside a slab. Classify close to that foot using the entire body.
@@ -179,7 +194,7 @@ public sealed class FormBodyPullTarget
         return FormTargetPull.CrossesTarget(from, to, Array.ConvertAll(hits, hit => hit.Point), TargetTolerance);
     }
 
-    private FormBodyPullStart StartLine(Point3d point, Vector3d line, double offset, CancellationToken token)
+    private Meeting MeetLine(Point3d point, Vector3d line, CancellationToken token)
     {
         if (FormTargetPull.LineProbes(point, line, TargetTolerance) is null ||
             !line.TryGetLengthAndDirection(out _, out var direction))
@@ -192,7 +207,23 @@ public sealed class FormBodyPullTarget
         Consider(direction.Scale(-1));
         if (best is not { } hit)
             return new(occluded ? FormBodyPullStatus.Occluded : FormBodyPullStatus.NoCrossing);
+        return new(FormBodyPullStatus.Ready, hit, direction);
 
+        void Consider(Vector3d ray)
+        {
+            token.ThrowIfCancellationRequested();
+            var hits = _rays.FindFaceHits(point, ray);
+            if (hits.Length == 0)
+                return;
+            var first = hits[0];
+            if (!_picked[first.Face.Index])
+                occluded = true;
+            else if (!best.HasValue || first.Distance < best.Value.Distance)
+                best = first;
+        }
+    }
+    private FormBodyPullStart StartLine(Point3d point, BrepFaceHit hit, Vector3d direction, double offset)
+    {
         FormPullStart? begin;
         if (offset == 0)
             begin = new(hit.Point, direction);
@@ -209,19 +240,6 @@ public sealed class FormBodyPullTarget
         return begin.HasValue
             ? new(FormBodyPullStatus.Ready, begin, hit.Point, hit.Face)
             : new(FormBodyPullStatus.Touching, null, hit.Point, hit.Face);
-
-        void Consider(Vector3d ray)
-        {
-            token.ThrowIfCancellationRequested();
-            var hits = _rays.FindFaceHits(point, ray);
-            if (hits.Length == 0)
-                return;
-            var first = hits[0];
-            if (!_picked[first.Face.Index])
-                occluded = true;
-            else if (!best.HasValue || first.Distance < best.Value.Distance)
-                best = first;
-        }
     }
 
     // Face-scoped closest points include the trimmed edges and vertices while excluding

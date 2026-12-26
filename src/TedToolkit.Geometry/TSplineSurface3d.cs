@@ -34,6 +34,21 @@ public sealed partial class TSplineSurface3d : ISurface3d
     {
     }
 
+    /// <summary>Creates a rational T-spline directly from its homogeneous controls.</summary>
+    /// <param name="degreeU">Odd degree along each row, from 1 through 15.</param>
+    /// <param name="degreeV">Odd degree along each column, from 1 through 15.</param>
+    /// <param name="knotsU">Nondecreasing finite column values, including the frame.</param>
+    /// <param name="knotsV">Nondecreasing finite row values, including the frame.</param>
+    /// <param name="runs">Closed outer rectangle and interior edge runs.</param>
+    /// <param name="controls">One weighted numerator and weight per vertex in row order, U varying fastest.</param>
+    /// <returns>A surface retaining the supplied homogeneous coordinates in its own storage.</returns>
+    /// <exception cref="ArgumentException">The mesh or support is invalid, the counts disagree, or a control
+    /// lacks a finite projection or a weight greater than the smallest positive normal double.</exception>
+    /// <exception cref="NotSupportedException">The degrees or mesh exceed the kernel limits.</exception>
+    public static TSplineSurface3d FromHomogeneous(int degreeU, int degreeV, ReadOnlySpan<double> knotsU,
+        ReadOnlySpan<double> knotsV, ReadOnlySpan<TSplineRun> runs, ReadOnlySpan<HomogeneousPoint3d> controls) =>
+        FromHomogeneous(degreeU, degreeV, new Mesh(knotsU, knotsV, runs), controls);
+
     private TSplineSurface3d(int degreeU, int degreeV, Mesh mesh,
         ReadOnlySpan<Point3d> controlPoints, ReadOnlySpan<double> weights)
         : this(degreeU, degreeV, mesh, WeightControlNet(mesh, controlPoints, weights))
@@ -107,7 +122,8 @@ public sealed partial class TSplineSurface3d : ISurface3d
     /// <summary>Gets the positive weights in the same order as the controls.</summary>
     public ReadOnlySpan<double> Weights => _weights;
 
-    internal ReadOnlySpan<HomogeneousPoint3d> WeightedControls => _controls;
+    /// <summary>Gets the original weighted numerators and weights, with the U index varying fastest.</summary>
+    public ReadOnlySpan<HomogeneousPoint3d> WeightedControls => _controls;
 
     /// <summary>Gets the maximal edge runs, columns first and then rows, each in increasing line order.</summary>
     public ReadOnlySpan<TSplineRun> Runs => _mesh.Runs;
@@ -140,6 +156,38 @@ public sealed partial class TSplineSurface3d : ISurface3d
         if (degree is not (1 or 3))
             throw new ArgumentOutOfRangeException(nameof(degree));
 
+        var result = CreateFlatGrid(width, height, spansU, spansV, degree);
+        // The saved definition checks every coordinate after initial construction.
+        // The exterior Greville points can reach beyond a valid visible size.
+        result.RequireEditableCage();
+        return result;
+    }
+
+    /// <summary>Builds the kernel's full rectangular Greville grid in the XY plane.</summary>
+    /// <param name="width">Finite positive X extent.</param>
+    /// <param name="height">Finite positive Y extent.</param>
+    /// <param name="spansU">Positive number of visible cells along U.</param>
+    /// <param name="spansV">Positive number of visible cells along V.</param>
+    /// <param name="degree">Odd degree from 1 through 15 for both directions.</param>
+    /// <returns>A unit-weight surface starting at the origin, with one parameter unit per span.</returns>
+    /// <remarks>The grid includes the hidden frame. Use <see cref="CreateFlat"/> for a cage within
+    /// the initial editing limits.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">An extent is nonfinite or nonpositive, or a span count is nonpositive.</exception>
+    /// <exception cref="NotSupportedException">The degree is unsupported or the frame-inclusive grid exceeds the kernel budget.</exception>
+    /// <exception cref="ArgumentException">A computed control is not finite.</exception>
+    public static TSplineSurface3d CreateFlatGrid(double width, double height, int spansU, int spansV, int degree = 3)
+    {
+        if (!(width > 0 && double.IsFinite(width)))
+            throw new ArgumentOutOfRangeException(nameof(width));
+        if (!(height > 0 && double.IsFinite(height)))
+            throw new ArgumentOutOfRangeException(nameof(height));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(spansU);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(spansV);
+        RequireOddDegree(degree);
+        if (spansU > MaxIndexLines - degree || spansV > MaxIndexLines - degree)
+            throw new NotSupportedException("The frame exceeds the kernel line limit.");
+        CheckGridSize(spansU + degree, spansV + degree);
+
         var frame = degree / 2;
         var u = Enumerable.Range(-frame, spansU + degree).Select(i => (double)i).ToArray();
         var v = Enumerable.Range(-frame, spansV + degree).Select(i => (double)i).ToArray();
@@ -153,11 +201,7 @@ public sealed partial class TSplineSurface3d : ISurface3d
             points[k] = new(width * Greville(u, i) / spansU, height * Greville(v, j) / spansV, 0);
             weights[k] = 1;
         }
-        // The saved definition checks every coordinate after initial construction.
-        // The exterior Greville points can reach beyond a valid visible size.
-        var result = new TSplineSurface3d(degree, degree, mesh, points, weights);
-        result.RequireEditableCage();
-        return result;
+        return new TSplineSurface3d(degree, degree, mesh, points, weights);
 
         // Rays reaching the frame repeat the last line. The inner p values
         // of a local vector on the full mesh therefore straddle its anchor.
@@ -175,11 +219,13 @@ public sealed partial class TSplineSurface3d : ISurface3d
         new(degreeU, degreeV, Mesh.Tensor(knotsU, knotsV), controlPoints, weights);
 
     internal static TSplineSurface3d CreateHomogeneousGrid(int degreeU, int degreeV, ReadOnlySpan<double> knotsU,
-        ReadOnlySpan<double> knotsV, ReadOnlySpan<HomogeneousPoint3d> controls)
+        ReadOnlySpan<double> knotsV, ReadOnlySpan<HomogeneousPoint3d> controls) =>
+        FromHomogeneous(degreeU, degreeV, Mesh.Tensor(knotsU, knotsV), controls);
+
+    private static TSplineSurface3d FromHomogeneous(int degreeU, int degreeV, Mesh mesh, ReadOnlySpan<HomogeneousPoint3d> controls)
     {
-        var mesh = Mesh.Tensor(knotsU, knotsV);
         if (mesh.Anchors.Length != controls.Length)
-            throw new ArgumentException("The tensor grid does not match the homogeneous controls.", nameof(controls));
+            throw new ArgumentException("The mesh does not match the homogeneous controls.", nameof(controls));
         return new(degreeU, degreeV, mesh, controls.ToArray());
     }
 
@@ -197,7 +243,12 @@ public sealed partial class TSplineSurface3d : ISurface3d
         return (u, v);
     }
 
-    internal (int[] U, int[] V) GetLocalKnotIndices(int vertex)
+    /// <summary>Reads both local knot vectors as grid indices.</summary>
+    /// <param name="vertex">Zero-based control index, including the hidden frame.</param>
+    /// <returns>Independent index arrays into <see cref="KnotsU"/> and <see cref="KnotsV"/>.
+    /// Rays repeat their last index at the boundary and skip lines that stop short.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The index does not identify a control.</exception>
+    public (int[] U, int[] V) GetLocalKnotIndices(int vertex)
     {
         CheckVertex(vertex);
         var u = new int[DegreeU + 2];

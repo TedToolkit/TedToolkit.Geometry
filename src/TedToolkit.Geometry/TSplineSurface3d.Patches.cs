@@ -5,13 +5,28 @@
 
 namespace TedToolkit.Geometry;
 
+/// <summary>A rational Bézier chart of a T-spline surface.</summary>
+/// <param name="Chart">The rectangle in the original parameters.</param>
+/// <param name="Surface">The clamped Bézier patch on the unit square. The first index varies along U.</param>
+public readonly record struct TSplineBezierElement(Bounds2d Chart, BSplineSurface Surface);
+
 public sealed partial class TSplineSurface3d
 {
-    internal readonly record struct LocalPatch(Bounds2d Chart, BSplineSurface Surface);
+    /// <summary>Extracts every positive-area Bézier rectangle in the active chart.</summary>
+    /// <param name="cancellationToken">Cancels marking and extraction between control batches.</param>
+    /// <returns>Rational elements in row order, each with the original and local parameter charts.</returns>
+    /// <remarks>Map each unit parameter to its interval in the chart before comparing a patch with
+    /// the original surface. At a repeated knot a patch keeps the limit from inside its rectangle.
+    /// A neighbouring patch can use a different limit. Local basis support can split an authored
+    /// cell into several elements. This operation preserves the input cage.</remarks>
+    /// <exception cref="NotSupportedException">The work limits or positive finite control requirements are exceeded.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public IReadOnlyList<TSplineBezierElement> GetBezierElements(CancellationToken cancellationToken = default) =>
+        ExtractLocalPatches(cancellationToken).AsReadOnly();
 
     // Support knots, not the authored edges, decide the element boundaries.
     // A ray that crosses a junction can carry a knot into the next square.
-    internal List<LocalPatch> ExtractLocalPatches(CancellationToken cancellationToken)
+    internal List<TSplineBezierElement> ExtractLocalPatches(CancellationToken cancellationToken)
     {
         const int maximumWork = 1 << 26;
         var width = _mesh.Nu;
@@ -45,7 +60,7 @@ public sealed partial class TSplineSurface3d
         // must already cover its first strip (also after zero-width knot lines).
         var active = new SortedSet<int>();
         var occupied = new bool[columns.Length];
-        var patches = new List<LocalPatch>();
+        var patches = new List<TSplineBezierElement>();
         var endU = width - 1 - DegreeU / 2;
         var endV = height - 1 - DegreeV / 2;
         var remaining = maximumWork;

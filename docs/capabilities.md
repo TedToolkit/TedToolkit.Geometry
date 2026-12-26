@@ -850,6 +850,54 @@ be produced within the supported limits, keep the original cage and
 inspect `IsRegular` before calling `ToTensor`. Merging removes authored
 controls. Save the original snapshot for an exact undo.
 
+### Refine a short part of a spline grid
+
+Use `CreateFlatGrid` for an evaluator grid of odd degree from 1 through
+15. The grid limits include the outer frame. They allow up to 4,096 lines
+per axis and 1,048,576 index sites.
+Use `CreateFlat` for an editable document cage of degree one or three.
+When importing a weighted net, pass all four homogeneous components
+to `FromHomogeneous` and read them back with `WeightedControls` to
+retain the authored numerators.
+
+Use `TSplineSurface3d.Refine` to add a control row or column while
+preserving the current shape and chart. A column has constant U. Its
+range runs along V. Rows work the other way around. The following cut
+passes through one cell of a new cubic cage.
+
+```csharp
+var net = TSplineSurface3d.CreateFlat(100, 60, 4, 4);
+var local = net.Refine([new TSplineCut(true, 1.5, 1, 2)]);
+var before = net.Evaluate(1.25, 1.25);
+var after = local.Evaluate(1.25, 1.25);
+Console.WriteLine(after.OffsetFrom(before).Length);
+var elements = local.GetBezierElements();
+Console.WriteLine(elements.Count);
+```
+
+A cut can extend past the chosen cells to supply missing support knots or
+resolve a crossing between junctions. `IsAnalysisSuitable` tests whether
+the horizontal and vertical extensions are disjoint. They intersect even
+when only their endpoints touch. A suitable source stays suitable after
+refinement. You can also refine a grid that already has crossings.
+Check the result before using
+an algorithm that requires suitability.
+
+Inspect `GetJunctionExtensions()` to locate the closed ranges by knot-line
+index. `GetVertexIndex` returns null where a run passes through a site
+without a control. `HasMeshEdge` can still find the segment through it.
+
+Use `EvaluateBlendingFunction` to inspect the unweighted contribution of
+one control. For a rational surface, multiply each contribution by its
+weight and divide by the sum of the weighted contributions. Use
+`TryEvaluateNormal` to read the direction of the cross product of the
+two partials. At a singular point the cross product vanishes.
+
+`GetBezierElements()` pairs each source rectangle in `Chart` with a
+rational patch in `Surface`. Evaluate the patch at (0.5, 0.5) to get
+the point at the center of the rectangle. At a discontinuous knot each
+patch uses its own one-sided limit.
+
 ### Keep an editable junction or build a sheet
 
 Save a `TSplineSurfaceRecord` to retain the short grid lines, rational
@@ -921,6 +969,46 @@ offsets toward its interior. A successful landing certifies the measured
 point. The surface between the moved controls needs a separate clearance
 check.
 
+### Plan edits on a circular cage
+
+For a cage that repeats around an axis, prepare operations with the
+correspondence returned by `FormCircularSymmetry3d.Project`. Bind the
+correspondence to the current controls before making another edit.
+
+- Use `TryPlanFaceRefinement` on the original oriented quads. A 2 × 1 split
+  turns into 1 × 2 on a partner whose local axes turn sideways. A shared
+  request uses the larger count on each axis. The plan counts retired
+  faces toward the 10,000-slot limit.
+- Use `TryExpandCreaseSelection` for edges and corner controls. To
+  release a crease pass zero sharpness. Positive sharpness requires an
+  edge in the current cage.
+- For an offset edit use `FormTargetPull.TryPlanCircularControls`. When
+  two selected controls belong to one orbit, the nearest hit sets the
+  direction of the edit. Equal distances favor the first pick. Inspect
+  the proposed positions and the skipped controls before applying the
+  result. Freezing one control holds every partner.
+
+### Check clearance over a Form
+
+Use `FormTargetPull.CheckClearance` after moving a quad cage. Supply
+the target body and the cage face indices to check. Share one work
+counter across successive attempts. For a plate at Z = 0 and a cage
+above it, a positive offset asks for clearance on the outside.
+
+```csharp
+int remaining = FormTargetPull.MaximumClearanceLooks;
+var answer = FormTargetPull.CheckClearance(body, edited,
+    [5], .5, .001, ref remaining);
+Console.WriteLine(answer.Answer);
+```
+
+`Kept` covers the chosen limit faces, including their interiors.
+`Broken` means a measured point or a side classification violates the
+request. `Unproven` means the checker reached a limit or could not
+certify the target. The current proof accepts complete, flat rectangular
+charts with straight borders. The lowest measured position in `Least`
+can help locate a problem. Other points can lie closer to the target.
+
 ### Repeat a Form around an axis
 
 Call `FormCircularSymmetry3d.Project` with a quad cage, a point on the
@@ -950,6 +1038,22 @@ stay fixed. The output contains only positions that moved more than
 1e-9 model units. A stationary edit succeeds with an empty result.
 `FormCageOperations.TrySmoothControls` accepts portable coordinates
 and returns the changed controls by their original index.
+
+### Choose controls on a refined cage
+
+Use `TrySmoothSelection` to apply pick permissions, mirror pairing and
+held boundary points before a step. Each mirror pair shares its larger
+picked weight. A held control still contributes to a neighbor's step.
+
+A control on a coarse level looks at its original neighbors even if the
+displayed mesh has extra points between them. Pass `TrySmoothRefinedControls`
+the current positions and one `FormCageSmoothSelection` per level, from
+coarse to fine. Include empty levels so fractional creases decay through
+the right number of subdivisions. In each `FormCageSmoothNet`, use
+`FirstSteps` to map a directed edge to its first neighbor on the displayed
+mesh. Supply the visible skin with the caps removed from filled openings.
+A change to a rim or a crease branch holds the control still. The returned moves
+use indices into the shared array of current positions.
 
 ### Join two spline patches
 
