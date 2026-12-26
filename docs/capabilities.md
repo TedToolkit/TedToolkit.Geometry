@@ -259,7 +259,10 @@ the comparison proves all four restricted controls within the coordinate
 rounding tolerance after proposing endpoint parameters.
 
 `Brep.GetFaceBoundaryEnds` returns actual points at the directional extrema
-of selected face boundaries, including inner loops and shared edges. Use
+of selected face boundaries, including inner loops and shared edges. The query
+handles trimmed conics, exact spline images, regular surface traces and selected
+spline projections and offsets. The query refuses an offset if the trim contains
+an unresolved pole or singular direction. Use
 `Brep.GetFaceMinimumRadius` to search a trimmed face for its largest absolute
 principal curvature and the corresponding position. The radius query uses
 the retained exact definition of a procedural blend. Both queries have a
@@ -286,6 +289,23 @@ return a curve's measured arc length and its halfway position over a bounded
 parameter interval. `DrawingLineGeometry`, `DrawingLoopGeometry` and
 `DrawingCentreLineGeometry` expose reusable planar view clipping, straight-run
 and circle recognition, alignment and dimension stroke geometry.
+
+To test an angle across a shortened view, call
+`DrawingBreakMap.KeepsDirection` on each model edge. Use
+`KeepsPlacedDirection` for endpoints already placed on the unbroken sheet.
+`TryMapToPaper` returns false inside a deleted span and `TryMapToModel`
+returns false inside the gap. Measure the angle on the original edges.
+
+`DrawingDashPath.TryAdvance` writes the starting dash phase to its `out` parameter.
+Supply the segment lengths in traversal order and reset the run when the
+source or visibility changes. `DrawingRadiusDimension.TryGetTubeCentres`
+finds both tube centres when the view normal is perpendicular to the torus axis.
+
+`AnnotationTextFrame.Turned` takes degrees in a Y-down drawing plane.
+Include the frame corners before querying `Anchor`. For merged tables, pass
+one local rectangle per cell, including each merged cell once to `AnnotationLayout.TableLines`.
+`AnnotationLayout.DimensionLines` returns ordered extension lines and arrows.
+
 `BrepHistory.SubstituteOperands` composes every operand's originating lineage
 in canonical record order.
 

@@ -160,6 +160,122 @@ internal sealed class FaceBoundaryEndsTests
             .Throws<OperationCanceledException>();
     }
 
+    [Test]
+    public async Task Should_find_the_native_polynomial_peak_on_either_continued_end_span()
+    {
+        // turning.rs #17987. The end polynomial z = 2t - .8t² reaches 1.25 at t = 1.25.
+        var right = new BSplineCurve(2, [default, new(1, 0, 1), new(2, 0, 1.2)], [0, 0, 0, 1, 1, 1]);
+        var left = new BSplineCurve(2, [new(2, 0, 1.2), new(1, 0, 1), default], [0, 0, 0, 1, 1, 1]);
+        var z = new Vector3d(0, 0, 1);
+        await Assert.That(() => CurveDirectionalEnds.Get(right, new(0, 2), z)).Throws<ArgumentOutOfRangeException>();
+        var a = CurveDirectionalEnds.Get(right, new(0, 2), z, continueEndSpans: true);
+        var b = CurveDirectionalEnds.Get(left, new(-1, 1), z, continueEndSpans: true);
+        await CheckPoint(a.Maximum, new(2.5, 0, 1.25));
+        await CheckPoint(b.Maximum, new(2.5, 0, 1.25));
+        var clipped = CurveDirectionalEnds.Get(right, new(1.5, 2), z, continueEndSpans: true);
+        await CheckPoint(clipped.Maximum, right.EvaluateExtrapolated(1.5));
+        await CheckPoint(clipped.Minimum, right.EvaluateExtrapolated(2));
+    }
+
+    [Test]
+    public async Task Should_split_uncertain_continued_weights_and_reject_poles()
+    {
+        // turning.rs #17987. W = 1 - t + .3t² stays positive despite a negative blossom weight on [1,4].
+        var spline = new BSplineCurve(2, [default, new(1, 0, 1), new(2, 0, 0)], [0, 0, 0, 1, 1, 1], [1, .5, .3]);
+        var z = new Vector3d(0, 0, 1);
+        foreach (var carrier in new ICurve3d[] { spline, HomogeneousBSplineCurve.FromCartesianCurve(spline) })
+        {
+            var ends = CurveDirectionalEnds.Get(carrier, new(0, 4), z, continueEndSpans: true);
+            await Assert.That(Math.Abs(ends.Minimum.Z + 10.47722557505166)).IsLessThan(1e-10);
+            await Assert.That(ends.Maximum.Z).IsGreaterThan(0d);
+        }
+
+        // W = 1 + 4t - 4t² changes sign just past 1.2. Even a constant projection must reject the pole.
+        var pole = new BSplineCurve(2, [default, new(1, 0, 1), new(2, 0, 0)], [0, 0, 0, 1, 1, 1], [1, 3, 1]);
+        var safe = CurveDirectionalEnds.Get(pole, new(0, 1.2), z, continueEndSpans: true);
+        await Assert.That(safe.Minimum.Z).IsLessThan(0d);
+        await Assert.That(() => CurveDirectionalEnds.Get(pole, new(0, 2), new(0, 1, 0), continueEndSpans: true))
+            .Throws<ArithmeticException>();
+    }
+
+    [Test]
+    public async Task Should_isolate_the_orthogonal_tangent_of_a_surface_trace_on_a_face(CancellationToken cancellationToken)
+    {
+        // The non-isoparametric diagonal (u,v) = (t,t) lifts to (t,t,t(1-t)).
+        var support = new BSplineSurface(1, 1, [default, new(0, 1, 1), new(1, 0, 0), new(1, 1, 0)],
+            [0, 0, 1, 1], [0, 0, 1, 1]);
+        var uv = new BSplineCurve(1, [default, new(1, 1, 0)], [0, 0, 1, 1]);
+        var trace = new CurveOnSurface(support, uv);
+        var ends = CurveDirectionalEnds.Get(trace, new(0, 1), new(0, 0, 1), cancellationToken);
+        await CheckPoint(ends.Maximum, new(.5, .5, .25));
+        await CheckPoint(ends.Minimum, default);
+        var trimmed = CurveDirectionalEnds.Get(trace, new(.65, .9), new(0, 0, 1), cancellationToken);
+        await CheckPoint(trimmed.Maximum, trace.Evaluate(.65));
+        await CheckPoint(trimmed.Minimum, trace.Evaluate(.9));
+        var spatial = new BSplineCurve(2, [default, new(.5, .5, .5), new(1, 1, 0)], [0, 0, 0, 1, 1, 1]);
+        var sheet = BrepPrimitives.CreatePlanarFaces([spatial, new LineSegment3d(new(1, 1, 0), default)],
+            cancellationToken: cancellationToken);
+        var edges = sheet.Edges.ToArray();
+        var index = Array.FindIndex(edges, edge => edge.Curve is BSplineCurve { Degree: 2 });
+        await Assert.That(index >= 0).IsTrue();
+        edges[index] = edges[index] with { Curve = trace, CurveLabel = null };
+        var lifted = new Brep(sheet.Vertices.ToArray(), edges, sheet.Loops.ToArray(), sheet.Faces.ToArray(),
+            sheet.Shells.ToArray(), sheet.Regions.ToArray(), tolerance: sheet.Tolerance);
+        var selected = lifted.GetFaceBoundaryEnds([new(0)], new(0, 0, 1), cancellationToken);
+        await Assert.That(selected.HasValue).IsTrue();
+        await CheckPoint(selected.GetValueOrDefault().Maximum, new(.5, .5, .25));
+    }
+
+    [Test]
+    public async Task Should_isolate_regular_normal_offsets_and_projective_tangents_and_refuse_a_pole()
+    {
+        var basis = new BSplineCurve(2, [default, new(.5, 1, 0), new(1, 0, 0)], [0, 0, 0, 1, 1, 1]);
+        var offset = new OffsetCurve3d(basis, new(0, 0, 1), .05);
+        var projection = new ProjectedCurve3d(basis, PlaneProjection3d.Parallel(new(0, 0, 2), new(0, 0, 1)));
+        var direction = new Vector3d(0, 1, 0);
+        await CheckPoint(CurveDirectionalEnds.Get(projection, new(0, 1), direction).Maximum, new(.5, .5, 2));
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(0, 1), direction).Maximum, new(.5, .45, 0));
+        var crossing = new BSplineCurve(1, [new(1, 0, -1), new(1, 2, 1)], [0, 0, 1, 1]);
+        var singular = new ProjectedCurve3d(crossing, PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default));
+        await Assert.That(() => CurveDirectionalEnds.Get(singular, new(0, 1), direction)).Throws<ArithmeticException>();
+    }
+
+    [Test]
+    public async Task Should_keep_the_right_offset_limit_at_a_corner_and_respect_the_left_trim()
+    {
+        var corner = new BSplineCurve(1, [default, new(1, 0, 0), new(1, 1, 0)], [0, 0, .5, 1, 1]);
+        var offset = new OffsetCurve3d(corner, new(0, 0, 1), .1);
+        var axis = new Vector3d(1, -.2, 0);
+        var whole = CurveDirectionalEnds.Get(offset, new(0, 1), axis);
+        await CheckPoint(whole.Maximum, new(1.1, 0, 0));
+        var first = CurveDirectionalEnds.Get(offset, new(0, .5), axis);
+        await CheckPoint(first.Maximum, new(1, -.1, 0));
+        var second = CurveDirectionalEnds.Get(offset, new(.5, 1), axis);
+        await CheckPoint(second.Maximum, new(1.1, 0, 0));
+    }
+
+    [Test]
+    public async Task Should_preserve_the_active_clock_of_an_exact_volume_image()
+    {
+        var basis = new BSplineCurve(2, [default, new(.5, 1, 0), new(1, 0, 0)], [2, 2, 2, 6, 6, 6]);
+        var carrier = new CurveInVolume3d(basis, new AffineVolume(Transform3d.Identity.Translate(new(1, 2, 3))));
+        var ends = CurveDirectionalEnds.Get(carrier, new(3, 5), new(0, 1, 0));
+        await CheckPoint(ends.Maximum, new(1.5, 2.5, 3));
+        await CheckPoint(ends.Minimum, new(1.25, 2.375, 3));
+    }
+
+    [Test]
+    public async Task Should_respect_the_clock_and_the_trim_of_open_conics()
+    {
+        var parabola = new Parabola3d(Frame3d.Identity, 2);
+        var hyperbola = new Hyperbola3d(Frame3d.Identity, 3, 2);
+        var span = new ParameterInterval(-1, 1);
+        await CheckPoint(CurveDirectionalEnds.Get(parabola, span, new(1, .5, 0)).Minimum, parabola.Evaluate(-.5));
+        await CheckPoint(CurveDirectionalEnds.Get(hyperbola, span, new(2, 1, 0)).Minimum,
+            hyperbola.Evaluate(Math.Atanh(-1d / 3)));
+        await CheckPoint(CurveDirectionalEnds.Get(hyperbola, new(.1, .75), new(2, 1, 0)).Minimum, hyperbola.Evaluate(.1));
+    }
+
     private static async Task CheckPoint(Point3d actual, Point3d expected) =>
         await Assert.That(actual.OffsetFrom(expected).Length).IsLessThan(1e-8);
 }

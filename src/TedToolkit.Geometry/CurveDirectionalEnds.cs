@@ -15,12 +15,16 @@ internal static partial class CurveDirectionalEnds
     }
 
     internal static (Point3d Minimum, Point3d Maximum) Get(ICurve3d curve, ParameterInterval interval,
-        Vector3d direction, CancellationToken cancellationToken = default)
+        Vector3d direction, CancellationToken cancellationToken = default, bool continueEndSpans = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var axis = Normalize(direction);
         if (!(double.IsFinite(interval.Min) && double.IsFinite(interval.Max) && interval.Min <= interval.Max))
             throw new ArgumentException("The trimmed curve interval must be finite and ordered.", nameof(interval));
+
+        if (!continueEndSpans && curve is (BSplineCurve or HomogeneousBSplineCurve) &&
+            (interval.Min < curve.DomainStart || interval.Max > curve.DomainEnd))
+            throw new ArgumentOutOfRangeException(nameof(interval), "Continuation of a spline end span was not enabled.");
 
         var first = Evaluate(curve, interval.Min);
         var minimum = first;
@@ -56,6 +60,17 @@ internal static partial class CurveDirectionalEnds
                 IncludeConic(ellipticalArc.Ellipse.Frame, ellipticalArc.Ellipse.XRadius, ellipticalArc.Ellipse.YRadius, angles, ellipticalArc.Ellipse.Evaluate,
                     ellipticalArc.SweepRadians < 0);
                 break;
+            case Parabola3d parabola:
+                var longitudinal = axis.Dot(parabola.Frame.XAxis);
+                if (longitudinal != 0)
+                    IncludeRoot(-axis.Dot(parabola.Frame.YAxis) / longitudinal);
+                break;
+            case Hyperbola3d hyperbola:
+                var a = axis.Dot(hyperbola.Frame.XAxis) * hyperbola.SemiAxis;
+                var b = axis.Dot(hyperbola.Frame.YAxis) * hyperbola.SemiImaginaryAxis;
+                if (Math.Abs(b) < Math.Abs(a))
+                    IncludeRoot(Math.Atanh(-b / a));
+                break;
             case BSplineCurve spline:
                 AddSplineEnds(spline, interval, first, axis, Include, cancellationToken);
                 break;
@@ -75,10 +90,30 @@ internal static partial class CurveDirectionalEnds
                 Include(traceEnds.Minimum);
                 Include(traceEnds.Maximum);
                 break;
+            case CurveInVolume3d embedded when embedded.TryGetExactSpline(out var image):
+                var imageEnds = Get(image, interval, axis, cancellationToken);
+                Include(imageEnds.Minimum);
+                Include(imageEnds.Maximum);
+                break;
+            case NormalizedCurveSpan normalized:
+                var window = normalized.ReadSourceWindow(interval);
+                var sourceEnds = Get(window.Curve, window.Interval, axis, cancellationToken);
+                Include(sourceEnds.Minimum);
+                Include(sourceEnds.Maximum);
+                break;
+            case CurveOnSurface or ProjectedCurve3d or OffsetCurve3d:
+                AddProceduralEnds(curve, interval, axis, Include, cancellationToken);
+                break;
             default:
                 throw new NotSupportedException("This curve has no exact directional extrema evaluator.");
         }
         return (minimum, maximum);
+
+        void IncludeRoot(double parameter)
+        {
+            if (parameter > interval.Min && parameter < interval.Max)
+                Include(Evaluate(curve, parameter));
+        }
 
         void Include(Point3d point)
         {
@@ -126,6 +161,10 @@ internal static partial class CurveDirectionalEnds
             Circle3d circle => circle.Evaluate(parameter),
             CircularArc3d arc => arc.Circle.Evaluate(parameter),
             Ellipse3d ellipse => ellipse.Evaluate(parameter),
+            BSplineCurve spline when parameter < spline.DomainStart || parameter > spline.DomainEnd =>
+                spline.EvaluateExtrapolated(parameter, SplineKnotSide.Left),
+            HomogeneousBSplineCurve spline when parameter < spline.DomainStart || parameter > spline.DomainEnd =>
+                spline.EvaluateDerivatives(parameter, [], SplineKnotSide.Left, extrapolate: true),
             BSplineCurve spline => spline.Evaluate(parameter, SplineKnotSide.Left),
             HomogeneousBSplineCurve homogeneous => homogeneous.Evaluate(parameter, SplineKnotSide.Left),
             _ => curve.Evaluate(parameter, SplineKnotSide.Left),

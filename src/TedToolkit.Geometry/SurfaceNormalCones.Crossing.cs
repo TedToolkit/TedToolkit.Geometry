@@ -11,7 +11,7 @@ public static partial class SurfaceNormalCones
     private const int MaximumCrossingPieces = 4096;
 
     /// <summary>Bounds the transverse uncertainty of a curve following the intersection of two supports.</summary>
-    /// <param name="curve">The curve carrying the intersection, with certifiable control hulls.</param>
+    /// <param name="curve">The curve carrying the intersection. A general crossing needs certifiable control hulls.</param>
     /// <param name="range">The finite nonempty portion of the curve to check.</param>
     /// <param name="first">The first analytic support.</param>
     /// <param name="second">The second analytic support.</param>
@@ -19,7 +19,8 @@ public static partial class SurfaceNormalCones
     /// <param name="cancellationToken">Cancels the geometric proof.</param>
     /// <returns>The upper bound on transverse uncertainty, or null if the crossing could not be certified.</returns>
     /// <remarks>The supports are assumed to intersect along the supplied trace within the applicable uncertainty region.
-    /// The proof bounds the least crossing angle across that region and divides the tolerance by its sine.</remarks>
+    /// The proof bounds the least crossing angle across that region and divides the tolerance by its sine.
+    /// A plane within 0.02 radians of square to a cylinder's axis can certify the angle globally.</remarks>
     /// <exception cref="ArgumentNullException">A curve or support is null.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static double? GetIntersectionCrossingReach(ICurve3d curve, ParameterInterval range, ISurface3d first,
@@ -32,6 +33,13 @@ public static partial class SurfaceNormalCones
             double.IsFinite(range.Min) && double.IsFinite(range.Max) &&
             curve.DomainStart <= range.Min && range.Max <= curve.DomainEnd))
             return null;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ReadSquareCrossing(first, second) is { } angle)
+        {
+            var sine = Math.Sin(angle) * (1 - Gamma(4));
+            return tolerance / sine * (1 + Gamma(4));
+        }
 
         var knots = curve switch
         {
@@ -64,6 +72,26 @@ public static partial class SurfaceNormalCones
                 return reach;
         }
         return null;
+    }
+
+    // Every cylinder normal is perpendicular to its axis. The smallest crossing
+    // angle is therefore bounded over the entire pair, even without a curve hull.
+    private static double? ReadSquareCrossing(ISurface3d first, ISurface3d second)
+    {
+        if (first is CylinderSurface3d)
+            (first, second) = (second, first);
+        if (first is not PlanarSurface3d plane || second is not CylinderSurface3d cylinder ||
+            !plane.TryGetCertifiedNormal(default, out var normal))
+            return null;
+
+        var axis = cylinder.Frame.ZAxis;
+        var between = Math.Atan2(normal.Direction.Cross(axis).Length, normal.Direction.Dot(axis));
+        var lean = Math.Min(between, Math.PI - between);
+        // The managed affine plane may have skew axes. Include the error in
+        // recovering its normal before applying the kernel's line-angle guard.
+        var upper = lean + 2 * Math.Asin(.5 * normal.ErrorBound);
+        var angle = Math.PI / 2 - (upper * (1 + Gamma(8)) + Gamma(8));
+        return angle >= Math.PI / 2 - FineCrossingAngle ? angle : null;
     }
 
     private static double? GetLeastCrossingSine(ICurve3d curve, List<ParameterInterval> intervals,

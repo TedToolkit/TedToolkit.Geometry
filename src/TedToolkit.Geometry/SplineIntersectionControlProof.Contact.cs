@@ -4,11 +4,21 @@ namespace TedToolkit.Geometry;
 
 internal sealed partial class SplineIntersectionControlProof
 {
-    internal bool ExcludesContact(Bounds2d domain, Point2d uv, AnalyticImplicitSupport equation, double tolerance)
+    internal bool ExcludesContact(Bounds2d domain, Point2d uv, AnalyticImplicitSupport equation, double tolerance) =>
+        ExcludesContact(domain, new Bounds2d(uv), equation, tolerance);
+
+    internal bool ExcludesContact(Bounds2d domain, Bounds2d bracket, AnalyticImplicitSupport equation, double tolerance)
     {
-        // Blossom at the reported parameters before projection. Reconstructing
+        // Restrict before projection. Positive weights place the whole bracket
+        // in the hull of its projected poles. Work locally, since reconstructing
         // a world point first can round a macroscopic radial gap to zero.
-        var pole = Restrict(domain, new(uv))._controls[0].Project();
+        var controls = Restrict(domain, bracket)._controls;
+        var pole = controls[0].Project();
+        foreach (var control in controls.AsSpan(1))
+        {
+            var point = control.Project();
+            pole = new(pole.X.Hull(point.X), pole.Y.Hull(point.Y), pole.Z.Hull(point.Z));
+        }
         var frame = equation.Frame;
         var origin = new RoundedVector3d(DirectedDifference(_origin.X, frame.Origin.X),
             DirectedDifference(_origin.Y, frame.Origin.Y), DirectedDifference(_origin.Z, frame.Origin.Z));

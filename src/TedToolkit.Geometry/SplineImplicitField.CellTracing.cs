@@ -37,7 +37,7 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <returns>True when the zero set was resolved, including an empty cell.</returns>
     /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.
     /// A prepared analytic cell also refuses a nominally empty trace if the original-source zero set cannot be excluded,
-    /// refuses sections if the original coefficients certify separation, and refuses
+    /// refuses a regular section whose entire solver cell misses the support by more than model tolerance, and refuses
     /// isolated contacts proved outside the model tolerance at their source UV.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
@@ -64,9 +64,18 @@ public readonly partial record struct SplineIntersectionBezierPiece
                 return false;
             if (!field.TryTraceCells(Surface, equation, tolerance, cancellationToken, out var candidate))
                 return false;
-            if (!candidate.IsolatedContacts.IsEmpty && ControlProof is { } proof &&
+            if ((!candidate.IsolatedContacts.IsEmpty || !candidate.Sections.IsEmpty) && ControlProof is { } proof &&
                 equation.Analytic is { } support && AnalyticImplicitSupport.TryRead(support, out var analytic))
             {
+                // A root elsewhere in the chart can mask a rounded crossing in a
+                // separated descendant. Keep the full closed solver cell: even
+                // the extent of a sweep can change on nominal projection.
+                foreach (var section in candidate.Sections.Span)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!section.IsTangent && proof.ExcludesContact(field.Domain, section.SolverCell, analytic, tolerance))
+                        return false;
+                }
                 foreach (var uv in candidate.IsolatedContacts.Span)
                 {
                     cancellationToken.ThrowIfCancellationRequested();

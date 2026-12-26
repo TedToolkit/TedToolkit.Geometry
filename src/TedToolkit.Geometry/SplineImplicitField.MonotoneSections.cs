@@ -50,6 +50,11 @@ public sealed class SplineImplicitSection
 
     internal ParameterInterval UnitSweep => _unitSweep;
 
+    // The trace solver subdivides the chart before choosing a monotone sweep.
+    // A rounded cut can move a crossing outside the nominal sweep interval
+    // while its source still crosses the cell that supplied the section.
+    internal Bounds2d SolverCell => _domain;
+
     internal Point2d EvaluateUnit(double station)
     {
         var across = SolveAcross(station);

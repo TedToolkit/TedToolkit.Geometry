@@ -108,7 +108,7 @@ internal static partial class CurveDirectionalEnds
             if (knot > range.Min && knot < range.Max)
                 include(knot);
         }
-        if (!varies || degree == 0)
+        if (degree == 0 || !varies && (!rational || range.Min >= knots[degree] && range.Max <= knots[projected.Length]))
             return;
         if (degree >= 32)
             throw new ArithmeticException("The spline degree exceeds the directional-extrema evaluator's range.");
@@ -123,11 +123,36 @@ internal static partial class CurveDirectionalEnds
                 continue;
             if (!(lo < hi && double.IsFinite(lo) && double.IsFinite(hi)))
                 throw new ArithmeticException("A directional curve span is invalid.");
+            AddSpan(knots, span, lo, hi, 0);
+        }
+
+        // The continued polynomial is the blossom of the original end span, evaluated at the new limits.
+        if (range.Min < knots[degree])
+            AddSpan(knots, SplineBasis.FindSpan(knots, degree, knots[degree]), range.Min, knots[degree], MaximumDepth);
+        if (range.Max > knots[projected.Length])
+            AddSpan(knots, SplineBasis.FindSpan(knots, degree, knots[projected.Length], SplineKnotSide.Left),
+                knots[projected.Length], range.Max, MaximumDepth);
+
+        void AddSpan(ReadOnlySpan<double> localKnots, int span, double lo, double hi, int remaining)
+        {
+            token.ThrowIfCancellationRequested();
             var support = span - degree;
-            var spanKnots = knots.Slice(support + 1, 2 * degree);
+            var spanKnots = localKnots.Slice(support + 1, 2 * degree);
             var values = ExtractBezier(projected.AsSpan(support, degree + 1), spanKnots, lo, hi);
             var weight = rational ? ExtractBezier(weights.AsSpan(support, degree + 1), spanKnots, lo, hi) :
                 Enumerable.Repeat(new Coefficient(1, 0), degree + 1).ToArray();
+            // A negative interior Bezier weight need not imply a pole. Re-extract both halves until
+            // every weight enclosure is positive. A nonpositive endpoint cannot be repaired by subdivision.
+            if (rational && weight.Any(w => !(w.Value > w.Error)))
+            {
+                var mid = .5 * lo + .5 * hi;
+                if (remaining == 0 || !(lo < mid && mid < hi) || !(weight[0].Value > weight[0].Error) ||
+                    !(weight[^1].Value > weight[^1].Error) || ++subdivisions > MaximumNodes)
+                    throw new ArithmeticException("A continued spline weight cannot be certified positive.");
+                AddSpan(localKnots, span, lo, mid, remaining - 1);
+                AddSpan(localKnots, span, mid, hi, remaining - 1);
+                return;
+            }
             var piece = MakePiece(lo, hi, values, weight, rational);
             AddIsolatedStations(piece, range, include, ref subdivisions, token);
         }
@@ -160,6 +185,12 @@ internal static partial class CurveDirectionalEnds
                         var fraction = (t - lo) / (hi - lo);
                         var value = (1 - fraction) * p.Value + fraction * q.Value;
                         var error = (Math.Max(p.Error, q.Error) + Gamma(7) * (Math.Abs(p.Value) + Math.Abs(q.Value))) * (1 + Gamma(5));
+                        if (fraction is < 0 or > 1)
+                        {
+                            var growth = Math.Abs(1 - fraction) + Math.Abs(fraction);
+                            error = growth * (Math.Max(p.Error, q.Error) + Gamma(7) * (Math.Abs(p.Value) + Math.Abs(q.Value))) *
+                                (1 + Gamma(16));
+                        }
                         work[l] = new(value, error);
                     }
                 }
@@ -304,7 +335,17 @@ internal static partial class CurveDirectionalEnds
             var zero = node.Numerator.All(value => Math.Abs(value.Value) <= value.Error);
             if (change <= Epsilon * piece.Scale || zero && HullIsFlat(node.X, node.W, piece.Scale) || midT <= ta || midT >= tb)
             {
-                // The coordinate can change by at most its rounding over the kept range, or no interior double remains.
+                // Projection rounding can hide a larger displacement transverse to the axis.
+                // Prefer a bracketed stationary witness on a tie, then retain both native bounds.
+                var start = node.Numerator[0];
+                var end = node.Numerator[^1];
+                if (Math.Abs(end.Value) <= end.Error && Math.Abs(start.Value) > start.Error)
+                    include(Math.Clamp(tb, range.Min, range.Max));
+                else if (Math.Sign(start.Value) != Math.Sign(end.Value) && double.IsFinite(start.Value - end.Value))
+                {
+                    var fraction = start.Value / (start.Value - end.Value);
+                    include(Math.Clamp(double.Lerp(ta, tb, fraction), range.Min, range.Max));
+                }
                 include(Math.Clamp(ta, range.Min, range.Max));
                 include(Math.Clamp(tb, range.Min, range.Max));
                 continue;
