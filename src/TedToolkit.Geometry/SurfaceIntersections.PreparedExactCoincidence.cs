@@ -266,6 +266,8 @@ public static partial class SurfaceIntersections
             var from = corners[i];
             var to = corners[(i + 1) % corners.Length];
             var curve = i % 2 == 0 ? first.Surface.CreateIsoCurveAtV(from.Y) : first.Surface.CreateIsoCurveAtU(from.X);
+            if (!curve.IsClamped)
+                curve = curve.Extract(new(curve.DomainStart, curve.DomainEnd));
             if (i >= 2)
                 curve = curve.Reverse();
             var parametersA = Line(from, to, curve);
@@ -308,8 +310,21 @@ public static partial class SurfaceIntersections
                 (map.Swap ? upperU : upperV) ? target.Max.Y : target.Min.Y);
         }
 
-        static BSplineCurve Line(Point2d start, Point2d end, BSplineCurve curve) => new(1,
-            [new(start.X, start.Y, 0), new(end.X, end.Y, 0)],
-            [curve.DomainStart, curve.DomainStart, curve.DomainEnd, curve.DomainEnd]);
+        static BSplineCurve Line(Point2d start, Point2d end, BSplineCurve curve)
+        {
+            // Each UV coordinate is affine in the spatial knot clock. Its polynomial
+            // coefficients are the values at the Greville sites even on a rational edge.
+            var controls = new Point3d[curve.ControlPoints.Length];
+            var length = curve.DomainEnd - curve.DomainStart;
+            for (var i = 0; i < controls.Length; i++)
+            {
+                var t = curve.GetGrevilleAbscissa(i);
+                var fraction = double.IsFinite(length)
+                    ? (t - curve.DomainStart) / length
+                    : (.5 * t - .5 * curve.DomainStart) / (.5 * curve.DomainEnd - .5 * curve.DomainStart);
+                controls[i] = new(double.Lerp(start.X, end.X, fraction), double.Lerp(start.Y, end.Y, fraction), 0);
+            }
+            return BSplineCurve.FromControlNet(curve.Degree, controls, curve.Knots);
+        }
     }
 }

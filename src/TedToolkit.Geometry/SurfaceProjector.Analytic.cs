@@ -7,8 +7,40 @@ public sealed partial class SurfaceProjector
     private bool TryProjectAnalytic(Point3d target, Point2d? hint, out SurfaceProjection projection)
     {
         projection = default;
+        if (_surface is ToroidalSurface3d toroid)
+            return TryProjectToroidal(toroid, target, hint?.X ?? 0, out projection);
+
         var uv = _surface is PlanarSurface3d plane ? ProjectPlane(plane, target) : ProjectCircular(target, hint?.X ?? 0);
-        if (uv is not { } parameters || !IsFinite(parameters))
+        return uv is { } parameters && TryReadAnalyticProjection(target, parameters, out projection);
+    }
+
+    private bool TryProjectToroidal(ToroidalSurface3d toroid, Point3d target, double angleHint,
+        out SurfaceProjection projection)
+    {
+        var (angle, radius, height) = ReadRadialCoordinates(toroid.Frame, target, angleHint);
+        var near = new Point2d(angle, PeriodicParameterMath.PositiveRemainder(
+            Math.Atan2(height, radius - toroid.MajorRadius), Math.Tau));
+        var found = TryReadAnalyticProjection(target, near, out projection);
+        if (radius == 0 || toroid.MajorRadius >= toroid.MinorRadius)
+            return found;
+
+        // SolidCore's opposite swing drops the mirrored target onto the part of the
+        // meridian past the axis. For a circular meridian both drops have closed forms.
+        var opposite = new Point2d(PeriodicParameterMath.PositiveRemainder(angle + Math.PI, Math.Tau),
+            PeriodicParameterMath.PositiveRemainder(Math.Atan2(height, -radius - toroid.MajorRadius), Math.Tau));
+        if (TryReadAnalyticProjection(target, opposite, out var candidate) &&
+            (!found || candidate.Distance < projection.Distance))
+        {
+            projection = candidate;
+            return true;
+        }
+        return found;
+    }
+
+    private bool TryReadAnalyticProjection(Point3d target, Point2d parameters, out SurfaceProjection projection)
+    {
+        projection = default;
+        if (!IsFinite(parameters))
             return false;
         try
         {

@@ -63,13 +63,15 @@ internal sealed partial class SplineIntersectionControlProof
         var upper = double.NegativeInfinity;
         var scaleLower = 0d;
         var scaleUpper = 0d;
-        foreach (var control in _controls)
+        var coefficients = new Interval[_controls.Length];
+        for (var i = 0; i < _controls.Length; i++)
         {
             // The stored homogeneous coordinates have already been recentered and scaled.
             // Change the origin before the plane-frame dot products, retaining the weight.
-            var (x, y, z) = ReadLocalFieldPoint(control, origin, frame);
+            var (x, y, z) = ReadLocalFieldPoint(_controls[i], origin, frame);
             if (!x.IsFinite || !y.IsFinite || !z.IsFinite)
-                return default;
+                return new(SplineImplicitFieldRelation.Unresolved, false, PlaneZeroProof.Unresolved);
+            coefficients[i] = z;
             lower = Math.Min(lower, z.Low);
             upper = Math.Max(upper, z.High);
             scaleLower = Math.Max(scaleLower, Math.Max(MinimumMagnitude(x), Math.Max(MinimumMagnitude(y), MinimumMagnitude(z))));
@@ -83,8 +85,7 @@ internal sealed partial class SplineIntersectionControlProof
         var relation = scaleLower > 0 && Math.Max(Math.Abs(lower), Math.Abs(upper)) <= on
             ? SplineImplicitFieldRelation.OnSurface
             : lower > clear || upper < -clear ? SplineImplicitFieldRelation.Separated : SplineImplicitFieldRelation.Unresolved;
-        return new(relation, lower > 0 || upper < 0);
-
+        return new(relation, lower > 0 || upper < 0, new PlaneZeroProof(_degreeU, _degreeV, coefficients));
     }
 
     internal ParameterInterval? Project(Point3d reference, Vector3d axis)
@@ -229,4 +230,5 @@ internal sealed partial class SplineIntersectionControlProof
         vector.X.TightMultiply(axis.X).TightAdd(vector.Y.TightMultiply(axis.Y)).TightAdd(vector.Z.TightMultiply(axis.Z));
 }
 
-internal readonly record struct SplineFieldSourceProof(SplineImplicitFieldRelation Relation, bool StrictlyOneSign);
+internal readonly record struct SplineFieldSourceProof(SplineImplicitFieldRelation Relation, bool StrictlyOneSign,
+    SplineIntersectionControlProof.PlaneZeroProof? PlaneZeros = null);

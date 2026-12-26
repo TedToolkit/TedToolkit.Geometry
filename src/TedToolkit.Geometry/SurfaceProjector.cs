@@ -47,7 +47,7 @@ public sealed partial class SurfaceProjector
                     ? new(profile, FullTurn, periodic, true)
                     : new(FullTurn, profile, true, periodic);
                 break;
-            case PlanarSurface3d or CylinderSurface3d or ConeSurface3d or SphereSurface3d or TorusSurface3d:
+            case PlanarSurface3d or CylinderSurface3d or ConeSurface3d or SphereSurface3d or TorusSurface3d or ToroidalSurface3d:
                 return;
             default:
                 throw new NotSupportedException($"Cannot project onto {surface.GetType().Name}.");
@@ -134,7 +134,7 @@ public sealed partial class SurfaceProjector
             ? (_domain.PeriodicU ? _domain.U.Length : 0, _domain.PeriodicV ? _domain.V.Length : 0)
             : _surface switch
             {
-                TorusSurface3d => (Math.Tau, Math.Tau),
+                TorusSurface3d or ToroidalSurface3d => (Math.Tau, Math.Tau),
                 CylinderSurface3d or ConeSurface3d or SphereSurface3d => (Math.Tau, 0d),
                 _ => (0d, 0d),
             };

@@ -90,6 +90,10 @@ internal sealed class PreparedSplineCoincidenceTests
         foreach (var trace in result.Curves.ToArray())
         {
             await Assert.That(trace.IsCoincidentBoundary).IsTrue();
+            await Assert.That(trace.Curve.Knots.SequenceEqual(trace.FirstParameters.Knots)).IsTrue();
+            await Assert.That(trace.Curve.Knots.SequenceEqual(trace.SecondParameters.Knots)).IsTrue();
+            await Assert.That(trace.FirstParameters.Weights.IsEmpty).IsTrue();
+            await Assert.That(trace.SecondParameters.Weights.IsEmpty).IsTrue();
             var clock = new ParameterInterval(trace.Curve.DomainStart, trace.Curve.DomainEnd);
             for (var i = 0; i <= 16; i++)
             {

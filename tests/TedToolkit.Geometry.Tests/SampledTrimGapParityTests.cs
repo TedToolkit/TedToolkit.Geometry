@@ -97,7 +97,9 @@ internal sealed class SampledTrimGapParityTests
     public async Task Should_sample_an_exact_retained_offset_instead_of_its_nearby_spline_form()
     {
         var basis = new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0)).CreatePatch(new(0, 0, 1, 1));
-        var form = new PlanarSurface3d(new(0, 0, 1.001), new(1, 0, 0), new(0, 1, 0))
+        // The side proof bounds the radial term by |height² - 1|. At .999 this is .001999,
+        // inside the .002 certificate while retaining a .001 displacement from the exact offset.
+        var form = new PlanarSurface3d(new(0, 0, .999), new(1, 0, 0), new(0, 1, 0))
             .CreatePatch(new(0, 0, 1, 1)).ElevateDegreeU(3).ElevateDegreeV(3);
         var offset = new OffsetFaceDefinition(basis, 1, .002);
         await Assert.That(offset.CertifyForm(form)).IsTrue();
@@ -106,6 +108,9 @@ internal sealed class SampledTrimGapParityTests
         ICurve3d trim = new LineSegment3d(default, new(1, 0, 0));
         await Assert.That(Brep.TrySampleTrimGap(face, edge, trim, out var gap)).IsTrue();
         await Assert.That(gap.Maximum).IsLessThan(1e-9);
+        var formOnly = new BrepFace(form, [], false);
+        await Assert.That(Brep.TrySampleTrimGap(formOnly, edge, trim, out var formGap)).IsTrue();
+        await Assert.That(formGap.Maximum).IsEqualTo(.001).Within(1e-9);
         await Assert.That(Brep.TrySampleTrimGap(face, default, trim, out _)).IsFalse();
         await Assert.That(Brep.TrimGapSeenPast(face, default, trim, .01, out var inspected)).IsFalse();
         await Assert.That(inspected).IsEqualTo(0);

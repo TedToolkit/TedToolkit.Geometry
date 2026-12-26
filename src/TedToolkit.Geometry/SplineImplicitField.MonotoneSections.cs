@@ -126,11 +126,22 @@ public sealed partial class SplineImplicitField
     /// <remarks>
     /// A section along a high edge is assigned to the next cell when the chart continues there.
     /// A fully vanishing field or a cell that needs critical-point analysis returns false.
+    /// An empty result on a prepared plane cell also requires an original-source zero exclusion.
     /// </remarks>
     public bool TryGetMonotoneSections(out SplineImplicitSection[] sections) =>
-        TryGetMonotoneSections(null, out sections);
+        TryGetMonotoneSections(null, out sections) && (sections.Length != 0 || CanReturnEmptyPlaneResult(default));
 
-    private bool TryGetMonotoneSections(SurfaceParameterAxis? requiredAcross, out SplineImplicitSection[] sections)
+    private bool CanReturnEmptyPlaneResult(CancellationToken cancellationToken) =>
+        _analyticSourceProof is not { StrictlyOneSign: false, PlaneZeros: { } proof } ||
+        proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+
+    private bool CanUseOneSignShortcut(CancellationToken cancellationToken) =>
+        _analyticSourceProof is not { StrictlyOneSign: false } ||
+        _analyticSourceProof is { PlaneZeros: { } proof } &&
+        proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+
+    private bool TryGetMonotoneSections(SurfaceParameterAxis? requiredAcross, out SplineImplicitSection[] sections,
+        CancellationToken cancellationToken = default)
     {
         sections = [];
         if (!_hasScale)
@@ -138,7 +149,7 @@ public sealed partial class SplineImplicitField
         var clear = RoundingThreshold * _coefficientScale;
         var (min, max) = Polynomial.CoefficientBounds;
         if (min > clear || max < -clear)
-            return _analyticSourceProof is not { StrictlyOneSign: false };
+            return CanUseOneSignShortcut(cancellationToken);
 
         var across = requiredAcross ?? SurfaceParameterAxis.V;
         var axis = across == SurfaceParameterAxis.U ? SurfaceParameterAxis.V : SurfaceParameterAxis.U;

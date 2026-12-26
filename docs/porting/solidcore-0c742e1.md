@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **27 current-pin items verified, 9 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **26 current-pin items verified, 11 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -716,18 +716,46 @@ failed exterior inference after 1,308 of 1,309 targeted cases passed. 2D3
 passed the full fuselage diagnostic in 2m 50.016s and the 2D4 cumulative run
 passed the same native case again. The 2D3 targeted result was 1,912/1,916.
 2D4 resolved the plane-field fixture and STEP roundtrip failures. The
-following targeted cases remain open:
+following targeted cases failed on 2D4:
 
 - `SampledTrimGapParityTests.Should_sample_an_exact_retained_offset_instead_of_its_nearby_spline_form`.
 - `PreparedRayScanParityTests.Should_match_fresh_rays_on_a_cylinder_with_unwritten_trims(3)`.
 - `PreparedRayScanParityTests.Should_match_fresh_rays_on_a_cylinder_with_unwritten_trims(5)`.
 
-The next frozen candidate must include these cases. The retained local
-drafts for ordered periodic trim recovery, recursive source-plane and
-analytic-field zero exclusion, thin spherical shell containment and
-spindle projection remain local pending promotion or comparison.
+Wave 2D5 reran these three cases and the additional cubic failure from CI.
 
-The current checkpoint covers 27 verified behavior candidates, 9 partial candidates, 40 resolved audit rows and 7 partial audit rows. Eleven host-boundary rows have reviewed dispositions.
+### Wave 2D5 — ray crossings, source bounds and torus projection
+
+[Geometry CI on 90ba759](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50760283125)
+also found a fourth failure in the identical cubic chart comparison. Its
+[SolidCore reference workflow](https://github.com/TedToolkit/TedToolkit.Geometry/actions/runs/50760283171)
+passed. The local frozen 2D5 Release build completed in 1m 17.620s with
+zero errors and warnings. Targeted verification passed **316/316** cases
+in 23.717s of TUnit time (24.651s wall time) with no skips. The target
+includes all four failing cases from that revision. Manifest validation
+covered 999 files. The candidate ID is
+`80AA703E781352A642C4D48A65CB17DBF4F493AAE8D79486035B9D0E87D3EA3D`
+and its test assembly SHA-256 is
+`4A554BFEDD4DE15263574A7380FD54318808EC4FE04E3D064E0053BF15F350C3`.
+The targeted report SHA-256 is
+`3336409181383064679906513EA720E9E36033E2E8FC13EA1626266D9BE04B22`.
+The local receipt under `.reference/port-verification/0c742e1-wave2-d5`
+links to 2D4 and records zero pending full-suite rechecks. The latest
+completed unfiltered pass at the start of this wave is 1G2.
+
+| Upstream | Managed entry and witness | Targeted result |
+| --- | --- | --- |
+| Q2 `e39bb44` | `surface/surf_of_revolution/p3.rs::far_side_drop` and `surface/torus.rs::spindle_torus_nearest_point_reaches_the_tube_past_the_axis`. `SurfaceProjector.TryProject` searches both meridian circles of a full `ToroidalSurface3d`. | `SpindleTorusProjectionParityTests` 11/11, including all six native targets, signed radii, periodic copies and an axial hint. General swept generators and clipped angular sweeps stay open. |
+| Audit `d0d853d` | `query/brep.rs::rays_kept_on_one_brep_hit_as_fresh_rays_do` and `eval/pcurve.rs` loop recovery. `FaceUvRegion` orders missing periodic uses around the complete loop and preserves authored representatives. | `PreparedRayScanParityTests` 4/4. The radius-3 and radius-5 cylinders now return both crossings from either direction. Both seam representatives, the authored-rim witness, fresh and prepared ray scans, and independent body snapshots pass. |
+| Q4 `29ba91f` | `topology/edgeuse/p3.rs::sampled_trim_gap_parts`. `Brep.TrySampleTrimGap` evaluates the retained offset while its certified spline form has an independent 0.001 displacement. | `SampledTrimGapParityTests` 4/4. The 0.999-height form keeps the 0.002 certificate and the original 0.001 absolute gap. The form-only control measures 0.001. Generic held-edit policy remains open. |
+| N2 `4664549` and `9d70607` | `SurfaceIntersections.TryIntersectSplineTraces` uses polynomial Greville controls to reproduce the affine UV clocks on the exact spatial knot vector. Source-plane zero exclusion keeps original upper-edge ownership under bounded subdivision. | `AlgebraicSplinePairTests` 8/8, `PreparedSplineCoincidenceTests` 5/5 and `SplinePlaneEmptySourceProofTests` 4/4. The weighted and permuted source case checks both knot vectors and both spatial lifts. |
+| T1 `35b1ecc` | The disjoint-crossing unit proof remains valid. A separate diagnostic replayed `solidcore-ops/tests/boolean.rs::issue_32157_thin_spherical_shell_passes_inner_shell_check` in the frozen candidate. | All four positive cases refused at Boolean boundary face 6 on the final intersection. The 0.000005 negative control was refused. The positive integration witness remains open. |
+
+At this checkpoint 26 of 303 behavior candidates have targeted verification,
+11 have partial evidence and 1 has a reviewed host-only disposition.
+The 276 unresolved candidates include the 11 partial rows. The audit
+queue has 41 resolved and 6 partial dispositions. The host-boundary queue
+has 11 reviewed dispositions out of 13.
 
 ### Additional native performance audits
 
@@ -833,7 +861,7 @@ classification is subject to correction from the actual managed comparison.
 
 | Upstream change | Review | Batch | Representative path | Status |
 | --- | --- | --- | --- | --- |
-| [`35b1ecc`](https://github.com/tangency-labs/solidcore/commit/35b1ecc2968cb3a2256cc11e245b3ba43c388e7b) #32180 Check: keep inner-shell containment ray crossings distinct on thin shells | Behavior | T1 | `crates/solidcore-kernel/src/topology/shell.rs` (+1) | Verified — wave 2D4 (native thin-shell crossing tolerance, unrelated wider face zone) |
+| [`35b1ecc`](https://github.com/tangency-labs/solidcore/commit/35b1ecc2968cb3a2256cc11e245b3ba43c388e7b) #32180 Check: keep inner-shell containment ray crossings distinct on thin shells | Behavior | T1 | `crates/solidcore-kernel/src/topology/shell.rs` (+1) | Partial — wave 2D4 distinct thin-shell crossings pass; wave 2D5 spherical Boolean intersection refused all four native positive cases |
 | [`19c525c`](https://github.com/tangency-labs/solidcore/commit/19c525cfbdc744966e28fdb4a2efc8276d7d03c2) #32006 Boolean: keep near-pole cylinder-sphere breakout curves distinct from sphere poles | Behavior | T2 | `crates/solidcore-kernel/src/intersect/curve_class/p1.rs` (+9) | Pending |
 | [`ad6af2a`](https://github.com/tangency-labs/solidcore/commit/ad6af2a869db64ebbbb7872946f4e9553034c3ff) #32244 solidcore: memoize the 3D loop-orientation walk | Audit | — | `crates/solidcore-kernel/src/geom/check_memo.rs` (+1) | Pending |
 | [`56cb97a`](https://github.com/tangency-labs/solidcore/commit/56cb97a715fe7ab733ed893b81854bda658b381b) #32197 Boolean: keep distinct linked tori non-coincident when their seams meet a contact circle | Behavior | T2 | `crates/solidcore-kernel/src/boolean/topology_intersector/p2.rs` (+2) | Pending |
@@ -1126,14 +1154,14 @@ classification is subject to correction from the actual managed comparison.
 | [`874d892`](https://github.com/tangency-labs/solidcore/commit/874d892292da0a48ef3c9551aa7f5833c2f75569) #31062 solidcore: a trim's cover is checked before its edit is bounded: slowest ray 65-117 s to 15 s | Behavior | Q4 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` (+2) | Partial — wave 2D4 measured trim gap; held trim edit integration pending |
 | [`4fe170b`](https://github.com/tangency-labs/solidcore/commit/4fe170ba4dbcdc323427ebd9f04ef8c4980a5f88) #29374 perf(engine): model.edges measures a body's edges once per geometry, not on every call (#29328) | Audit | — | `crates/solidcore-kernel/src/query/api_queries.rs` (+1) | Reviewed — wave 2B-C1 verified combined arc length and midpoint query |
 | [`99e5228`](https://github.com/tangency-labs/solidcore/commit/99e52285d4412ebcea26aacacea4690580eea215) #33023 Hole threads: find tapped walls from exact geometry | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+1) | Pending |
-| [`d0d853d`](https://github.com/tangency-labs/solidcore/commit/d0d853ded8bf5a13120dead14f4497b8b04faf2b) #33545 solidcore: a probe's rays share the body's query cache instead of building it every ray | Audit | — | `crates/solidcore-kernel/src/query/brep.rs` (+3) | Partial — wave 2D4 shared ray cache; missing periodic seam crossing still fails |
+| [`d0d853d`](https://github.com/tangency-labs/solidcore/commit/d0d853ded8bf5a13120dead14f4497b8b04faf2b) #33545 solidcore: a probe's rays share the body's query cache instead of building it every ray | Audit | — | `crates/solidcore-kernel/src/query/brep.rs` (+3) | Reviewed — wave 2D5 fresh and cached scans and both missing-trim seam crossings pass |
 | [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 1G (exact analytic/spline/Hermite extrema; general procedural fallback and continuation pending) |
 | [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Pending |
-| [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Partial — wave 2D4 sampled trim gap; retained offset fixture and fast edit policy pending |
+| [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Partial — wave 2D5 retained-offset and form-only controls pass; fast edit policy pending |
 | [`89026bf`](https://github.com/tangency-labs/solidcore/commit/89026bf88ebea1bf3dcaa7445ba7edfc7a41ff02) #33614 solidcore goldens: the below-tolerance cone test no longer pins the face count of a B-rep that the refusal drops (#32293) | Audit | — | `crates/goldens/src/units/primitive_primitive_creation_p2.rs` | Reviewed — reference scratch topology assertion removed; public refusal tracked in T1 |
 | [`f68e2e9`](https://github.com/tangency-labs/solidcore/commit/f68e2e9d1637f7fb052891bf1f0fa2dc32b2aef5) #33744 solidcore: a probe's ray hits are placed by their face, and plane and cylinder faces are crossed in closed form | Behavior | Q2 | `crates/solidcore-kernel/src/query/brep.rs` (+1) | Pending |
 | [`0e01816`](https://github.com/tangency-labs/solidcore/commit/0e01816c02ad1455c28f86443fb3cceb9907b6a8) #33410 Name lookup: a found face's pick point (face_triangles, pick_point) from the exact face, not the display mesh | Behavior | Q2 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Pending |
-| [`e39bb44`](https://github.com/tangency-labs/solidcore/commit/e39bb443afb5be121528a6695fbef1e98bf6cc47) #33746 solidcore: the nearest point on a spindle torus reaches the tube past the axis | Behavior | Q2 | `crates/solidcore-kernel/src/surface/surf_of_revolution/p3.rs` (+1) | Pending |
+| [`e39bb44`](https://github.com/tangency-labs/solidcore/commit/e39bb443afb5be121528a6695fbef1e98bf6cc47) #33746 solidcore: the nearest point on a spindle torus reaches the tube past the axis | Behavior | Q2 | `crates/solidcore-kernel/src/surface/surf_of_revolution/p3.rs` (+1) | Partial — wave 2D5 full spindle torus projection passes; general swept meridian and clipped sweeps pending |
 | [`c59c5da`](https://github.com/tangency-labs/solidcore/commit/c59c5da19c3e4b9ae60307c61f4458c908def591) #34343 Kernel: rounds on imported parts no longer refused as supports that never meet (sharp edge checked within tolerance) | Behavior | Q4 | `crates/solidcore-blend/src/blend/fillet_removal/chain.rs` (+2) | Partial — wave 2D4 analytic support gap; connected fillet removal planner pending |
 | [`926cde5`](https://github.com/tangency-labs/solidcore/commit/926cde5dd7e5d528a18070209097693b78e201be) #33700 Kernel: measure absolute orthogonal distance in best_fit_plane_to_points | Behavior | Q1 | `crates/solidcore-kernel/src/geom/geom_utility/p2.rs` (+1) | Verified — wave 1A (existing behavior) |
 | [`66ad1d5`](https://github.com/tangency-labs/solidcore/commit/66ad1d5eb551630142112daa47a90b114c3dd783) #33510 solidcore: point classification fires last an axis that grazes one of the body's cylinders, so points on a cylinder's tangent lines classify fast | Behavior | Q2 | `crates/solidcore-kernel/src/query/brep.rs` (+1) | Pending |
