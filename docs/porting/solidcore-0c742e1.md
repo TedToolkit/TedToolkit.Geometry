@@ -111,7 +111,7 @@ implementation tasks.
 | --- | ---: | --- |
 | Sketch (`crates/sketch`) | 20 Rust files (15 production, 5 test) | (1) Dimension line/arc offset outputs while holding offset distance. (2) Release versus rebuild of offset association. (3) Short-side offset continuation and refusal. (4) Identify the source spline/span in freeform offset refusal. (5) Saved circle partition and curve IDs. (6) 3D perpendicular and curve tangent to plane. (7) 3D line/arc/spline tangent to 2D/model/3D curves. (8) Preserve tangent pins through trim/split and corner fillet. |
 | Sheet metal (`crates/feature-sheet-metal`) | 8 | Per-bend K-factor override with neutral-radius validation, and structured rip-against-outline refusal. |
-| Cell grid (`crates/feature-cell-grid`) | 11 | Living-hinge layout, staggered stadium slots, boundary clearance and region construction. |
+| Cell grid (`crates/feature-cell-grid`) | 11 | Wave 2D10 covers hinge layout, plate readback, alternating rows, material clearance and slot outlines. Command creation, persistence and feature editing remain with the host. |
 | Forms (`crates/feature-forms`) | 14 | Cage deletion and remaps, mirrored rings, circular repetition and partner controls, crease-aware smoothing. |
 | Weld (`crates/feature-weld`) | 43 relocated paths plus 2 crate manifest/lib paths | 21 relocated paths have identical blobs. Review saddle/branch fillet end limits, throat/leg support and groove refusal, plus intermittent chain/stagger web fillets. |
 | Shared geometry (`crates/geom`) | 24 | Separate moved spline/T-spline definitions from the matched-fill weighting, mesh-inside query and cancellable mesh comparison. |
@@ -836,13 +836,54 @@ CI failures. The 2D9 report confirms the earlier inputs, including the original 
 | K1 `26ae861` | `VoxelGrid3d.GetVoxelIndex` clamps each coordinate independently. Healing assigns a flat axis to cell zero. The lower side takes precedence on coincident bounds, giving one comparison per occupied cell before pair deduplication. The eight authored examples use the pinned source rules in the test. |
 | K1 `cfe31d5` | `ChordSpacing.TryCreateCopies` and `ChordCopy.GetPlacement` follow `crates/doc/src/eval.rs::straight_spaced_copies`. A translated circular bend in the XZ plane checks both the fixed starting pin and the far end of each link. |
 | Q2 `e39bb44` | `surface/surf_of_revolution/p3.rs::far_side_drop` checks the active intervals and signed profile before accepting the opposite angle. The managed path covers bounded meridian profiles. Off-meridian and unresolved cases keep the general surface solver. |
-| K1 `e0bc42b` | `prism/sheet.rs::loops_apart` and `holes_apart` certify a strict 0.1 clearance using boxes padded by 0.001. `PlanarProfileBoolean` groups separate loops, tracks all 30 slot sources, and sends overlapping or exterior loops through the ordinary Boolean. The independent slot planner and hinge frame remain open. |
+| K1 `e0bc42b` | `prism/sheet.rs::loops_apart` and `holes_apart` certify a strict 0.1 clearance using boxes padded by 0.001. `PlanarProfileBoolean` groups separate loops, tracks all 30 slot sources, and sends overlapping or exterior loops through the ordinary Boolean. Wave 2D10 checks the planner and the hinge frame. |
 
 Selected groups passed with their complete case counts.
 
 `ChordSpacingParityTests` 10/10, `PlanarRegionBooleanTests` 25/25, `PlanarRegionBooleanHistoryTests` 14/14, `SplineWeightedSeamSourceProofTests` 4/4, `CreasedSurfaceVertexLoopTests` 8/8, `QuadraticValleyTracingTests` 9/9, `CreasedSurfaceLoopGroupTests` 7/7, `FaceNearestSaddleParityTests` 13/13, `FindHealingVertexCoincidencesTests` 8/8, `VoxelGridTests` 9/9, `PinnedSplineIntersectionTests` 5/5, `PeriodicSurfaceTrimTests` 13/13, `RevolutionFarSideDropParityTests` 5/5.
 
 Across the 303 behavior candidates, 35 have targeted verification, 11 have partial evidence and one has a reviewed host-only disposition. The 267 unresolved rows include all partial items. The analysis queue retains 41 reviewed and six partial rows out of 72. Eleven of 13 host-boundary items have a reviewed disposition.
+
+### Wave 2D10 — living hinges and cylindrical STEP seams
+
+The frozen Release build completed in 00:03:39.3093049. The targeted run passed
+**767/767** in 52.558 seconds of TUnit time (00:00:53.4953471 wall time).
+The candidate ID is
+`AC0CC407BD40332DEDE5A46530538806A17DB5B465AC7CBC5943394546731C82`, the test assembly SHA-256 is
+`7B0979AE92392DE26E5DBE98FEA6D472762144286744721D49FACB293E661F05` and the targeted report SHA-256 is
+`213F061EB86CBA98BE0049A26FAFFB18B9CC4E8B22FF4A7AD20A889C38C1F3E0`. The older 2D5 suite recorded three spline failures and one STEP mesh failure before the 2D10 build. The 2D10 filter passed all four cases. The 2D5 suite was still running when 2D10 targeted testing finished. The next unfiltered suite must verify the integrated changes.
+
+**STEP clevis.** In SolidCraft #18783 the display plan follows the sag
+of a curved face after exchange. On frozen 2D9, 120 of 128 display facet
+centroids on STEP face 12 missed the chord check. The two endpoint
+parameters fell outside the closed cylinder's U chart by
+`2.75335e-14` and `8.43769e-15`. The first exceeded the ordinary rounding
+allowance. The surface was a degree-(2,1) spline certified on the analytic
+cylinder. Lifting those endpoints at the active boundary gave spatial gaps
+below 0.00000251 in a body with tolerance 0.00001.
+
+`BrepTessellator.TryMatchCylinderSeam` admits a second endpoint allowance
+when U alone overruns a closed cylindrical chart. It checks an outward
+bound on the lifted point against the held spatial sample and the applicable
+model, face and chord limits. It preserves distinct chart nodes and the
+existing normal, coverage and chord checks. `CylindricalSeamZoneParityTests`
+passed 2/2. Both seam endpoints refused the next representable out-of-range value. `NativeObliqueClevisStepMeshTests` passed
+1/1 for both the constructed body and its STEP round trip with the original acceptance thresholds.
+
+**Living hinge.** SolidCraft provides the slot planner in
+`crates/feature-cell-grid/src/route.rs` and uses it for plate outlines and slot profiles.
+`LivingHingePattern.Plan` spaces round-ended cuts in the rotated sketch
+frame and clips them to the material. `Brep.ReadLivingHingePlate` projects
+the plate regions and distinguishes through holes from blind recesses.
+The kernel follows `prism/sheet.rs::parallel_faces` and
+`nurbs/b_spline_surface/p1.rs::is_parallel_to_vector`.
+`LivingHingePatternParityTests` passed 19/19
+and `LivingHingePlateParityTests` passed 5/5.
+The SolidCore `solidcore-ops/tests/prism.rs::slotted_plate` replay keeps
+the narrower plate with 16 holes and area 5616. Intersecting the same
+slots as independent regions gives 16 regions with total area 384.
+`PlanarRegionBooleanHistoryTests` passed 15/15.
+The comparison checks counts, signed areas and original segment addresses. Native primitive-call counts remain open.
 
 ### Additional native performance audits
 
@@ -1310,7 +1351,7 @@ classification is subject to correction from the actual managed comparison.
 | [`0c68aa4`](https://github.com/tangency-labs/solidcore/commit/0c68aa4fa19b308b925547a34eb42f9cb45b7638) #30627 Opening a design: a projected circle keeps its saved arcs when only its seam moved | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Pending |
 | [`58f402a`](https://github.com/tangency-labs/solidcore/commit/58f402afb51d65109f25391b99ce5def54f2da72) #32195 Sketch: 3D Tangent with 2D curves, model edges and planes, and 3D Perpendicular to planes | Behavior | K3 | `crates/cad-geom/src/constraint.rs` | Pending |
 | [`e89bbde`](https://github.com/tangency-labs/solidcore/commit/e89bbdeb95b2541d1267b078d175a0e844504228) #32551 Sketch: a projected curved face keeps following later edits | Behavior | K2 | `crates/solidcore-kernel/src/eval/outline/pieces.rs` (+1) | Pending |
-| [`e0bc42b`](https://github.com/tangency-labs/solidcore/commit/e0bc42ba130f8f869b91a60f729ec17099f59d61) #17485 Living Hinge: fill an area of a plate with staggered slots so a laser-cut plate can bend (#17484) | Behavior | K1 | `crates/cad-geom/src/plane_geom.rs` (+3) | Partial — wave 2D9 independent profile loops pass with boundary history, slot planner pending |
+| [`e0bc42b`](https://github.com/tangency-labs/solidcore/commit/e0bc42ba130f8f869b91a60f729ec17099f59d61) #17485 Living Hinge: fill an area of a plate with staggered slots so a laser-cut plate can bend (#17484) | Behavior | K1 | `crates/cad-geom/src/plane_geom.rs` (+3) | Partial — wave 2D10 plate reading, slot layout and native sixteen-slot profiles pass. Whole command replay and native primitive-call counts remain open |
 | [`26ae861`](https://github.com/tangency-labs/solidcore/commit/26ae861ea20342c0cc7260a906b3a79623b313fe) #33810 solidcore: a point before a voxel grid maps to its first voxel, not its last | Behavior | K1 | `crates/solidcore-kernel/src/geom/hash_table.rs` | Verified — wave 2D9 native boundary points and first-cell placement on flat axes |
 | [`ca537f3`](https://github.com/tangency-labs/solidcore/commit/ca537f3b8e94e571e70a42cfe0366ff1b5f1c548) #33821 Sketch: a Helix command winds a helix on a cylinder or cone face, and Plane Along Path works on long helices | Behavior | K3 | `crates/cad-geom/src/helix.rs` (+7) | Pending |
 

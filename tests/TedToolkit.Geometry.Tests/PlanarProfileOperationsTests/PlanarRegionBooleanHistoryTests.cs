@@ -13,6 +13,28 @@ namespace TedToolkit.Geometry.Tests.PlanarProfileOperationsTests;
 internal sealed class PlanarRegionBooleanHistoryTests
 {
     // SolidCore prism.rs::apart_face_working and apart_regions_working (e0bc42b).
+    // solidcore-ops/tests/prism.rs::slotted_plate and both feature=profile intersections.
+    [Test]
+    public async Task Should_preserve_the_sixteen_fixed_slots_as_holes_and_as_independent_regions()
+    {
+        var slots = (from i in Enumerable.Range(0, 4)
+                     from j in Enumerable.Range(0, 4)
+                     let x = 10 + 20 * i
+                     let y = 10 + 12 * j
+                     select Polygon(new(x, y), new(x, y + 4), new(x + 6, y + 4), new(x + 6, y))).ToArray();
+        var outline = Rect(0, 0, 100, 60);
+        var narrow = outline with { Holes = [.. slots.Select(slot => slot.Outer)] };
+        var wide = Rect(0, 0, 101, 60) with { Holes = narrow.Holes };
+        var match = PlanarProfileOperations.Boolean([narrow], [wide], PlanarBooleanOperation.Intersection, 1e-7).Single();
+        await Assert.That(match.Holes.Length).IsEqualTo(16);
+        await Assert.That(PlanarProfileConverter.ToKernel(match).GetSignedArea().Value).IsEqualTo(5616d).Within(1e-6);
+
+        var windows = PlanarProfileOperations.Boolean(slots, [outline], PlanarBooleanOperation.Intersection, 1e-7);
+        await Assert.That(windows.Length).IsEqualTo(16);
+        await Assert.That(windows.Sum(item => PlanarProfileConverter.ToKernel(item).GetSignedArea().Value))
+            .IsEqualTo(384d).Within(1e-6);
+    }
+
     [Test]
     public async Task Should_batch_isolated_slots_and_preserve_the_original_hole_addresses()
     {

@@ -32,7 +32,36 @@ Coordinates and tolerances use model units. The box volume is 6,000 cubic model 
 | Construct and validate B-reps | `BrepPrimitives`, `Brep` and supported sweep, loft, Boolean, offset and blend operations. [Solids and topology](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
 | Measure and query geometry | Volume, area, mass properties, curve length and midpoint, distance and plane witnesses (`PlaneDistanceQueries`), intersections, point classification, physical cylinder and face boundary extents, principal-curvature radius, planar-edge tolerance, rays and conservative ray bounds. Use `Brep.RayFireAtShell` to restrict a ray query to one shell and inspect `HitAtStart` when a hit falls within the start tolerance. [Query capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
 | Work with plane domains and placements | Clip curve ranges to a plane domain, match an oriented face and construct a proper placement frame from its z direction. |
+| Lay out a living hinge | Call `Brep.ReadLivingHingePlate` to project the material onto the sketch plane. Pass the field and plate loops to `LivingHingePattern.Plan` in millimeters. Use `LivingHingeSlot.ToRegion` for the cut outline and `LivingHingePattern.TurnFrame` for placement. |
 | Prepare exact drawing geometry | Clip view polylines, identify straight profile runs and corners, read circles and align or project dimension strokes in a 2D view. |
+
+## Plan slots in a plate
+
+This example creates a 60 mm by 100 mm plate with its top at Z = 0. It places
+a 40 mm wide hinge field across the middle of the plate. The default pattern
+uses a 20 mm slot, a 3 mm bridge and 1.5 mm between rows.
+
+```csharp
+using TedToolkit.Geometry;
+
+var sketch = Frame3d.Identity;
+var body = BrepPrimitives.CreateBox(sketch.Translate(new(0, 0, -2)), 60, 100, 2);
+var plate = body.ReadLivingHingePlate(sketch).Regions.Single();
+var field = new PlanarProfileLoop([
+    new ProfileLine(new(0, 30), new(60, 30)),
+    new ProfileLine(new(60, 30), new(60, 70)),
+    new ProfileLine(new(60, 70), new(0, 70)),
+    new ProfileLine(new(0, 70), new(0, 30)),
+]);
+var spec = new LivingHingeSpec();
+var plan = LivingHingePattern.Plan([field], [plate.Outer], spec);
+Console.WriteLine($"{plan.Rows} rows, {plan.Slots.Length} slots");
+```
+
+For this plate the pattern contains 95 slots in 27 rows. For a plate with
+through holes, pass the outer loop and every hole loop together. The slot
+coordinates are in the hinge frame. Apply the same rotation with
+`LivingHingePattern.TurnFrame` when placing the outlines.
 
 ## Related packages
 

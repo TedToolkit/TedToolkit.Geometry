@@ -31,6 +31,7 @@ The example tessellates a closed box with a requested chord tolerance of 0.01 mo
 | --- | --- |
 | Mesh a closed material boundary | `BrepTessellator.Tessellate` using fixed or adaptive edge sampling. |
 | Mesh sheets, wires and isolated vertices | `TessellateAll` includes supported topology outside closed material boundaries. |
+| Mesh a cylinder after STEP import | Set the chord tolerance in model units. For a certified cylinder at a closed seam, the mesher checks the support against each held boundary point before matching the endpoint in parameter space. |
 | Work with partial geometry | `TessellateAvailable` retains the available supported faces and reports incomplete coverage as documented. |
 | Control sampling and refinement | `BrepTessellationOptions` controls chord/facet angle, side lengths, face sizing and refinement limits. |
 | Inspect the generated mesh | `BrepMesh` carries indexed vertices, triangles and source entity relationships, with supported mesh queries and measurements. |
