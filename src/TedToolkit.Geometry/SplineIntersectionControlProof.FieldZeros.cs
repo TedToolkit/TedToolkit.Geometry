@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Bounds zero exclusion for the plane field and continued edges in solidcore-ssi/src/patches/trace2d.rs.
+// Bounds zero exclusion for analytic fields and continued edges in solidcore-ssi/src/patches/trace2d.rs.
 
 using Interval = TedToolkit.Geometry.RoundedInterval;
 
@@ -8,12 +8,13 @@ namespace TedToolkit.Geometry;
 
 internal sealed partial class SplineIntersectionControlProof
 {
-    internal sealed class PlaneZeroProof(int degreeU, int degreeV, Interval[] coefficients)
+    internal sealed class FieldZeroProof(int degreeU, int degreeV, Interval[] coefficients)
     {
         private const int MaximumDepth = 20;
         private const int MaximumCells = 8192;
+        private const long MaximumMidpoints = 2_000_000;
 
-        internal static PlaneZeroProof Unresolved { get; } = new(0, 0, []);
+        internal static FieldZeroProof Unresolved { get; } = new(0, 0, []);
 
         internal bool ProvesEmpty(bool continuesAfterU, bool continuesAfterV, CancellationToken cancellationToken)
         {
@@ -22,6 +23,7 @@ internal sealed partial class SplineIntersectionControlProof
             var pending = new Stack<Cell>();
             pending.Push(new(coefficients, 0, continuesAfterU, continuesAfterV));
             var budget = MaximumCells;
+            var midpointBudget = MaximumMidpoints;
             while (pending.TryPop(out var cell))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -37,7 +39,12 @@ internal sealed partial class SplineIntersectionControlProof
                 if (!(variesU || variesV))
                     return false;
                 var alongU = variesU && (!variesV || cell.Depth % 2 == 0);
-                var (lower, upper) = Split(cell.Controls, alongU);
+                var degree = alongU ? degreeU : degreeV;
+                var lines = (alongU ? degreeV : degreeU) + 1;
+                midpointBudget -= (long)lines * degree * (degree + 1) / 2;
+                if (midpointBudget < 0)
+                    return false;
+                var (lower, upper) = Split(cell.Controls, alongU, cancellationToken);
                 // Only edges of the original cell may be suppressed. A zero on an
                 // artificial subdivision boundary belongs to the original zero set.
                 pending.Push(new(upper, cell.Depth + 1, cell.IgnoreUpperU, cell.IgnoreUpperV));
@@ -95,7 +102,7 @@ internal sealed partial class SplineIntersectionControlProof
             return false;
         }
 
-        private (Interval[] Lower, Interval[] Upper) Split(Interval[] controls, bool alongU)
+        private (Interval[] Lower, Interval[] Upper) Split(Interval[] controls, bool alongU, CancellationToken cancellationToken)
         {
             var degree = alongU ? degreeU : degreeV;
             var lines = (alongU ? degreeV : degreeU) + 1;
@@ -106,6 +113,7 @@ internal sealed partial class SplineIntersectionControlProof
             var work = new Interval[degree + 1];
             for (var line = 0; line < lines; line++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var start = line * step;
                 for (var i = 0; i <= degree; i++)
                     work[i] = controls[start + i * stride];

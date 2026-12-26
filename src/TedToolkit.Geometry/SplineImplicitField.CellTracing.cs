@@ -36,7 +36,8 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <param name="cancellationToken">Cancels subdivision and tracing.</param>
     /// <returns>True when the zero set was resolved, including an empty cell.</returns>
     /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.
-    /// A prepared plane cell also refuses a nominally empty trace if the original-source zero set cannot be excluded.</remarks>
+    /// A prepared analytic cell also refuses a nominally empty trace if the original-source zero set cannot be excluded,
+    /// and refuses sections if the original coefficients certify separation.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
@@ -87,8 +88,10 @@ public sealed partial class SplineImplicitField
         var (field, poles) = DivideCollapsedEdges(surface);
         if (!new FieldTrace(surface, equation, Domain, tolerance, resolution, cancellationToken).Run(field, poles, out trace))
             return false;
-        if (trace.Sections.IsEmpty && trace.IsolatedContacts.IsEmpty && trace.Junctions.IsEmpty &&
-            !CanReturnEmptyPlaneResult(cancellationToken))
+        var consistent = trace.Sections.IsEmpty
+            ? !trace.IsolatedContacts.IsEmpty || !trace.Junctions.IsEmpty || CanReturnEmptyAnalyticResult(cancellationToken)
+            : CanReturnAnalyticSections(cancellationToken);
+        if (!consistent)
         {
             trace = null;
             return false;

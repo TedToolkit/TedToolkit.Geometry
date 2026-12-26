@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts topology/face/p3.rs::create_uv_trim_curves and
-// topology/face/p2.rs::fix_uv_trim_curves_notified, for regular HCR joints.
+// topology/face/p2.rs::fix_uv_trim_curves_notified and keep_trim_covered for regular HCR joints.
 
 namespace TedToolkit.Geometry;
 
@@ -11,6 +11,8 @@ public sealed partial class Brep
     {
         var loops = (BrepLoop[])_loops.Clone();
         var edited = new HashSet<BrepEdgeId>();
+        BrepEdge[]? edges = null;
+        BrepVertex[]? vertices = null;
         foreach (var face in _faces)
         {
             var surface = face.Surface;
@@ -48,8 +50,8 @@ public sealed partial class Brep
                     trims ??= Enumerable.Range(0, loop.TrimCount).Select(loop.GetTrim).ToArray();
                     trims[i] = seatedOutgoing;
                     trims[previous] = seatedIncoming;
-                    edited.Add(outEdge);
-                    edited.Add(inEdge);
+                    KeepCovered(face, outEdge, outgoing, seatedOutgoing);
+                    KeepCovered(face, inEdge, incoming, seatedIncoming);
                 }
                 if (trims is not null)
                     loops[id.Index] = new(trims, loop.Vertex);
@@ -58,15 +60,122 @@ public sealed partial class Brep
 
         if (edited.Count == 0)
             return this;
-        var body = new Brep(_vertices, _edges, loops, _faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
-        // A retained edge already covering the edited trim does not spend any tolerance.
+        var body = new Brep(vertices ?? _vertices, edges ?? _edges, loops, _faces, _shells, _regions, _authoredRadialUses,
+            tolerance: Tolerance);
+        // The HCR path also requires a whole-edge lift proof at equal parameters.
         foreach (var edge in edited)
         {
-            var budget = Math.Max(Tolerance, GetEdge(edge).Tolerance);
+            var budget = Math.Max(Tolerance, body.GetEdge(edge).Tolerance);
             if (!body.TryBoundEdgeTrimGap(edge, budget, out _, cancellationToken, usePiecewiseSplineProof: true))
                 return null;
         }
         return body;
+
+        void KeepCovered(BrepFace face, BrepEdgeId id, BrepTrim before, BrepTrim after)
+        {
+            edited.Add(id);
+            var edge = edges?[id.Index] ?? GetEdge(id);
+            var zone = HeldTrimCoverageTolerance(face, id, edge.Tolerance, before.ParameterCurve,
+                after.ParameterCurve, cancellationToken);
+            if (zone <= edge.Tolerance)
+                return;
+            edges ??= (BrepEdge[])_edges.Clone();
+            edges[id.Index] = edge with { Tolerance = zone };
+            GrowVertex(edge.StartVertex, zone);
+            GrowVertex(edge.EndVertex, zone);
+        }
+
+        void GrowVertex(BrepVertexId? id, double zone)
+        {
+            if (id is not { } vertex)
+                return;
+            var value = vertices?[vertex.Index] ?? GetVertex(vertex);
+            if (value.Tolerance >= zone)
+                return;
+            vertices ??= (BrepVertex[])_vertices.Clone();
+            vertices[vertex.Index] = value with { Tolerance = zone };
+        }
+    }
+
+    // topology/face/p2.rs::keep_trim_covered, certified branch. A sample selects proof
+    // order only. It cannot grant the edit a larger zone, or certify the old image.
+    internal double HeldTrimCoverageTolerance(BrepFace face, BrepEdgeId id, double tolerance,
+        ICurve3d before, ICurve3d after, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var edge = GetEdge(id);
+        if (ReferenceEquals(before, after) || IsEdgeToleranceTooWide(tolerance) ||
+            face.ProceduralBlend is not null || face.ProceduralSweep is not null ||
+            face.OffsetDefinition is not null || face.DraftedSurface is not null ||
+            edge.Interval.Length <= 0 || edge.Curve is null)
+            return tolerance;
+
+        var spatial = edge.Curve switch
+        {
+            BSplineCurve spline => spline,
+            LineSegment3d line => line.ToBSplineCurve(),
+            _ => null,
+        };
+        if (spatial is null)
+            return tolerance;
+        var formError = face.Plane is { } plane ? BoundEdgeTrimPlaneForm(plane, face.Surface) : 0;
+        var room = ((RoundedInterval)tolerance).TightSubtract(formError).Low;
+        if (!(room > 0 && double.IsFinite(room)))
+            return tolerance;
+        var resolution = .001 * ReadHeldTrimFit(id, tolerance, cancellationToken);
+        var seenPast = TrimGapSeenPast(face, edge, before, tolerance, out _, cancellationToken);
+        if (seenPast && !WasCovered())
+            return tolerance;
+
+        // The edited image has a conditional budget while it can still prove coverage.
+        // The original image needs its own proof only when a raise remains possible.
+        const int editedPieces = 64;
+        if (!Bound(after, editedPieces, out var allowance) || !(allowance > tolerance && double.IsFinite(allowance)) ||
+            !(seenPast || WasCovered()) || IsEdgeToleranceTooWide(allowance))
+            return tolerance;
+        return allowance;
+
+        bool WasCovered() => Bound(before, null, out var gap) && gap <= tolerance;
+
+        bool Bound(ICurve3d trim, int? budget, out double bound)
+        {
+            bound = 0;
+            if (trim.DomainStart > edge.Interval.Min || trim.DomainEnd < edge.Interval.Max)
+                return false;
+            if (trim is BoundedUvCurve bounded)
+                trim = bounded.Source;
+            if (trim is LineSegment3d line)
+                trim = line.ToBSplineCurve();
+            if (!CurveGapQueries.TryBoundTrimImageGapCore(spatial, trim, face.Surface, null, out var gap,
+                    edge.Interval, edge.Interval, face.Surface.ActiveSurfaceBounds, resolution, room, budget, cancellationToken))
+                return false;
+            bound = ((RoundedInterval)gap).TightAdd(formError).High;
+            return true;
+        }
+    }
+
+    // topology/edgeuse/p3.rs::fit_tolerance. A large zone inherited from another
+    // trim can never grant the proof a coarser fit than the edge's support requires.
+    private double ReadHeldTrimFit(BrepEdgeId id, double tolerance, CancellationToken cancellationToken)
+    {
+        var incident = DefaultTolerance;
+        var uses = GetRadialEdgeUses(id);
+        foreach (var occurrence in uses)
+            incident = Math.Max(incident, GetFace(occurrence.Face).Tolerance);
+        if (tolerance <= Math.Max(incident, Tolerance))
+            return tolerance;
+
+        var maximum = 0d;
+        var seen = new HashSet<BrepFaceId>();
+        foreach (var occurrence in uses)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (seen.Add(occurrence.Face) && TryGetMaximumEdgeFaceGap(occurrence, out var sample, cancellationToken))
+                maximum = Math.Max(maximum, sample.Target.Distance);
+        }
+        return tolerance <= HealingGapGain * maximum
+            ? Math.Min(tolerance, HealingTolerance(Tolerance, 0, maximum, incident))
+            : tolerance;
     }
 
     private static bool TrySeatNativeSweepTrimEnd(BrepTrim trim, BSplineSurface surface, Point2d target, bool atStart,

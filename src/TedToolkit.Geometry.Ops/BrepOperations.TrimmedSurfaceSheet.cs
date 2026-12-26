@@ -15,7 +15,20 @@ public static partial class BrepOperations
     /// <inheritdoc cref="BrepPrimitives.CreateTrimmedSurfaceSheet" path="/exception"/>
     public static BrepRecord CreateTrimmedSurfaceSheet(SplineSurfaceRecord surface,
         ReadOnlySpan<ImmutableArray<CurveRecord>> boundaries, double tolerance = Brep.DefaultTolerance,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        CreateTrimmedSurfaceSheetWithVertexLoops(surface, boundaries, [], tolerance, cancellationToken);
+
+    /// <summary>Creates a portable trimmed spline sheet with additional spatial vertex loops.</summary>
+    /// <param name="surface">The spline support in its original chart.</param>
+    /// <param name="boundaries">The outer loop followed by its holes, in traversal order.</param>
+    /// <param name="loopPoints">The finite spatial points of the additional vertex loops.</param>
+    /// <param name="tolerance">The model distance for joins, trim recovery and point-to-piece acceptance.</param>
+    /// <param name="cancellationToken">Cancels conversion, trim recovery, crease partitioning and placement.</param>
+    /// <returns>The portable sheet with its vertex loops assigned to occupied crease pieces.</returns>
+    /// <inheritdoc cref="BrepPrimitives.CreateTrimmedSurfaceSheetWithVertexLoops" path="/exception"/>
+    public static BrepRecord CreateTrimmedSurfaceSheetWithVertexLoops(SplineSurfaceRecord surface,
+        ReadOnlySpan<ImmutableArray<CurveRecord>> boundaries, ReadOnlySpan<Coordinate3> loopPoints,
+        double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var support = (BSplineSurface)SurfaceConverter.ToKernel(surface);
@@ -25,6 +38,10 @@ public static partial class BrepOperations
             cancellationToken.ThrowIfCancellationRequested();
             loops[i] = boundaries[i].IsDefault ? default : [.. boundaries[i].Select(CurveConverter.ToKernel)];
         }
-        return BrepConverter.ToRecordWithRadialUses(BrepPrimitives.CreateTrimmedSurfaceSheet(support, loops, tolerance, cancellationToken));
+        var points = new Point3d[loopPoints.Length];
+        for (var i = 0; i < points.Length; i++)
+            points[i] = new(loopPoints[i].X, loopPoints[i].Y, loopPoints[i].Z);
+        return BrepConverter.ToRecordWithRadialUses(
+            BrepPrimitives.CreateTrimmedSurfaceSheetWithVertexLoops(support, loops, points, tolerance, cancellationToken));
     }
 }

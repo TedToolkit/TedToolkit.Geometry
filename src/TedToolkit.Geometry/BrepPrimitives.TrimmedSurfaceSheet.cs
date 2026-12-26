@@ -14,8 +14,8 @@ public static partial class BrepPrimitives
     /// <param name="tolerance">The model distance for endpoint joins and the bound on each recovered UV lift.</param>
     /// <param name="cancellationToken">Cancels trim recovery, geometry certification, and assembly.</param>
     /// <returns>A sheet retaining the supplied support and bounded spatial curves.</returns>
-    /// <remarks>C0 creases divide the trimmed support into separate sheets. The partition uses U creases
-    /// when present and V creases otherwise. Crossed periodic seams join adjacent face patches with shared edges.
+    /// <remarks>C0 creases divide the trimmed support into separate sheets, first in U and then in V.
+    /// Crossed periodic seams join adjacent face patches with shared edges.
     /// Each patch keeps its original parameter coordinates.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentException">The loops are empty, open, or do not bound valid regions of the support.</exception>
@@ -23,6 +23,25 @@ public static partial class BrepPrimitives
     /// <exception cref="ArithmeticException">The UV lift or topology cannot be represented within tolerance.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
     public static Brep CreateTrimmedSurfaceSheet(BSplineSurface surface, ReadOnlySpan<ImmutableArray<ICurve3d>> boundaries,
+        double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default) =>
+        CreateTrimmedSurfaceSheetWithVertexLoops(surface, boundaries, [], tolerance, cancellationToken);
+
+    /// <summary>Builds a trimmed spline sheet and assigns additional vertex loops to its occupied crease pieces.</summary>
+    /// <param name="surface">The spline support in its original UV chart.</param>
+    /// <param name="boundaries">The counterclockwise outer loop followed by clockwise holes, each in traversal order.</param>
+    /// <param name="loopPoints">The finite spatial points of additional vertex loops.</param>
+    /// <param name="tolerance">The model distance for endpoint joins, UV lifts and the point-to-piece gap.</param>
+    /// <param name="cancellationToken">Cancels trim recovery, crease partitioning, vertex placement and assembly.</param>
+    /// <returns>The trimmed sheet with its vertex loops on the occupied support pieces.</returns>
+    /// <remarks>A point on multiple pieces belongs to the first in U-then-V parameter order. Only pieces containing
+    /// boundary loops can hold a vertex loop. The original spatial point is retained.</remarks>
+    /// <exception cref="ArgumentNullException">The support is null.</exception>
+    /// <exception cref="ArgumentException">A boundary is invalid, or a vertex loop point is nonfinite or lies on no occupied piece within tolerance.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The tolerance is outside (0, 1000].</exception>
+    /// <exception cref="ArithmeticException">A trim, point placement or topology cannot be resolved.</exception>
+    /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
+    public static Brep CreateTrimmedSurfaceSheetWithVertexLoops(BSplineSurface surface,
+        ReadOnlySpan<ImmutableArray<ICurve3d>> boundaries, ReadOnlySpan<Point3d> loopPoints,
         double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(surface);
@@ -30,6 +49,9 @@ public static partial class BrepPrimitives
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         if (boundaries.IsEmpty)
             throw new ArgumentException("Supply an outer trim loop.", nameof(boundaries));
+        foreach (var point in loopPoints)
+            if (!point.IsFinite)
+                throw new ArgumentException("Supply finite vertex loop points.", nameof(loopPoints));
         cancellationToken.ThrowIfCancellationRequested();
         var continuityU = surface.GetKnotContinuities(SurfaceParameterAxis.U);
         var continuityV = surface.GetKnotContinuities(SurfaceParameterAxis.V);
@@ -104,8 +126,7 @@ public static partial class BrepPrimitives
             if (result.CheckFaceLoops(id, checkIntersections: true, cancellationToken).Length != 0)
                 throw new ArgumentException("The holes must lie inside the outer loop and have distinct boundaries.", nameof(boundaries));
         }
-        var alongU = creasesU.Length != 0;
-        var output = result.SplitTrimmedSurfaceAtCreases(surface, alongU ? creasesU : creasesV, alongU, tolerance, cancellationToken);
+        var output = result.SplitTrimmedSurfaceAtCreases(surface, creasesU, creasesV, loopPoints, tolerance, cancellationToken);
         if (output.CheckTopology(cancellationToken).Length != 0)
             throw new ArithmeticException("The trimmed sheet topology is invalid.");
         return output;

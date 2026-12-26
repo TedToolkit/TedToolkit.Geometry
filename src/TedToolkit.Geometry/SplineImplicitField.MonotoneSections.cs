@@ -126,18 +126,39 @@ public sealed partial class SplineImplicitField
     /// <remarks>
     /// A section along a high edge is assigned to the next cell when the chart continues there.
     /// A fully vanishing field or a cell that needs critical-point analysis returns false.
-    /// An empty result on a prepared plane cell also requires an original-source zero exclusion.
+    /// An empty result on a prepared analytic cell also requires an original-source zero exclusion.
+    /// A section contradicting certified separation of the original cell is refused.
     /// </remarks>
-    public bool TryGetMonotoneSections(out SplineImplicitSection[] sections) =>
-        TryGetMonotoneSections(null, out sections) && (sections.Length != 0 || CanReturnEmptyPlaneResult(default));
+    public bool TryGetMonotoneSections(out SplineImplicitSection[] sections)
+    {
+        if (!TryGetMonotoneSections(null, out sections))
+            return false;
+        if (sections.Length == 0)
+            return CanReturnEmptyAnalyticResult(default);
+        if (CanReturnAnalyticSections(default))
+            return true;
+        sections = [];
+        return false;
+    }
 
-    private bool CanReturnEmptyPlaneResult(CancellationToken cancellationToken) =>
-        _analyticSourceProof is not { StrictlyOneSign: false, PlaneZeros: { } proof } ||
-        proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+    // field.rs::relate_field proves separation when every source coefficient is
+    // clear on one side. A nominal chart can round through that side on restriction.
+    private bool CanReturnAnalyticSections(CancellationToken cancellationToken)
+    {
+        var source = _analyticSourceProof ?? _readAnalyticSourceProof?.Invoke(cancellationToken);
+        return source is not { Relation: SplineImplicitFieldRelation.Separated };
+    }
+
+    private bool CanReturnEmptyAnalyticResult(CancellationToken cancellationToken)
+    {
+        var source = _analyticSourceProof ?? _readAnalyticSourceProof?.Invoke(cancellationToken);
+        return source is null || source is { StrictlyOneSign: true } ||
+            source is { FieldZeros: { } proof } && proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+    }
 
     private bool CanUseOneSignShortcut(CancellationToken cancellationToken) =>
         _analyticSourceProof is not { StrictlyOneSign: false } ||
-        _analyticSourceProof is { PlaneZeros: { } proof } &&
+        _analyticSourceProof is { FieldZeros: { } proof } &&
         proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
 
     private bool TryGetMonotoneSections(SurfaceParameterAxis? requiredAcross, out SplineImplicitSection[] sections,

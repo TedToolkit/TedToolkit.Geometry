@@ -10,8 +10,9 @@ internal sealed partial class SplineIntersectionControlProof
 {
     private const long MaximumAnalyticFieldProducts = 16_000_000;
 
-    internal SplineFieldSourceProof ReadRadialFieldProof(AnalyticImplicitSupport equation)
+    internal SplineFieldSourceProof ReadRadialFieldProof(AnalyticImplicitSupport equation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var baseCount = (long)(_degreeU + 1) * (_degreeV + 1);
         var squaredCount = (long)(2 * _degreeU + 1) * (2 * _degreeV + 1);
         var productWork = equation.Kind switch
@@ -38,6 +39,7 @@ internal sealed partial class SplineIntersectionControlProof
         var scaleUpper = 0d;
         for (var i = 0; i < _controls.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var control = _controls[i];
             (x[i], y[i], z[i]) = ReadLocalFieldPoint(control, origin, frame);
             var radialLength = length.TightMultiply(control.Weight);
@@ -91,13 +93,14 @@ internal sealed partial class SplineIntersectionControlProof
         var relation = scaleLower > 0 && Math.Max(Math.Abs(lower), Math.Abs(upper)) <= on.Low
             ? SplineImplicitFieldRelation.OnSurface
             : lower > 1e-12 || upper < -1e-12 ? SplineImplicitFieldRelation.Separated : SplineImplicitFieldRelation.Unresolved;
-        return new(relation, lower > 0 || upper < 0);
+        return new(relation, lower > 0 || upper < 0,
+            new FieldZeroProof(polynomial.DegreeU, polynomial.DegreeV, polynomial.Coefficients));
 
         FieldTensor Normalize(Interval[] values)
         {
             for (var i = 0; i < values.Length; i++)
                 values[i] = values[i].TightDivide(scaleUpper);
-            return new(_degreeU, _degreeV, values);
+            return new(_degreeU, _degreeV, values, cancellationToken);
         }
 
         FieldTensor Torus()
@@ -120,7 +123,8 @@ internal sealed partial class SplineIntersectionControlProof
     private static double MinimumMagnitude(Interval value) =>
         value.Low > 0 ? value.Low : value.High < 0 ? -value.High : 0;
 
-    private sealed record FieldTensor(int DegreeU, int DegreeV, Interval[] Coefficients)
+    private sealed record FieldTensor(int DegreeU, int DegreeV, Interval[] Coefficients,
+        CancellationToken CancellationToken)
     {
         internal FieldTensor Square() => Product(this);
 
@@ -134,7 +138,7 @@ internal sealed partial class SplineIntersectionControlProof
             for (var i = 0; i < result.Length; i++)
                 result[i] = subtract ? Coefficients[i].TightSubtract(other.Coefficients[i])
                     : Coefficients[i].TightAdd(other.Coefficients[i]);
-            return new(DegreeU, DegreeV, result);
+            return new(DegreeU, DegreeV, result, CancellationToken);
         }
 
         internal FieldTensor Scale(double scale)
@@ -142,7 +146,7 @@ internal sealed partial class SplineIntersectionControlProof
             var values = new Interval[Coefficients.Length];
             for (var i = 0; i < values.Length; i++)
                 values[i] = Coefficients[i].TightMultiply(scale);
-            return new(DegreeU, DegreeV, values);
+            return new(DegreeU, DegreeV, values, CancellationToken);
         }
 
         internal FieldTensor Product(FieldTensor other)
@@ -155,6 +159,7 @@ internal sealed partial class SplineIntersectionControlProof
             for (var u = 0; u <= degreeU; u++)
             for (var v = 0; v <= degreeV; v++)
             {
+                CancellationToken.ThrowIfCancellationRequested();
                 var (firstU, wu) = weightsU[u];
                 var (firstV, wv) = weightsV[v];
                 Interval value = default;
@@ -170,7 +175,7 @@ internal sealed partial class SplineIntersectionControlProof
                 }
                 result[u * (degreeV + 1) + v] = value;
             }
-            return new(degreeU, degreeV, result);
+            return new(degreeU, degreeV, result, CancellationToken);
         }
 
         private static ProductWeights[] ReadProductWeights(int firstDegree, int secondDegree)

@@ -70,7 +70,7 @@ internal sealed partial class SplineIntersectionControlProof
             // Change the origin before the plane-frame dot products, retaining the weight.
             var (x, y, z) = ReadLocalFieldPoint(_controls[i], origin, frame);
             if (!x.IsFinite || !y.IsFinite || !z.IsFinite)
-                return new(SplineImplicitFieldRelation.Unresolved, false, PlaneZeroProof.Unresolved);
+                return new(SplineImplicitFieldRelation.Unresolved, false, FieldZeroProof.Unresolved);
             coefficients[i] = z;
             lower = Math.Min(lower, z.Low);
             upper = Math.Max(upper, z.High);
@@ -85,7 +85,7 @@ internal sealed partial class SplineIntersectionControlProof
         var relation = scaleLower > 0 && Math.Max(Math.Abs(lower), Math.Abs(upper)) <= on
             ? SplineImplicitFieldRelation.OnSurface
             : lower > clear || upper < -clear ? SplineImplicitFieldRelation.Separated : SplineImplicitFieldRelation.Unresolved;
-        return new(relation, lower > 0 || upper < 0, new PlaneZeroProof(_degreeU, _degreeV, coefficients));
+        return new(relation, lower > 0 || upper < 0, new FieldZeroProof(_degreeU, _degreeV, coefficients));
     }
 
     internal ParameterInterval? Project(Point3d reference, Vector3d axis)
@@ -231,4 +231,4 @@ internal sealed partial class SplineIntersectionControlProof
 }
 
 internal readonly record struct SplineFieldSourceProof(SplineImplicitFieldRelation Relation, bool StrictlyOneSign,
-    SplineIntersectionControlProof.PlaneZeroProof? PlaneZeros = null);
+    SplineIntersectionControlProof.FieldZeroProof? FieldZeros = null);
