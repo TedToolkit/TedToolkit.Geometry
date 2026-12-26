@@ -35,6 +35,8 @@ internal sealed partial class ShellTests
 
         await Assert.That(body.GetMaterialCensus()).IsEqualTo((1, openings.Count == 0 ? (int)native[1] : 0));
         await Assert.That(body.GetVolume(1e-8)).IsEqualTo(36 * height - native[3] * (height - (2 - openings.Count) * wall)).Within(1e-7);
+        // Both inset heads have six faces before opening, including a single wall across each mouth.
+        await Assert.That(body.Faces.Length).IsEqualTo(source.Faces.Length + 12 - 2 * openings.Count);
         await Assert.That(shell.History.Faces.Count(face => face.Origins.Any(origin => origin.Kind == BrepHistoryFaceOriginKind.Offset)))
             .IsEqualTo(12 - 2 * openings.Count);
         await Assert.That(shell.History.Faces.Count(face => face.Origins.Count(origin => origin.Kind == BrepHistoryFaceOriginKind.Offset) == 2))
@@ -85,6 +87,7 @@ internal sealed partial class ShellTests
         var result = BrepConverter.ToKernel(offset);
 
         await Assert.That(result.GetMaterialCensus()).IsEqualTo(((int)native[1], 0));
+        await Assert.That(result.Faces.Length).IsEqualTo(12);
         await Assert.That(result.GetVolume(1e-8)).IsEqualTo(native[3] * (height - 2 * wall)).Within(1e-7);
         var left = result.ClassifyPoint(placement.Transform(new Point3d(2, 2, 2))).Region;
         var right = result.ClassifyPoint(placement.Transform(new Point3d(10, 2, 2))).Region;

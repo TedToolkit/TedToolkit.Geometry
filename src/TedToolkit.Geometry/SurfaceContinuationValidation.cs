@@ -118,18 +118,25 @@ public static class SurfaceContinuationValidation
         SurfaceFoldCertificate? CheckEnd(double v)
         {
             if (phase is not { } angle)
-                return Check(v, ((Interval)coefficient).TightMultiply(v).TightAdd(baseline));
+            {
+                // fold_certificate.rs::analytic::certify bounds the cone's stored-angle
+                // radius formula as a whole, including the slope computed from the angle.
+                // Even an exact subtraction of the rounded terms can leave a tiny residual.
+                var radius = baseline + coefficient * v;
+                var error = CertifiedGeometry.Gamma(16) * (Math.Abs(baseline) + Math.Abs(radius - baseline));
+                return Check(v, radius, error);
+            }
             if (!CertifiedCurveSegments.TrySinCos(((Interval)v).TightAdd(angle), out var trig))
                 return new(SurfaceFoldStatus.LimitReached, new(domain.Midpoint.X, v));
             return Check(v, trig.Cos.TightMultiply(coefficient).TightAdd(baseline));
         }
 
-        SurfaceFoldCertificate? Check(double v, Interval value)
+        SurfaceFoldCertificate? Check(double v, Interval value, double error = 0)
         {
             var parameters = new Point2d(domain.Midpoint.X, v);
-            if (!value.IsFinite)
+            if (!value.IsFinite || !double.IsFinite(error))
                 return new(SurfaceFoldStatus.LimitReached, parameters);
-            var current = value.Low > 0 ? 1 : value.High < 0 ? -1 : 0;
+            var current = value.Low > error ? 1 : value.High < -error ? -1 : 0;
             if (current == 0)
                 return natural.V.Contains(v) ? null : new(SurfaceFoldStatus.AnalyticVanishes, parameters);
             if (sign != 0 && sign != current)

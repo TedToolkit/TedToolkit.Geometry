@@ -18,6 +18,7 @@ public static partial class SurfaceIntersections
     internal readonly record struct BooleanCommonGridProof(BooleanSplineAffineMap? Map, int DecompositionWork,
         int RestrictionWork, int CornerRejections, int RawPointRejections)
     {
+        internal int ChartProbeRejections { get; init; }
         internal int WorkSpent => DecompositionWork + RestrictionWork;
     }
 
@@ -38,8 +39,11 @@ public static partial class SurfaceIntersections
         var restricted = 0;
         var corners = 0;
         var rawPoints = 0;
+        var chartProbes = 0;
         var pieceCount = CountPieces(first, cancellationToken) + CountPieces(second, cancellationToken);
         var canProbe = useRawWitness && CanProbe(first) && CanProbe(second);
+        var checkDenseMap = useRawWitness && ((long)first.KnotsU.Length + first.KnotsV.Length > 256 ||
+            (long)second.KnotsU.Length + second.KnotsV.Length > 256);
         if (!SupportsExactGrid(first) || !SupportsExactGrid(second) || !canProbe && pieceCount > workLimit)
             return Result(null);
 
@@ -62,6 +66,12 @@ public static partial class SurfaceIntersections
                     if (canProbe && RawPointMismatch(a, b, cancellationToken))
                     {
                         rawPoints++;
+                        continue;
+                    }
+
+                    if (checkDenseMap && ChartPointMismatch(a, b, cancellationToken))
+                    {
+                        chartProbes++;
                         continue;
                     }
 
@@ -117,7 +127,8 @@ public static partial class SurfaceIntersections
             return true;
         }
 
-        BooleanCommonGridProof Result(BooleanSplineAffineMap? map) => new(map, decomposed, restricted, corners, rawPoints);
+        BooleanCommonGridProof Result(BooleanSplineAffineMap? map) => new(map, decomposed, restricted, corners, rawPoints)
+            { ChartProbeRejections = chartProbes };
 
         static long CountPieces(BSplineSurface surface, CancellationToken token) =>
             (long)CountSpans(surface.KnotsU, surface.DegreeU, surface.ControlPointCountU, token) *
@@ -215,6 +226,31 @@ public static partial class SurfaceIntersections
         return false;
     }
 
+    // bspline_coincide.rs::fp_map_has_point_mismatch includes continuous knot lines.
+    // Evaluate on the original chart with the bounded exact blossom, so even extreme
+    // rational gauges cannot manufacture a mismatch through floating normalization.
+    // Equal stations leave the exact grid and its cancellation budget in charge.
+    private static bool ChartPointMismatch(ExactSplineChart a, ExactSplineChart b, CancellationToken token)
+    {
+        ReadOnlySpan<(double U, double V)> probes = [(.5, .5), (.25, .75), (.75, .25), (.375, .125)];
+        try
+        {
+            foreach (var (u, v) in probes)
+            {
+                token.ThrowIfCancellationRequested();
+                var x = Exact.FromDouble(u);
+                var y = Exact.FromDouble(v);
+                if (!a.ReadPoint(x, y, token).HasSamePoint(b.ReadPoint(x, y, token)))
+                    return true;
+            }
+        }
+        catch (ArithmeticException)
+        {
+            // A larger rational witness can fail where the cell restriction succeeds.
+        }
+        return false;
+    }
+
     private sealed class ExactSplineData(BSplineSurface surface, CancellationToken token)
     {
         internal BSplineSurface Surface { get; } = surface;
@@ -265,6 +301,15 @@ public static partial class SurfaceIntersections
             var j = FindSpan(VKnots, DegreeV, CountV, v);
             if (!(UKnots[i] < u && u < UKnots[i + 1] && VKnots[j] < v && v < VKnots[j + 1]))
                 return false;
+            point = ReadPoint(u, v, token, i, j);
+            return true;
+        }
+
+        internal ExactPole ReadPoint(Exact u, Exact v, CancellationToken token) =>
+            ReadPoint(u, v, token, FindSpan(UKnots, DegreeU, CountU, u), FindSpan(VKnots, DegreeV, CountV, v));
+
+        private ExactPole ReadPoint(Exact u, Exact v, CancellationToken token, int i, int j)
+        {
             var rows = new ExactPole[DegreeU + 1];
             var vLine = new ExactPole[DegreeV + 1];
             var vWork = new ExactPole[vLine.Length];
@@ -275,8 +320,7 @@ public static partial class SurfaceIntersections
                     vLine[l] = ReadPole(i - DegreeU + k, j - DegreeV + l);
                 rows[k] = Blossom(vLine, vWork, VKnots, j, v, v, DegreeV);
             }
-            point = Blossom(rows, new ExactPole[rows.Length], UKnots, i, u, u, DegreeU);
-            return true;
+            return Blossom(rows, new ExactPole[rows.Length], UKnots, i, u, u, DegreeU);
         }
 
         // Restrict a single source knot rectangle to a subrectangle without rounding.

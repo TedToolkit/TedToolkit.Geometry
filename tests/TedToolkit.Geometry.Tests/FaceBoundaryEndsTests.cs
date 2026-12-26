@@ -290,11 +290,7 @@ internal sealed class FaceBoundaryEndsTests
             [default, new(0, 0, 1), new(1, 0, 0), new(1, 0, 1)], [0, 0, 1, 1], [0, 0, 1, 1], []);
         var uv = new SplineCurveRecord(2, [default, new(.5, 3, 0), new(1, 0, 0)], [0, 0, 0, 1, 1, 1], []);
         var trace = new CurveOnSurfaceRecord(support, uv, new(0, 0, 1, 1.25), ContinueEndSpans: continued, UseStoredUv: stored);
-        var spatial = new BSplineCurve(2, [default, new(.5, 0, 3), new(1, 0, 0)], [0, 0, 0, 1, 1, 1]);
-        var sheet = BrepPrimitives.CreatePlanarFaces([spatial, new LineSegment3d(new(1, 0, 0), default)],
-            cancellationToken: cancellationToken);
-        var body = BrepConverter.ToRecord(sheet);
-        var index = Enumerable.Range(0, body.Edges.Length).Single(i => body.Edges[i].Curve is SplineCurveRecord { Degree: 2 });
+        var (body, index) = CreateParabolicSheet(cancellationToken);
         var edge = body.Edges[index] with { Curve = trace, CurveLabel = null };
         var authored = body with { Edges = body.Edges.SetItem(index, edge) };
         var ends = BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), cancellationToken);
@@ -306,6 +302,80 @@ internal sealed class FaceBoundaryEndsTests
             await CheckPoint(result.Maximum, new(.5, 0, 1.5));
         await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), new(true)))
             .Throws<OperationCanceledException>();
+    }
+
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task Should_certify_the_trimmed_uv_patch_on_either_side_of_a_full_knot(
+        bool swap, bool upper, CancellationToken cancellationToken)
+    {
+        // The support jumps from X=2 to X=-1 at .5. The second UV span crosses that
+        // cut, but only [0,1] belongs to this edge. Its lift is (t,0,6t(1-t)).
+        var (body, index) = CreateParabolicSheet(cancellationToken);
+        var start = upper ? .75 : 0;
+        var uv = new SplineCurveRecord(2,
+            [Clock(start, 0), Clock(start + .125, 3), Clock(start + .25, 0), Clock(.625, .5), Clock(upper ? .25 : 1, 1)],
+            [0, 0, 0, 1, 1, 2, 2, 2], []);
+        var support = CutSupport(swap);
+        var trace = new CurveOnSurfaceRecord(support, uv, new(0, 0, 1, 1.25), UseStoredUv: true);
+        var edge = body.Edges[index] with { Curve = trace, Start = 0, End = 1, CurveLabel = null };
+        var authored = body with { Edges = body.Edges.SetItem(index, edge) };
+        var ends = BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), cancellationToken);
+        await Assert.That(ends.HasValue).IsTrue();
+        await CheckPoint(ends.GetValueOrDefault().Maximum, new(.5, 0, 1.5));
+        await Assert.That(Math.Abs(ends.GetValueOrDefault().Minimum.Z)).IsLessThan(1e-12);
+
+        Coordinate3 Clock(double x, double y) => swap ? new(y, x, 0) : new(x, y, 0);
+    }
+
+    [Test]
+    public async Task Should_test_the_effective_trim_clock_before_excluding_a_support_jump_or_an_unmarked_extension(CancellationToken cancellationToken)
+    {
+        var (body, index) = CreateParabolicSheet(cancellationToken);
+        var uv = new SplineCurveRecord(2, [default, new(.5, 3, 0), new(1, 0, 0)], [0, 0, 0, 1, 1, 1], []);
+        var support = CutSupport(false);
+        var trace = new CurveOnSurfaceRecord(support, uv, new(0, 0, 1, 1.25), UseStoredUv: true);
+        var edge = body.Edges[index] with { Curve = trace, CurveLabel = null };
+        var authored = body with { Edges = body.Edges.SetItem(index, edge) };
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), cancellationToken))
+            .Throws<NotSupportedException>();
+
+        // The same clock clipped at U=.25 never reaches the jump. Stored-UV evaluation must not clip it.
+        var limited = trace with { SurfaceDomain = new(0, 0, .25, 1.25), ContinueEndSpans = true, UseStoredUv = false };
+        var safe = authored with { Edges = authored.Edges.SetItem(index, edge with { Curve = limited }) };
+        var clipped = BrepOperations.GetFaceBoundaryEnds(safe, [new(0)], new(0, 0, 1), cancellationToken);
+        await Assert.That(clipped.HasValue).IsTrue();
+        await Assert.That(Math.Abs(clipped.GetValueOrDefault().Maximum.Z - 1.25)).IsLessThan(1e-12);
+        var raw = safe with { Edges = safe.Edges.SetItem(index, edge with { Curve = limited with { UseStoredUv = true } }) };
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(raw, [new(0)], new(0, 0, 1), cancellationToken))
+            .Throws<NotSupportedException>();
+
+        // Only traces carry a chart-continuation flag. A spline edge cannot widen its source clock.
+        var outside = body.Edges[index] with { End = body.Edges[index].End + 1 };
+        var invalid = body with { Edges = body.Edges.SetItem(index, outside) };
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(invalid, [new(0)], new(0, 0, 1), cancellationToken))
+            .Throws<ArgumentException>();
+    }
+
+    private static SplineSurfaceRecord CutSupport(bool swap) => swap
+        ? new(1, 1, [default, new(2, 0, 0), new(-1, 0, 0), new(1, 0, 0),
+            new(0, 0, 1), new(2, 0, 1), new(-1, 0, 1), new(1, 0, 1)],
+            [0, 0, 1, 1], [0, 0, .5, .5, 1, 1], [])
+        : new(1, 1, [default, new(0, 0, 1), new(2, 0, 0), new(2, 0, 1),
+            new(-1, 0, 0), new(-1, 0, 1), new(1, 0, 0), new(1, 0, 1)],
+            [0, 0, .5, .5, 1, 1], [0, 0, 1, 1], []);
+
+    private static (BrepRecord Body, int Index) CreateParabolicSheet(CancellationToken cancellationToken)
+    {
+        var spatial = new BSplineCurve(2, [default, new(.5, 0, 3), new(1, 0, 0)], [0, 0, 0, 1, 1, 1]);
+        var sheet = BrepPrimitives.CreatePlanarFaces([spatial, new LineSegment3d(new(1, 0, 0), default)],
+            cancellationToken: cancellationToken);
+        var body = BrepConverter.ToRecord(sheet);
+        var index = Enumerable.Range(0, body.Edges.Length).Single(i => body.Edges[i].Curve is SplineCurveRecord { Degree: 2 });
+        return (body, index);
     }
 
     [Test]
@@ -347,6 +417,50 @@ internal sealed class FaceBoundaryEndsTests
         await CheckPoint(CurveDirectionalEnds.Get(offset, new(0, 1), axis).Maximum, new(1.1, 0, 0));
         await CheckPoint(CurveDirectionalEnds.Get(offset, new(.8, 1), axis).Maximum, new(.8, -.1, 0));
         await CheckPoint(CurveDirectionalEnds.Get(offset, new(.1, .75), axis).Maximum, new(1.1, 0, 0));
+    }
+
+    [Test]
+    public async Task Should_follow_positive_homogeneous_weights_through_projection_and_offset()
+    {
+        // The numerator for Y is 4t(1-t), and W = 1 + 2t(1-t). Their quotient peaks at 2/3.
+        var cartesian = new BSplineCurve(2, [default, new(.5, 1, 0), new(1, 0, 0)],
+            [0, 0, 0, 1, 1, 1], [1, 2, 1]);
+        var basis = HomogeneousBSplineCurve.FromCartesianCurve(cartesian);
+        var plane = PlaneProjection3d.Perspective(new(0, 0, 2), new(0, 0, 1), new(0, 0, 10));
+        var projected = new ProjectedCurve3d(basis, plane);
+        var offset = new OffsetCurve3d(basis, new(0, 0, 1), .05).Reverse();
+        var y = new Vector3d(0, 1, 0);
+        var paper = CurveDirectionalEnds.Get(projected, new(0, 1), y);
+        await CheckPoint(paper.Maximum, new(.4, 8d / 15, 2));
+        await CheckPoint(paper.Minimum, new(0, 0, 2));
+        var ridge = CurveDirectionalEnds.Get(offset, new(.25, .75), y);
+        await CheckPoint(ridge.Maximum, new(.5, 2d / 3 - .05, 0));
+        var clipped = CurveDirectionalEnds.Get(offset, new(.125, .25), y);
+        await CheckPoint(clipped.Maximum, offset.Evaluate(.25));
+
+        // A positive source span still needs a regular camera denominator.
+        var throughEye = new BSplineCurve(1, [new(1, 0, -1), new(1, 2, 1)], [0, 0, 1, 1], [1, 3]);
+        var camera = new ProjectedCurve3d(HomogeneousBSplineCurve.FromCartesianCurve(throughEye),
+            PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default));
+        await Assert.That(() => CurveDirectionalEnds.Get(camera, new(0, 1), y)).Throws<ArithmeticException>();
+    }
+
+    [Test]
+    public async Task Should_reflect_a_weighted_join_and_keep_the_signed_carrier_guard()
+    {
+        var source = new BSplineCurve(1, [default, new(1, 0, 0), new(1, 1, 0)], [0, 0, .25, 1, 1], [1, 2, 1]);
+        var basis = HomogeneousBSplineCurve.FromCartesianCurve(source);
+        var offset = new OffsetCurve3d(basis, new(0, 0, 1), .1).Reverse();
+        var axis = new Vector3d(1, -.2, 0);
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(.25, 1), axis).Maximum, new(1.1, 0, 0));
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(.8, 1), axis).Maximum, new(8d / 9, -.1, 0));
+
+        var invalid = new HomogeneousBSplineCurve(2,
+            [new(new(0, 0, 0), 1), new(new(-.5, -1, 0), -1), new(new(1, 0, 0), 1)], [0, 0, 0, 1, 1, 1]);
+        var projected = new ProjectedCurve3d(invalid, PlaneProjection3d.Parallel(default, new(0, 0, 1)));
+        await Assert.That(() => CurveDirectionalEnds.Get(projected, new(0, 1), axis)).Throws<ArithmeticException>();
+        var guarded = new OffsetCurve3d(invalid, new(0, 0, 1), 0);
+        await Assert.That(() => CurveDirectionalEnds.Get(guarded, new(0, 1), axis)).Throws<ArithmeticException>();
     }
 
     private static async Task CheckPoint(Point3d actual, Point3d expected) =>

@@ -15,7 +15,7 @@ internal static class OrthographicSceneCoverage
 
     internal static ImmutableArray<OrthographicSceneLine> Mark(ImmutableArray<OrthographicSceneLine> lines,
         ReadOnlySpan<OrthographicOcclusionTrack> tracks, Frame3d frame, double sceneSize, OrthographicWorkers workers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, ImmutableArray<bool> draw = default)
     {
         if (lines.IsEmpty)
             return lines;
@@ -61,7 +61,8 @@ internal static class OrthographicSceneCoverage
             }
         }
         if (candidates.Count == 0)
-            return lines;
+            return draw.IsDefaultOrEmpty ? lines :
+                [.. lines.Select(line => draw[line.Placement] ? line : line with { Pieces = [] })];
 
         var reach = 2 * maximumSag + tolerance;
         if (!(double.IsFinite(bounds.Width) && double.IsFinite(bounds.Height) && double.IsFinite(reach)))
@@ -87,6 +88,8 @@ internal static class OrthographicSceneCoverage
         var output = workers.Map(lines.Length, 16, (lineIndex, token) =>
         {
             var line = lines[lineIndex];
+            if (!draw.IsDefaultOrEmpty && !draw[line.Placement])
+                return line with { Pieces = [] };
             var marked = ImmutableArray.CreateBuilder<OrthographicScenePiece>(line.Pieces.Length);
             for (var pieceIndex = 0; pieceIndex < line.Pieces.Length; pieceIndex++)
             {
@@ -141,6 +144,140 @@ internal static class OrthographicSceneCoverage
             }
             return false;
         }
+    }
+
+    // solidcore-hlr/src/hlr.rs::needed_tracks. A crossing only needs a
+    // boundary curve. A possible duplicate needs its visibility as well.
+    // Exhausting either work allowance falls back to the full query.
+    internal static bool[]? NeededTracks(ReadOnlySpan<OrthographicOcclusionTrack> tracks,
+        ImmutableArray<bool> draw, Frame3d frame, double scale, OrthographicWorkers workers,
+        CancellationToken cancellationToken, long budget = 50_000_000)
+    {
+        if (draw.IsDefaultOrEmpty)
+            return null;
+        var wanted = new bool[tracks.Length];
+        var count = 0;
+        for (var i = 0; i < tracks.Length; i++)
+        {
+            wanted[i] = draw[tracks[i].Body!.Value];
+            if (wanted[i])
+                count++;
+        }
+        if (count == 0)
+            return wanted;
+        if (count == tracks.Length)
+            return null;
+
+        var target = 1e-7 * Math.Max(1, scale);
+        const int maximumSamples = 2_000_000;
+        long queued = 0;
+        var samples = workers.Map(tracks, 16, (_, track, token) =>
+        {
+            var curve = track.Source.Curve;
+            var spline = curve as BSplineCurve;
+            if (curve is HomogeneousBSplineCurve homogeneous && homogeneous.TryToBSplineCurve(out var cartesian))
+                spline = cartesian;
+            if (Volatile.Read(ref queued) > maximumSamples)
+                return default;
+            var sample = Sample(curve, spline, track.Source.Interval, frame, target, track.SampledDeviation, token);
+            Interlocked.Add(ref queued, sample.Chords.Length);
+            return sample;
+        }, cancellationToken);
+
+        if (queued > maximumSamples)
+            return null;
+        var near = new List<ScreenChord>();
+        var sag = 0d;
+        for (var i = 0; i < samples.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            sag = Math.Max(sag, samples[i].Sag);
+            if (wanted[i])
+                near.AddRange(samples[i].Chords);
+        }
+        if (near.Count == 0)
+            return wanted;
+
+        var tolerance = 1e-7 + 1e-9 * scale;
+        var reach = 2 * tolerance + 8 * sag + 1e-9 * scale;
+        var bounds = Bounds2d.Empty;
+        foreach (var chord in near)
+            bounds = bounds.Include(chord.Start).Include(chord.End);
+        bounds = bounds.Expand(reach);
+        if (!double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height))
+            return null;
+        var n = Math.Clamp((int)Math.Ceiling(Math.Sqrt(near.Count)), 1, 1024);
+        var width = Math.Max(bounds.Width / n, 1e-12);
+        var height = Math.Max(bounds.Height / n, 1e-12);
+        var cells = new List<int>?[n * n];
+        var first = new (int X, int Y)[near.Count];
+        long entries = 0;
+        for (var i = 0; i < near.Count; i++)
+        {
+            if ((i & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            var (a, b) = near[i];
+            var box = new Bounds2d(a, b).Expand(reach);
+            var (x0, y0) = first[i] = At(box.Min);
+            var (x1, y1) = At(box.Max);
+            entries += (x1 - x0 + 1) * (y1 - y0 + 1);
+            if (entries > 50_000_000)
+                return null;
+            for (var y = y0; y <= y1; y++)
+            for (var x = x0; x <= x1; x++)
+                (cells[y * n + x] ??= []).Add(i);
+        }
+
+        long work = 0;
+        var needed = workers.Map(samples.Length, 16, (index, token) =>
+        {
+            if (wanted[index])
+                return true;
+            var pending = 0L;
+            foreach (var chord in samples[index].Chords)
+            {
+                if (Spend(1))
+                    return true;
+                var box = new Bounds2d(chord.Start, chord.End);
+                if (bounds.IsDisjointFrom(box))
+                    continue;
+                var (x0, y0) = At(box.Min);
+                var (x1, y1) = At(box.Max);
+                for (var y = y0; y <= y1; y++)
+                for (var x = x0; x <= x1; x++)
+                {
+                    var cell = cells[y * n + x];
+                    if (Spend(1 + (cell?.Count ?? 0)))
+                        return true;
+                    if (cell is null)
+                        continue;
+                    foreach (var i in cell)
+                    {
+                        if (x != Math.Max(x0, first[i].X) || y != Math.Max(y0, first[i].Y))
+                            continue;
+                        if (chord.Meets(near[i], reach, tolerance))
+                            return true;
+                    }
+                }
+            }
+            return false;
+
+            bool Spend(int amount)
+            {
+                pending += amount;
+                if (pending < Math.Min(budget, 4095) + 1)
+                    return Volatile.Read(ref work) > budget;
+                token.ThrowIfCancellationRequested();
+                var total = Interlocked.Add(ref work, pending);
+                pending = 0;
+                return total > budget;
+            }
+        }, cancellationToken);
+        return work > budget ? null : needed;
+
+        (int X, int Y) At(Point2d p) =>
+            ((int)Math.Clamp(Math.Floor((p.X - bounds.Min.X) / width), 0, n - 1),
+             (int)Math.Clamp(Math.Floor((p.Y - bounds.Min.Y) / height), 0, n - 1));
     }
 
     private static CoveragePiece Sample(ICurve3d curve, BSplineCurve? spline, ParameterInterval interval, Frame3d frame,
@@ -212,6 +349,24 @@ internal static class OrthographicSceneCoverage
 
     private readonly record struct ScreenChord(Point2d Start, Point2d End)
     {
+        internal bool Meets(ScreenChord other, double reach, double tolerance)
+        {
+            var a = End.OffsetFrom(Start);
+            var b = other.End.OffsetFrom(other.Start);
+            var span = other.Start.OffsetFrom(Start);
+            var det = a.Cross(b);
+            if (det != 0)
+            {
+                var s = span.Cross(b) / det;
+                var t = span.Cross(a) / det;
+                var slack = tolerance / Math.Max(1e-30, Math.Min(a.Length, b.Length));
+                if (s >= -slack && s <= 1 + slack && t >= -slack && t <= 1 + slack)
+                    return true;
+            }
+            return DistanceTo(other.Start) <= reach || DistanceTo(other.End) <= reach ||
+                other.DistanceTo(Start) <= reach || other.DistanceTo(End) <= reach;
+        }
+
         internal double DistanceTo(Point2d point)
         {
             var delta = End.OffsetFrom(Start);

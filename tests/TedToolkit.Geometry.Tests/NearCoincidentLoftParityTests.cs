@@ -75,6 +75,25 @@ internal sealed class NearCoincidentLoftParityTests
             .Concat(Enumerable.Range(1, count - 1).Select(i => i / (double)count)).Concat([1d, 1d, 1d, 1d]).ToArray();
     }
 
+    /// <summary>The first disagreement lies at a continuous knot missed by all strict interior witnesses.</summary>
+    [Test]
+    public async Task Should_reject_a_dense_boolean_chart_at_the_native_midpoint_before_exact_decomposition()
+    {
+        var flat = Sheet(_ => 0);
+        var local = Sheet(row => row == 150 ? 1 : 0);
+        var proof = SurfaceIntersections.CertifyBooleanCommonGrid(flat, local, singleMap: default(SurfaceIntersections.BooleanSplineAffineMap));
+        await Assert.That(proof.Map.HasValue).IsFalse();
+        await Assert.That(proof.RawPointRejections).IsEqualTo(0);
+        await Assert.That(proof.ChartProbeRejections).IsEqualTo(1);
+        await Assert.That(proof.WorkSpent).IsEqualTo(0);
+
+        var missed = SurfaceIntersections.CertifyBooleanCommonGrid(flat, Sheet(row => row == 20 ? 1e-9 : 0),
+            singleMap: default(SurfaceIntersections.BooleanSplineAffineMap));
+        await Assert.That(missed.Map.HasValue).IsFalse();
+        await Assert.That(missed.ChartProbeRejections).IsEqualTo(0);
+        await Assert.That(missed.RestrictionWork).IsGreaterThan(0);
+    }
+
     private static BSplineSurface Sheet(Func<int, double> height)
     {
         var points = new Point3d[301 * 2];

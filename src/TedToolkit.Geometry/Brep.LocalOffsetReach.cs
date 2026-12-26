@@ -91,8 +91,9 @@ public sealed partial class Brep
 
             var first = Support(faceUse.Face);
             var curve = ExactBoundarySpline(edge) ?? throw new NotSupportedException("The edge has no bounded positive-weight spline form.");
+            var firstRim = CoaxialRim.Read(curve, first.Radial, tolerance, cancellationToken);
             if (ownMoved && first.Net is null)
-                shift = Math.Max(shift, LocalEdgeShift(curve, first, tolerance, cancellationToken));
+                shift = Math.Max(shift, firstRim?.Shift(tolerance) ?? LocalEdgeShift(curve, first, tolerance, cancellationToken));
             if (other is not { } next)
             {
                 if (ownMoved && first.Net is not null)
@@ -100,9 +101,11 @@ public sealed partial class Brep
                 continue;
             }
             var second = Support(next);
+            var secondRim = CoaxialRim.Read(curve, second.Radial, tolerance, cancellationToken);
             if (otherMoved && second.Net is null)
-                shift = Math.Max(shift, LocalEdgeShift(curve, second, tolerance, cancellationToken));
-            var meeting = LocalEdgeMeeting(curve, first, second, tolerance, sine, cancellationToken);
+                shift = Math.Max(shift, secondRim?.Shift(tolerance) ?? LocalEdgeShift(curve, second, tolerance, cancellationToken));
+            var meeting = firstRim?.Meet(second.Plane) ?? secondRim?.Meet(first.Plane) ??
+                LocalEdgeMeeting(curve, first, second, tolerance, sine, cancellationToken);
             reach = Math.Max(reach, meeting.Reach);
             if (ownMoved && first.Net is not null || otherMoved && second.Net is not null)
                 shift = Math.Max(shift, meeting.Reach);

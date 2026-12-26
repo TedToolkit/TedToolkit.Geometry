@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **37 current-pin items verified, 12 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **38 current-pin items verified, 13 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -928,7 +928,7 @@ and zero pending rechecks. The candidate ID is
 | #35315 | The off-station witness in `fillet_geom/tangent_end_rib.rs` requires a sample-first pass followed by refinement or certification when needed. `ExactRoundBuilder.NativeRegularTangentRib.cs` and `NativeTangentCuspRoundTests` exercise the certified route. Keep the fast mode and its fallback open. |
 | #32534 | `curve/curve/p6.rs::interval_hull_box` intersects a whole ellipse box with a rounded arc hull. `CurveBounds.TryGetTightBounds` reads a certified profile for the trim. `TryGetTightBoundsTests` covers other curve families. The direct trimmed arc still needs an authored regression. |
 | #35072 | `surface/implicit.rs::found_cone_on_form` retains a recognised cone with its rational net. `BrepConverter` carries the original form and cone label together. `AnalyticSurfaceFormTests` and `NativeWallConeChamferTests` exercise labelled forms. Recovery of arbitrary unlabelled nets remains separate. |
-| #31084 | `surface/implicit.rs` and `offset/offset_executive/reach.rs` bound the radius and height of an authored ellipse in a translated frame. `Brep.DraftCylinderRim.cs` constructs circular rims directly. `OrdinaryCylinderRimDraftParityTests` and `AnalyticCurveSupportGapParityTests` cover that case. The trimmed coaxial Bernstein enclosure and its caller remain open. |
+| #31084 | `surface/implicit.rs` and `offset/offset_executive/reach.rs` bound the radius and height of an authored ellipse in a translated frame. `Brep.DraftCylinderRim.cs` constructs circular rims directly. `OrdinaryCylinderRimDraftParityTests` and `AnalyticCurveSupportGapParityTests` cover that case. Wave 2E7 covers the trimmed coaxial Bernstein enclosure and local reach caller. |
 | #32853 | `offset/offset_executive/edgeuse.rs` omits a retained edge from speculative mate intersection. Managed sheet stitching and `Brep.OffsetSolid.cs` dispatch on geometry directly. See `OffsetSolidTests` and `RoundedSolidOffsetTests`. |
 | #33330 | `topology/brep/local_operation.rs::refuse_unsound` consults the previous input checks on a failed edit. Managed `DraftFaces.cs` checks material and shell orientation after immutable replacement. `DraftFacesTests` covers invalid inputs and cancellation. General defective-body acceptance remains open. |
 | #35100 | `offset/construction/bernstein.rs` shares tensor evaluations across the 7 × 7 trial grid. The distance and second-difference tests retain their roles. `BSplineSurface.CertifiedNormalOffset.cs` uses adaptive intervals for `TryFitNormalOffset`. See `TryFitNormalOffsetTests`. |
@@ -1013,6 +1013,39 @@ Across 303 behavior entries, 37 have targeted proof, one belongs to the host and
 265 remain open, including 12 partial entries. The 72 audits have 55 reviewed,
 8 partial and 9 pending entries. All 13 host-boundary decisions are recorded.
 
+### Wave 2E5–2E7 — selected drawing lines, cylinder contacts and offset reach
+
+The 2E1 frozen full run passed 18,570 of 18,578 in 01:02:14.3872097.
+The eight failures comprised one cone apex and seven split prisms.
+The chronological 2E2–2E6 receipt replay matches the cone case to its
+2E5 pass and all seven prism cases to 2E6 passes. Each match uses the
+same TUnit case ID and a later SHA-256-bound candidate and report.
+
+| Frozen candidate | Build | Targeted wall time | Result |
+| --- | ---: | ---: | --- |
+| 2E5 | 00:04:00.9629915 | 00:01:24.4010427 | 664/673. Seven split prism and two near-seam cases failed. |
+| 2E6 | 00:01:27.3255967 | 00:00:38.4100929 | 676/678. Both near-seam cases still failed. |
+| 2E7 | 00:00:44.8902208 | 00:00:38.8998475 | **704/704** in Release with zero skips and zero pending rechecks. |
+
+The 2E7 candidate ID is
+`3B39D58908B8E213366D5C0CE46C906E06CE335D989F44E58B269CEB38664DAE`.
+The targeted report SHA-256 is
+`DDAEAEA43E0F360E6885BAB43F3A0EF0431263E46BBE950DF564F4545A371CCA`.
+Full-suite verification of 2E7 is tracked separately.
+
+| Upstream | Scope and evidence |
+| --- | --- |
+| M2 #33425 | `OrthographicScene.Project` preserves occluders and earlier coincident owners when omitting lines. `OrthographicLineSelectionParityTests` compares all 128 masks on seven placements to the complete drawing. Additional native viewing directions and the dense crossing budget remain open. |
+| M2 #33538 | `hlr.rs::contact_splits` and `nearest_param` locate the generator endpoints in edge parameters. `DrawingCylinderRimParityTests` compares the four corner views from `engine/src/cmd/drawing_view_tests.rs`, two near-seam views, placed sector and incident 3D ownership. A projected tolerance overlap near a true contact must also survive the tighter projection check. |
+| Audit #31084 | `CoaxialRimReachParityTests` exercises `GetLocalOffsetReach` for the whole rim and trimmed arcs, either face order and the apex, displaced and tilted controls. The Bernstein bound applies only to a transverse cap and a certified coaxial rim. |
+| Q1 #33269 | `FaceBoundaryEndsTests` adds positive rational projected and offset curves, reversed clips, continued charts and extrema beyond the first turn. |
+| N2 #32774, #31553 | `NearCoincidentLoftParityTests` covers the dense zigzag knot and a mismatch between probes. The exact grid remains the fallback. General loft joins remain open. |
+| Full-suite rechecks | `SurfaceFoldCertificateTests` bounds roundoff in the stored cone angle at the apex. `ShellTests` joins straight shoulders before matching support origins on the two surviving cavities, following `consumed.rs::bridge_cut`. |
+
+Of 303 behavior candidates, 38 have targeted proof and one belongs to the host.
+The 264 open candidates include 13 partial entries. Of 72 audits, 56 are reviewed,
+7 partial and 9 pending. All 13 host-boundary decisions are recorded.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -1074,7 +1107,7 @@ classification is subject to correction from the actual managed comparison.
 | [`9e2cf51`](https://github.com/tangency-labs/solidcore/commit/9e2cf518d33a4d5af1fc6aa7a26f620c44e3f09f) #32912 solidcore: a body's faces share their trim pieces over the beside pool | Audit | — | `crates/solidcore-kernel/src/beside.rs` (+1) | Reviewed — native mass-piece scheduling preserves sum order |
 | [`b7e99e8`](https://github.com/tangency-labs/solidcore/commit/b7e99e8e564cd1cea5b44a7ef87a96d1ddaef4df) #33093 solidcore: work ahead a round of the workers at once; a lifted trim's parts ahead | Audit | — | `crates/solidcore-kernel/src/beside.rs` (+3) | Reviewed — native speculative work-ahead scheduling preserves consumed order |
 | [`876dc74`](https://github.com/tangency-labs/solidcore/commit/876dc7452d17bed61faed8690d62873160bd398c) #33139 solidcore: a surface gap bisection's stack pieces worked out beside each other | Audit | — | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Reviewed — native gap-bisection scheduling only |
-| [`4664549`](https://github.com/tangency-labs/solidcore/commit/4664549db21e070d5c32dc0c14f377079c132f74) #32774 solidcore: a join of two near-identical lofted faces no longer hangs proving they coincide | Behavior | N2 | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` (+3) | Partial — wave 2E1 dense map probes and exact grid fallback pass. Complete loft union pending |
+| [`4664549`](https://github.com/tangency-labs/solidcore/commit/4664549db21e070d5c32dc0c14f377079c132f74) #32774 solidcore: a join of two near-identical lofted faces no longer hangs proving they coincide | Behavior | N2 | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` (+3) | Partial — wave 2E7 catches internal knot mismatches before grid refinement. Complete loft union pending |
 | [`efbbe67`](https://github.com/tangency-labs/solidcore/commit/efbbe67fe32fa78822a6a08e726762be3f588e64) #31553 solidcore: unions of densely knotted lofts no longer spend minutes certifying surfaces that are far apart | Audit | — | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` | Partial — wave 2D4 bounded common-grid and exact coincidence; complete dense loft timing pending |
 | [`f639165`](https://github.com/tangency-labs/solidcore/commit/f6391657bc029a48070038bcf9402dfca878b99e) #32744 solidcore: the T-spline library moves from crates/geom into solidcore | Audit | — | `crates/solidcore-nurbs/src/lib.rs` (+6) | Partial — T-spline library relocation reviewed; managed T-mesh and sheet proof pending N5 |
 | [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Partial — wave 2E source bounds for regular sections in separated solver cells. Shared cells and tangencies pending |
@@ -1266,7 +1299,7 @@ classification is subject to correction from the actual managed comparison.
 | [`fffda8c`](https://github.com/tangency-labs/solidcore/commit/fffda8c16448b62d82ba8705eb169ece326bed3f) #32692 Shell: keep rounded holes and bosses building after STEP | Behavior | O2 | `crates/solidcore-kernel/src/surface/extend/analytic.rs` (+3) | Pending |
 | [`5d082c2`](https://github.com/tangency-labs/solidcore/commit/5d082c274ef6c30567114be165e741f4d7ec26d6) #22053 solidcore: offset simple evaluation at a collapsed boundary returns the one-sided limit | Behavior | O1 | `crates/solidcore-kernel/src/surface/offset_surface.rs` (+1) | Pending |
 | [`5ed0eca`](https://github.com/tangency-labs/solidcore/commit/5ed0ecae96d65343c277fe0fd3de33af4f5d2150) #32498 Offset Face: trim moved faces on the outer circle of a tangent bore groove | Behavior | O5A | `crates/solidcore-kernel/src/surface/surface/p11.rs` (+3) | Pending |
-| [`11e036a`](https://github.com/tangency-labs/solidcore/commit/11e036ac8a6261b0e7eb098ab6f48639bc832766) #31084 Draft: tapering a hole's wall bounds its circle edges in one step, about 4x faster | Audit | — | `crates/solidcore-kernel/src/surface/implicit.rs` (+1) | Partial — direct draft rims covered. Translated coaxial distance enclosure and offset caller remain open |
+| [`11e036a`](https://github.com/tangency-labs/solidcore/commit/11e036ac8a6261b0e7eb098ab6f48639bc832766) #31084 Draft: tapering a hole's wall bounds its circle edges in one step, about 4x faster | Audit | — | `crates/solidcore-kernel/src/surface/implicit.rs` (+1) | Reviewed — wave 2E7 trimmed coaxial rim bounds and cap reach, including reversed supports and off-axis fallback |
 | [`18c7b69`](https://github.com/tangency-labs/solidcore/commit/18c7b69b882ad3ba1116ddfb9d767071215e63e4) #32547 Offset Face: move the flat face of a cut sphere regardless of orientation | Behavior | O5A | `crates/solidcore-offset/src/offset/offset_geometry_creation.rs` (+1) | Pending |
 | [`60a7869`](https://github.com/tangency-labs/solidcore/commit/60a786908176d4db0d04b6060546e74543d550dc) #32778 Offset Face, Move Face: a pipe elbow's end face moves and turns, instead of "no certified bound" (DM-2.3a) | Behavior | O5B | `crates/solidcore-offset/src/offset/offset_executive/reach.rs` (+3) | Pending |
 | [`6e0d70f`](https://github.com/tangency-labs/solidcore/commit/6e0d70f4bec97bc0bb9d70309e2fd105c43297db) #32837 Shell: keep open-top slotted rounded plates free of almost-kink edges | Behavior | O2 | `crates/solidcore-offset/src/offset/offset_executive/crossing_loops.rs` | Pending |
@@ -1411,7 +1444,7 @@ classification is subject to correction from the actual managed comparison.
 | [`4fe170b`](https://github.com/tangency-labs/solidcore/commit/4fe170ba4dbcdc323427ebd9f04ef8c4980a5f88) #29374 perf(engine): model.edges measures a body's edges once per geometry, not on every call (#29328) | Audit | — | `crates/solidcore-kernel/src/query/api_queries.rs` (+1) | Reviewed — wave 2B-C1 verified combined arc length and midpoint query |
 | [`99e5228`](https://github.com/tangency-labs/solidcore/commit/99e52285d4412ebcea26aacacea4690580eea215) #33023 Hole threads: find tapped walls from exact geometry | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+1) | Pending |
 | [`d0d853d`](https://github.com/tangency-labs/solidcore/commit/d0d853ded8bf5a13120dead14f4497b8b04faf2b) #33545 solidcore: a probe's rays share the body's query cache instead of building it every ray | Audit | — | `crates/solidcore-kernel/src/query/brep.rs` (+3) | Reviewed — wave 2D5 fresh and cached scans and both missing-trim seam crossings pass |
-| [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 2E4 stored and extended UV, reflected offset clocks and breaks. General procedural carriers pending |
+| [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 2E7 adds rational projected and offset spline extrema, including continued charts. Other procedural carriers remain open |
 | [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Pending |
 | [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Partial — wave 2D5 retained-offset and form-only controls pass; fast edit policy pending |
 | [`89026bf`](https://github.com/tangency-labs/solidcore/commit/89026bf88ebea1bf3dcaa7445ba7edfc7a41ff02) #33614 solidcore goldens: the below-tolerance cone test no longer pins the face count of a B-rep that the refusal drops (#32293) | Audit | — | `crates/goldens/src/units/primitive_primitive_creation_p2.rs` | Reviewed — reference scratch topology assertion removed; public refusal tracked in T1 |
@@ -1438,8 +1471,8 @@ classification is subject to correction from the actual managed comparison.
 | [`298678d`](https://github.com/tangency-labs/solidcore/commit/298678d3d5b5a7bb73ccc6ce475d2a1aae397fc7) #32340 Reduce Mesh: Clean up zero-area triangles without opening closed meshes | Behavior | M1 | `crates/solidcore-faceted/src/mesh_reduce.rs` (+4) | Pending |
 | [`5f06ac3`](https://github.com/tangency-labs/solidcore/commit/5f06ac3baeb4e42d1bba83b46a009c0b1420ab6b) #32680 Drawings: the radius of a rounded edge on a round part can be dimensioned (#32589) | Behavior | M2 | `crates/cad-geom/src/lib.rs` (+1) | Verified — wave 2E tube circles, oblique refusals, centre order and strict torus identity |
 | [`45816d7`](https://github.com/tangency-labs/solidcore/commit/45816d7639c7d30d974e3056abe8fba1fca07a79) #32739 Viewport: a thin plate placed three or more times is drawn whole at every zoom | Host boundary | — | `crates/cad-geom/src/simplify.rs` (+1) | Reviewed — wave 1G verified reusable two-way Tess simplification deviation; host LOD selection stays host-owned |
-| [`cda352a`](https://github.com/tangency-labs/solidcore/commit/cda352a3c701a8a675cb94d973a2db1595e4b73d) #33425 Drawing views: hidden lines only for the bodies drawn exact, the rest only occlude | Behavior | M2 | `crates/solidcore-hlr/src/hlr.rs` (+2) | Pending |
-| [`d444bac`](https://github.com/tangency-labs/solidcore/commit/d444bac6bedd0342bfd196cc1b81e22c9a6aa438) #33538 Drawings: a cylinder's rims change visibility exactly where its side lines touch them | Behavior | M2 | `crates/solidcore-hlr/src/hlr.rs` | Pending |
+| [`cda352a`](https://github.com/tangency-labs/solidcore/commit/cda352a3c701a8a675cb94d973a2db1595e4b73d) #33425 Drawing views: hidden lines only for the bodies drawn exact, the rest only occlude | Behavior | M2 | `crates/solidcore-hlr/src/hlr.rs` (+2) | Partial — wave 2E7 per-placement line selection with occlusion and coincidence. Dense work bounds and additional native views pending |
+| [`d444bac`](https://github.com/tangency-labs/solidcore/commit/d444bac6bedd0342bfd196cc1b81e22c9a6aa438) #33538 Drawings: a cylinder's rims change visibility exactly where its side lines touch them | Behavior | M2 | `crates/solidcore-hlr/src/hlr.rs` | Verified — wave 2E7 incident silhouette contacts split cylinder rims in four views, at close seams and on a placed sector |
 | [`94f1dea`](https://github.com/tangency-labs/solidcore/commit/94f1dead788021a786eeb05657835a32d28b5d6c) #33652 Drawing views: spread silhouette tracing over the workers and stop re-reading chord sags in the crossings | Behavior | M2 | `crates/solidcore-hlr/src/hlr.rs` | Pending |
 | [`f9bea3d`](https://github.com/tangency-labs/solidcore/commit/f9bea3d4c89af437ace1edc925e27cdbba866f9b) #27746 Drawings: dimension a flat pattern view's edges, bend lines and cut-outs | Host boundary | — | `crates/cad-geom/src/lib.rs` (+2) | Reviewed — wave 2B-C1 verified straight runs, corners, circles and finite drawing dimension geometry |
 | [`15e9ef8`](https://github.com/tangency-labs/solidcore/commit/15e9ef8654b2186e8ad8df95e6beef9df628380b) #33995 Mesh export: Fine and Finest no longer fail on a small face that narrows to a point | Behavior | M1 | `crates/solidcore-tess/src/mesher/mod.rs` (+1) | Pending |

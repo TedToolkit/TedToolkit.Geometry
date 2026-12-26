@@ -52,11 +52,11 @@ public sealed partial class Brep
         ProjectFaceSilhouettes(frame, includeFreeform, cancellationToken, spatialTracks: null);
 
     internal ImmutableArray<BrepFaceId> AddSpatialSilhouetteTracks(Frame3d frame, bool includeFreeform, List<SpatialSilhouetteTrack> tracks,
-        CancellationToken cancellationToken, OrthographicTrimBoundary?[]? trims = null) =>
-        ProjectFaceSilhouettes(frame, includeFreeform, cancellationToken, tracks, trims).UnsupportedFaces;
+        CancellationToken cancellationToken, OrthographicTrimBoundary?[]? trims = null, bool trace = true) =>
+        ProjectFaceSilhouettes(frame, includeFreeform, cancellationToken, tracks, trims, trace).UnsupportedFaces;
 
     private BrepProjectedFaceSilhouettes ProjectFaceSilhouettes(Frame3d frame, bool includeFreeform, CancellationToken cancellationToken,
-        List<SpatialSilhouetteTrack>? spatialTracks, OrthographicTrimBoundary?[]? trims = null)
+        List<SpatialSilhouetteTrack>? spatialTracks, OrthographicTrimBoundary?[]? trims = null, bool trace = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!frame.Origin.IsFinite || !frame.IsValid())
@@ -90,13 +90,15 @@ public sealed partial class Brep
                 }
                 if (ReadSilhouetteAxis(analytic) is not { } axis)
                 {
-                    if (includeFreeform)
+                    if (includeFreeform && trace)
                         curves.AddRange(ProjectFreeformSilhouettes(id, face.Surface, region ?? new FaceUvRegion(this, face), frame,
                             cancellationToken, spatialTracks));
-                    else
+                    else if (!includeFreeform)
                         unsupported.Add(id);
                     continue;
                 }
+                if (!trace)
+                    continue;
                 region ??= new(this, face);
                 var bounds = face.Surface.GetControlNetBounds();
                 var boundary = ReadSilhouetteBoundary(face, cancellationToken);

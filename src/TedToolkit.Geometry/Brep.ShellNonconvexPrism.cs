@@ -174,8 +174,14 @@ public sealed partial class Brep
             return null;
         }
         if (section.Regions.Length < 2 ||
-            section.Regions.Any(region => !region.Holes.IsEmpty || region.Outer.Segments.Any(segment => segment is not ProfileLine)) ||
-            !PlanarProfileBoolean.Combine(section.Regions.AsSpan(), [geometry.Region], PlanarBooleanOperation.Difference,
+            section.Regions.Any(region => !region.Holes.IsEmpty || region.Outer.Segments.Any(segment => segment is not ProfileLine)))
+            return null;
+
+        // consumed.rs::bridge_cut continues each shoulder across a consumed neck.
+        // Disjoint contours can retain intermediate offset nodes on that support.
+        // Build a single wall before assigning the contributing trimmed spans.
+        var regions = section.Regions.Select(JoinShoulders).ToArray();
+        if (!PlanarProfileBoolean.Combine(regions, [geometry.Region], PlanarBooleanOperation.Difference,
                 zone, cancellationToken).IsEmpty)
             return null;
 
@@ -183,11 +189,11 @@ public sealed partial class Brep
         var groups = new int[original.Length];
         if (GroupCoincidentSupports(moved, resolution, groups) is not { } planes)
             return null;
-        var cavities = new (Brep Cell, SupportOffsetLineage? Origins)[section.Regions.Length];
+        var cavities = new (Brep Cell, SupportOffsetLineage? Origins)[regions.Length];
         for (var i = 0; i < cavities.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var cell = BrepPrimitives.CreateProfilePrism(section.Regions[i], frame, lower, upper, zone, tolerance);
+            var cell = BrepPrimitives.CreateProfilePrism(regions[i], frame, lower, upper, zone, tolerance);
             var supports = cell.ReadPlanarFaceSupports(new bool[cell._faces.Length], origin, resolution, cancellationToken);
             var emitted = supports.Select(support => MatchRibSupport(planes, support, resolution)).ToList();
             if (emitted.Any(index => index < 0))
@@ -199,6 +205,18 @@ public sealed partial class Brep
             cavities[i] = (cell, origins);
         }
         return cavities;
+
+        PlanarProfileRegion JoinShoulders(PlanarProfileRegion region)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var nodes = region.Outer.Segments.Select(segment => segment.Start).ToArray();
+            // JoinStraightRuns allows three times its input distance, including across the loop seam.
+            var corners = PlanarProfileFitting.JoinStraightRuns(nodes, resolution / 3);
+            if (corners.Length == nodes.Length)
+                return region;
+            var sides = corners.Select((point, i) => new ProfileLine(point, corners[(i + 1) % corners.Length]));
+            return new(new([.. sides]), []);
+        }
     }
 
     private void LimitSplitPrismOrigins(Brep cell, PlanarCellSupport[] supports, Vector3d sweepAxis, Point3d origin,

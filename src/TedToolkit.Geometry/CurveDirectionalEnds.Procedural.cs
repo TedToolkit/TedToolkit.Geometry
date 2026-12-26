@@ -16,14 +16,15 @@ internal static partial class CurveDirectionalEnds
         var breaks = new SortedSet<double> { range.Min, range.Max };
         switch (curve)
         {
-            case CurveOnSurface trace when !trace.Surface.HasInteriorBreaks:
+            case CurveOnSurface trace when HasConnectedSupport(trace, range):
                 foreach (var site in trace.GetBreaks(range))
                     breaks.Add(site.Parameter);
                 break;
-            case ProjectedCurve3d { SourceCurve: BSplineCurve basis }:
-                AddKnots(basis);
+            case ProjectedCurve3d projection when SupportsSource(projection.SourceCurve):
+                foreach (var (knot, _) in projection.GetSourceKnots(range))
+                    breaks.Add(knot);
                 break;
-            case OffsetCurve3d { SourceCurve: BSplineCurve } offset:
+            case OffsetCurve3d offset when SupportsSource(offset.SourceCurve):
                 // The displayed knot clock is reflected on reversal, including after a trim.
                 foreach (var knot in offset.GetKnots(range))
                     breaks.Add(knot);
@@ -49,11 +50,21 @@ internal static partial class CurveDirectionalEnds
             left = right;
         }
 
-        void AddKnots(BSplineCurve spline)
+        bool SupportsSource(ICurve3d source)
         {
-            foreach (var knot in spline.Knots)
-                if (knot > range.Min && knot < range.Max)
-                    breaks.Add(knot);
+            if (source is BSplineCurve)
+                return true;
+            if (source is not HomogeneousBSplineCurve rational)
+                return false;
+
+            // Require the same positive carrier weights as the direct directional spline solve.
+            foreach (var pole in rational.ControlPoints)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!(pole.Weight > 0))
+                    throw new ArithmeticException("The procedural source has a nonpositive spline weight.");
+            }
+            return true;
         }
 
         void Search(double lo, double hi, int depth)
@@ -92,6 +103,40 @@ internal static partial class CurveDirectionalEnds
                 include(Evaluate(curve, middle));
             Search(lo, middle, depth + 1);
             Search(middle, hi, depth + 1);
+        }
+    }
+
+    // A full-multiplicity knot can separate two unrelated sheets. The chain rule
+    // applies on this edge if its bounded UV image is strictly clear of every such cut.
+    private static bool HasConnectedSupport(CurveOnSurface trace, ParameterInterval range)
+    {
+        var sheet = trace.Surface;
+        if (!sheet.HasInteriorBreaks)
+            return true;
+        if (!CurveGapQueries.TryEncloseCurve(trace.ParameterCurve, range, out var uv))
+            return false;
+
+        var u = uv.X;
+        var v = uv.Y;
+        if (!trace.UsesStoredUv)
+        {
+            var chart = trace.SurfaceDomain;
+            u = new(chart.U.Clamp(u.Low), chart.U.Clamp(u.High));
+            v = new(chart.V.Clamp(v.Low), chart.V.Clamp(v.High));
+        }
+        return ClearOfCuts(sheet.KnotsU, sheet.DegreeU, u) && ClearOfCuts(sheet.KnotsV, sheet.DegreeV, v);
+
+        static bool ClearOfCuts(ReadOnlySpan<double> knots, int degree, Interval active)
+        {
+            var end = knots.Length - degree - 1;
+            for (var i = degree + 1; i < end - degree; i++)
+            {
+                var knot = knots[i];
+                if (knots[degree] < knot && knot < knots[end] && knot == knots[i + degree] &&
+                    active.Low <= knot && knot <= active.High)
+                    return false;
+            }
+            return true;
         }
     }
 

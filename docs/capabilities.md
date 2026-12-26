@@ -290,6 +290,12 @@ parameter interval. `DrawingLineGeometry`, `DrawingLoopGeometry` and
 `DrawingCentreLineGeometry` expose reusable planar view clipping, straight-run
 and circle recognition, alignment and dimension stroke geometry.
 
+To draw selected instances in an assembly, pass one flag per placement in
+`OrthographicSceneOptions.DrawLines` to `OrthographicScene.Project`. For example,
+`DrawLines = [true, false]` draws the first instance and lets the second hide
+parts of it. An empty selection array draws every placement. Use the placement
+index when reading the result because a suppressed track can have empty pieces.
+
 `DrawingSectionView.Create` accepts a straight full cut or a two-leg
 half cut. Pass the parent view frame, the cutting points in that view
 and the side to keep. Use `GetKeptLoop` for the closed cutting profile.
