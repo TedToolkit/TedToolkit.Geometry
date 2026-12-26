@@ -132,6 +132,13 @@ public sealed partial class BSplineSurface
         var knots = alongU ? _knotsU : _knotsV;
         var degree = alongU ? DegreeU : DegreeV;
         SplineKnots.ValidateCurveInsertions(knots, degree, insertions, degree, argument);
+        return RefineSortedKnots(alongU, insertions);
+    }
+
+    private BSplineSurface RefineSortedKnots(bool alongU, ReadOnlySpan<double> insertions)
+    {
+        var knots = alongU ? _knotsU : _knotsV;
+        var degree = alongU ? DegreeU : DegreeV;
         var transverseCount = alongU ? _countV : ControlPointCountU;
         var points = new Point3d[_controlPoints.Length + insertions.Length * transverseCount];
         var weights = _weights.Length == 0 ? [] : new double[points.Length];

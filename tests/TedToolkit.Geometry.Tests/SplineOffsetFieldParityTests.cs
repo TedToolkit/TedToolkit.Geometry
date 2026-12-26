@@ -171,6 +171,7 @@ internal sealed class SplineOffsetFieldParityTests
             var top = edited.Evaluate(u, 1);
             var previous = tube.Evaluate(u, 1);
             await Assert.That(bottom.X * bottom.X + bottom.Y * bottom.Y).IsEqualTo(100d).Within(1e-10);
+            await Assert.That(bottom.Z).IsEqualTo(0d).Within(1e-12);
             await Assert.That(top.X * top.X + top.Y * top.Y).IsEqualTo(225d).Within(1e-10);
             await Assert.That(top.Z).IsEqualTo(20d).Within(1e-12);
             await Assert.That(top.X).IsEqualTo(1.5 * previous.X).Within(1e-12);

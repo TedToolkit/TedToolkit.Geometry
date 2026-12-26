@@ -753,11 +753,40 @@ low-level result explicitly.
 
 ### Extend two adjacent strips to a corner
 
-Pass the two free end IDs to `Brep.ExtendSheetCorner` on a rectangular
-planar base with two rectangular side strips. The shorter strip sets
-the length of the common seam. A longer strip keeps a free edge beyond
-that seam. The result keeps the input face order. The operation refuses
+Pass the two free end IDs to `Brep.ExtendSheetCorner` on a planar base
+with two rectangular side strips. Their attachment edges must meet at
+a right angle. The base can have a curved cutout elsewhere on its outer
+loop. The cutout stays on the same surface with its original trim.
+The shorter strip sets the length of the common seam. A longer strip keeps a
+free edge beyond that seam. The result keeps the input face order. The operation refuses
 picks that would meet behind the selected ends.
+
+### Inspect the support of a face
+
+Use `ReadFaceControlNet` to see the original spline, including the parts
+outside the trims. Set the point budget to the largest net you can display.
+The limit applies to the product of the row and column counts. A sphere
+with nine rows and five columns needs a budget of at least 45.
+
+```csharp
+var read = body.ReadFaceControlNet(face, maxPoints: 1024, convertToFreeform: true);
+if (read.Surface is { } surface)
+{
+    Console.WriteLine($"{surface.ControlPointCountU} × {surface.ControlPointCountV}");
+    Console.WriteLine(read.EditRefusal?.ToString() ?? "No trim or knot restriction");
+}
+else
+{
+    Console.WriteLine(read.Refusal);
+}
+```
+
+The default read requires an authored spline. Opt into conversion for a
+supported analytic face to inspect its exact spline form. `SameSense` is null on the converted
+net because its temporary sheet has no shell orientation. `Ties` groups the controls on a seam
+or pole. The same query accepts a portable body through
+`BrepOperations.ReadFaceControlNet`. Reading a trimmed patch returns the
+whole support. Inspect `EditRefusal` for the first restriction on editing it.
 
 ### Replay a face edit
 
@@ -776,6 +805,80 @@ A polynomial patch can receive the same edit after knot insertion or degree
 elevation. A weighted patch needs the same normalized basis. A moved side
 also needs compatible neighbors. For portable bodies, use
 `BrepOperations.CreateFaceOffsetField` and `BrepOperations.ApplyFaceOffsetField`.
+
+For an open knot vector, replay on a polynomial surface can fill the
+active endpoints to degree plus one. It can also align a full interior
+break. The two pieces keep their distinct one-sided values. Both supports
+must admit the added knots inside their full knot vectors and at or
+between their active ends. Moving an entire seam requires compatible
+neighbors even when a field fits the selected support.
+
+### Refit a spline wall between planar caps
+
+Pass a `BrepFaceRefitPlan` for the wall to `Brep.RefitSplineFaces`.
+An exact boundary against an unselected neighbor keeps its edge. A cap can keep its plane
+and receive a new trim when the wall needs a different boundary row.
+The trim must fit inside the existing chart. The operation bounds the
+edge gap on the entire trim. If a valid fit exceeds the distance budget,
+`Body` is null and `DeviationBounds` gives the proposed bounds in input
+order. An incompatible edge raises `NotSupportedException`.
+
+### Split one cell of a T-spline
+
+The visible spans of a newly created cage each occupy one unit of its
+parameter chart. A 4 × 4 cubic grid has 16 visible cells. The controls
+outside the editable rectangle supply the end conditions.
+
+```csharp
+var cage = TSplineSurface3d.CreateFlat(100, 60, 4, 4);
+var split = cage.SplitCells([new(1.5, 1.5)]);
+Console.WriteLine(split.GetCells().Length); // 19
+var regular = split.AsOneTensor();
+if (regular.IsRegular)
+{
+    BSplineSurface patch = regular.ToTensor();
+    Console.WriteLine(patch.Evaluate(1.5, 1.5));
+}
+```
+
+Use parameter points strictly inside the cells. Each pick sees the
+result of the previous one. A split interpolates new cage positions
+and can change the surface near the junction. To export the current
+shape, `AsOneTensor` instead extends the existing grid lines and inserts
+the missing knots in homogeneous coordinates. If a regular net cannot
+be produced within the supported limits, keep the original cage and
+inspect `IsRegular` before calling `ToTensor`. Merging removes authored
+controls. Save the original snapshot for an exact undo.
+
+### Pull controls to an offset
+
+Use `FormTargetPull.Land` to reach a measured clearance. Supply a batch
+measurement that returns the nearest foot and the material side of
+each active point. At contact include an outward normal. When a point
+lands, the next batch omits it. The final array keeps the original
+selection order.
+
+A positive offset is outside a solid. An offset of zero takes the supplied
+hits as they are. To pull in a direction, include the direction in
+`FormPullStart`. Inspect each return before editing the cage. A miss
+reports the closest measured distance to the requested offset. An
+unmeasured point has no distance. Neither gives a position to install.
+
+### Smooth cage controls
+
+Use `FormControlCage3d.TrySmoothControls` for a quad cage. For several
+levels, pass the shared positions and a `FormCageSmoothLevel` for each
+level. Keep the same point IDs at every level and select a point on
+only one. Each pass reads the previous positions, so changing selection
+order gives the same result.
+
+Choose `FormCageSmoothing.Smooth` to reduce a bump. Use `EvenOut` to
+redistribute interior points in their tangent planes. On a rim or crease,
+movable points slide along the original chain. Corners and junctions
+stay fixed. The output contains only positions that moved more than
+1e-9 model units. A stationary edit succeeds with an empty result.
+`FormCageOperations.TrySmoothControls` accepts portable coordinates
+and returns the changed controls by their original index.
 
 ### Join two spline patches
 

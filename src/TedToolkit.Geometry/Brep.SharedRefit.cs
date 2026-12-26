@@ -13,7 +13,9 @@ public sealed partial class Brep
     /// <returns>The edited body and certified deviation bounds in request order. A bound over the limit
     /// returns a null body and all proposed bounds.</returns>
     /// <remarks>Only authored clamped polynomial charts with one regular edge per side are supported.
-    /// Open sides are free. A side against an unselected face must fit an exact held row. Selected
+    /// Open sides are free. A side against an unselected face retains its exact row when possible.
+    /// Otherwise an affine planar neighbor can follow the new edge on its unchanged support
+    /// when the projected trim fits its rectangle and the full lift is certified at body tolerance. Selected
     /// neighbors share a row led by the smaller face ID. Opposite sides can form a seam. The result
     /// preserves topology IDs and verifies the shared positions without imposing tangent continuity.
     /// The sample and certificate budgets of <see cref="BSplineSurface.RefitSharedPatches"/> apply.</remarks>
@@ -60,6 +62,7 @@ public sealed partial class Brep
 
         var joins = new List<SplinePatchRefitJoin>();
         var held = new HashSet<BrepEdgeId>();
+        var followers = new Dictionary<BrepEdgeId, BrepEdgeUseReference>();
         foreach (var index in boundaries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -86,19 +89,35 @@ public sealed partial class Brep
                     throw new NotSupportedException($"The radial uses of edge {index} exclude the selected face.");
                 var patch = a ? f : g;
                 var side = sides[patch][a ? first.TrimIndex : second.TrimIndex].Side;
-                patches[patch] = patches[patch] with { Held = patches[patch].Held | side };
-                held.Add(edge);
+                if (CanHoldRefitSide(patches[patch], side))
+                {
+                    patches[patch] = patches[patch] with { Held = patches[patch].Held | side };
+                    held.Add(edge);
+                }
+                else
+                {
+                    var use = a ? second : first;
+                    if (ReadBooleanTrimPlane(GetFace(use.Face)) is null)
+                        throw new NotSupportedException($"The space cannot hold edge {index} and face {use.Face.Index} cannot follow it.");
+                    followers.Add(edge, use);
+                }
             }
         }
 
-        var (surfaces, bounds) = BSplineSurface.RefitSharedPatches(patches, joins.ToArray(), maximumDeviation, cancellationToken);
+        // edit_faces screens the moving sides before issuing a tolerance miss.
+        // Get the installed rows once, then apply the caller's limit after the screen.
+        var screen = followers.Count > 0 && maximumDeviation > 0 && double.IsFinite(maximumDeviation);
+        var (surfaces, bounds) = BSplineSurface.RefitSharedPatches(patches, joins.ToArray(),
+            screen ? double.MaxValue : maximumDeviation, cancellationToken);
         var deviations = new double[bounds.Length];
         for (var i = 0; i < bounds.Length; i++)
             deviations[order[i]] = bounds[i];
         if (surfaces is null)
             return (null, deviations);
 
-        var updated = SpliceRefitFaces(sorted, sides, surfaces, held, cancellationToken);
+        var updated = SpliceRefitFaces(sorted, sides, surfaces, held, followers, cancellationToken);
+        if (screen && bounds.Any(value => value > maximumDeviation))
+            return (null, deviations);
         if (updated.CheckTopology(cancellationToken).Length != 0)
             throw new InvalidOperationException("The refit produced invalid boundary topology.");
         if (IsManifoldSolid && CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward &&
@@ -110,7 +129,7 @@ public sealed partial class Brep
     }
 
     private Brep SpliceRefitFaces(BrepFaceRefitPlan[] sorted, SplineSheetSide[][] sides, BSplineSurface[] surfaces,
-        HashSet<BrepEdgeId> held, CancellationToken token)
+        HashSet<BrepEdgeId> held, Dictionary<BrepEdgeId, BrepEdgeUseReference> followers, CancellationToken token)
     {
         var faces = (BrepFace[])_faces.Clone();
         var loops = (BrepLoop[])_loops.Clone();
@@ -183,6 +202,12 @@ public sealed partial class Brep
             loops[loop.Index] = new(trims);
         }
 
+        foreach (var (edge, use) in followers)
+        {
+            token.ThrowIfCancellationRequested();
+            InstallRefitFollower(edge, use, edges[edge.Index], loops, token);
+        }
+
         // A vertex can also meet a wire or an unedited face not incident to any shared side.
         for (var i = 0; i < edges.Length; i++)
         {
@@ -191,7 +216,14 @@ public sealed partial class Brep
             CheckEndpoint(edge.StartVertex, edge.Interval.Min, edge, i);
             CheckEndpoint(edge.EndVertex, edge.Interval.Max, edge, i);
         }
-        return new(vertices, edges, loops, faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
+        var result = new Brep(vertices, edges, loops, faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
+        foreach (var (edge, use) in followers)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!result.TryBoundEdgeTrimGap(edge, Tolerance, out _, token, usePiecewiseSplineProof: true))
+                throw CannotFollowRefitSide(edge, use.Face);
+        }
+        return result;
 
         void Assign(BrepVertexId id, Point3d point)
         {

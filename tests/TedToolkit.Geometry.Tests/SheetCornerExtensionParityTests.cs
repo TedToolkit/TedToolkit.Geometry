@@ -73,6 +73,58 @@ internal sealed class SheetCornerExtensionParityTests
         }
     }
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_keep_the_quarter_circle_cut_out_of_the_plate_when_the_two_strips_meet(bool swapped)
+    {
+        // surface_extend.rs::bitten_plate removes the quarter disk opposite the selected corner.
+        var bite = new CircularArc3d(new(Frame3d.Identity, 5), 0, Math.PI / 2).ToBSplineCurve().Reverse();
+        var floor = BrepPrimitives.CreatePlanarFaces([
+            new LineSegment3d(new(5, 0, 0), new(20, 0, 0)),
+            new LineSegment3d(new(20, 0, 0), Corner),
+            new LineSegment3d(Corner, new(0, 20, 0)),
+            new LineSegment3d(new(0, 20, 0), new(0, 5, 0)), bite]);
+        var source = FoldedPlate(30, 5, 15, 8, floor);
+        var middle = 5 / Math.Sqrt(2);
+        var arc = Find(source, new(middle, middle, 0));
+        source = source.WithFaceMassAttribute(new(0), new(2, .5)).WithEdgeMassAttribute(arc, new(3, .2));
+        var before = source.GetEdge(arc);
+        var baseArea = 400 - 6.25 * Math.PI;
+        await Assert.That(source.Faces.Length).IsEqualTo(3);
+        await Assert.That(source.Edges.Length).IsEqualTo(11);
+        await Assert.That(source.Vertices.Length).IsEqualTo(9);
+        await Assert.That(source.CheckTopology().Length).IsEqualTo(0);
+        await Assert.That(source.GetFaceArea(new(0))).IsEqualTo(baseArea).Within(1e-6);
+
+        var (a, b) = Pick(source);
+        var result = source.ExtendSheetCorner(swapped ? [b, a] : [a, b]);
+        var alpha = Math.PI / 6;
+        var beta = Math.PI / 12;
+        var rise = 8 * Math.Sin(beta);
+        await AssertJoint(result, new(20 + rise / Math.Tan(alpha), 20 + 8 * Math.Cos(beta), rise));
+        await Assert.That(result.Edges.Length).IsEqualTo(11);
+        await Assert.That(result.Vertices.Length).IsEqualTo(9);
+        await Assert.That(result.GetFaceArea(new(0))).IsEqualTo(baseArea).Within(1e-6);
+        await Assert.That(result.GetFaceArea(new(1))).IsEqualTo(100 + 25 * Math.Sin(alpha) / (2 * Math.Tan(beta))).Within(1e-7);
+        await Assert.That(result.GetFaceArea(new(2))).IsEqualTo(160 + 64 * Math.Sin(beta) / (2 * Math.Tan(alpha))).Within(1e-7);
+        var kept = result.GetFace(new(0));
+        await Assert.That(kept.MassAttribute).IsEqualTo(source.GetFace(new(0)).MassAttribute);
+        await Assert.That(kept.Surface.ActiveSurfaceBounds).IsEqualTo(source.GetFace(new(0)).Surface.ActiveSurfaceBounds);
+        var id = Find(result, new(middle, middle, 0));
+        var after = result.GetEdge(id);
+        await Assert.That(result.IsLaminaEdge(id)).IsTrue();
+        await Assert.That(after.MassAttribute).IsEqualTo(before.MassAttribute);
+        await Assert.That(after.Interval).IsEqualTo(before.Interval);
+        if (after.Curve is not BSplineCurve spline || !spline.TryGetAnalyticGeometry(out var geometry, after.Interval) ||
+            geometry is not CircularArc3d arcForm)
+            throw new InvalidOperationException("The retained trim lost its quarter circle.");
+        await Assert.That(arcForm.Circle.Radius).IsEqualTo(5d).Within(1e-9);
+        await Assert.That(Near(arcForm.Circle.Center, default)).IsTrue();
+        await Assert.That(arcForm.EndAngleRadians - arcForm.StartAngleRadians).IsEqualTo(Math.PI / 2).Within(1e-9);
+        await Assert.That(source.GetFaceArea(new(1))).IsEqualTo(100d).Within(1e-7);
+    }
+
     private static async Task AssertJoint(Brep result, Point3d end)
     {
         await Assert.That(result.Faces.Length).IsEqualTo(3);
@@ -90,11 +142,11 @@ internal sealed class SheetCornerExtensionParityTests
 
     private static double Area(Brep sheet) => Enumerable.Range(0, sheet.Faces.Length).Sum(i => sheet.GetFaceArea(new(i)));
 
-    private static Brep FoldedPlate(double angleX, double widthX, double angleY, double widthY)
+    private static Brep FoldedPlate(double angleX, double widthX, double angleY, double widthY, Brep? floor = null)
     {
         var x = angleX * Math.PI / 180;
         var y = angleY * Math.PI / 180;
-        var floor = BrepPrimitives.CreatePlanarRectangle(new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0)),
+        floor ??= BrepPrimitives.CreatePlanarRectangle(new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0)),
             new(0, 0, 20, 20));
         var first = BrepPrimitives.CreatePlanarRectangle(new PlanarSurface3d(new(20, 0, 0),
             new(Math.Cos(x), 0, Math.Sin(x)), new(0, 1, 0)), new(0, 0, widthX, 20));

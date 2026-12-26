@@ -17,6 +17,11 @@ namespace TedToolkit.Geometry.Ops;
 public sealed record FormCageExtrusionRecord(FormCageRecord Cage, ImmutableSortedDictionary<int, int> CapControls,
     ImmutableArray<CageExtrusionWall> Walls);
 
+/// <summary>A changed cage control in the shared index space of all input levels.</summary>
+/// <param name="Index">The zero-based index into the input point list.</param>
+/// <param name="Position">The final position in model units.</param>
+public readonly record struct FormControlMoveRecord(int Index, Coordinate3 Position);
+
 /// <summary>Constructs and edits portable subdivision cages through the geometry kernel.</summary>
 public static class FormCageOperations
 {
@@ -72,6 +77,28 @@ public static class FormCageOperations
                 direction is { } axis ? ReadVector(axis) : null, origin is { } anchor ? Read(anchor) : null))
             return false;
         result = Write(projected);
+        return true;
+    }
+
+    /// <summary>Relaxes weighted controls on one or more levels of the same point array.</summary>
+    /// <param name="points">Shared model-space positions before the first pass.</param>
+    /// <param name="levels">Face cycles, creases and weighted controls for each level.</param>
+    /// <param name="mode">Whether to relax in space or in the local tangent plane.</param>
+    /// <param name="strength">Fraction of each step to take, greater than zero and at most one.</param>
+    /// <param name="iterations">Number of simultaneous updates, from one through 100.</param>
+    /// <param name="moved">Only controls that moved, in ascending index order. Empty on refusal.</param>
+    /// <returns>True when the edit was evaluated, including a stationary result.</returns>
+    public static bool TrySmoothControls(ReadOnlySpan<Coordinate3> points, ReadOnlySpan<FormCageSmoothLevel> levels,
+        FormCageSmoothing mode, double strength, int iterations, out ImmutableArray<FormControlMoveRecord> moved)
+    {
+        moved = [];
+        if (points.Length > FormControlCage3d.MaximumControls ||
+            !FormControlCage3d.TrySmoothControls(ReadPoints(points), levels, mode, strength, iterations, out var result))
+            return false;
+        var controls = ImmutableArray.CreateBuilder<FormControlMoveRecord>(result.Length);
+        foreach (var move in result)
+            controls.Add(new(move.Index, Write(move.Position)));
+        moved = controls.MoveToImmutable();
         return true;
     }
 

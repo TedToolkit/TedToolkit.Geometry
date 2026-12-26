@@ -118,6 +118,9 @@ public sealed class SplineOffsetField
     /// <returns>A new surface with the control field applied.</returns>
     /// <remarks>On a polynomial support, the sum uses common degrees and the union of knot multiplicities,
     /// taking the target's knot values within 1e-12 times the larger of one and the knot range.
+    /// The union retains full interior breaks and can fill repeated active endpoints on open axes.
+    /// The first and last active parameters remain fixed. An insertion strictly
+    /// beyond either one cannot merge the two knot vectors.
     /// A weighted target requires a matching net. Each Cartesian control then moves by its vector and
     /// keeps its weight. The target's storage is never changed.</remarks>
     /// <exception cref="ArgumentNullException">The surface is null.</exception>
@@ -211,8 +214,8 @@ public sealed class SplineOffsetField
         var b = alongU ? field.KnotsU : field.KnotsV;
         var addToTarget = Missing(a, b, tolerance);
         var addToField = Missing(b, a, tolerance);
-        target = alongU ? target.InsertKnotsU(addToTarget) : target.InsertKnotsV(addToTarget);
-        field = alongU ? field.InsertKnotsU(addToField) : field.InsertKnotsV(addToField);
+        target = target.RefineOffsetAxis(alongU, addToTarget);
+        field = field.RefineOffsetAxis(alongU, addToField);
         if (!SameKnots(alongU ? target.KnotsU : target.KnotsV, alongU ? field.KnotsU : field.KnotsV, tolerance))
             throw new ArgumentException("The offset and support knots could not be merged.");
     }
@@ -336,6 +339,32 @@ public sealed partial class BSplineSurface
             var scale = Math.Max(1, Math.Max(a.OffsetFrom(default).MaximumMagnitude, b.OffsetFrom(default).MaximumMagnitude));
             return a.OffsetFrom(b).MaximumMagnitude > 1e-12 * scale;
         }
+    }
+
+    // OffsetField::apply uses nurbs/srf_tool/p1.rs::insert_knots, the batch
+    // refiner. Basis alignment can fill open ends and insert full interior breaks.
+    // Public knot editing still requires a strictly interior station and keeps
+    // at least positional continuity at every edited knot.
+    internal BSplineSurface RefineOffsetAxis(bool alongU, ReadOnlySpan<double> additions)
+    {
+        if (additions.IsEmpty)
+            return this;
+        var knots = alongU ? _knotsU : _knotsV;
+        var degree = alongU ? DegreeU : DegreeV;
+        var end = knots.Length - degree - 1;
+        if (additions.Length > MaxAxisInsertions(alongU))
+            throw new ArgumentException("The refined offset net would be too large.");
+
+        // The descending merge keeps the prefix through knot p. An earlier
+        // station would follow it out of order. Beyond the upper active end
+        // the last blend would read control k past the newly allocated grid.
+        if (additions[0] <= knots[0] || additions[0] < knots[degree] ||
+            additions[^1] > knots[end] || additions[^1] >= knots[^1])
+            throw new ArgumentException("The exterior knots cannot be merged into a common spline basis.");
+
+        // A full break or active end may have degree + 1 copies. The surface
+        // constructor checks the sorted vector and all final multiplicities.
+        return RefineSortedKnots(alongU, additions);
     }
 
     // nurbs/knots.rs::find_span uses the first or last usable span outside the

@@ -14,8 +14,8 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels selection, cutting and result validation.</param>
     /// <returns>A sewn sheet with the same face order. The common edge reaches the nearer top.
     /// Any remaining length of the intersection bounds the taller strip alone.</returns>
-    /// <remarks>The supported sheet has a planar rectangular base with one rectangular strip attached
-    /// to each of two adjacent sides. Both strips must meet in front of their selected ends and
+    /// <remarks>The supported sheet has a planar base with a single outer trim and two rectangular strips
+    /// attached to perpendicular sides at one corner. Both strips must meet in front of their selected ends and
     /// within four times their combined bounding-box diagonal. An extension along or across an
     /// incident face is refused. The two continued faces keep their original plane charts.</remarks>
     /// <exception cref="ArgumentException">The selection does not pick two distinct free ends at one corner.</exception>
@@ -44,8 +44,8 @@ public sealed partial class Brep
             throw new ArgumentException("The end edges must meet at the same corner.", nameof(ends));
         if (GetFaceEdgeIds(first[0]).Intersect(GetFaceEdgeIds(second[0])).Any())
             throw new NotSupportedException("The selected faces already meet.");
-        if (!IsSheet || _faces.Length != 3 || _edges.Length != 10 || _vertices.Length != 8 || !(Tolerance > 0))
-            throw new NotSupportedException("The corner requires a rectangular base and exactly two attached strips.");
+        if (!IsSheet || _faces.Length != 3 || !(Tolerance > 0))
+            throw new NotSupportedException("The corner requires a planar base and exactly two attached strips.");
 
         var floor = new BrepFaceId(3 - first[0].Index - second[0].Index);
         var panels = new PlanarTrimUse[3][];
@@ -58,8 +58,25 @@ public sealed partial class Brep
             if (face.Loops.Length != 1)
                 throw new NotSupportedException("Each panel must have one outer loop.");
             var loop = GetLoop(face.Loops[0]);
+            // surface_extend.rs::each_other grows only the selected pair. The
+            // opposite boundary of their base can be trimmed independently.
+            if (i == floor.Index)
+            {
+                if (loop.TrimCount < 4 || loop.Edges.Length != loop.TrimCount ||
+                    _edges.Length != loop.TrimCount + 6 || _vertices.Length != loop.TrimCount + 4)
+                    throw new NotSupportedException("The two strips must attach to a single planar outline.");
+                foreach (var use in loop.Edges)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var edge = GetEdge(use.Edge);
+                    if (edge.StartVertex is not { } fromVertex || edge.EndVertex is not { } toVertex ||
+                        GetVertex(fromVertex).Point.OffsetFrom(GetVertex(toVertex).Point).Length <= 10 * Tolerance)
+                        throw new NotSupportedException("The base outline requires distinct corners.");
+                }
+                continue;
+            }
             if (loop.TrimCount != 4 || loop.Edges.Length != 4)
-                throw new NotSupportedException("Each panel must be rectangular.");
+                throw new NotSupportedException("Each selected strip must be rectangular.");
             var ring = panels[i] = new PlanarTrimUse[4];
             for (var j = 0; j < 4; j++)
             {
@@ -81,6 +98,8 @@ public sealed partial class Brep
 
         var x = ReadStrip(first[0], ends[0]);
         var y = ReadStrip(second[0], ends[1]);
+        if (Math.Abs(x.Grow.Dot(y.Grow)) > 1e-9)
+            throw new NotSupportedException("The two base sides must meet at a right angle.");
         var origin = GetVertex(corner).Point;
         RequireFreeRun(x, y);
         RequireFreeRun(y, x);
@@ -113,6 +132,14 @@ public sealed partial class Brep
         var parts = new List<SheetSideContinuationPart>(3);
         for (var i = 0; i < 3; i++)
         {
+            if (i == floor.Index)
+            {
+                // Keep the original support, edge curves and pcurves. Growing
+                // a new plane rectangle here would change the base chart.
+                var kept = RemoveFacesWithMaps([x.Face, y.Face], out var map, out _, out _, cancellationToken);
+                parts.Add(new(floor, kept, map));
+                continue;
+            }
             var face = BuildPlanarTrimExtension(_faces[i], planes[i], Math.Max(dx, dy), [panels[i]], cancellationToken);
             parts.Add(new(new(i), face.Body, face.Edges.ToDictionary(e => e.Source, e => e.Result)));
         }
