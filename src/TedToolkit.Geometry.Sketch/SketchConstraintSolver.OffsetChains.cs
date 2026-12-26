@@ -68,6 +68,9 @@ public static partial class SketchConstraintSolver
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var next = (index + 1) % count;
+                if (HasRevivedLine(original[index].End, original[next].Start, work.Pieces[index].Value.Distance,
+                        support[index], support[next], points, segments, cancellationToken))
+                    return work.Pieces[index].Value.Output;
                 if (rounds.TryGetValue(index, out var boundRound))
                 {
                     if (original[index].End.DistanceTo(original[next].Start) > JointTolerance)

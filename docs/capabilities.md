@@ -663,6 +663,35 @@ if (sheet is null)
     Console.WriteLine($"Required deviation allowance: {bound:G6}");
 ```
 
+### Refit a group of patches
+
+When a neighbor must stay fixed, use `GetHeldBoundary` to check whether
+the target spline space can represent its boundary curve. A null result
+means the requested degree and knots cannot preserve that row. Use
+`RefitWithHeldBoundaries` on one chart, or `RefitSharedPatches` when
+two or more charts share a whole side.
+
+For example, suppose the end of the first patch in U meets the start
+of the second in U. On each side, increasing V walks the seam in the
+same direction. Both patches use the same V degree and number of spans.
+
+```csharp
+SplinePatchRefitPlan[] plan = [new(left, 3, 3, 2, 4), new(right, 3, 3, 2, 4)];
+SplinePatchRefitJoin[] joins =
+[
+    new(0, SurfaceBoundarySides.MaximumU, 1, SurfaceBoundarySides.MinimumU)
+];
+var (patches, errors) = BSplineSurface.RefitSharedPatches(plan, joins, 0.01);
+if (patches is null)
+    Console.WriteLine($"Maximum deviation bound: {errors.Max():G6}");
+```
+
+Set `Reversed` when the two varying parameters run in opposite directions.
+The lower patch index supplies the shared row. A held corner takes priority.
+The fit checks the final rows and reports every patch's bound in input order.
+The caller supplies the edge correspondence and installs the new charts
+into the body after checking the result.
+
 ### Replay a face edit
 
 Use `GetFaceControlSurface` to locate the control to move in the editable

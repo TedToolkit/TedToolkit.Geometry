@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **41 current-pin items verified, 20 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **42 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -1204,6 +1204,80 @@ The failing case was `ApproximateSpiralTests.Should_match_native_sites_radial_de
 Its exact arguments and assertion passed on the 2E23 frozen candidate.
 The 2E19 unfiltered report SHA-256 is `8C45ABF63C1FC1A3B5C977DED79580606B7A74AF1F9EDE8687E84A4967953962`.
 
+### Wave 2E24–2E25 — row agreement across spline charts
+
+`BSplineSurface.RefitSharedPatches` follows
+`solidcore-ops/src/surface_cvs/edit.rs::{edit_faces,share_knots,agree_corners,held_kept}`.
+Each patch contributes its own chart, spline space and immutable sides.
+The aggregate limits apply independently to samples and certificate points.
+The solver checks the budgets before fitting and again after carrying the
+planned knots between charts. The first held member of a linked direction
+supplies the exact knots. A second held member must agree exactly. The solver
+agrees all corners before sharing rows and measuring each installed patch.
+A failed tolerance returns the complete vector of final bounds and no patches.
+
+The 2E24 targeted run passed 214/215. The reversed seam test inserted a
+knot into a linear space and then requested a quadratic space with a simple
+interior knot. Elevation of the source knot requires **two** slots. The
+held-row refusal matches `nurbs/srf_rebuild.rs::held_row`. The 2E25
+fixture preserves this source as a separate refusal. For the positive case
+it elevates the plane first and then inserts the single authored knot one
+ULP above 0.5. The assertions compare the entire fixed row and both
+transferred parameter values exactly. The two other charts run in opposite
+directions and use different varying axes. The remaining controls cover
+a periodic seam, incompatible spaces, reversed cycles, held corners and
+atomic refusal when one installed chart exceeds its bound.
+
+The caller supplies paired full sides in topology order. Edge discovery,
+trim tracing and installation of a group into a solid are open under #32569.
+
+2E24 built in 00:02:29.7502354. Targeted Release took 00:00:35.1383058 and passed 214/215 with 0 skipped. Report SHA-256 `FD540BC5F7E97F3CE4E5B2C705FD42E146001B256879565E34B895A72EE2E8A6`.
+
+2E25 built in 00:01:43.5337802. Targeted Release took 00:00:31.2986948 and passed 216/216 with 0 skipped. Report SHA-256 `10AD47ECBDAD1B0DB3FDE717166347C0BB0C9C4AC70B2A6E53C3DEC95CCB68E2`.
+
+2E25 passed all nine patch-set controls. Its SHA-256 receipt records 0 pending rechecks. Geometry candidate `F86B79DDA643F5D27CA786B00B4E2A081F15BA61ACB4507147ADE8C5541D23AD`.
+
+### Wave 2K4c — sketch circle identity, offset overrun and spatial edits
+
+The cumulative Sketch comparison is tracked by behavior in
+[Sketch porting](../sketch/porting.md#current-pin-offset-link-and-trim-cases).
+The build for 2K4b refused six calls to internal point helpers. The
+2K4c build uses the public coordinate arithmetic and tests both coordinates
+for finiteness. Its full Sketch suite passed 300/300, including
+`SketchShortLineOffsetParityTests` (8), `ProjectedCirclePartitionParityTests` (5)
+and `SpatialWireTrimParityTests` (6). The source fixtures cover
+`cad-geom/src/sketch.rs::{same_closed_arc_circle,line_copy}`,
+`engine/src/cmd/sketch_modify.rs::without_overrun_lines`,
+`sketch/src/link.rs::saved_circle_partition`, `sketch/src/offset.rs::refresh_analytic_offsets`
+and `sketch/src/wire_modify.rs::remap_trim_constraints`.
+The checks compare public curve addresses, remapped references, points,
+refusals and rollback. Circle comparison uses one positional neighbor on
+each side of every endpoint and a full CCW turn. Arc count must be two
+through 512. Wire cuts operate on resolved interval endpoints.
+
+These runs cover headless inputs. Linked feature lookup, the interactive
+stop finder, adjacent-face following and the general spatial corner
+construction still need caller evidence. The 2E23 full Geometry run is
+recorded independently from the patch-set and Sketch candidates.
+
+2K4c ran 300 tests with 0 skips against 2E25 Geometry SHA-256 `940F50ABC7C30F96D3F69C97FC1DE67A07D16A7B5237FF55294E19D68484B10C`. Its TUnit report SHA-256 is `6CE6DB9D038A9D6A582656182A43066D9F09789F318A78EB1722269B2671D388`.
+
+Across 303 behavior candidates, 42 have targeted evidence and one is outside the managed scope. The remaining 260 include 21 partial items. There are 59 completed audit decisions and 13 partial audits, plus 13 host-side decisions.
+
+### Wave 2E26 and 2K4e — assembled patches, trimmed windings and projection updates
+
+These comparisons use the checked-in SolidCore revision and the surrounding
+SolidCraft document and Sketch sources. They run through the public face
+and constraint APIs with explicitly supplied face addresses.
+
+| Case | Native contract and managed evidence | Remaining work |
+| --- | --- | --- |
+| N4 #32569 | `surface_cvs/edit.rs::edit_faces` and `surface_cvs.rs::splice_judged` → `Brep.RefitSplineFaces`. `FaceSharedRefitParityTests` uses single supports, held cubic rows, dissimilar chart speeds and reversed input order. The operation certifies the installed net, keeps face IDs and verifies the new edge lifts and the original outward solid check. Bounds are returned in request order even on a tolerance miss. | Complete authored clamped polynomial rectangles with regular edges only. Split supports, following an unselected patch and optional continuity guards remain open. |
+| K3 #33821 | `doc/src/project.rs::helix_on_face`, `nurbs/b_spline_curve_n_lib.rs::create_helix_segment` and `kernel-solidcore/src/iso.rs::FaceTrims::ranges` → `Brep.PlaceHelix` with a picked point. `HelixSectionParityTests` selects different generatrices on a trimmed cylinder, follows a split in a transposed chart, and checks a rational cone in both radius orders. The projected pick selects the axial extent. The winding keeps its independent start angle. | A caller supplies the current face. A missed section or a detached point yields a refusal. Document-level body lookup and link persistence remain open. |
+| K2 #32551 | `eval/outline/pieces.rs::interior_line_indexes` and `doc/src/project.rs::closed_by_silhouettes` → `PlanarOutline.GetInteriorLineIndices` and `SketchConstraintSolver.TryProjectCurvedFace`. `PlanarOutlineInteriorLinesParityTests` covers distinct interior hits, inclusive proximity, strict end clearance and the scan cap. `ProjectedCurvedFaceParityTests` takes the radius-40 cylinder from −30 to 100 degrees, updates the height from 10 to 16, drops the interior chord, and checks support identity after the silhouette completes the boundary. | One supplied analytic face with straight projected pieces. Curved spans, unsupported charts and host-level naming need further evidence. |
+
+2E26 targeted Release passed 158/158 with 0 skips. Candidate SHA-256 `59B27334032FF042C80A4F247B08C748687D50BE05FB2CE8385CD7374EAE2AFD`, TUnit report SHA-256 `0C94EED4BB451FBF28435359FD0579E7A8527A15F5F572B653073FCB4E5D2C7B`. The initial 2K4d build tried to use an internal point predicate from Sketch. The next build checks all three public coordinates for finiteness and validates the projection frame. The unfiltered 2K4e Sketch suite passed 304/304 with 0 skips. Its Geometry SHA-256 is `FE17BE674600136876E29883F4F251A07E6A8E7A02BC4F10E273F01CB01B5FD7` and its report SHA-256 is `5572347F5874072E8A434B0900190C427AC66D7C13612EAC8831A2CE131A5BB6`.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -1269,7 +1343,7 @@ classification is subject to correction from the actual managed comparison.
 | [`efbbe67`](https://github.com/tangency-labs/solidcore/commit/efbbe67fe32fa78822a6a08e726762be3f588e64) #31553 solidcore: unions of densely knotted lofts no longer spend minutes certifying surfaces that are far apart | Audit | — | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` | Partial — wave 2E10 raw mismatch and common-grid controls plus opposing whole-wall union. Native end-to-end timing pending |
 | [`f639165`](https://github.com/tangency-labs/solidcore/commit/f6391657bc029a48070038bcf9402dfca878b99e) #32744 solidcore: the T-spline library moves from crates/geom into solidcore | Audit | — | `crates/solidcore-nurbs/src/lib.rs` (+6) | Partial — T-spline library relocation reviewed; managed T-mesh and sheet proof pending N5 |
 | [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Partial — wave 2E source bounds for regular sections in separated solver cells. Shared cells and tangencies pending |
-| [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Partial — wave 2E23 bilinear and higher degree fits, poles, held rows and installed chart certificates. Shared topology pending |
+| [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Partial — wave 2E26 regular shared, held and free spline chart replacement. Followed edges and optional continuity guards remain open |
 | [`4b4994f`](https://github.com/tangency-labs/solidcore/commit/4b4994ffcd1b7033c1e51c8cc7f145626a9e6a3c) #33396 NURBS evaluation: size the curve derivative and basis tables to the degree (same bits) | Audit | — | `crates/solidcore-kernel/src/nurbs/crv_nurb.rs` (+1) | Reviewed — degree/order-sized managed curve basis scratch already available |
 | [`6ed560d`](https://github.com/tangency-labs/solidcore/commit/6ed560d0876738c479f883cf53320cec3bd84fc3) #33464 Kernel: thicken, offset and import spline nets past 2^18 points (an imported 869 × 515 aircraft loft) | Behavior | N1 | `crates/solidcore-kernel/src/eval/spline.rs` (+7) | Verified — waves 1E, 1F and 2D4 (full 300 × 240 fuselage thickening and portable form) |
 | [`483bbfc`](https://github.com/tangency-labs/solidcore/commit/483bbfc7b4daf6e5fe793f4111cbe75249a99e42) #33484 NURBS surfaces: size the first-derivative tables to each direction's degree (same bits, up to 15% faster on ruled walls) | Audit | — | `crates/solidcore-kernel/src/nurbs/srf_nurb.rs` | Reviewed — separate U/V managed allocation sizes already available |
@@ -1666,13 +1740,13 @@ classification is subject to correction from the actual managed comparison.
 | --- | --- | --- | --- | --- |
 | [`cfe31d5`](https://github.com/tangency-labs/solidcore/commit/cfe31d5c9748a9f3d4e921c8a82db14d5f3d112b) #25915 Pattern on Path: space copies by straight-line distance, so chain links meet pin to pin | Behavior | K1 | `crates/cad-geom/src/chord_step.rs` (+1) | Verified — waves 2D7–D9 chord stations, refusals and world placement on a bend |
 | [`69221a6`](https://github.com/tangency-labs/solidcore/commit/69221a690b0ae8582f080ac1c209a412c80591d8) #32191 Insert DXF with Keep Z: arcs, circles and polyline bulges come in as 3D arcs (#32162) | Behavior | K3 | `crates/cad-geom/src/placement3.rs` | Partial — wave 2E12 Keep Z object frames, wrapped arcs, signed bulges, extrema and chord refusal. DXF model and polyline assembly pending |
-| [`92ed52c`](https://github.com/tangency-labs/solidcore/commit/92ed52c4e451e42dfb606b15892036cfa0db001c) #32565 Sketch Offset: a short line overrun by its neighbours is dropped, not a reason to refuse the offset (#32535) | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Pending |
-| [`0c68aa4`](https://github.com/tangency-labs/solidcore/commit/0c68aa4fa19b308b925547a34eb42f9cb45b7638) #30627 Opening a design: a projected circle keeps its saved arcs when only its seam moved | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Pending |
-| [`58f402a`](https://github.com/tangency-labs/solidcore/commit/58f402afb51d65109f25391b99ce5def54f2da72) #32195 Sketch: 3D Tangent with 2D curves, model edges and planes, and 3D Perpendicular to planes | Behavior | K3 | `crates/cad-geom/src/constraint.rs` | Partial — wave 2K3c plane and curve contacts, explicit picks and whole-curve resolution. Trim and corner rebinding pending |
-| [`e89bbde`](https://github.com/tangency-labs/solidcore/commit/e89bbdeb95b2541d1267b078d175a0e844504228) #32551 Sketch: a projected curved face keeps following later edits | Behavior | K2 | `crates/solidcore-kernel/src/eval/outline/pieces.rs` (+1) | Pending |
+| [`92ed52c`](https://github.com/tangency-labs/solidcore/commit/92ed52c4e451e42dfb606b15892036cfa0db001c) #32565 Sketch Offset: a short line overrun by its neighbours is dropped, not a reason to refuse the offset (#32535) | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Partial — wave 2K4c inside chamfer reduction, closed walk rotation, trimmed output and revival refusal. Full command assembly for mixed freeform chains remains open |
+| [`0c68aa4`](https://github.com/tangency-labs/solidcore/commit/0c68aa4fa19b308b925547a34eb42f9cb45b7638) #30627 Opening a design: a projected circle keeps its saved arcs when only its seam moved | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Verified — wave 2K4c closed unnamed circle supports retain their saved pieces after a seam-only change, with distinct named and open controls |
+| [`58f402a`](https://github.com/tangency-labs/solidcore/commit/58f402afb51d65109f25391b99ce5def54f2da72) #32195 Sketch: 3D Tangent with 2D curves, model edges and planes, and 3D Perpendicular to planes | Behavior | K3 | `crates/cad-geom/src/constraint.rs` | Partial — wave 2K4c spatial tangent and plane references survive explicit cuts, splits and removal. Stop selection, fillet construction and remaining model references pending |
+| [`e89bbde`](https://github.com/tangency-labs/solidcore/commit/e89bbdeb95b2541d1267b078d175a0e844504228) #32551 Sketch: a projected curved face keeps following later edits | Behavior | K2 | `crates/solidcore-kernel/src/eval/outline/pieces.rs` (+1) | Partial — wave 2K4e silhouette-closed projection on a selected curved face and solver refresh for linear images. Nonlinear replay and host rebinding pending |
 | [`e0bc42b`](https://github.com/tangency-labs/solidcore/commit/e0bc42ba130f8f869b91a60f729ec17099f59d61) #17485 Living Hinge: fill an area of a plate with staggered slots so a laser-cut plate can bend (#17484) | Behavior | K1 | `crates/cad-geom/src/plane_geom.rs` (+3) | Partial — wave 2D10 plate reading, slot layout and native sixteen-slot profiles pass. Whole command replay and native primitive-call counts remain open |
 | [`26ae861`](https://github.com/tangency-labs/solidcore/commit/26ae861ea20342c0cc7260a906b3a79623b313fe) #33810 solidcore: a point before a voxel grid maps to its first voxel, not its last | Behavior | K1 | `crates/solidcore-kernel/src/geom/hash_table.rs` | Verified — wave 2D9 native boundary points and first-cell placement on flat axes |
-| [`ca537f3`](https://github.com/tangency-labs/solidcore/commit/ca537f3b8e94e571e70a42cfe0366ff1b5f1c548) #33821 Sketch: a Helix command winds a helix on a cylinder or cone face, and Plane Along Path works on long helices | Behavior | K3 | `crates/cad-geom/src/helix.rs` (+7) | Partial — wave 2E19 helix on cylindrical and conical charts, adaptive long fits, stations and datum frames. General trimmed generators pending |
+| [`ca537f3`](https://github.com/tangency-labs/solidcore/commit/ca537f3b8e94e571e70a42cfe0366ff1b5f1c548) #33821 Sketch: a Helix command winds a helix on a cylinder or cone face, and Plane Along Path works on long helices | Behavior | K3 | `crates/cad-geom/src/helix.rs` (+7) | Partial — wave 2E26 selected trimmed cone and cylinder generators, winding, stations and frames. Cross-document lookup and reattachment pending |
 
 ### Host and reference infrastructure
 

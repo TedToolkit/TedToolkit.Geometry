@@ -40,6 +40,12 @@ The first point stays fixed and the second is constrained horizontally with it. 
 | Work with complex sketches | Supported analytic and spline entities, linked geometry, patterns, offsets and continuation. |
 | Solve spatial wires | Set a segment perpendicular to a plane or constrain an arc endpoint or spline control leg to a plane, line or circle. Call `SketchConstraintSolver.ResolveWireTangent` to select the contact before solving. [Sketch solver guide](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/sketch/porting.md) |
 
+### Keep references through edits
+
+- Run `SketchConstraintSolver.TryReduceOffsetChain` before assigning output IDs. For an inside offset that skips a short segment, keep the surviving sources in order. Rebuild the association if the segment later has room again.
+- Use `TryRebindProjectedFace` to refresh an unnamed, closed ring made of circular arcs. When only the seam changes, references keep the saved arc boundaries. Named references continue to follow their edge correspondence.
+- For a spatial segment or arc, pass the start and end fractions of the cut to `SketchConstraintSolver.TrimWire`. Use the returned point and constraint maps to update selections. A middle cut produces two survivors.
+
 ## Related packages
 
 Sketch depends on [TedToolkit.Geometry](https://www.nuget.org/packages/TedToolkit.Geometry). Host applications supply resolved references and manage document identity, pointer input, selection and editing controls.

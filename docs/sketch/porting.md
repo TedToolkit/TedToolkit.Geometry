@@ -1743,3 +1743,69 @@ spans. All 51 native spatial solver regressions passed at the pin.
 The independent Release build completed with zero warnings and all
 137 managed tests passed. The Sketch reference set contains 198
 scenarios in fifteen files.
+
+## Current-pin offset, link and trim cases
+
+Wave 2K4c compares three groups with the revision in the
+[active ledger](../porting/solidcore-0c742e1.md). The pin at the top
+of this page records the earlier cumulative baseline.
+
+### A chamfer disappears during offset
+
+Call `SketchConstraintSolver.TryReduceOffsetChain` before you assign
+output addresses. Supply an ordered walk, the signed offset and the closed
+flag. For a closed walk, keep at least three pieces. For an open walk,
+keep at least two and retain the terminal segments. The reducer tests
+one line between two surviving neighbors, removes it when the new
+joints overrun it, then recomputes the walk before removing another.
+If a line fits again on refresh, inspect `FailingOffsets` and rebuild
+the affected association to include that line.
+
+[Short offset cases](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchShortLineOffsetParityTests.cs)
+follow `crates/engine/src/cmd/sketch_modify.rs::without_overrun_lines`,
+`solidcore/crates/cad-geom/src/sketch.rs::line_copy` and
+`crates/sketch/src/offset.rs::refresh_analytic_offsets`.
+The five-source example offsets the chamfered rectangle inward by 4.5.
+The surviving rectangle has corners at (4.5, 4.5) and (57.5, 43.5).
+The original order, a rotated walk and the opposite direction with the
+opposite sign give the same physical cuts. Outward motion preserves the
+chamfer. Complete collapse and revival exercise refusal and rollback.
+
+### A new seam preserves references to the old circle
+
+`SketchConstraintSolver.TryRebindProjectedFace` keeps the saved arc
+partition when the original and replacement unnamed, closed boundaries
+describe one turn of the same circle. Both sides must have 2 to 512
+arcs. Each end must have exactly one successor and one predecessor by
+position. Center and radius use `1e-8 * (1 + radius)`; total sweep uses
+`1e-8` radians. Named projections keep their explicit references.
+
+[Circle partition checks](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/ProjectedCirclePartitionParityTests.cs)
+follow `crates/sketch/src/link.rs::saved_circle_partition` and
+`solidcore/crates/cad-geom/src/sketch.rs::same_closed_arc_circle`.
+The four saved quadrants keep their point addresses when the projected
+circle becomes two arcs with a seam at (1.2, 1.6). The test solves the
+refreshed snapshot and rechecks the dependent offset. Open links,
+repeated arcs, two turns and changed radii exercise the other paths.
+
+### A spatial cut rebinds constraints to surviving tips
+
+Pass a preselected fractional interval to `SketchConstraintSolver.TrimWire`.
+For example, removing [0.25, 0.75] keeps the first quarter of the original
+segment or arc and creates a second piece for its last quarter. Use
+`PointMap` and `ConstraintMap` to look up the new indices. A value of
+−1 marks a retired item. Endpoint relations follow the piece containing
+the tip, while a whole-curve contact stays with the original survivor.
+Use `IsWireEndHeld` before moving a tip and `FindWireCornerConflict`
+to locate an existing corner relation.
+
+[Wire edit checks](../../tests/TedToolkit.Geometry.Sketch.Tests/SpatialWireTrimParityTests.cs)
+follow `crates/sketch/src/wire_modify.rs::{trim_drawn_wire,remap_trim_constraints,wire_end_is_held}`
+and the preflight in `wire_fillet.rs::fillet_drawn_lines`.
+They cover arc fit-point replacement, tangent operand ordering, reference
+addresses, plane contacts and equal-length refusal after splitting.
+The caller supplies the interval and any later fillet construction.
+
+The 2K4c Release build passed 300/300 Sketch cases with no skips.
+The [migration ledger](../porting/solidcore-0c742e1.md#wave-2k4c--sketch-circle-identity-offset-overrun-and-spatial-edits)
+records the exact shared Geometry assembly and report hashes.
