@@ -307,7 +307,7 @@ public static partial class CurveGapQueries
             }
         }
 
-        private bool TryBoundCorrection(GapPiece piece, out double correction)
+        private bool TryBoundCorrection(GapPiece piece, out double correction, bool useDifferenceNets = false)
         {
             correction = default;
             var t = new RoundedInterval(piece.A.Parameter, piece.B.Parameter);
@@ -315,9 +315,9 @@ public static partial class CurveGapQueries
             // The residual's chord lies inside the ball enclosing both ends. A second
             // derivative bounds its departure from that chord by h²/8 times its norm.
             // A position-continuous surface crease instead uses a Lipschitz bound.
-            if (TryReadResidualDerivative(piece, t, width, order: 2, out var second))
+            if (TryReadResidualDerivative(piece, t, width, order: 2, out var second, useDifferenceNets))
                 correction = (width.Square() * second.Length() / 8).High;
-            else if (TryReadResidualDerivative(piece, t, width, order: 1, out var first))
+            else if (TryReadResidualDerivative(piece, t, width, order: 1, out var first, useDifferenceNets))
                 correction = (width * first.Length()).High;
             else
                 return false;
@@ -325,10 +325,16 @@ public static partial class CurveGapQueries
         }
 
         private bool TryReadResidualDerivative(GapPiece piece, RoundedInterval t, RoundedInterval width, int order,
-            out RoundedVector3d derivative)
+            out RoundedVector3d derivative, bool useDifferenceNets)
         {
             derivative = default;
-            if (!SurfaceCertification.TryReadGapCurveJet(source, t, order, SplineKnotSide.Right, out var curve))
+            // A moved-edge piece can cross a smooth interpolation knot that is not
+            // one of the 32 cuts. Enclose the union of its one-sided span jets.
+            // A tangent jump still requires the first-order bound below.
+            var enclosed = useDifferenceNets && source is BSplineCurve moved
+                ? SurfaceCertification.TryReadGapCurveJetAcrossSpans(moved, t, order, out var curve)
+                : SurfaceCertification.TryReadGapCurveJet(source, t, order, SplineKnotSide.Right, out curve);
+            if (!enclosed)
                 return false;
             RoundedInterval u, v, du, dv, ddu, ddv;
             if (parameters is null)
@@ -347,7 +353,10 @@ public static partial class CurveGapQueries
                     return false;
                 (du, dv, ddu, ddv) = (w.First.X, w.First.Y, w.Second.X, w.Second.Y);
             }
-            if (!SurfaceCertification.TryReadGapSurfaceJet(target, u, v, order, out var surface))
+            // A moved edge follows the chord between two closest-point parameters.
+            // Form the polynomial derivative net before evaluating the interval, so
+            // near-affine spans retain the cancellations of their control differences.
+            if (!SurfaceCertification.TryReadGapSurfaceJet(target, u, v, order, out var surface, useDifferenceNets))
                 return false;
 
             var chain = ComposeLiftDerivative(surface, du, dv, ddu, ddv, order);

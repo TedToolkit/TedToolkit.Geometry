@@ -145,7 +145,10 @@ public sealed partial class BSplineSurface
         var direction = MirrorNumerator(end) * previous.Weight - MirrorNumerator(previous) * end.Weight;
         var squared = direction.LengthSquared();
         var pointReflection = direction.X == default && direction.Y == default && direction.Z == default;
-        if (piece.Length > 2 && !pointReflection && !(squared.Low > 0 && squared.IsFinite))
+        // A one-span quadratic curvature piece needs only the direct tangent
+        // control and the C2 solve. Require a resolved normal only for controls
+        // that actually divide by the squared leg in the reflection below.
+        if (piece.Length > (curvature ? 3 : 2) && !pointReflection && !(squared.Low > 0 && squared.IsFinite))
             return false;
         var h = MirrorNumerator(end);
         var first = SubtractMirrorControl(ScaleMirrorControl(end, 2), piece[^2]);

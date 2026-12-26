@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts fold_certificate::certify_no_fold and its analytic and swept dispatch.
 
-using Interval = TedToolkit.Geometry.RoundedInterval;
-
 namespace TedToolkit.Geometry;
 
 /// <summary>The outcome of certifying a surface continuation.</summary>
@@ -45,8 +43,6 @@ public readonly record struct SurfaceFoldCertificate(SurfaceFoldStatus Status, P
 /// <summary>Certifies the local orientation of a surface continued outside its modeled rectangle.</summary>
 public static class SurfaceContinuationValidation
 {
-    private static readonly Interval Pi = Interval.Outward(Math.PI, Math.PI);
-
     /// <summary>Checks normal degeneration and reversals in a proposed continuation.</summary>
     /// <param name="surface">The original surface definition.</param>
     /// <param name="naturalDomain">The original modeled rectangle, in the surface's public coordinate units.</param>
@@ -73,7 +69,7 @@ public static class SurfaceContinuationValidation
                 ? Proved : new(SurfaceFoldStatus.NormalNotProved, domain.Midpoint),
             CylinderSurface3d => Proved,
             ConeSurface3d cone => CertifyAnalytic(cone.RadiusAtOrigin, cone.Slope, null, naturalDomain, domain),
-            SphereSurface3d => CertifyAnalytic(0, 1, 0, naturalDomain, domain),
+            SphereSurface3d sphere => CertifyAnalytic(0, sphere.Radius, 0, naturalDomain, domain),
             TorusSurface3d torus => CertifyAnalytic(torus.MajorRadius, torus.MinorRadius, torus.TubeStartRadians, naturalDomain, domain),
             ToroidalSurface3d torus => CertifyAnalytic(torus.MajorRadius, torus.MinorRadius, 0, naturalDomain, domain),
             BSplineSurface spline => spline.CertifyEndSpanFolds(naturalDomain, domain, cancellationToken),
@@ -94,49 +90,63 @@ public static class SurfaceContinuationValidation
     {
         var range = domain.V;
         var sign = 0;
-        var result = CheckEnd(range.Min) ?? CheckEnd(range.Max);
-        if (result is not null)
-            return result.Value;
-        if (phase is { } offset)
+        var gamma = CertifiedGeometry.Gamma(16);
+        if (phase is not { } offset)
         {
-            var shift = ((Interval)range.Min).TightAdd(offset).Hull(((Interval)range.Max).TightAdd(offset));
-            var quotient = shift.TightDivide(Pi);
-            var first = Math.Ceiling(quotient.Low);
-            var last = Math.Floor(quotient.High);
-            if (!quotient.IsFinite || last - first > 64 || first < -int.MaxValue || last > int.MaxValue)
+            // Include the slope computed from the stored angle in the cone's
+            // rounding allowance, even when the last subtraction is exact.
+            var end = CheckCone(range.Min) ?? CheckCone(range.Max);
+            if (end is not null)
+                return end.Value;
+        }
+        else
+        {
+            // fold_certificate.rs::analytic::certify compares the signed area
+            // factor with its absolute error, including the original radii.
+            // A sphere has the same factor as a torus with zero major radius.
+            var scale = coefficient * (Math.Abs(baseline) + coefficient);
+            var error = gamma * scale;
+            var ends = CheckAngle(range.Min, Math.Cos(range.Min + offset)) ??
+                CheckAngle(range.Max, Math.Cos(range.Max + offset));
+            if (ends is not null)
+                return ends.Value;
+
+            // Include exact cosine extrema in the open upper interval.
+            // Shifting the tube chart only changes the parameter of each extremum.
+            var first = Math.Ceiling((range.Min + offset) / Math.PI);
+            var last = range.Max + offset;
+            if (domain.Height / Math.PI > 64 || Math.Abs(first) >= (1L << 53))
                 return new(SurfaceFoldStatus.LimitReached, domain.Midpoint);
-            for (var k = (long)first; k <= (long)last; k++)
+            for (var k = (long)first; k * Math.PI < last; k++)
             {
+                if (k - first >= 64)
+                    return new(SurfaceFoldStatus.LimitReached, domain.Midpoint);
                 var v = Math.Clamp(k * Math.PI - offset, range.Min, range.Max);
-                var value = ((Interval)coefficient).TightMultiply((k & 1) == 0 ? 1 : -1).TightAdd(baseline);
-                if (Check(v, value) is { } failure)
+                if (CheckAngle(v, (k & 1) == 0 ? 1 : -1) is { } failure)
                     return failure;
+            }
+
+            SurfaceFoldCertificate? CheckAngle(double v, double cosine)
+            {
+                var value = baseline == 0 ? scale * cosine : coefficient * (baseline + coefficient * cosine);
+                return Check(v, value, error);
             }
         }
         return sign != 0 ? Proved : new(SurfaceFoldStatus.NormalNotProved, domain.Midpoint);
 
-        SurfaceFoldCertificate? CheckEnd(double v)
+        SurfaceFoldCertificate? CheckCone(double v)
         {
-            if (phase is not { } angle)
-            {
-                // fold_certificate.rs::analytic::certify bounds the cone's stored-angle
-                // radius formula as a whole, including the slope computed from the angle.
-                // Even an exact subtraction of the rounded terms can leave a tiny residual.
-                var radius = baseline + coefficient * v;
-                var error = CertifiedGeometry.Gamma(16) * (Math.Abs(baseline) + Math.Abs(radius - baseline));
-                return Check(v, radius, error);
-            }
-            if (!CertifiedCurveSegments.TrySinCos(((Interval)v).TightAdd(angle), out var trig))
-                return new(SurfaceFoldStatus.LimitReached, new(domain.Midpoint.X, v));
-            return Check(v, trig.Cos.TightMultiply(coefficient).TightAdd(baseline));
+            var radius = baseline + coefficient * v;
+            var error = gamma * (Math.Abs(baseline) + Math.Abs(radius - baseline));
+            return Check(v, radius, error);
         }
 
-        SurfaceFoldCertificate? Check(double v, Interval value, double error = 0)
+        SurfaceFoldCertificate? Check(double v, double value, double error)
         {
+            if (!double.IsFinite(value) || !double.IsFinite(error))
+                return new(SurfaceFoldStatus.LimitReached, domain.Midpoint);
+            var current = value > error ? 1 : value < -error ? -1 : 0;
             var parameters = new Point2d(domain.Midpoint.X, v);
-            if (!value.IsFinite || !double.IsFinite(error))
-                return new(SurfaceFoldStatus.LimitReached, parameters);
-            var current = value.Low > error ? 1 : value.High < -error ? -1 : 0;
             if (current == 0)
                 return natural.V.Contains(v) ? null : new(SurfaceFoldStatus.AnalyticVanishes, parameters);
             if (sign != 0 && sign != current)

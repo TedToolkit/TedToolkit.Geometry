@@ -44,7 +44,7 @@ public sealed partial class Brep
         cancellationToken.ThrowIfCancellationRequested();
         if (!(double.IsFinite(distance) && distance > 0))
             throw new ArgumentOutOfRangeException(nameof(distance));
-        if (continuation is not (CertifiedSurfaceContinuation.Natural or CertifiedSurfaceContinuation.Tangent or CertifiedSurfaceContinuation.Curvature))
+        if (continuation is < CertifiedSurfaceContinuation.Natural or > CertifiedSurfaceContinuation.Curvature)
             throw new ArgumentOutOfRangeException(nameof(continuation));
         var pickedFace = RequireFaceForQuery(face);
         RequireEdgeForQuery(edge);

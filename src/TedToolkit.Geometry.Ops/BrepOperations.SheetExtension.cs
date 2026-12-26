@@ -8,7 +8,19 @@ namespace TedToolkit.Geometry.Ops;
 /// <param name="Body">The new sheet record, or null if the operation made no extension.</param>
 /// <param name="WorkableDistance">An established shorter distance, when available.</param>
 public readonly record struct BrepSheetExtensionRecord(CertifiedSurfaceExtensionStatus Status, BrepRecord? Body = null,
-    double? WorkableDistance = null);
+    double? WorkableDistance = null)
+{
+    /// <summary>Gets the number of moved pieces whose initial enclosure stayed open during assembly.</summary>
+    public int UnprovedMovedPieces { get; init; }
+
+    /// <summary>Gets the return check on a single curved side, or null when that check did not apply.</summary>
+    public SheetExtensionReturnStatus? ReturnCheck { get; init; }
+}
+
+/// <summary>A portable sheet extension with the reason a whole-side request fell back to the midpoint.</summary>
+/// <param name="Result">The extension or its geometric refusal.</param>
+/// <param name="MiddleOnly">The offset refusal if only the midpoint extension succeeded.</param>
+public readonly record struct BrepMeasuredSheetExtensionRecord(BrepSheetExtensionRecord Result, SheetMiddleOnly? MiddleOnly);
 
 public static partial class BrepOperations
 {
@@ -25,6 +37,52 @@ public static partial class BrepOperations
     {
         cancellationToken.ThrowIfCancellationRequested();
         var result = BrepConverter.ToKernel(record).ExtendSheet(edge, distance, continuation, cancellationToken);
-        return new(result.Status, result.Body is { } body ? BrepConverter.ToRecordWithRadialUses(body) : null, result.WorkableDistance);
+        return SaveSheetExtension(result);
+    }
+
+    /// <summary>Extends a sheet using the requested distance measure and carries any fallback into the result.</summary>
+    /// <param name="record">The original sheet record.</param>
+    /// <param name="edge">The outer edge to move.</param>
+    /// <param name="distance">The finite positive distance in model units.</param>
+    /// <param name="measure">Where to measure the extension along a complete curved side.</param>
+    /// <param name="continuation">Direct spline continuation. Tangent reflects the end span and Ruled continues along straight tangents.</param>
+    /// <param name="cancellationToken">Cancels the operation before conversion or during extension.</param>
+    /// <returns>The output record and the reason for using the middle of the selected side, if applicable.</returns>
+    /// <inheritdoc cref="Brep.ExtendSheetMeasured" path="/exception"/>
+    public static BrepMeasuredSheetExtensionRecord ExtendSheetMeasured(BrepRecord record, BrepEdgeId edge, double distance,
+        SheetExtensionMeasure measure = SheetExtensionMeasure.AllAlong,
+        CertifiedSurfaceContinuation continuation = CertifiedSurfaceContinuation.Natural, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var outcome = BrepConverter.ToKernel(record).ExtendSheetMeasured(edge, distance, measure, continuation, cancellationToken);
+        return new(SaveSheetExtension(outcome.Result), outcome.MiddleOnly);
+    }
+
+    /// <summary>Continues an edge using the sheet command's tangent or higher-order law and checks the new strip.</summary>
+    /// <param name="record">The source sheet with radial edge uses.</param>
+    /// <param name="edge">The outer edge to move.</param>
+    /// <param name="distance">The finite positive distance in model units.</param>
+    /// <param name="mode">The continuation requested by the sheet feature.</param>
+    /// <param name="measure">Where to meet the distance on a curved side.</param>
+    /// <param name="cancellationToken">Cancels the conversion, construction or contact check.</param>
+    /// <returns>The output record or its refusal, including any midpoint note and return check.</returns>
+    /// <inheritdoc cref="Brep.ExtendSheetFeature" path="/exception"/>
+    public static BrepMeasuredSheetExtensionRecord ExtendSheetFeature(BrepRecord record, BrepEdgeId edge, double distance,
+        SheetExtensionMode mode, SheetExtensionMeasure measure = SheetExtensionMeasure.AllAlong,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var growth = BrepConverter.ToKernel(record).ExtendSheetFeature(edge, distance, mode, measure, cancellationToken);
+        return new(SaveSheetExtension(growth.Result), growth.MiddleOnly);
+    }
+
+    private static BrepSheetExtensionRecord SaveSheetExtension(BrepSheetExtension result)
+    {
+        var output = result.Body is { } body ? BrepConverter.ToRecordWithRadialUses(body) : null;
+        return new(result.Status, output, result.WorkableDistance)
+        {
+            UnprovedMovedPieces = result.UnprovedMovedPieces,
+            ReturnCheck = result.ReturnCheck,
+        };
     }
 }

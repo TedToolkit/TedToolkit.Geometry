@@ -201,8 +201,8 @@ public sealed partial class BSplineSurface
             if (curvature is not null)
                 curvature[i] = wanted.Second.Subtract(actual.Second).AsPoint();
         }
-        return new(new(BSplineCurve.Interpolate(tangent, parameters),
-            curvature is null ? null : BSplineCurve.Interpolate(curvature, parameters)), corrections);
+        return new(new(FitNetworkSamples(tangent, parameters, end.AlongU, end.SectionIndex, crossTangent: true),
+            curvature is null ? null : FitNetworkSamples(curvature, parameters, end.AlongU, end.SectionIndex, crossTangent: true)), corrections);
     }
 
     private static BoundaryLoftFields ReadCrossedDerivativeCorrections(CrossedBoundaryEnd end, CancellationToken cancellationToken)
@@ -235,8 +235,8 @@ public sealed partial class BSplineSurface
         if (first.Length == 1)
             return new(ConstantField(first[0]), second is null ? null : ConstantField(second[0]));
         var degree = Math.Min(3, end.Sites.Length - 1);
-        return new(BSplineCurve.Interpolate(first, end.Sites, degree),
-            second is null ? null : BSplineCurve.Interpolate(second, end.Sites, degree));
+        return new(FitNetworkSamples(first, end.Sites, end.AlongU, end.SectionIndex, crossTangent: true, degree),
+            second is null ? null : FitNetworkSamples(second, end.Sites, end.AlongU, end.SectionIndex, crossTangent: true, degree));
 
         static BSplineCurve ConstantField(Point3d value) => new(1, [value, value], [0, 0, 1, 1]);
     }

@@ -55,7 +55,8 @@ public sealed partial class BSplineSurface
                 second[i] = curvature.AsPoint();
             }
         }
-        return new(BSplineCurve.Interpolate(points, sites), second is null ? null : BSplineCurve.Interpolate(second, sites));
+        return new(FitNetworkSamples(points, sites, alongU, index, crossTangent: true),
+            second is null ? null : FitNetworkSamples(second, sites, alongU, index, crossTangent: true));
     }
 
     private static SurfaceLoftBoundaryConstraint? AsHomogeneousBoundaryField(BSplineCurve? field)

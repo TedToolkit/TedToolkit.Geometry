@@ -692,6 +692,73 @@ The fit checks the final rows and reports every patch's bound in input order.
 The caller supplies the edge correspondence and installs the new charts
 into the body after checking the result.
 
+### Measure a sheet extension
+
+On a single curved spline face, the midpoint and the rest of a side can
+travel different distances. For example, one common step on an edge
+whose generators have lengths 2 and 4 moves its ends by 2/3 and 4/3
+when the midpoint moves by one unit. Use `ExtendSheetMeasured` when
+the caller needs to distinguish the two results.
+
+```csharp
+var growth = sheet.ExtendSheetMeasured(edge, 1, SheetExtensionMeasure.AllAlong);
+if (growth.Result.Body is { } extended)
+{
+    if (growth.MiddleOnly is { } note)
+        Console.WriteLine($"Measured at the midpoint ({note.Reason})");
+    Console.WriteLine(extended.Edges.Length);
+}
+```
+
+`ExtendSheet` requests the all-along construction by default. A uniform
+spline control net can prove that a single parameter step meets the
+distance on every row. Otherwise the solver tries a surface offset and
+checks the fitted edge on its support. A successful midpoint fallback
+has a `MiddleOnly` note. Pass `SheetExtensionMeasure.AtMiddle` to request
+that measurement directly. `BrepOperations.ExtendSheetMeasured` carries
+the same outcome through the record conversion.
+
+The offset path supports a rectangular spline trim with straight
+geodesic neighbors. The new trim may vary in parameter space.
+`UnprovedMovedPieces` counts pieces whose first enclosure stayed open.
+Use `GetMovedSheetEdgeWitness` to distinguish an open proof from a
+measured tolerance breach. A witnessed excess prevents trim assembly.
+The single-face distance choice applies to whole curved sides. A spline
+grid uses the selected cell's measurement.
+
+For a whole side of a clamped rectangular spline face, use
+`Brep.ExtendSheetByTranslatedStrip` to attach a separate strip. The signed
+angle is in radians. Zero follows the outward tangent. At a positive
+right angle the ruling follows the face normal. At a negative right
+angle it points the other way. The result identifies both faces and
+their shared edge. The operation checks whether one translation fits
+the sampled rulings along the side.
+
+### Choose the tangent law and inspect the extended strip
+
+Use `sheet.ExtendSheetFeature(edge, distance, SheetExtensionMode.Tangent)`
+for straight rulings along the boundary tangent. Inspect `Result.Status`
+and `Result.Body` before using the sheet. On a single curved face,
+`Result.ReturnCheck` reports what the intersection test established.
+A proven transverse crossing returns `CrossesSource` with no body.
+`SelfCrossingUnchecked` leaves the question open. A short continuation
+of a hooked sheet can be clear even when a longer strip comes back
+through the same face.
+
+The lower-level `ExtendSheetMeasured` accepts a kernel continuation.
+`CertifiedSurfaceContinuation.Tangent` reflects the last span.
+`CertifiedSurfaceContinuation.Ruled` makes straight generators.
+Call `CheckSheetExtensionReturn` on the original sheet to check a
+low-level result explicitly.
+
+### Extend two adjacent strips to a corner
+
+Pass the two free end IDs to `Brep.ExtendSheetCorner` on a rectangular
+planar base with two rectangular side strips. The shorter strip sets
+the length of the common seam. A longer strip keeps a free edge beyond
+that seam. The result keeps the input face order. The operation refuses
+picks that would meet behind the selected ends.
+
 ### Replay a face edit
 
 Use `GetFaceControlSurface` to locate the control to move in the editable

@@ -8,7 +8,7 @@ public sealed partial class BSplineSurface
 {
     private static GordonNetworkSurface RefitCertifiedGordon(CertifiedNetworkFamily u, CertifiedNetworkFamily v,
         CertifiedNetworkSites network, GordonNetworkException initialGap, Point3d origin, double crossingTolerance,
-        double tolerance, CancellationToken token)
+        double tolerance, CancellationToken token, int[]? orderU, int[]? orderV)
     {
         var mapsU = GetRefitMaps(u.Compatible, network.U, network.CrossU, tolerance, initialGap);
         var mapsV = GetRefitMaps(v.Compatible, network.V, network.CrossV, tolerance, initialGap);
@@ -20,8 +20,8 @@ public sealed partial class BSplineSurface
             token.ThrowIfCancellationRequested();
             var uSites = GetRefitSamples(network.U, subdivisions);
             var vSites = GetRefitSamples(network.V, subdivisions);
-            var fitU = refitU ? RefitNetworkFamily(u.Compatible, mapsU, uSites, token) : u.Compatible;
-            var fitV = refitV ? RefitNetworkFamily(v.Compatible, mapsV, vSites, token) : v.Compatible;
+            var fitU = refitU ? RefitNetworkFamily(u.Compatible, mapsU, uSites, token, orderU, alongU: true) : u.Compatible;
+            var fitV = refitV ? RefitNetworkFamily(v.Compatible, mapsV, vSites, token, orderV, alongU: false) : v.Compatible;
             var refit = ReadCertifiedCrossings(fitU, fitV, crossingTolerance, token);
             var localU = LocalNetworkCurves(fitU, origin);
             var localV = LocalNetworkCurves(fitV, origin);
@@ -71,7 +71,8 @@ public sealed partial class BSplineSurface
         return sites;
     }
 
-    private static BSplineCurve[] RefitNetworkFamily(BSplineCurve[] family, GordonParameterMap[] maps, double[] sites, CancellationToken token)
+    private static BSplineCurve[] RefitNetworkFamily(BSplineCurve[] family, GordonParameterMap[] maps, double[] sites,
+        CancellationToken token, int[]? order, bool alongU)
     {
         var curves = new BSplineCurve[family.Length];
         var points = new Point3d[sites.Length];
@@ -80,7 +81,8 @@ public sealed partial class BSplineSurface
             token.ThrowIfCancellationRequested();
             for (var j = 0; j < points.Length; j++)
                 points[j] = family[i].Evaluate(maps[i].Evaluate(sites[j]), SplineKnotSide.Left);
-            curves[i] = BSplineCurve.Interpolate(points, sites, Math.Min(family[i].Degree, sites.Length - 1));
+            curves[i] = FitNetworkSamples(points, sites, alongU, order?[i] ?? i, crossTangent: false,
+                Math.Min(family[i].Degree, sites.Length - 1));
         }
         return curves;
     }
