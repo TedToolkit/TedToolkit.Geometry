@@ -66,6 +66,46 @@ internal sealed class OrthographicParallelSilhouetteParityTests
         }
     }
 
+    [Test]
+    public async Task Should_keep_both_crossings_inside_the_arc_sag_when_only_one_side_requests_cuts()
+    {
+        // hlr/tests.rs::chords_only_near_each_other_still_meet_their_crossings.
+        // The line is only one unit from the end chord, inside its 4.996-unit sag.
+        // Repeat the same crossing on eight disjoint pairs to exercise worker reduction.
+        var tracks = new ProjectedCurveTrack[16];
+        var shift = new Vector3d(Math.Cos(.1), Math.Sin(.1), 0);
+        for (var i = 0; i < tracks.Length; i += 2)
+        {
+            var circle = new Circle3d(Frame3d.Identity.Translate(new(i * 100, 0, 0)), 1000);
+            var line = new LineSegment3d(circle.Evaluate(0).Along(shift, 1), circle.Evaluate(.2).Along(shift, 1));
+            tracks[i] = new(circle, new(0, .2));
+            tracks[i + 1] = new(line, new(0, 1));
+        }
+        var serial = ProjectedCurveTracks.FindCuts(tracks, Frame3d.Identity);
+        var delta = Math.Acos(Math.Cos(.1) + .001);
+        var fraction = Math.Sin(delta) / (2 * Math.Sin(.1));
+        for (var i = 0; i < tracks.Length; i += 2)
+        {
+            await Assert.That(serial[i].Length).IsEqualTo(4);
+            await Assert.That(serial[i + 1].Length).IsEqualTo(4);
+            await Assert.That(serial[i][1]).IsEqualTo(.1 - delta).Within(2e-8);
+            await Assert.That(serial[i][2]).IsEqualTo(.1 + delta).Within(2e-8);
+            await Assert.That(serial[i + 1][1]).IsEqualTo(.5 - fraction).Within(2e-8);
+            await Assert.That(serial[i + 1][2]).IsEqualTo(.5 + fraction).Within(2e-8);
+        }
+
+        var scheduler = new TraceScheduler();
+        foreach (var mask in new[] { 1, 2, 3 })
+        {
+            var needed = Enumerable.Range(0, tracks.Length).Select(i => (mask & (1 << (i % 2))) != 0).ToArray();
+            var parallel = ProjectedCurveTracks.FindCuts(tracks, tracks.Length, Frame3d.Identity, 1e-8, default,
+                new OrthographicWorkers(2, scheduler), needed);
+            for (var i = 0; i < tracks.Length; i++)
+                await Assert.That(needed[i] ? parallel[i].SequenceEqual(serial[i]) : parallel[i].IsEmpty).IsTrue();
+        }
+        await Assert.That(scheduler.Queued).IsGreaterThan(0);
+    }
+
     private sealed class TraceScheduler(Action? onQueue = null) : TaskScheduler
     {
         private int _queued;
