@@ -101,8 +101,11 @@ public static partial class SketchConstraintSolver
             if (!IsCoordinateValid(point.Position.X) || !IsCoordinateValid(point.Position.Y))
                 throw new ArgumentOutOfRangeException(nameof(replacement), "A projected point is outside the supported range.");
 
-        if (PreserveProjectedArcs(old, oldPoints, fresh, replacement, namedMatches, cancellationToken,
-            out var expanded, out var expandedMatches))
+        if ((closedFace && namedMatches.IsEmpty &&
+            KeepProjectedCirclePartition(authored, oldPoints, ownedPoints, old, freshPoints, fresh, cancellationToken,
+                out var expanded, out var expandedMatches)) ||
+            PreserveProjectedArcs(old, oldPoints, fresh, replacement, namedMatches, cancellationToken,
+                out expanded, out expandedMatches))
         {
             replacement = expanded;
             fresh = DescribeLinkCurves(replacement, cancellationToken).ToArray();

@@ -49,7 +49,7 @@ jobs:
         run: |
           dotnet build build/Geometry.Reference -c Release -warnaserror
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
-      - name: Capture and compare current SolidCore fixtures
+      - name: Compare current SolidCore fixtures
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -87,10 +87,47 @@ jobs:
             'peg-contact-canonical' = 'TEDTOOLKIT_PEG_CONTACT_CANONICAL_REFERENCE'
             'face-curve-classes' = 'TEDTOOLKIT_FACE_CURVE_CLASSES_REFERENCE'
           }
+          function Use-HistoricalFixture($fixture, $commit, $batch) {
+            $baseline = "tests/Reference/$($fixture.Replace('-', '_')).solidcore.json"
+            $snapshot = Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json
+            $historical = @($pin.historicalFixturePins | Where-Object { $_.commit -eq $commit })
+            if ($historical.Count -ne 1 -or $snapshot.sourceCommit -ne $historical[0].commit -or
+                $snapshot.sourceTree -ne $historical[0].sourceTree -or
+                $snapshot.solidCraftCommit -ne $historical[0].solidCraftCommit -or
+                $snapshot.rustToolchain -ne $historical[0].rustToolchain) {
+              throw "Unexpected historical SolidCore provenance in $baseline."
+            }
+            Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $baseline).Path
+            Write-Warning "Current-pin gap ($batch): $fixture; verifying historical fixture $commit."
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Current-pin gap ($batch): $fixture at $($pin.commit). Historical fixture $commit remains a required managed comparison."
+          }
           foreach ($fixture in $captures.Keys) {
             Write-Host "Capturing $fixture"
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
-            dotnet $reference current --fixture $fixture --output $file
+            if ($fixture -eq 'coincident-line-preclassification' -and
+                $pin.commit -eq '0c742e1ddbe2546d805b7597785e6dfc66ba6c6d') {
+              # T2: current SolidCore changed the WR619 coincident strip crossing.
+              # Attempt the live capture and accept only the documented panic at this pin.
+              $PSNativeCommandUseErrorActionPreference = $false
+              try {
+                $captureLog = & dotnet $reference current --fixture $fixture --output $file 2>&1
+                $captureExit = $LASTEXITCODE
+              } finally {
+                $PSNativeCommandUseErrorActionPreference = $true
+              }
+              $captureLog | ForEach-Object { Write-Host $_ }
+              if ($captureExit -ne 0) {
+                $logText = $captureLog -join [Environment]::NewLine
+                if ($logText -notmatch 'coincident_line_preclassification\.rs:78:57' -or
+                    $logText -notmatch 'expected two cap runs') {
+                  throw "Unexpected capture failure for $fixture."
+                }
+                Use-HistoricalFixture $fixture 'd8b62e4fedef39826d12e5956c7ebcd4402c23e6' 'T2'
+                continue
+              }
+            } else {
+              dotnet $reference current --fixture $fixture --output $file
+            }
             $snapshot = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
             if ($snapshot.sourceCommit -ne $pin.commit -or $snapshot.sourceTree -ne $pin.sourceTree -or
                 $snapshot.solidCraftCommit -ne $pin.solidcraftCommit -or $snapshot.rustToolchain -ne $pin.rustToolchain) {
@@ -107,9 +144,60 @@ jobs:
             'NativeIntersectionWireWriterTests|NativePlacedRevolutionWriterTests'
             'BrepPlaneSeparationTests|SurfaceBoundaryExtentTests|BrepFaceLoopContainmentTests|BodyContactTests'
             'ClassifyFaceCurveTests|TryClassifyFaceCurveTests'
+            'EvaluateDerivativesTests|ProjectedCurveTests|PointSetPlaneFitParityTests|EndpointDeformationParityTests'
+            'SplineElevationUlpTests|CheckEdgeGeometryTests|CheckEdgeTrimTests|StepProductMetadataTests|StepPartWriterTests|StepAssemblyWriterTests'
+            'BezierControlBoundsParityTests|BernsteinPlaneContactParityTests|CheckControlNetTests|StepPresentationStyleWriterTests'
+            'GlobalSpatialSearchParityTests|NearApexConeRecognitionTests|PlaneDistanceParityTests'
+            'CornerFootRoundingTests|LargeSplineNetParityTests|LargeSplineNetStepTests|SurfaceEvaluationFailureTests|CheckOffsetRegularityTests'
+            'PlanarProfileCubicRestrictionTests|PlanarEdgeFittingTests|CylinderAxialExtentParityTests|HoleStackTests'
+            'FaceBoundaryEndsTests|FaceMinimumRadiusParityTests|ThinRotatedMassPropertiesTests|MeshSimplificationTests'
+            'PlanarDomainTrimmingTests|TrimImageGapTests|SurfaceDropBoundaryMoveTests|PlacementFrameAndOrientedPlaneParityTests|BrepRayBoundsParityTests|BrepMeshPlacedCopyParityTests'
+            'ClosedLoopPlaneParityTests|BrepHistoryAllOperandsTests|CurveLengthMidpointParityTests|AnalyticNurbsBoundaryMoveParityTests|DrawingLineGeometryParityTests|DrawingLoopGeometryParityTests|DrawingCentreLineGeometryParityTests'
           ) -join '|'
           $filter = "/*/*/($cases)/*"
-          dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter $filter
+          $currentResults = Join-Path $PWD '.reference/reference-ci/current'
+          $PSNativeCommandUseErrorActionPreference = $false
+          try {
+            dotnet run --project tests/TedToolkit.Geometry.Tests -c Release --no-build -- --treenode-filter $filter --results-directory $currentResults
+            $currentExit = $LASTEXITCODE
+          } finally {
+            $PSNativeCommandUseErrorActionPreference = $true
+          }
+
+          function Read-CompleteComparison($directory) {
+            $files = @(Get-ChildItem -LiteralPath $directory -Filter '*.tunit-report.json' -File)
+            if ($files.Count -ne 1) { throw "Expected one TUnit report in $directory." }
+            $report = Get-Content -LiteralPath $files[0].FullName -Raw | ConvertFrom-Json
+            $tests = @($report.groups | ForEach-Object { $_.tests })
+            $passed = @($tests | Where-Object { $_.status -eq 'passed' })
+            $failed = @($tests | Where-Object { $_.status -in 'failed', 'error' })
+            if ($report.schemaVersion -ne 1 -or $report.assemblyName -ne 'TedToolkit.Geometry.Tests' -or
+                $tests.Count -eq 0 -or $report.summary.total -ne $tests.Count -or
+                @($tests.id | Sort-Object -Unique).Count -ne $tests.Count -or
+                $report.summary.passed -ne $passed.Count -or $report.summary.failed -ne $failed.Count -or
+                $passed.Count + $failed.Count -ne $tests.Count) {
+              throw "Incomplete or inconsistent TUnit report in $directory."
+            }
+            return $tests
+          }
+
+          $tests = @(Read-CompleteComparison $currentResults)
+          $failed = @($tests | Where-Object { $_.status -ne 'passed' })
+          if ($currentExit -ne 0 -or $failed.Count -ne 0) {
+            throw "Current comparison exited with $currentExit for $($failed.Count) failed cases."
+          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Managed comparison passed $($tests.Count) cases."
+      - name: Upload reference comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solidcore-reference-comparison
+          include-hidden-files: true
+          path: |
+            .reference/reference-ci/
+            .reference/extent2d.solidcore.json
+            .reference/step_exchange.solidcore.json
+          if-no-files-found: warn
 
   historical:
     name: Historical SolidCore parity
@@ -276,8 +364,8 @@ jobs:
           foreach ($fixture in $captures.Keys) {
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
             dotnet $reference legacy --fixture $fixture --output $file
-            # Keep the historical capture. Exact expansion terms are compared against the current pin's zero elimination.
-            if ($fixture -eq 'floating-expansion') { continue }
+            # Keep historical captures when the managed contract has advanced to current-pin behavior.
+            if ($fixture -in 'floating-expansion', 'extent2d', 'step-exchange') { continue }
             Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
           }
           $env:TEDTOOLKIT_LEGACY_CURVE_PROBE = dotnet $reference legacy-probe

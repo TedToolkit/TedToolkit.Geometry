@@ -128,8 +128,8 @@ public static partial class BrepStitcher
             var face = _body.GetFace(id);
             var region = new FaceUvRegion(_body, face);
             var length = _rayLength ??= CalculateRayLength();
-            var oblique = new Vector3d(1.23456, 2.34567, 3.45678);
-            _ = oblique.TryNormalizeDirection(out oblique);
+            // Keep the input distinct from the output that normalization clears.
+            _ = new Vector3d(1.23456, 2.34567, 3.45678).TryNormalizeDirection(out var oblique);
             var reverse = 0;
             var same = 0;
             var inconsistent = 0;

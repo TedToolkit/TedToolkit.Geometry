@@ -20,7 +20,7 @@ public enum SplineSurfaceControlNetIssues
     None = 0,
     /// <summary>The active controls of part of an interior knot line form a pole.</summary>
     InternalPole = 1,
-    /// <summary>The first tested interior control line lies wholly within the coordinate tolerance of the origin.</summary>
+    /// <summary>The supporting control lines of an interior iso line are individually point-sized.</summary>
     DegenerateControlLine = 2,
     /// <summary>A line of the control grid turns back by more than 170 degrees.</summary>
     ReversingGrid = 4,
@@ -45,9 +45,10 @@ public sealed partial class BSplineSurface
     /// <summary>Checks the spline's natural control net for a collapsed knot span, degenerate line, or reversal.</summary>
     /// <param name="cancellationToken">Cancels the knot and control scans.</param>
     /// <returns>The first applicable spline-specific validity issue.</returns>
-    /// <remarks>Applies the control-net tests in order on nondegenerate surfaces. The coordinate test uses the
-    /// first interior constant-U line when available, otherwise the first interior constant-V line. The reversal
-    /// test skips steps within coordinate rounding and compares across the seams of closed lines.</remarks>
+    /// <remarks>Applies the control-net tests in order on nondegenerate surfaces. The degenerate-line test
+    /// measures the extent of each supporting control line at an interior knot. Its scan continues through
+    /// collapsed constant-U lines and then constant-V lines, stopping at the first noncollapsed interior line.
+    /// The reversal test skips steps within coordinate rounding and compares across the seams of closed lines.</remarks>
     /// <exception cref="ArithmeticException">A surface measurement exceeds the available precision.</exception>
     /// <exception cref="OperationCanceledException">The scan was canceled.</exception>
     public SplineSurfaceControlNetIssues CheckControlNet(CancellationToken cancellationToken = default)
@@ -59,29 +60,12 @@ public sealed partial class BSplineSurface
             return SplineSurfaceControlNetIssues.None;
         if (FindInternalControlNetPole(tolerance, cancellationToken).HasValue)
             return SplineSurfaceControlNetIssues.InternalPole;
-        if (HasDegenerateControlLine(tolerance, cancellationToken))
+        if (SplineSurfaceControlNetValidation.HasDegenerateControlLine(this, tolerance, cancellationToken))
             return SplineSurfaceControlNetIssues.DegenerateControlLine;
         var closedU = IsClosed(SurfaceParameterAxis.U, distanceTolerance: tolerance);
         var closedV = IsClosed(SurfaceParameterAxis.V, distanceTolerance: tolerance);
         return SplineSurfaceControlNetValidation.GridReverses(ControlPoints, ControlPointCountV, closedU, closedV,
             cancellationToken) ? SplineSurfaceControlNetIssues.ReversingGrid : SplineSurfaceControlNetIssues.None;
-    }
-
-    private bool HasDegenerateControlLine(double tolerance, CancellationToken cancellationToken)
-    {
-        var constantU = ControlPointCountU > 2;
-        if (!constantU && ControlPointCountV <= 2)
-            return false;
-        var length = constantU ? ControlPointCountV : ControlPointCountU;
-        var start = constantU ? ControlPointCountV : 1;
-        var stride = constantU ? 1 : ControlPointCountV;
-        for (var i = 0; i < length; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (_controlPoints[start + i * stride].MaximumMagnitude > tolerance)
-                return false;
-        }
-        return true;
     }
 }
 
@@ -192,6 +176,89 @@ internal static class SplineSurfaceControlNetValidation
                 return new(knots[span], knots[span + 1]);
         }
         return null;
+    }
+
+    // SolidCore surface/surface/assert_valid.rs::has_degenerate_control_point_row (test 3).
+    internal static bool HasDegenerateControlLine(BSplineSurface surface, double tolerance, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!(tolerance > 0))
+            tolerance = 1e-5;
+
+        var points = surface.ControlPoints;
+        var countV = surface.ControlPointCountV;
+        var (found, allCollapsed) = ScanDegenerateLines(points, surface.KnotsU, surface.DegreeU,
+            countV, countV, 1, tolerance, cancellationToken);
+        // The native scan carries its first noncollapsed-line decision into the V scan.
+        return found || allCollapsed && ScanDegenerateLines(points, surface.KnotsV, surface.DegreeV,
+            surface.ControlPointCountU, 1, countV, tolerance, cancellationToken).Found;
+    }
+
+    private static (bool Found, bool AllCollapsed) ScanDegenerateLines(ReadOnlySpan<Point3d> points, ReadOnlySpan<double> knots,
+        int degree, int lineLength, int lineStride, int pointStride, double tolerance, CancellationToken cancellationToken)
+    {
+        var lineCount = knots.Length - degree - 1;
+        for (var line = 1; line < lineCount - 1; line++)
+        {
+            if (!IsCollapsedLine(points, line * lineStride, lineLength, pointStride, tolerance, cancellationToken))
+                return (false, false);
+            if (IsoLineCollapses(points, knots, degree, line, lineLength, lineStride, pointStride, tolerance, cancellationToken))
+                return (true, false);
+        }
+        return (false, true);
+    }
+
+    private static bool IsoLineCollapses(ReadOnlySpan<Point3d> points, ReadOnlySpan<double> knots, int degree,
+        int line, int lineLength, int lineStride, int pointStride, double tolerance, CancellationToken cancellationToken)
+    {
+        var lineCount = knots.Length - degree - 1;
+        for (var first = 0; first < knots.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var after = first + 1;
+            // SolidCore's get_knots groups against the first distinct knot within effective zero.
+            while (after < knots.Length && knots[after] - knots[first] <= 1e-12)
+                after++;
+
+            if (first > 0 && after < knots.Length)
+            {
+                // The basis functions that can be nonzero at this knot span the control lines
+                // k + m - 1 - degree through k - 1, for multiplicity m and first knot index k.
+                var low = after - 1 - degree;
+                var high = first - 1;
+                if (low > high)
+                {
+                    // At a full break the left and right limits each have a single supporting line.
+                    if (line == high || line == low)
+                        return true;
+                }
+                else if (low >= 0 && high < lineCount && low <= line && line <= high)
+                {
+                    var allCollapsed = true;
+                    for (var support = low; support <= high && allCollapsed; support++)
+                        allCollapsed = support == line || IsCollapsedLine(points, support * lineStride, lineLength,
+                            pointStride, tolerance, cancellationToken);
+                    if (allCollapsed)
+                        return true;
+                }
+            }
+            first = after;
+        }
+        return false;
+    }
+
+    private static bool IsCollapsedLine(ReadOnlySpan<Point3d> points, int offset, int count, int stride,
+        double tolerance, CancellationToken cancellationToken)
+    {
+        var bounds = Bounds3d.Empty;
+        for (var i = 0; i < count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bounds = bounds.Include(points[offset + i * stride]);
+            if (bounds.MaximumLength > tolerance)
+                return false;
+        }
+        return true;
     }
 
     internal static bool GridReverses(ReadOnlySpan<Point3d> points, int countV, bool closedU, bool closedV,

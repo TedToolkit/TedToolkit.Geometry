@@ -39,7 +39,10 @@ internal sealed class MeshSimplificationTests
         var (positions, triangles) = MakeSoup(24, sphere: true);
         var levels = MeshSimplification.CreateLevels(positions, triangles, [552, 240, 120]);
         await Assert.That(levels.Length).IsEqualTo((int)native[0]);
+        var originalFacets = triangles.Select(t => new Triangle3d(positions[t.A], positions[t.B], positions[t.C])).ToArray();
+        var originalSamples = positions.Distinct().Concat(triangles.Select(t => Centroid(positions[t.A], positions[t.B], positions[t.C]))).ToArray();
         var lastError = 0d;
+        var lastForward = 0d;
         for (var i = 0; i < levels.Length; i++)
         {
             var level = levels[i];
@@ -47,7 +50,14 @@ internal sealed class MeshSimplificationTests
             var (area, volume, _, boundary, invalid) = Measure(level);
             await Assert.That(level.Vertices.Length).IsEqualTo((int)expected[0]);
             await Assert.That(level.Triangles.Length).IsEqualTo((int)expected[1]);
-            await Assert.That(level.SampledDeviation).IsEqualTo(expected[2]).Within(.45);
+            var retainedFacets = level.Triangles.Select(t => new Triangle3d(level.Vertices[t.A], level.Vertices[t.B], level.Vertices[t.C])).ToArray();
+            var samples = level.Vertices.Concat(level.Triangles.Select(t => Centroid(level.Vertices[t.A], level.Vertices[t.B], level.Vertices[t.C])));
+            var forward = samples.Max(point => originalFacets.Min(t => t.ClosestPointTo(point).Distance));
+            var reverse = originalSamples.Max(point => retainedFacets.Min(t => t.ClosestPointTo(point).Distance));
+            // The historical fixture records the directed error before the native reverse measurement was added.
+            lastForward = Math.Max(lastForward, forward);
+            await Assert.That(lastForward).IsEqualTo(expected[2]).Within(.45);
+            await Assert.That(level.SampledDeviation).IsEqualTo(Math.Max(lastError, Math.Max(forward, reverse))).Within(1e-10);
             await Assert.That(area).IsEqualTo(expected[3]).Within(400);
             await Assert.That(volume).IsEqualTo(expected[4]).Within(7000);
             await Assert.That(level.SampledDeviation).IsGreaterThanOrEqualTo(lastError);
@@ -57,14 +67,9 @@ internal sealed class MeshSimplificationTests
             lastError = level.SampledDeviation;
         }
 
-        var facets = triangles.Select(t => new Triangle3d(positions[t.A], positions[t.B], positions[t.C])).ToArray();
-        var last = levels[^1];
-        var samples = last.Vertices.Concat(last.Triangles.Select(t => Centroid(last.Vertices[t.A], last.Vertices[t.B], last.Vertices[t.C])));
-        var bruteForce = samples.Max(point => facets.Min(t => t.ClosestPointTo(point).Distance));
-        await Assert.That(last.SampledDeviation).IsEqualTo(Math.Max(levels[^2].SampledDeviation, bruteForce)).Within(1e-10);
     }
 
-    /// <summary>Verifies that the deviation sample can project onto the interior of a short source edge.</summary>
+    /// <summary>Verifies that a reverse deviation sample can project onto the interior of a short retained edge.</summary>
     [Test]
     [Arguments(0, false)]
     [Arguments(-44, false)]
@@ -87,9 +92,9 @@ internal sealed class MeshSimplificationTests
         await Assert.That(moved.Y / scale).IsEqualTo(35d / 111).Within(1e-12);
         await Assert.That(moved.Z / scale).IsEqualTo(50d / 111).Within(1e-12);
 
-        // The farthest sample is the moved vertex. Its projection onto the flap's plane
-        // is 1/111 beyond x + z = 1, so its closest point lies inside the diagonal edge.
-        await Assert.That(level.SampledDeviation / scale).IsEqualTo(Math.Sqrt(35 * 35 + .5) / 111).Within(1e-12);
+        // The farthest reverse sample is the original vertex (1,0,0). Its perpendicular foot lies
+        // inside the retained edge from the origin to (62,35,50)/111, whose squared length is 87²/111².
+        await Assert.That(level.SampledDeviation / scale).IsEqualTo(Math.Sqrt(35 * 35 + 50 * 50) / 87).Within(1e-12);
 
         Point3d At(double x, double y, double z) => new(origin.X + scale * x, origin.Y + scale * y, origin.Z + scale * z);
     }
@@ -108,7 +113,9 @@ internal sealed class MeshSimplificationTests
         var result = levels.Single();
         await Assert.That(result.Vertices.Length).IsEqualTo((int)native[1]);
         await Assert.That(result.Triangles.Length).IsEqualTo((int)native[2]);
-        await Assert.That(result.SampledDeviation).IsEqualTo(native[3]);
+        // The original bottom corner projects to the interior of a sloping retained edge;
+        // the historical native row stores only the previous forward error.
+        await Assert.That(result.SampledDeviation).IsEqualTo(Math.Sqrt(.2)).Within(1e-12);
         for (var i = 0; i < result.Vertices.Length; i++)
         {
             var start = 4 + i * 4;
@@ -122,6 +129,40 @@ internal sealed class MeshSimplificationTests
         await Assert.That(t.Face == 1 || t.Face == 3).IsTrue();
         var empty = MeshSimplification.CreateLevels(positions, [triangles[0], triangles[2], triangles[4]], [0], order);
         await Assert.That(empty.Length).IsEqualTo((int)reference["mesh-simplify-empty"][0]);
+    }
+
+    [Test]
+    public async Task Should_measure_the_part_left_out_by_a_thin_plate_level()
+    {
+        // cad-geom/src/simplify/tests.rs::a_level_that_leaves_out_part_of_a_thin_plate_reports_the_part_left_out.
+        int[][] quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        var positions = new List<Point3d>();
+        var triangles = new List<MeshTriangle>();
+        foreach (var quad in quads)
+        {
+            var start = positions.Count;
+            positions.AddRange(quad.Select(i => new Point3d((i & 1) != 0 ? 1200 : 0,
+                (i & 2) != 0 ? 3 : 0, (i & 4) != 0 ? 2400 : 0)));
+            triangles.Add(new(start, start + 1, start + 2, triangles.Count));
+            triangles.Add(new(start, start + 2, start + 3, triangles.Count));
+        }
+        var levels = MeshSimplification.CreateLevels(positions.ToArray(), triangles.ToArray(), [triangles.Count / 4]);
+        await Assert.That(levels.IsEmpty).IsFalse();
+        var samples = positions.Concat(triangles.Select(t => Centroid(positions[t.A], positions[t.B], positions[t.C])));
+        foreach (var level in levels)
+        {
+            var retained = level.Triangles.Select(t => new Triangle3d(level.Vertices[t.A], level.Vertices[t.B], level.Vertices[t.C])).ToArray();
+            var worst = samples.Max(point => retained.Min(t => t.ClosestPointTo(point).Distance));
+            await Assert.That(worst).IsLessThanOrEqualTo(level.SampledDeviation + 1e-9);
+        }
+    }
+
+    [Test]
+    public async Task Should_not_emit_a_level_whose_last_triangle_was_collapsed()
+    {
+        var levels = MeshSimplification.CreateLevels([new(0, 0, 0), new(1, 0, 0), new(0, 1, 0)],
+            [new(0, 1, 2, 0)], [0]);
+        await Assert.That(levels.IsEmpty).IsTrue();
     }
 
     [Test]
@@ -166,7 +207,7 @@ internal sealed class MeshSimplificationTests
     }
 
     private static Point3d Centroid(Point3d a, Point3d b, Point3d c) =>
-        new((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3);
+        new((a.X + b.X + c.X) * (1d / 3), (a.Y + b.Y + c.Y) * (1d / 3), (a.Z + b.Z + c.Z) * (1d / 3));
 
     private static (Point3d[] Vertices, MeshTriangle[] Triangles) MakeSoup(int n, bool sphere)
     {

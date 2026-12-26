@@ -138,6 +138,15 @@ public sealed class BrepFaceSurface3d
             directionU.Cross(directionV).TryNormalizeDirection(out normal);
     }
 
+    /// <summary>Projects a finite point from the midpoint of the face's modeled parameter rectangle.</summary>
+    /// <param name="point">The position to project.</param>
+    /// <param name="closest">The support point and its UV parameters when the local search converges.</param>
+    /// <returns>True on convergence within 64 steps, or false on numerical failure.</returns>
+    /// <remarks>A stationary saddle or maximum can restart the iteration in a direction of decreasing distance.</remarks>
+    /// <exception cref="ArgumentException">The target is nonfinite.</exception>
+    public bool TryGetClosestPoint(Point3d point, out BrepFaceSurfacePoint closest) =>
+        TryGetClosestPoint(point, Domain.Midpoint, out closest);
+
     /// <summary>Projects a point locally onto the support, within the modeled rectangle.</summary>
     /// <param name="point">The finite point to project.</param>
     /// <param name="guess">A finite parameter guess, clamped to the modeled rectangle.</param>
@@ -146,7 +155,8 @@ public sealed class BrepFaceSurface3d
     /// <remarks>The result depends on the initial guess. The iteration is bounded to 64 steps.
     /// The solver uses the definition's position and first partials for retained procedural surfaces.
     /// For a blend, the Newton correction uses analytic second partials when available and local differences within a spline span otherwise.
-    /// A retained sweep or a step without a usable curvature correction uses Gauss-Newton.</remarks>
+    /// A retained sweep or a step without a usable curvature correction uses Gauss-Newton.
+    /// If that step settles at a saddle, the search follows the bounded direction of negative curvature.</remarks>
     /// <exception cref="ArgumentException">The point or guess is nonfinite.</exception>
     public bool TryGetClosestPoint(Point3d point, Point2d guess, out BrepFaceSurfacePoint closest)
     {
@@ -176,7 +186,13 @@ public sealed class BrepFaceSurface3d
                 var b = guv + offset.Dot(jet.DerivativeUV);
                 var c = gvv + offset.Dot(jet.DerivativeVV);
                 var determinant = a * c - b * b;
-                if (!(a > 0 && determinant > 0 && double.IsFinite(determinant)))
+                // The spline chart of a circle can leave a one-ulp positive remainder
+                // in |Su|² + r·Suu on its axis. Treat a determinant within the rounding
+                // error of the two dot products as unresolved and use the metric step.
+                var uncertainty = 8 * Roundoff * (guu + Math.Abs(a - guu)) * (gvv + Math.Abs(c - gvv));
+                var newton = a > 0 && determinant > uncertainty && double.IsFinite(determinant);
+                var curvature = (A: a, B: b, C: c);
+                if (!newton)
                 {
                     (a, b, c) = (guu, guv, gvv);
                     determinant = a * c - b * b;
@@ -191,8 +207,15 @@ public sealed class BrepFaceSurface3d
                 var next = new Point2d(uRange.Clamp(uv.X + du), vRange.Clamp(uv.Y + dv));
                 var size = Math.Max(Math.Abs(next.X - uv.X) / (1 + Math.Abs(uv.X)),
                     Math.Abs(next.Y - uv.Y) / (1 + Math.Abs(uv.Y)));
+                var settled = size <= 4 * Roundoff || (size <= Math.Sqrt(Roundoff) && size >= .5 * last);
+                if (settled && !newton && LeaveProjectionSaddle(point, uv, jet, curvature) is { } descent)
+                {
+                    uv = descent;
+                    last = double.PositiveInfinity;
+                    continue;
+                }
                 uv = next;
-                if (size <= 4 * Roundoff || (size <= Math.Sqrt(Roundoff) && size >= .5 * last))
+                if (settled)
                 {
                     var position = Evaluate(uv);
                     var distance = position.OffsetFrom(point).Length;
@@ -209,6 +232,118 @@ public sealed class BrepFaceSurface3d
             return false;
         }
         return false;
+    }
+
+    // SolidCore surface/face_evaluation.rs::nearest and surface/surface_point_solve/p3.rs::leave_saddle_along.
+    // The local face query uses a tight tolerance of zero. Compare falls in model units at the scale
+    // of the target and support, so roundoff on a constant-distance meridian cannot start a new solve.
+    private Point2d? LeaveProjectionSaddle(Point3d target, Point2d origin, SurfaceDerivatives3d jet,
+        (double A, double B, double C) curvature)
+    {
+        var distance = jet.Position.OffsetFrom(target).Length;
+        if (!(distance > 0 && double.IsFinite(distance)))
+            return null;
+
+        var fall = 1e-12 * (1 + target.MaximumMagnitude + distance);
+        var (a, b, c) = curvature;
+        var low = .5 * (a + c) - double.Hypot(.5 * (a - c), b);
+        if (!(low < 0))
+            return null;
+
+        // Rotate the longer row of H − λI to obtain the eigenvector. At a scalar
+        // multiple of the identity either direction works, and SolidCore starts in U.
+        var first = new Vector2d(b, low - a);
+        var second = new Vector2d(low - c, b);
+        var firstLength = double.Hypot(first.X, first.Y);
+        var secondLength = double.Hypot(second.X, second.Y);
+        var direction = firstLength >= secondLength ? first : second;
+        var length = Math.Max(firstLength, secondLength);
+        if (!double.IsFinite(length))
+            return null;
+        var unit = length > 0 ? new Vector2d(direction.X / length, direction.Y / length) : new Vector2d(1, 0);
+        var reach = jet.DerivativeU.Scale(unit.X).Add(jet.DerivativeV.Scale(unit.Y)).Length;
+        if (!(reach > 0 && double.IsFinite(reach)))
+            return null;
+
+        var bestDistance = double.PositiveInfinity;
+        Point2d? best = null;
+        for (var sign = 1; sign >= -1; sign -= 2)
+        {
+            var du = sign * unit.X;
+            var dv = sign * unit.Y;
+            var far = 2 * distance / reach;
+            if (du != 0)
+                far = Math.Min(far, ((du > 0 ? Domain.Max.X : Domain.Min.X) - origin.X) / du);
+            if (dv != 0)
+                far = Math.Min(far, ((dv > 0 ? Domain.Max.Y : Domain.Min.Y) - origin.Y) / dv);
+            if (!double.IsFinite(far) || -low * far * far <= 2 * fall * distance)
+                continue;
+
+            var ratio = .5 * (Math.Sqrt(5d) - 1);
+            var candidate = Search(0, far);
+            // The broad bracket may discard a sharper minimum next to the saddle.
+            // Probe toward the origin until the best modeled improvement is negligible.
+            var least = Math.Sqrt(2 * fall * distance / -low);
+            var probe = far * ratio;
+            var lowest = (Step: 0d, Gap: double.PositiveInfinity);
+            for (var j = 0; j < 80 && probe > least; j++, probe *= ratio)
+            {
+                var gap = Gap(probe);
+                if (gap < candidate.Gap - fall && gap < lowest.Gap)
+                    lowest = (probe, gap);
+            }
+            if (lowest.Step > 0)
+            {
+                var local = Search(lowest.Step * ratio, Math.Min(lowest.Step / ratio, far));
+                candidate = local.Gap <= lowest.Gap ? local : lowest;
+            }
+            if (candidate.Gap < distance - fall && candidate.Gap < bestDistance)
+            {
+                bestDistance = candidate.Gap;
+                best = At(candidate.Step);
+            }
+
+            Point2d At(double step) => Domain.Clamp(new(origin.X + step * du, origin.Y + step * dv));
+
+            double Gap(double step)
+            {
+                try
+                {
+                    return Evaluate(At(step)).OffsetFrom(target).Length;
+                }
+                catch (ArithmeticException)
+                {
+                    return double.PositiveInfinity;
+                }
+            }
+
+            (double Step, double Gap) Search(double left, double right)
+            {
+                var x1 = right - ratio * (right - left);
+                var x2 = left + ratio * (right - left);
+                var f1 = Gap(x1);
+                var f2 = Gap(x2);
+                for (var i = 0; i < 80; i++)
+                {
+                    if (f1 <= f2)
+                    {
+                        right = x2;
+                        (x2, f2) = (x1, f1);
+                        x1 = right - ratio * (right - left);
+                        f1 = Gap(x1);
+                    }
+                    else
+                    {
+                        left = x1;
+                        (x1, f1) = (x2, f2);
+                        x2 = left + ratio * (right - left);
+                        f2 = Gap(x2);
+                    }
+                }
+                return f1 <= f2 ? (x1, f1) : (x2, f2);
+            }
+        }
+        return best;
     }
 
     private SurfaceDerivatives3d EvaluateThroughSecondOrder(Point2d uv)

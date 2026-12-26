@@ -82,15 +82,38 @@ public sealed partial class BSplineSurface
     {
         var (start, end) = angularU ? DomainV : DomainU;
         var sections = new List<Circle3d>(5);
+        Circle3d? firstEnd = null;
+        Circle3d? lastEnd = null;
         foreach (var fraction in new[] { 0d, .25, .5, .75, 1d })
         {
             var parameter = double.Lerp(start, end, fraction);
             var section = angularU ? CreateIsoCurveAtV(parameter) : CreateIsoCurveAtU(parameter);
             if (TryReadSupportCircle(section, tolerance, out var circle))
+            {
                 sections.Add(circle);
+                if (fraction == 0)
+                    firstEnd = circle;
+                else if (fraction == 1)
+                    lastEnd = circle;
+            }
         }
         if (sections.Count < 2)
             return null;
+
+        if (firstEnd is { } bottom && lastEnd is { } top &&
+            (angularU ? DegreeU == 2 && DegreeV == 1 && ControlPointCountV == 2 :
+                DegreeV == 2 && DegreeU == 1 && ControlPointCountU == 2))
+        {
+            var useTop = top.Radius > bottom.Radius;
+            var near = Math.Min(bottom.Radius, top.Radius);
+            var far = Math.Max(bottom.Radius, top.Radius);
+            var coordinate = Math.Max(bottom.Center.MaximumMagnitude, top.Center.MaximumMagnitude);
+            // Surface of revolution p1.rs::circle_direction_is_lost. The start circle's
+            // rounding is magnified at the opposite end of the cone.
+            const double machineEpsilon = 2.220446049250313e-16;
+            if (far > near && machineEpsilon * coordinate * (far / near) > 10 * 1e-12 * (1 + coordinate + far))
+                return RecognizeConditionedCone(angularU, bottom, top, useTop);
+        }
 
         var first = sections[0];
         var axis = first.Frame.ZAxis;
@@ -136,6 +159,48 @@ public sealed partial class BSplineSurface
             ? Certified(new ConeSurface3d(coneFrame, first.Radius, Math.Abs(angle))) : null;
 
         ISurface3d? Certified(ISurface3d support) => LiesOnAnalyticSupport(support) ? support : null;
+    }
+
+    // SolidCore surface/cone/p2.rs::is_nurb_surface_cone_on and surface/surf_of_revolution/p1.rs:
+    // take the sweep reference at the better-conditioned end of a line-generated cone.
+    private ConeSurface3d? RecognizeConditionedCone(bool angularU, Circle3d bottom, Circle3d top, bool useTop)
+    {
+        var centers = top.Center.OffsetFrom(bottom.Center);
+        if (!centers.TryGetLengthAndDirection(out var height, out var axis) || !(height > 0 && double.IsFinite(height)))
+            return null;
+
+        var radialChange = top.Radius - bottom.Radius;
+        var angle = Math.Atan(Math.Abs(radialChange) / height);
+        if (!(angle is > 1e-12 and < Math.PI / 2 - 1e-12))
+            return null;
+        if (radialChange < 0)
+            axis = axis.Scale(-1);
+
+        var firstPoint = Evaluate(DomainU.Start, DomainV.Start);
+        var lastPoint = angularU ? Evaluate(DomainU.Start, DomainV.End) : Evaluate(DomainU.End, DomainV.Start);
+        var bottomReference = firstPoint.OffsetFrom(bottom.Center);
+        var topReference = lastPoint.OffsetFrom(top.Center);
+        // Both end circles must measure the same sweep rather than turning through the axis
+        // or twisting from one end to the other.
+        const double angleTolerance = 1e-6;
+        if (!bottomReference.TryNormalizeDirection(out var bottomDirection) ||
+            !topReference.TryNormalizeDirection(out var topDirection) || bottomDirection.AngleTo(topDirection) > angleTolerance)
+            return null;
+        var bottomSweepEnd = angularU ? Evaluate(DomainU.End, DomainV.Start) : Evaluate(DomainU.Start, DomainV.End);
+        var topSweepEnd = Evaluate(DomainU.End, DomainV.End);
+        if (!bottomSweepEnd.OffsetFrom(bottom.Center).TryNormalizeDirection(out var bottomEndDirection) ||
+            !topSweepEnd.OffsetFrom(top.Center).TryNormalizeDirection(out var topEndDirection) ||
+            bottomEndDirection.AngleTo(topEndDirection) > angleTolerance)
+            return null;
+
+        // A reliable X direction is the radial vector at the actual first sweep parameter,
+        // regardless of which Bézier triangle was used to recover the supporting circle.
+        var reference = useTop ? topReference : bottomReference;
+        if (!Frame3d.TryCreateFromStep(bottom.Center, axis, reference, out var frame))
+            return null;
+        var candidate = new ConeSurface3d(frame, bottom.Radius, angle);
+        // The conditioned frame proposes the cone; the whole-form positive-nappe certificate still decides.
+        return LiesOnAnalyticSupport(candidate) ? candidate : null;
     }
 
     private CylinderSurface3d? RecognizeParallelRuledCylinder(bool angularU)

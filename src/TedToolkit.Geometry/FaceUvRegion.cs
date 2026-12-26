@@ -49,6 +49,7 @@ internal sealed partial class FaceUvRegion
 
         TrimPiece[] ConvertLoop(BrepLoop loop)
         {
+            var recoveredLoop = RecoverPeriodicLoop(loop);
             var pieces = new TrimPiece[loop.TrimCount];
             for (var j = 0; j < pieces.Length; j++)
             {
@@ -63,14 +64,86 @@ internal sealed partial class FaceUvRegion
                     var edge = body.GetEdge(id);
                     var reach = Math.Clamp(Math.Max(tolerance, Math.Max(body.Tolerance, edge.Tolerance)),
                         1e-12, SurfaceParameterCurves.MaximumTolerance);
-                    if (!SurfaceParameterCurves.TryRecoverFittedEdge((ISurface3d?)face.Plane ?? _surface,
-                        new(edge.Curve, edge.Interval, trim.IsReversed), out var recovered, reach, active))
-                        throw new ArithmeticException("The face has a trim that could not be recovered.");
-                    trim = trim with { ParameterCurve = (ICurve3d)recovered };
+                    if (recoveredLoop is not null)
+                        trim = trim with { ParameterCurve = (ICurve3d)recoveredLoop[j] };
+                    else
+                    {
+                        if (!SurfaceParameterCurves.TryRecoverFittedEdge((ISurface3d?)face.Plane ?? _surface,
+                            new(edge.Curve, edge.Interval, trim.IsReversed), out var recovered, reach, active))
+                            throw new ArithmeticException("The face has a trim that could not be recovered.");
+                        trim = trim with { ParameterCurve = (ICurve3d)recovered };
+                    }
                 }
                 pieces[j] = CreateTrimPiece(trim, _resolution);
             }
             return pieces;
+        }
+
+        ICurve2d[]? RecoverPeriodicLoop(BrepLoop loop)
+        {
+            if (requireAuthoredTrims || trimRecoveryTolerance is not { } tolerance || face.Plane is not null ||
+                !Enumerable.Range(0, loop.TrimCount).Any(index => loop.GetTrim(index).ParameterCurve is null) ||
+                SplineClosure.GetClosedAxes(_surface) == (false, false))
+                return null;
+
+            // A seam edge has one spatial curve but distinct UV occurrences. Recovering
+            // each occurrence independently can put both on the same side of the chart,
+            // leaving an apparently open loop that excludes its interior.
+            var uses = new SurfaceParameterEdgeUse[loop.TrimCount];
+            var reach = Math.Clamp(Math.Max(tolerance, body.Tolerance), 1e-12, SurfaceParameterCurves.MaximumTolerance);
+            for (var j = 0; j < uses.Length; j++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var trim = loop.GetTrim(j);
+                if (trim.Edge is not { } id)
+                    return null;
+                var edge = body.GetEdge(id);
+                ICurve2d? authored = null;
+                if (trim.ParameterCurve is { } curve)
+                {
+                    if (curve.DomainStart != edge.Interval.Min || curve.DomainEnd != edge.Interval.Max)
+                        return null;
+                    authored = ReadAuthoredGuide(curve);
+                    if (authored is null)
+                        return null;
+                }
+                uses[j] = new(new(edge.Curve, edge.Interval, trim.IsReversed), authored,
+                    Math.Clamp(edge.Tolerance, 0, SurfaceParameterCurves.MaximumTolerance));
+            }
+            if (!SurfaceParameterCurves.TryRecoverFittedLoop(_surface, uses, out var recovered, reach, active))
+                return null;
+            cancellationToken.ThrowIfCancellationRequested();
+            for (var j = 0; j < uses.Length; j++)
+            {
+                // Authored occurrences are already in the face's chart; recovery may
+                // move the missing ones by whole periods, but must preserve these.
+                if (uses[j].AuthoredCurve is { } authored && !ReferenceEquals(authored, recovered[j]))
+                    return null;
+            }
+            return recovered;
+        }
+
+        static ICurve2d? ReadAuthoredGuide(ICurve3d curve)
+        {
+            if (curve is BSplineCurve2d or HomogeneousBSplineCurve2d)
+                return (ICurve2d)curve;
+            if (curve is LineSegment3d line)
+                curve = line.ToBSplineCurve();
+            if (curve is not BSplineCurve spline)
+                return null;
+            if (spline.Weights.IsEmpty)
+                return BSplineCurve2d.FromPolynomialFit(spline);
+            var controls = new HomogeneousPoint2d[spline.ControlPoints.Length];
+            for (var j = 0; j < controls.Length; j++)
+            {
+                var point = spline.ControlPoints[j];
+                var weight = spline.Weights[j];
+                var numerator = new Vector2d(point.X * weight, point.Y * weight);
+                if (!double.IsFinite(numerator.X) || !double.IsFinite(numerator.Y))
+                    return null;
+                controls[j] = new(numerator, weight);
+            }
+            return new HomogeneousBSplineCurve2d(spline.Degree, controls, spline.Knots);
         }
 
         // A fitted or rounded trim can slightly underestimate an active boundary.

@@ -17,6 +17,20 @@ one-face sheet with exact isoparametric boundaries. The pinned Rust tests
 verify aligned and refitted networks, including surface positions,
 crossing refusals, and sheet topology. [SolidCore parity ledger](solidcore.md)
 
+### Inspect a failed boundary fit
+
+When a spline solve fails, catch `GordonNetworkException` and check
+`Reason == GordonNetworkFailure.FitFailed`. The `FitFailure` property
+identifies a singular system, unresolved knots or a nonfinite control.
+The original arithmetic error is available through `InnerException`.
+
+`UCurveIndex` and `VCurveIndex` refer to the input order. A shared solve
+leaves both indices empty. For a derivative field across a conditioned
+boundary, `IsCrossTangentFit` identifies the role of that boundary curve.
+Use the other refusal reasons to diagnose crossing geometry or an
+insufficient fitting tolerance. A larger geometric tolerance may leave a
+singular interpolation matrix unchanged.
+
 ## Prepared and automatic fitting
 
 `BSplineSurface.CreateGordonSurface` fits a polynomial tensor-product

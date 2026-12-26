@@ -22,7 +22,14 @@ namespace TedToolkit.Geometry.Convert.Step;
 /// <param name="Notes">Diagnostics from topology assembly and feature-based tolerance adjustment.</param>
 public sealed partial record StepImportedBody(ulong EntityId, ulong SourceEntityId, ulong? RepresentationContextId, string Name,
     string? ProductName, BrepRecord Record, ImmutableArray<ulong> FaceOrigins, double ToleranceMillimeters,
-    ImmutableArray<string> Notes);
+    ImmutableArray<string> Notes)
+{
+    /// <summary>The associated product's part number, or an empty string when none is usable.</summary>
+    public string PartNumber { get; init; } = "";
+
+    /// <summary>The associated product's revision, or an empty string when none is usable.</summary>
+    public string Revision { get; init; } = "";
+}
 
 /// <summary>A STEP body that could not be imported.</summary>
 /// <param name="EntityId">The solid, surface model, or split shell that failed.</param>
@@ -92,8 +99,12 @@ public sealed partial class StepGeometryReader
                     (at, attempt) => at.ReadImportBody(item, attempt), ref trace);
                 var product = index.GetProduct(item.EntityId);
                 var name = TextAt(exchange.Entities[item.EntityId], 0);
-                bodies.Add(new(item.EntityId, item.SourceId, contextId, name.Length == 0 ? product ?? "" : name,
-                    product, record, trace.FaceOrigins.ToImmutable(), tolerance, notes));
+                bodies.Add(new(item.EntityId, item.SourceId, contextId, name.Length == 0 ? product?.Name ?? "" : name,
+                    product?.Name, record, trace.FaceOrigins.ToImmutable(), tolerance, notes)
+                {
+                    PartNumber = product?.PartNumber ?? "",
+                    Revision = product?.Revision ?? "",
+                });
             }
             catch (Exception exception) when (IsImportFailure(exception))
             {

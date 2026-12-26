@@ -147,6 +147,35 @@ public static partial class BrepTessellator
         return (true, true);
     }
 
+    // SolidCraft #18783. Keep solidcore-tess/src/mesher/mod.rs's curved-face sag
+    // refinement when STEP conversion puts a trim just past a cylindrical seam.
+    // The two independently converted sides can each contribute endpoint roundoff.
+    internal static bool TryMatchCylinderSeam(BrepFace face, Point2d sample, Point3d held, double reach, out Point2d matched)
+    {
+        matched = default;
+        if (face.SurfaceLabel is not CylinderFaceLabel { Radius: > 0 and < double.PositiveInfinity } cylinder ||
+            !(reach > 0 && reach < cylinder.Radius / 8) ||
+            face.Surface is not { DegreeU: 2, DegreeV: 1 } surface || !sample.IsFinite || !held.IsFinite)
+            return false;
+        var chart = surface.ActiveSurfaceBounds;
+        var side = chart.U.Clamp(sample.X);
+        if (!chart.V.Contains(sample.Y) || side == sample.X ||
+            Math.Abs(sample.X - side) > SurfaceChartPoles.BoundedEndpointRoundoff(chart.U, 2) ||
+            PeriodicFaceChart.FromSurface(surface) is not { UPeriod: > 0, VPeriod: 0 } ||
+            !surface.LiesOnAnalyticSupport(new CylinderSurface3d(cylinder.Frame, cylinder.Radius)))
+            return false;
+
+        var clamped = new Point2d(side, sample.Y);
+        if (!surface.TryGetPointBounds(clamped, out var box))
+            return false;
+        var lifted = new RoundedVector3d(new(box.Min.X, box.Max.X), new(box.Min.Y, box.Max.Y), new(box.Min.Z, box.Max.Z));
+        var gap = (lifted - new RoundedVector3d(held)).ScaledLength().High;
+        if (!(gap <= reach))
+            return false;
+        matched = clamped;
+        return true;
+    }
+
     private sealed partial class Plan(Brep body, int curvedEdgeSegments = 0, BrepTessellationOptions? options = null, Refusals? refusals = null,
         bool keepTriangleParameters = false, QualityWires? qualityWires = null)
     {
@@ -1104,6 +1133,7 @@ public static partial class BrepTessellator
             var evaluator = TessellationSurfaceChart.AuthoredEvaluator(support);
             var active = surface.ActiveSurfaceBounds;
             var originalPoints = points;
+            var settings = options ?? fixedSphereSettings!;
             if (points.Any(p => !active.Contains(p)))
             {
                 if (support.SurfaceLabel is not CylinderFaceLabel)
@@ -1111,10 +1141,23 @@ public static partial class BrepTessellator
                 // STEP trim conversion can leave a held seam sample a few ULPs outside its cylindrical patch.
                 // Keep the sample's spatial vertex and reject changes that merge distinct chart nodes.
                 points = points.ConvertAll(p => SurfaceChartPoles.ClampEndpointRoundoff(p, active));
-                if (points.Any(p => !active.Contains(p)) || points.Distinct().Count() != points.Count)
+                if (points.Any(p => !active.Contains(p)))
+                {
+                    var reach = Math.Min(body.Tolerance, settings.ChordTolerance);
+                    if (support.Tolerance > 0)
+                        reach = Math.Min(reach, support.Tolerance);
+                    for (var i = 0; i < points.Count; i++)
+                    {
+                        if (active.Contains(points[i]))
+                            continue;
+                        if (!TryMatchCylinderSeam(support, originalPoints[i], Spatial(i), reach, out var seam))
+                            return null;
+                        points[i] = seam;
+                    }
+                }
+                if (points.Distinct().Count() != points.Count)
                     return null;
             }
-            var settings = options ?? fixedSphereSettings!;
             var tolerance = new MeshTolerance(settings.ChordTolerance, settings.FacetAngleRadians);
             var length = Math.Min(settings.MaximumEdgeLength ?? double.PositiveInfinity,
                 _sizes?.Faces[face].MaximumLength ?? double.PositiveInfinity);

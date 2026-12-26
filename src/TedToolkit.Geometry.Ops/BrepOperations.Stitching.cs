@@ -67,6 +67,27 @@ public static partial class BrepOperations
         return WriteSewn(ReadAssembly(records), tolerance);
     }
 
+    /// <summary>Sews a portable body at an explicit maximum pairing distance.</summary>
+    /// <param name="record">The portable body.</param>
+    /// <param name="tolerance">The finite positive maximum pairing distance in model units.</param>
+    /// <returns>The sewn record and the remaining open topology.</returns>
+    /// <inheritdoc cref="BrepStitcher.StitchAtRequestedTolerance" path="/remarks|/exception"/>
+    public static BrepSewResult StitchAtRequestedTolerance(BrepRecord record, double tolerance) =>
+        WriteSewn(BrepConverter.ToKernel(record), tolerance, strictTolerance: true);
+
+    /// <summary>Gathers distinct recorded bodies and sews their eligible boundaries at an explicit maximum pairing distance.</summary>
+    /// <param name="records">The input records in assembly order.</param>
+    /// <param name="tolerance">The finite positive maximum pairing distance in model units.</param>
+    /// <returns>The sewn record and the remaining open topology.</returns>
+    /// <exception cref="ArgumentException">The assembled body would have no faces.</exception>
+    /// <inheritdoc cref="BrepStitcher.StitchAtRequestedTolerance" path="/remarks|/exception"/>
+    public static BrepSewResult StitchAtRequestedTolerance(ReadOnlySpan<BrepRecord> records, double tolerance)
+    {
+        if (!(tolerance > 0 && double.IsFinite(tolerance)))
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+        return WriteSewn(ReadAssembly(records), tolerance, strictTolerance: true);
+    }
+
     /// <summary>Returns the record edge IDs occurring once in its face loops, in ascending order.</summary>
     /// <param name="record">The portable body.</param>
     public static ImmutableArray<BrepEdgeId> GetOpenEdges(BrepRecord record) => ReadOpenEdges(BrepConverter.ToKernel(record));
@@ -84,9 +105,10 @@ public static partial class BrepOperations
         return BrepStitcher.Gather(bodies.ToArray());
     }
 
-    private static BrepSewResult WriteSewn(Brep body, double tolerance)
+    private static BrepSewResult WriteSewn(Brep body, double tolerance, bool strictTolerance = false)
     {
-        var (sewn, closed) = BrepStitcher.StitchAtTolerance(body, tolerance);
+        var (sewn, closed) = strictTolerance ? BrepStitcher.StitchAtRequestedTolerance(body, tolerance) :
+            BrepStitcher.StitchAtTolerance(body, tolerance);
         return new(BrepConverter.ToRecordWithRadialUses(sewn), closed, ReadOpenEdges(sewn));
     }
 

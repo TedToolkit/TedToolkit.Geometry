@@ -41,6 +41,8 @@ public enum GordonNetworkFailure
     CrossingOppositeEnds,
     /// <summary>A guide to a lone face-conditioned edge meets that edge partway along the guide.</summary>
     TransversalMustStartOnBoundary,
+    /// <summary>A spline interpolation step failed before the network could be certified.</summary>
+    FitFailed,
 }
 
 /// <summary>Represents the tangent incompatibility measured where an input curve crosses a face-conditioned boundary.</summary>
@@ -71,11 +73,22 @@ public readonly record struct GordonBoundaryCrossingDiagnostic(GordonBoundaryCro
 /// <param name="Expected">The signed normal curvature of the adjacent face in the checked direction, in inverse model units.</param>
 public readonly record struct GordonBoundaryCurvatureDiagnostic(SurfaceParameterAxis ConditionedFamily, double Observed, double Expected);
 
+/// <summary>Identifies the spline operation that prevented a network fit.</summary>
+public enum GordonFitFailure
+{
+    /// <summary>The interpolation matrix has a vanishing or unresolved pivot.</summary>
+    Singular,
+    /// <summary>The interpolating knot sequence cannot be separated at working precision.</summary>
+    Knots,
+    /// <summary>A solved control has no finite Cartesian representation.</summary>
+    Numerical,
+}
+
 /// <summary>Reports the reason a Gordon network could not be certified.</summary>
 public sealed class GordonNetworkException : InvalidOperationException
 {
     internal GordonNetworkException(GordonNetworkFailure reason, int? uCurveIndex = null, int? vCurveIndex = null,
-        int? crossingCount = null, double? deviationBound = null)
+        int? crossingCount = null, double? deviationBound = null, SplineSolveException? fit = null)
         : base(reason switch
         {
             GordonNetworkFailure.CrossingCount => $"U curve {uCurveIndex} and V curve {vCurveIndex} must have exactly one isolated crossing.",
@@ -93,15 +106,25 @@ public sealed class GordonNetworkException : InvalidOperationException
             GordonNetworkFailure.CrossingOppositeEnds => "A single transversal cannot meet opposite section ends.",
             GordonNetworkFailure.TransversalMustStartOnBoundary => "Every guide to a lone face-conditioned edge must start on that edge.",
             GordonNetworkFailure.StrengthRegularity => "The loft could not be shown regular at the requested tangent strength.",
+            GordonNetworkFailure.FitFailed => fit!.Message,
             _ => "The Gordon surface cannot be certified within the requested tolerance.",
-        })
+        }, fit)
     {
+        FitFailure = fit?.Cause;
         Reason = reason;
         UCurveIndex = uCurveIndex;
         VCurveIndex = vCurveIndex;
         CrossingCount = crossingCount;
         DeviationBound = deviationBound;
     }
+
+    /// <summary>Gets the reason a spline fit failed, or <see langword="null"/> for a geometric refusal.</summary>
+    /// <remarks>A curve refit names its original input index. A cross-boundary derivative fit names its
+    /// conditioned curve and sets <see cref="IsCrossTangentFit"/>. Both indices are null for a shared solve.</remarks>
+    public GordonFitFailure? FitFailure { get; }
+
+    /// <summary>Gets whether the failed fit was a derivative field across a conditioned boundary.</summary>
+    public bool IsCrossTangentFit { get; internal init; }
 
     /// <summary>Gets the failed network condition.</summary>
     public GordonNetworkFailure Reason { get; }
@@ -162,16 +185,41 @@ public sealed partial class BSplineSurface
     /// <exception cref="ArgumentException">A family is outside the supported count or degree range, or contains a null curve.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="NotSupportedException">A curve has unequal rational weights.</exception>
-    /// <exception cref="GordonNetworkException">The crossings or resulting surface cannot be certified.</exception>
+    /// <exception cref="GordonNetworkException">A spline fit failed, or the crossings or resulting surface cannot be certified.</exception>
     /// <exception cref="ArithmeticException">A parameter map or the fitted surface cannot be represented.</exception>
     /// <exception cref="OperationCanceledException">The operation was canceled.</exception>
     public static GordonNetworkSurface CreateCertifiedGordonSurface(ReadOnlySpan<BSplineCurve> curvesAlongU,
-        ReadOnlySpan<BSplineCurve> curvesAlongV, double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default) =>
-        CreateCertifiedGordonSurfaceCore(curvesAlongU, curvesAlongV, Brep.DefaultTolerance, tolerance, cancellationToken);
+        ReadOnlySpan<BSplineCurve> curvesAlongV, double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return CreateCertifiedGordonSurfaceCore(curvesAlongU, curvesAlongV, Brep.DefaultTolerance, tolerance, cancellationToken);
+        }
+        catch (SplineSolveException failure)
+        {
+            throw new GordonNetworkException(GordonNetworkFailure.FitFailed, fit: failure);
+        }
+    }
+
+    // solidcore-kernel/src/nurbs/network.rs::fit_failed attributes only single-target solves.
+    private static BSplineCurve FitNetworkSamples(Point3d[] points, double[] sites, bool alongU, int index,
+        bool crossTangent, int degree = 3)
+    {
+        try
+        {
+            return BSplineCurve.Interpolate(points, sites, degree);
+        }
+        catch (SplineSolveException failure)
+        {
+            throw new GordonNetworkException(GordonNetworkFailure.FitFailed, alongU ? index : null, alongU ? null : index,
+                fit: failure) { IsCrossTangentFit = crossTangent };
+        }
+    }
 
     private static GordonNetworkSurface CreateCertifiedGordonSurfaceCore(ReadOnlySpan<BSplineCurve> curvesAlongU,
         ReadOnlySpan<BSplineCurve> curvesAlongV, double crossingTolerance, double tolerance, CancellationToken cancellationToken,
-        CertifiedNetworkSites? assignedSites = null, CrossedBoundaryConditions? conditions = null)
+        CertifiedNetworkSites? assignedSites = null, CrossedBoundaryConditions? conditions = null,
+        int[]? orderU = null, int[]? orderV = null)
     {
         if (!(tolerance > 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
@@ -186,7 +234,8 @@ public sealed partial class BSplineSurface
         {
             if (assignedSites is not null)
                 throw gap;
-            return RefitCertifiedGordon(u, v, network, gap, origin, crossingTolerance, tolerance, cancellationToken);
+            return RefitCertifiedGordon(u, v, network, gap, origin, crossingTolerance, tolerance, cancellationToken,
+                orderU, orderV);
         }
 
         var surface = FitPreparedGordon(u.Compatible, v.Compatible, network.U, network.V, contacts, new());

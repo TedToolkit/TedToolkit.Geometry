@@ -18,6 +18,14 @@ public static class UvCurveOperations
     public static bool TryGetJointTurn(Coordinate2 before, Coordinate2 after, out double radians) =>
         new Vector2d(before.X, before.Y).TryGetAngleTo(new(after.X, after.Y), out radians);
 
+    /// <summary>Prepares a portable UV spline once for repeated flux interval and derivative queries.</summary>
+    /// <param name="curve">The portable UV spline.</param>
+    /// <returns>A reusable evaluator in the original parameter chart.</returns>
+    /// <exception cref="ArgumentNullException">The curve is null.</exception>
+    /// <exception cref="ArgumentException">The record is invalid.</exception>
+    /// <exception cref="NotSupportedException">The record kind has no kernel representation.</exception>
+    public static PreparedUvFluxCurve PrepareFluxCurve(UvCurveRecord curve) => new(UvCurveConverter.ToKernel(curve));
+
     /// <summary>Partitions the active interval of a portable UV spline for a face flux integral.</summary>
     /// <param name="curve">The portable polynomial or homogeneous spline.</param>
     /// <returns>At most 64 increasing intervals, as defined by <see cref="UvCurveIntegration.GetFluxIntervals"/>.</returns>

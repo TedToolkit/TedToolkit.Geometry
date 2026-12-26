@@ -107,7 +107,12 @@ internal sealed class CheckControlNetTests
                 };
             }
         var surface = new BSplineSurface(3, 3, points, knots, knots);
-        var expected = (SplineSurfaceControlNetIssues)((int)native[0] + 2 * (int)native[1] + 4 * (int)native[2]);
+        // The saved fixture predates 27c9b59. The first collapsed row in scenario 2 is
+        // inside a single Bézier span, so test 3 no longer fails (the pinned native
+        // a_collapsed_row_inside_a_span_is_not_degenerate test). No grid line reverses.
+        var expected = scenario == 2
+            ? SplineSurfaceControlNetIssues.None
+            : (SplineSurfaceControlNetIssues)((int)native[0] + 2 * (int)native[1] + 4 * (int)native[2]);
         await Assert.That(surface.CheckControlNet()).IsEqualTo(expected);
 
         if (scenario < 2)
@@ -121,6 +126,106 @@ internal sealed class CheckControlNetTests
                 { Kind: BrepValidationKind.SplineControlNet, Severity: BrepValidationSeverity.Failure, Index: 0 }))
                 .IsEqualTo(native[4] != 0);
         }
+    }
+
+    /// <summary>Replays the pinned degenerate row witnesses independently of the earlier internal-pole test.</summary>
+    [Test]
+    [Arguments(0, true)]
+    [Arguments(1, false)]
+    [Arguments(2, false)]
+    [Arguments(3, false)]
+    [Arguments(4, true)]
+    [Arguments(5, true)]
+    [Arguments(6, false)]
+    [Arguments(7, false)]
+    [Arguments(8, true)]
+    public async Task Should_require_a_collapsed_control_line_to_support_an_interior_iso_line(int scenario, bool expected)
+    {
+        // surface/surface/assert_valid.rs::degenerate_control_point_row_ignores_placement,
+        // a_pole_fan_is_not_a_degenerate_row and a_collapsed_row_inside_a_span_is_not_degenerate.
+        const double c = 1000;
+        const double d = .9e-3;
+        const double tolerance = 1e-3;
+        var surface = scenario switch
+        {
+            0 => QuadraticRows(
+            [
+                [new(c - 10, c - 10, c), new(c - 10, c, c), new(c - 10, c + 10, c)],
+                [new(c, c, c), new(c, c, c), new(c, c, c)],
+                [new(c, c, c), new(c, c, c), new(c, c, c)],
+                [new(c + 10, c - 10, c), new(c + 10, c, c), new(c + 10, c + 10, c)],
+            ]),
+            1 => QuadraticRows(
+            [
+                [new(-d, -d, 0), new(0, -d, 0), new(d, -d, 0)],
+                [new(-d, 0, 0), default, new(d, 0, 0)],
+                [new(-d, d, 0), new(0, d, 0), new(d, d, 0)],
+            ]),
+            2 => QuadraticRows([Ring(1, 1), Ring(0, 1), Ring(0, 0)]),
+            3 => QuadraticRows([Ring(0, 0), Ring(0, 1), Ring(1, 1)]),
+            4 => QuadraticRows([Ring(0, 0), Ring(0, 1), Ring(0, 2), Ring(1, 3)]),
+            5 => QuadraticRows([Ring(1, 0), Ring(0, 1), Ring(0, 2), Ring(1, 3), Ring(1, 4)],
+                [0, 0, 0, .5, .5, 1, 1, 1]),
+            6 => QuadraticRows([Ring(20, 0), Ring(0, 20), Ring(20, 40)]),
+            // A noncollapsed first interior row stops the native scan even if a later row collapses.
+            7 => QuadraticRows([Ring(1, 0), Ring(1, 1), Ring(0, 2), Ring(1, 3), Ring(1, 4)],
+                [0, 0, 0, .5, .5, 1, 1, 1]),
+            // Degree one in U leaves no interior U line; then the V scan finds the collapsed V support.
+            8 => new BSplineSurface(1, 2, [default, new(0, 0, 1), new(0, 0, 2), new(0, 0, 3),
+                default, new(0, 0, 1), new(0, 0, 2), new(2, 0, 3)], [0, 0, 1, 1], [0, 0, 0, .5, 1, 1, 1]),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+        var nativeTolerance = scenario is >= 2 and <= 8 ? 1e-6 : tolerance;
+        await Assert.That(SplineSurfaceControlNetValidation.HasDegenerateControlLine(surface, nativeTolerance, default))
+            .IsEqualTo(expected);
+
+        if (scenario is 0 or 5)
+            await Assert.That(surface.CheckControlNet()).IsEqualTo(SplineSurfaceControlNetIssues.InternalPole);
+        if (scenario is 4 or 8)
+            await Assert.That(surface.CheckControlNet()).IsEqualTo(SplineSurfaceControlNetIssues.DegenerateControlLine);
+    }
+
+    /// <summary>Measures the longest side of each supporting line's box, including the tolerance boundary.</summary>
+    [Test]
+    [Arguments(.125, .125, true)]
+    [Arguments(.125, .126, false)]
+    [Arguments(0d, 1e-5, true)]
+    [Arguments(-1d, 1.1e-5, false)]
+    public async Task Should_use_the_row_extent_and_default_zone_tolerance(double tolerance, double width, bool expected)
+    {
+        var surface = QuadraticRows(
+        [
+            Ring(1, 1000),
+            [new(1000, 0, 1001), new(1000, width / 2, 1001), new(1000, width, 1001)],
+            [new(1000, 0, 1002), new(1000, width / 2, 1002), new(1000, width, 1002)],
+            Ring(1, 1003),
+        ]);
+        await Assert.That(SplineSurfaceControlNetValidation.HasDegenerateControlLine(surface, tolerance, default))
+            .IsEqualTo(expected);
+    }
+
+    /// <summary>Uses the native unique-knot effective zero when identifying the supporting lines.</summary>
+    [Test]
+    [Arguments(5e-13, false)]
+    [Arguments(2e-12, true)]
+    public async Task Should_use_native_knot_run_tolerance_for_the_degeneration_test(double knot, bool expected)
+    {
+        // get_knots groups the first value with a knot within 10^-12. In that case
+        // this surface has no distinct interior knot supporting the two collapsed lines.
+        var surface = QuadraticRows([Ring(1, 0), Ring(0, 1), Ring(0, 2), Ring(1, 3)],
+            [0, 0, 0, knot, 1, 1, 1]);
+        await Assert.That(SplineSurfaceControlNetValidation.HasDegenerateControlLine(surface, 1e-6, default))
+            .IsEqualTo(expected);
+    }
+
+    private static Point3d[] Ring(double radius, double height) =>
+        [new(radius, 0, height), new(radius, radius, height), new(0, radius, height)];
+
+    private static BSplineSurface QuadraticRows(Point3d[][] rows, double[]? knotsU = null)
+    {
+        var spans = rows.Length - 2;
+        knotsU ??= [0, 0, 0, .. Enumerable.Range(1, spans - 1).Select(i => (double)i / spans), 1, 1, 1];
+        return new(2, 2, rows.SelectMany(row => row).ToArray(), knotsU, [0, 0, 0, 1, 1, 1]);
     }
 
     /// <summary>Checks an exact collapsed span in a rational net and rejection of non-Cartesian data.</summary>

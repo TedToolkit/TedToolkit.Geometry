@@ -111,7 +111,7 @@ public sealed class StepPart21Writer
     }
 
     /// <summary>Formats a quoted string using Part 21 escaping.</summary>
-    /// <param name="value">The text, with ASCII control characters omitted.</param>
+    /// <param name="value">The text. Tab, line feed, and carriage return are escaped. Other ASCII control characters are omitted.</param>
     /// <returns>The quoted Part 21 string token.</returns>
     /// <remarks>Invalid UTF-16 code units are replaced with the Unicode replacement character.</remarks>
     /// <exception cref="ArgumentNullException">The text is null.</exception>
@@ -240,7 +240,7 @@ public sealed class StepPart21Writer
                 case >= ' ' and < 127:
                     output.Append((char)rune.Value);
                     break;
-                case < 128:
+                case < 128 when rune.Value is not ('\t' or '\n' or '\r'):
                     break;
                 case <= 0xFFFF:
                     output.Append(CultureInfo.InvariantCulture, $"\\X2\\{rune.Value:X4}\\X0\\");

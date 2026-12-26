@@ -9,7 +9,7 @@ public static partial class BrepStitcher
     private sealed partial class StitchState
     {
         private double EdgePairTolerance(BrepEdgeId first, BrepEdgeId second, double passTolerance, bool useLocalZones) =>
-            useLocalZones || _vertexTolerances is not null
+            !_strictTolerance && (useLocalZones || _vertexTolerances is not null)
                 ? Math.Max(passTolerance, _edges[first.Index].Tolerance + _edges[second.Index].Tolerance)
                 : passTolerance;
 

@@ -43,6 +43,17 @@ public static partial class BrepStitcher
     public static (Brep Body, bool IsClosed) StitchAtTolerance(Brep source, double tolerance) =>
         StitchAtToleranceCore(source, tolerance, trackOrigins: false, out _);
 
+    /// <summary>Sews eligible boundaries at an explicitly requested gap limit and orients the result.</summary>
+    /// <param name="source">The snapshot to sew.</param>
+    /// <param name="tolerance">The finite positive maximum pairing distance in model units.</param>
+    /// <returns>The sewn body and whether it closes as a manifold solid.</returns>
+    /// <remarks>The stored vertex and edge tolerances describe geometric uncertainty and do not enlarge the
+    /// pairing distance. The accepted edits retain their usual tolerance cover and orientation checks.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
+    /// <exception cref="NotSupportedException">Gluing onto shared edges would open material or leave a new spine.</exception>
+    public static (Brep Body, bool IsClosed) StitchAtRequestedTolerance(Brep source, double tolerance) =>
+        StitchAtToleranceCore(source, tolerance, trackOrigins: false, out _, strictTolerance: true);
+
     /// <summary>Sews a body and propagates its application attributes through the accepted edits.</summary>
     /// <param name="source">The snapshot with the original face, edge, and vertex values.</param>
     /// <param name="tolerance">The finite positive stitch distance in model units.</param>
@@ -65,14 +76,14 @@ public static partial class BrepStitcher
     }
 
     private static (Brep Body, bool IsClosed) StitchAtToleranceCore(Brep source, double tolerance, bool trackOrigins,
-        out StitchLineage? lineage, List<BrepStitchProvenanceStage>? stages = null)
+        out StitchLineage? lineage, List<BrepStitchProvenanceStage>? stages = null, bool strictTolerance = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         ValidateOrientationTolerance(tolerance);
         var options = new BrepAdvancedStitchOptions();
         var first = new StitchState(source, solid: false, wellFormed: false, options, fastEdgeCompare: true,
             trackOrigins: trackOrigins, trackProvenance: stages is not null,
-            closureTracking: new(1, null, default, CoverJoinedFaces: true));
+            closureTracking: new(1, null, default, CoverJoinedFaces: true), strictTolerance: strictTolerance);
         var sewn = first.RunAdvanced(tolerance);
         lineage = trackOrigins ? new(source.Faces.Length, first.ReadEdgeOrigins()) : null;
         stages?.Add(first.ReadProvenanceStage());
@@ -81,7 +92,7 @@ public static partial class BrepStitcher
         {
             var second = new StitchState(body, solid: false, wellFormed: false, options with { ManifoldOnly = false },
                 fastEdgeCompare: true, closeAtSharedEdges: true, trackOrigins: trackOrigins, trackProvenance: stages is not null,
-                closureTracking: new(2, null, default, CoverJoinedFaces: true));
+                closureTracking: new(2, null, default, CoverJoinedFaces: true), strictTolerance: strictTolerance);
             var trial = second.RunAdvanced(tolerance);
             if (trial.StitchedEdgeCount > 0)
                 body = CloseOnSharedEdges(body, trial.Body, second.ReadInheritedSpines(), lineage,

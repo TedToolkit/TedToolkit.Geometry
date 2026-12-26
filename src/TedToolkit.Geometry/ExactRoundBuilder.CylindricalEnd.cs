@@ -123,7 +123,7 @@ public static partial class ExactRoundBuilder
                     if (issue.Vertex is not { } vertex || !contacts.Contains(vertex))
                         return false;
 
-                var covered = candidate.WithCoveredSweepSewingVertexRoundoff(tolerance / 8);
+                var covered = candidate.WithCoveredSewingVertexRoundoff(tolerance / 8);
                 if (ReferenceEquals(candidate, covered) || !covered.CheckBrep(BrepValidationLevel.Full).IsValid)
                     return false;
                 candidate = covered;

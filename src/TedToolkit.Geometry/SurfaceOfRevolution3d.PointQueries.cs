@@ -14,8 +14,9 @@ public sealed partial class SurfaceOfRevolution3d
     /// <param name="domain">A closed rectangle inside <see cref="StepDomain"/>, or null for the whole STEP domain.</param>
     /// <returns>The STEP parameter pairs and rectangular solution families, ordered by their lower UV coordinates.</returns>
     /// <remarks>The search can retain both sides of a closed seam. An axial target is resolved on a meridian and
-    /// returns continuous angular families. Spherical queries use angular extrema and meridian arcs, and other
-    /// off-axis queries use the exact rational surface representation.</remarks>
+    /// returns continuous angular families. Spherical queries use angular extrema and meridian arcs.
+    /// A planar profile that crosses the axis can also supply a solution on the opposite meridian.
+    /// The general search uses the exact rational surface representation.</remarks>
     /// <exception cref="ArgumentException">The target is nonfinite or the generating curve cannot form a rational surface.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A search option or domain is invalid.</exception>
     /// <exception cref="ArithmeticException">The geometry or search cannot be resolved in double precision.</exception>
@@ -33,6 +34,9 @@ public sealed partial class SurfaceOfRevolution3d
         var axis = local.IsFinite && radialDistance <= roundoff;
         if (!axis && _circularProfile && _firstRadius == 0 && local.IsFinite && double.IsFinite(radialDistance))
             return SolveSphericalPoint(target, local, bounds, options);
+        if (!axis && local.IsFinite && double.IsFinite(radialDistance) &&
+            TrySolveFarSideDrop(target, local, radialDistance, bounds, options, out var drops))
+            return drops;
 
         var splineBounds = new Bounds2d(ConvertStepToSpline(bounds.Min.X, bounds.Min.Y), ConvertStepToSpline(bounds.Max.X, bounds.Max.Y));
         var spline = ToBSplineSurface();

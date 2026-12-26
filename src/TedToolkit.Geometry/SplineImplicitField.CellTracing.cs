@@ -35,7 +35,10 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <param name="trace">The sections and contacts in this cell on success.</param>
     /// <param name="cancellationToken">Cancels subdivision and tracing.</param>
     /// <returns>True when the zero set was resolved, including an empty cell.</returns>
-    /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.</remarks>
+    /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.
+    /// A prepared analytic cell also refuses a nominally empty trace if the original-source zero set cannot be excluded,
+    /// refuses a regular section whose entire solver cell misses the support by more than model tolerance, and refuses
+    /// isolated contacts proved outside the model tolerance at their source UV.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
@@ -59,7 +62,29 @@ public readonly partial record struct SplineIntersectionBezierPiece
             _ = ReadBezierCell();
             if (!equation.TryCompose(this, out var field))
                 return false;
-            return field.TryTraceCells(Surface, equation, tolerance, cancellationToken, out trace);
+            if (!field.TryTraceCells(Surface, equation, tolerance, cancellationToken, out var candidate))
+                return false;
+            if ((!candidate.IsolatedContacts.IsEmpty || !candidate.Sections.IsEmpty) && ControlProof is { } proof &&
+                equation.Analytic is { } support && AnalyticImplicitSupport.TryRead(support, out var analytic))
+            {
+                // A root elsewhere in the chart can mask a rounded crossing in a
+                // separated descendant. Keep the full closed solver cell: even
+                // the extent of a sweep can change on nominal projection.
+                foreach (var section in candidate.Sections.Span)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!section.IsTangent && proof.ExcludesContact(field.Domain, section.SolverCell, analytic, tolerance))
+                        return false;
+                }
+                foreach (var uv in candidate.IsolatedContacts.Span)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (proof.ExcludesContact(field.Domain, uv, analytic, tolerance))
+                        return false;
+                }
+            }
+            trace = candidate;
+            return true;
         }
         catch (ArithmeticException)
         {
@@ -79,8 +104,22 @@ public sealed partial class SplineImplicitField
         if (!_hasScale || !(resolution > 0 && double.IsFinite(size)) ||
             Polynomial.MaximumAbsoluteCoefficient <= RoundingThreshold * _coefficientScale)
             return false;
+        var (min, max) = Polynomial.CoefficientBounds;
+        var clear = RoundingThreshold * _coefficientScale;
+        if ((min > clear || max < -clear) && !CanUseOneSignShortcut(cancellationToken))
+            return false;
         var (field, poles) = DivideCollapsedEdges(surface);
-        return new FieldTrace(surface, equation, Domain, tolerance, resolution, cancellationToken).Run(field, poles, out trace);
+        if (!new FieldTrace(surface, equation, Domain, tolerance, resolution, cancellationToken).Run(field, poles, out trace))
+            return false;
+        var consistent = trace.Sections.IsEmpty
+            ? !trace.IsolatedContacts.IsEmpty || !trace.Junctions.IsEmpty || CanReturnEmptyAnalyticResult(cancellationToken)
+            : CanReturnAnalyticSections(cancellationToken);
+        if (!consistent)
+        {
+            trace = null;
+            return false;
+        }
+        return true;
     }
 
     private sealed partial class FieldTrace(BSplineSurface surface, SplineIntersectionEquation equation, Bounds2d whole,
@@ -102,7 +141,7 @@ public sealed partial class SplineImplicitField
                 if (--budget < 0)
                     return false;
                 var field = cell.Field;
-                if (field.TryGetMonotoneSections(out var monotone))
+                if (field.TryGetMonotoneSections(null, out var monotone, cancellationToken))
                 {
                     _sections.AddRange(monotone);
                     continue;

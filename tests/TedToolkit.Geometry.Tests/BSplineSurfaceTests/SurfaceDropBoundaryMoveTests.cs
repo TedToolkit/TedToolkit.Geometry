@@ -71,6 +71,51 @@ internal sealed class SurfaceDropBoundaryMoveTests
     }
 
     [Test]
+    public async Task Should_certify_a_rational_sphere_pole_clamp_with_local_span_subdivision()
+    {
+        // Native near_pole_sphere_clamp_is_certified_by_span_bisection: its sphere is
+        // evaluated over its rational NURBS coordinates, with both full axes normalized.
+        const double budget = 5.5e-6;
+        var sphere = SurfaceOfRevolution3d.CreateSphere(Frame3d.Identity, 5.4)
+            .WithStepDomain(new(0, -90, 360, 90)).ToBSplineSurface().Reparameterize(Domain);
+        var domain = new Bounds2d(0, .99418644, .0001463895, .99994048);
+        Point3d[] traced = [new(0, .999940475, 0), new(.000488319, .999772662, 0),
+            new(.000140881, .999604898, 0), new(.000141361, .999437184, 0)];
+        var expected = traced.ToArray();
+        expected[1] = expected[1] with { X = domain.U.Max };
+        var repair = new SurfaceDropBoundaryRepair(sphere, domain);
+
+        // Unrestricted budget takes the first, coarse single-box proof without subdivision.
+        await Assert.That(repair.TryRepair(traced, [0, 1], ParameterTolerance, double.PositiveInfinity,
+            out var coarseControls, out var coarse)).IsTrue();
+        await Assert.That(coarseControls.SequenceEqual(expected)).IsTrue();
+        await Assert.That(coarse).IsGreaterThan(budget);
+
+        await Assert.That(repair.TryRepair(traced, [0, 1], ParameterTolerance, budget,
+            out var refinedControls, out var refined)).IsTrue();
+        await Assert.That(refinedControls.SequenceEqual(expected)).IsTrue();
+        await Assert.That(refined).IsGreaterThan(0d);
+        await Assert.That(refined).IsLessThanOrEqualTo(budget);
+
+        var oldCurve = new BSplineCurve(3, traced, [0, 0, 0, 0, 1, 1, 1, 1]);
+        var newCurve = new BSplineCurve(3, expected, [0, 0, 0, 0, 1, 1, 1, 1]);
+        var actual = DistanceAt(.125);
+        await Assert.That(actual).IsGreaterThan(0d);
+        await Assert.That(refined).IsGreaterThanOrEqualTo(actual);
+        await Assert.That(repair.TryRepair(traced, [0, 1], ParameterTolerance, actual / 2, out _, out _)).IsFalse();
+        for (var i = 0; i <= 256; i++)
+            await Assert.That(DistanceAt(i / 256d)).IsLessThanOrEqualTo(refined);
+
+        double DistanceAt(double parameter)
+        {
+            var old = oldCurve.Evaluate(parameter);
+            var moved = newCurve.Evaluate(parameter);
+            var first = sphere.Evaluate(domain.U.Clamp(old.X), domain.V.Clamp(old.Y));
+            return first.OffsetFrom(sphere.Evaluate(moved.X, moved.Y)).Length;
+        }
+    }
+
+    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task Should_report_the_cost_of_a_boundary_move_in_the_public_projection(bool trim)

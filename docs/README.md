@@ -10,8 +10,8 @@ and measure its volume. Use the guides below as you need them.
 | Import or export STEP geometry | [STEP exchange](porting/step-exchange.md) |
 | Understand bodies, trims, and mesh output | [Geometry and topology](geometry-model.md) and [tessellation](geometry-model.md#tessellation) |
 | Work with Sketch constraints | [Sketch solver guide](sketch/porting.md) |
-| Know which project to reference | [Project responsibilities](architecture/geometry-kernel.md) |
-| Contribute a SolidCore port | [Porting workflow](porting/README.md#batch-workflow) and [verification ledger](porting/solidcore.md) |
+| Choose a NuGet package | [Package guides](../README.md#packages) and [project responsibilities](architecture/geometry-kernel.md) |
+| Contribute a SolidCore port | [Porting workflow](porting/README.md#batch-workflow) and [verification ledger](porting/solidcore.md) and [active migration batches](porting/solidcore-0c742e1.md#dependency-aware-migration-batches) |
 
 ## Build and test
 

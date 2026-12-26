@@ -12,6 +12,13 @@ namespace TedToolkit.Geometry.Convert.Step;
 /// <param name="DistanceUncertaintyMillimeters">An optional body-wide uncertainty combined with the vertex tolerances.</param>
 public sealed record StepPartBody(BrepRecord Record, string Name = "", double DistanceUncertaintyMillimeters = 0)
 {
+    /// <summary>Gets the optional surface color for each emitted solid and the surface model.</summary>
+    public StepSurfaceColor? Color { get; init; }
+
+    /// <summary>Gets the authored surface colors of individual record faces, in input order.</summary>
+    /// <remarks>A face without an emitted STEP instance has no style attachment.</remarks>
+    public ImmutableArray<StepFaceColor> FaceColors { get; init; } = [];
+
     /// <summary>Gets the optional AP242 presentation layer name for the body's solids and surface model.</summary>
     /// <remarks>Leading and trailing whitespace is removed. A blank name leaves the body unassigned.</remarks>
     public string? LayerName { get; init; }
@@ -28,7 +35,7 @@ public static class StepPartWriter
 {
     /// <summary>Writes the named bodies of one part and returns their emitted topology IDs.</summary>
     /// <param name="bodies">The bodies in part coordinates. An empty record keeps its place in the result.</param>
-    /// <param name="header">Optional file metadata. The writer supplies the AP242 schema and implementation level.</param>
+    /// <param name="header">Optional file metadata, part number and revision. The writer supplies the AP242 schema and implementation level.</param>
     /// <param name="partName">Optional product name. The file name without its STEP extension supplies the default.</param>
     /// <returns>The exchange text and instance IDs.</returns>
     /// <exception cref="ArgumentException">The inputs are invalid or contain no faces.</exception>
@@ -36,14 +43,19 @@ public static class StepPartWriter
     public static StepPartExport Write(ReadOnlySpan<StepPartBody> bodies, StepHeader? header = null, string? partName = null)
     {
         var name = PartName(header, partName);
-        var exported = StepAssemblyWriter.Write([new(name, [.. bodies])], 0, header);
+        var product = new StepAssemblyProduct(name, [.. bodies])
+        {
+            PartNumber = header is null ? "" : header.PartNumber,
+            Revision = header is null ? "" : header.Revision,
+        };
+        var exported = StepAssemblyWriter.Write([product], 0, header);
         return new(exported.Text, exported.RootShapeRepresentationId, exported.Products[0]!.Bodies);
     }
 
     /// <summary>Writes indexed polygonal bodies of one part to a STEP AP242 exchange.</summary>
     /// <param name="bodies">The faceted bodies in part coordinates and millimeters.</param>
     /// <param name="mode">Whether open boundaries and multiple shells are permitted.</param>
-    /// <param name="header">Optional file metadata. The writer supplies the AP242 schema.</param>
+    /// <param name="header">Optional file metadata, part number and revision. The writer supplies the AP242 schema.</param>
     /// <param name="partName">Optional product name. The file name without its STEP extension supplies the default.</param>
     /// <returns>The complete exchange and the emitted faceted item and face IDs in input order.</returns>
     /// <exception cref="ArgumentException">The body list is empty or a body is invalid for the chosen mode.</exception>

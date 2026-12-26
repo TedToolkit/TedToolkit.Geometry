@@ -51,8 +51,6 @@ public partial class GlobalSolver<T> where T : class
 
         if (anyEmpty)
             return;
-        if (options.Mode == GlobalSearchMode.RayIntersection && !roots[0].IsLeaf)
-            throw new ArgumentException("The first tree must be a leaf containing the ray origin.", nameof(trees));
 
         var bestSquared = options.StartingBound;
 
@@ -129,7 +127,8 @@ public partial class GlobalSolver<T> where T : class
         var second = branch[index].SecondChild!.Bounds.Evaluate(0.5, 0.5, 0.5);
         var other = branch[index == 0 ? 1 : 0].Bounds;
         var center = other.Evaluate(0.5, 0.5, 0.5);
-        var orderingOrigin = options.Mode == GlobalSearchMode.RayIntersection ? other.Min : center;
+        // When Rayfire subdivides either tree, its origin still belongs to the first tree.
+        var orderingOrigin = options.Mode == GlobalSearchMode.RayIntersection ? branch[0].Bounds.Min : center;
         var orderingLine = new Line3d(orderingOrigin, options.Direction);
         var secondFirst = options.Mode switch
         {

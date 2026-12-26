@@ -61,6 +61,8 @@ public static partial class CurveGapQueries
             if (surface is CylinderSurface3d boundedCylinder)
                 return --remaining >= 0 && TryCertifyRadialBezier(curve, boundedCylinder.Frame, boundedCylinder.Radius, 0, rectangle, tolerance);
         }
+        if (domain is null && curve.TryBoundAnalyticSupportGap(surface, out var bound, range, cancellationToken) && bound <= tolerance)
+            return true;
         var proof = surface switch
         {
             PlanarSurface3d plane => CreatePlaneSupport(plane, domain),

@@ -17,7 +17,13 @@ public readonly record struct OrthographicPlacement(int Body, Frame3d Frame = de
 /// <param name="IncludeFreeform">Whether to trace and classify freeform spline supports.</param>
 public readonly record struct OrthographicSceneOptions(bool OmitTangentEdges = false, bool IncludeFreeform = false)
 {
-    /// <summary>Gets the maximum number of drawn edge and silhouette tracks across all placements. Null allows 100,000.</summary>
+    /// <summary>Gets the placements whose lines the projection should draw, in input order.</summary>
+    /// <remarks>Default or empty draws every placement. Otherwise supply one flag per placement.
+    /// Placements with a false flag can still occlude, split and cover other lines. Their lines
+    /// are omitted or returned with empty pieces to preserve source indices.</remarks>
+    public ImmutableArray<bool> DrawLines { get; init; }
+
+    /// <summary>Gets the maximum number of edge and silhouette tracks before line filtering. Null allows 100,000.</summary>
     public int? MaximumTracks { get; init; }
 
     /// <summary>Gets the maximum number of visibility samples per scene query. Null allows 20,000,000.</summary>
@@ -44,6 +50,10 @@ public enum OrthographicSceneLimit
     Tracks,
     /// <summary>The number of visibility rays used to classify the tracks.</summary>
     Rays,
+    /// <summary>The number of projected straight chord entries across the crossing grid.</summary>
+    CrossingGrid,
+    /// <summary>The number of candidate visits listed by the straight chord crossing grid.</summary>
+    CrossingPairs,
 }
 
 /// <summary>Reports that the scene query exceeded one of its work limits.</summary>
@@ -128,11 +138,11 @@ public static class OrthographicScene
     /// <remarks>Seams are omitted. Shared support silhouettes retain their first face ID. Each source interval
     /// uses the original edge parameters or the spatial silhouette's parameters. Computation is centered
     /// on the scene and the geometry is returned relative to the supplied view origin.</remarks>
-    /// <exception cref="ArgumentException">A placement, referenced definition, or view is invalid, or a placed
+    /// <exception cref="ArgumentException">The drawing flag count is invalid, a placement, definition or view is invalid, or a placed
     /// body enclosure exceeds 10¹² model units in absolute value along any world axis.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A placement names a definition outside the supplied list,
     /// a track, ray, or worker limit is negative, or the trim sample count is outside 1 through 4,096.</exception>
-    /// <exception cref="OrthographicSceneLimitException">The scene exceeds a placement, track, or ray limit. No partial result is returned.</exception>
+    /// <exception cref="OrthographicSceneLimitException">The scene exceeds a placement, track, straight crossing or ray limit. No partial result is returned.</exception>
     /// <exception cref="ArithmeticException">A required preparation or projection exceeds available precision.</exception>
     /// <exception cref="NotSupportedException">A source curve has no supported bounded projection.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -150,10 +160,17 @@ public static class OrthographicScene
             throw new ArgumentOutOfRangeException(nameof(options), "The worker limit must be nonnegative.");
         if (!view.Origin.IsFinite || !view.IsValid())
             throw new ArgumentException("The projection frame must be finite and orthonormal.", nameof(view));
-        var prepared = new Dictionary<int, CenteredDefinition>();
-        var center = PrepareScene(definitions, placements, prepared, cancellationToken);
-        var screenShift = view.DropToPlane(center);
+        var draw = options.DrawLines;
+        if (!draw.IsDefaultOrEmpty && draw.Length != placements.Length)
+            throw new ArgumentException("Supply one drawing flag per placement or an empty selection.", nameof(options));
+        if (!draw.IsDefaultOrEmpty && !draw.Contains(false))
+            draw = default;
         var localViewFrame = view.Translate(default(Point3d).OffsetFrom(view.Origin));
+        var screens = draw.IsDefaultOrEmpty ? null : new Bounds2d[placements.Length];
+        var prepared = new Dictionary<int, CenteredDefinition>();
+        var center = PrepareScene(definitions, placements, prepared, localViewFrame, screens, cancellationToken, out var scale);
+        var apart = SeparatePlacements(screens, draw, scale, cancellationToken, out var wanted);
+        var screenShift = view.DropToPlane(center);
         var maximumTracks = options.MaximumTracks ?? MaximumPlacements;
         var workers = new OrthographicWorkers(options.MaximumWorkers, options.WorkerScheduler);
         var bodies = new Brep[placements.Length];
@@ -198,6 +215,7 @@ public static class OrthographicScene
                 sampled.Add(placement.Body, trims);
             }
             placedTrims[i] = new(trims, transforms[i]);
+            // Every face remains a ray blocker. Disjoint muted instances need only the support dispositions.
             var direction = placement.Frame.ToLocal(view.ZAxis);
             if (!requestIndices.TryGetValue((placement.Body, direction), out var request))
             {
@@ -207,23 +225,46 @@ public static class OrthographicScene
             }
             placementRequests[i] = request;
             var current = requests[request];
-            requests[request] = current with { Placements = current.Placements + 1 };
+            requests[request] = current with { Placements = current.Placements + (apart?[i] == true ? 0 : 1) };
         }
 
-        long trackCount = edgeTracks.Count;
-        var traced = workers.Map(requests.Count, 1, (i, token) =>
+        // hlr.rs::silhouette_sets and trace_silhouette_set. A definition seen along one direction
+        // shares its supports across placements. Submit each support once, even for a single body.
+        var plans = workers.Map(requests.Count, 16, (i, token) =>
         {
             var request = requests[i];
             if (!Frame3d.TryCreateFromStep(default, request.Direction, default, out var localView))
                 throw new ArithmeticException("A placed view direction exceeds available precision.");
+            var faces = new List<BrepFaceId>();
+            var sets = prepared[request.Body].Body.PrepareSilhouetteSets(localView, options.IncludeFreeform,
+                token, faces, sampled[request.Body], trace: request.Placements > 0);
+            return (Sets: sets, Faces: faces, Tracks: new List<SpatialSilhouetteTrack>());
+        }, cancellationToken);
+
+        long trackCount = edgeTracks.Count;
+        var jobs = plans.SelectMany((plan, i) => plan.Sets.Select(set => (Request: i, Trace: set))).ToArray();
+        var results = workers.Map(jobs.Length, 1, (i, token) =>
+        {
+            var job = jobs[i];
             var spatial = new List<SpatialSilhouetteTrack>();
-            var faces = prepared[request.Body].Body.AddSpatialSilhouetteTracks(localView, options.IncludeFreeform,
-                spatial, token, sampled[request.Body]);
-            var count = (long)spatial.Count * request.Placements;
+            var output = new Brep.SilhouetteOutput(spatial);
+            job.Trace(output, token);
+            var count = (long)spatial.Count * requests[job.Request].Placements;
             if (Interlocked.Add(ref trackCount, count) > maximumTracks)
                 throw new OrthographicSceneLimitException(OrthographicSceneLimit.Tracks, maximumTracks);
-            return (Tracks: spatial, Faces: faces);
+            return (Tracks: spatial, Faces: output.Unsupported);
         }, cancellationToken);
+
+        // Only the ordered reduction writes shared per-request results.
+        for (var i = 0; i < jobs.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var plan = plans[jobs[i].Request];
+            plan.Tracks.AddRange(results[i].Tracks);
+            plan.Faces.AddRange(results[i].Faces);
+        }
+        foreach (var plan in plans)
+            plan.Faces.Sort(static (a, b) => a.Index.CompareTo(b.Index));
 
         var tracks = new List<OrthographicOcclusionTrack>((int)trackCount);
         var sources = new List<(OrthographicSceneSource Source, bool IsCertifiedSphere)>((int)trackCount);
@@ -231,15 +272,17 @@ public static class OrthographicScene
         for (var i = 0; i < placements.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var silhouettes = plans[placementRequests[i]];
+            foreach (var face in silhouettes.Faces)
+                unsupported.Add(new(i, face));
+            if (apart?[i] == true)
+                continue;
             for (var j = edgeOffsets[i]; j < edgeOffsets[i + 1]; j++)
             {
                 tracks.Add(edgeTracks[j]);
                 sources.Add((edgeSources[j], false));
             }
 
-            var silhouettes = traced[placementRequests[i]];
-            foreach (var face in silhouettes.Faces)
-                unsupported.Add(new(i, face));
             var transform = transforms[i];
             foreach (var silhouette in silhouettes.Tracks)
             {
@@ -247,15 +290,19 @@ public static class OrthographicScene
                 var source = transform == Transform3d.Identity ? silhouette.Source :
                     new ProjectedCurveTrack(Brep.MapCurve(silhouette.Source.Curve, transform), silhouette.Source.Interval);
                 tracks.Add(new(source, i, silhouette.IncidentFaces)
-                    { SampledDeviation = silhouette.SampledDeviation.GetValueOrDefault() });
+                    { SampledDeviation = silhouette.SampledDeviation.GetValueOrDefault(), IsSilhouette = true });
                 sources.Add((new OrthographicSceneSource.Silhouette(silhouette.Face), silhouette.IsCertifiedSphere));
             }
         }
 
         var excludedFaces = unsupported.ToImmutable();
+        OrthographicChordWork.Check(tracks, localViewFrame, scale, wanted, draw, localViewFrame.DropToPlane(center),
+            cancellationToken);
+        var needed = OrthographicSceneCoverage.NeededTracks(CollectionsMarshal.AsSpan(tracks), draw,
+            localViewFrame, scale, workers, cancellationToken);
         var spans = OrthographicOcclusion.Classify(CollectionsMarshal.AsSpan(tracks), bodies, localViewFrame, options.IncludeFreeform,
             addBodyBoundaries: false, excludedFaces, options.MaximumRays ?? DefaultMaximumRays, placedTrims, workers,
-            cancellationToken, out var sceneSize);
+            cancellationToken, out var sceneSize, needed);
         var lines = ImmutableArray.CreateBuilder<OrthographicSceneLine>(tracks.Count);
         for (var i = 0; i < tracks.Count; i++)
         {
@@ -276,19 +323,55 @@ public static class OrthographicScene
             lines.Add(new(placement, source, pieces.MoveToImmutable()));
         }
         var covered = OrthographicSceneCoverage.Mark(lines.MoveToImmutable(), CollectionsMarshal.AsSpan(tracks), localViewFrame,
-            sceneSize, workers, cancellationToken);
+            sceneSize, workers, cancellationToken, draw);
         if (screenShift != default)
             covered = ShiftDrawing(covered, screenShift, cancellationToken);
         return new(covered, excludedFaces);
     }
 
+    // solidcore-hlr/src/hlr.rs::WantedBoxes. Use the same placed bounds
+    // for the scene scale and for each body's projected range.
+    private static bool[]? SeparatePlacements(Bounds2d[]? screens, ImmutableArray<bool> draw,
+        double scale, CancellationToken token, out List<Bounds2d>? grown)
+    {
+        grown = null;
+        if (screens is null)
+            return null;
+
+        grown = [];
+        for (var i = 0; i < screens.Length; i++)
+            if (draw[i])
+                grown.Add(screens[i].Expand(1e-4 * scale));
+
+        var apart = new bool[screens.Length];
+        for (var i = 0; i < screens.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (draw[i])
+                continue;
+            apart[i] = true;
+            foreach (var box in grown)
+            {
+                var screen = screens[i];
+                if (screen.Min.X <= box.Max.X && box.Min.X <= screen.Max.X &&
+                    screen.Min.Y <= box.Max.Y && box.Min.Y <= screen.Max.Y)
+                {
+                    apart[i] = false;
+                    break;
+                }
+            }
+        }
+        return apart;
+    }
+
     private static Point3d PrepareScene(ReadOnlySpan<Brep> definitions, ReadOnlySpan<OrthographicPlacement> placements,
-        Dictionary<int, CenteredDefinition> prepared, CancellationToken cancellationToken)
+        Dictionary<int, CenteredDefinition> prepared, Frame3d view, Bounds2d[]? screens, CancellationToken cancellationToken, out double scale)
     {
         var scene = Bounds3d.Empty;
-        foreach (var placement in placements)
+        for (var index = 0; index < placements.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var placement = placements[index];
             if ((uint)placement.Body >= definitions.Length)
                 throw new ArgumentOutOfRangeException(nameof(placements), "A placement names an unavailable definition.");
             if (!placement.Frame.Origin.IsFinite || !placement.Frame.IsValid())
@@ -316,8 +399,11 @@ public static class OrthographicScene
                 if (!(Math.Abs(p.X) <= MaximumCoordinate && Math.Abs(p.Y) <= MaximumCoordinate && Math.Abs(p.Z) <= MaximumCoordinate))
                     throw new ArgumentException("A placed body exceeds the orthographic scene coordinate range.", nameof(placements));
                 scene = scene.Include(p);
+                if (screens is not null)
+                    screens[index] = screens[index].Include(view.DropToPlane(p));
             }
         }
+        scale = scene.IsInitial ? 1 : Math.Max(scene.Size.Length, 1e-6);
         return scene.IsInitial ? default : scene.Midpoint;
     }
 

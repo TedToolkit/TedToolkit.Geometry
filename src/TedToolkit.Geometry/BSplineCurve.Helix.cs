@@ -19,11 +19,12 @@ public enum HelixFitStatus
 
 public sealed partial class BSplineCurve
 {
-    private const int MaximumHelixSpans = 994;
+    private const int MaximumHelixSeedSpans = 994;
+    private const int MaximumHelixSpans = 1 << 16;
     private const double MinimumHelixDimension = 1e-7;
     private const double MinimumHelixTolerance = 1e-6;
     private const double HelixMagnitudeLimit = 1e18;
-    private const double MaximumHelixTurns = MaximumHelixSpans / 8d;
+    private const double MaximumHelixTurns = MaximumHelixSeedSpans / 8d;
     private const double UndefinedHelixCoordinate = 1.23456e-61;
 
     /// <summary>Fits a clamped cubic helix in the world XY orientation with axis parallel to positive Z.</summary>
@@ -95,9 +96,21 @@ public sealed partial class BSplineCurve
             while (true)
             {
                 local = InterpolateHelix(helix, spans);
-                if (spans == MaximumHelixSpans || IsHelixRadialFit(local, helix, spans, tolerance))
+                var radialError = ReadHelixRadialError(local, helix, spans);
+                if (double.IsNaN(radialError) || radialError < tolerance || spans == MaximumHelixSpans)
                     break;
-                spans = Math.Min(2 * spans, MaximumHelixSpans);
+
+                // solidcore-kernel/nurbs/b_spline_curve_n_lib.rs::create_helix_segment.
+                // After the seed fit reaches its span ceiling, cubic interpolation error
+                // falls as spans^-4. Aim at half the tolerance between the sample stations.
+                if (spans < MaximumHelixSeedSpans)
+                    spans = Math.Min(2 * spans, MaximumHelixSeedSpans);
+                else
+                {
+                    var scale = Math.Sqrt(Math.Sqrt(2 * radialError / tolerance));
+                    var requested = Math.Ceiling(spans * scale);
+                    spans = (int)Math.Clamp(requested, spans + 1d, MaximumHelixSpans);
+                }
             }
         }
         catch (ArithmeticException)
@@ -141,14 +154,12 @@ public sealed partial class BSplineCurve
             [helix.Derivative(0)], [helix.Derivative(1)], halfBand: 2);
     }
 
-    private static bool IsHelixRadialFit(BSplineCurve curve, HelixParameters helix, int spans, double tolerance)
+    private static double ReadHelixRadialError(BSplineCurve curve, HelixParameters helix, int spans)
     {
+        var maximum = 0d;
         for (var i = 0; i < spans; i++)
-        {
-            if (!(HelixMidpointRadialDeviation(curve, helix, i, spans) < tolerance))
-                return false;
-        }
-        return true;
+            maximum = Math.Max(maximum, HelixMidpointRadialDeviation(curve, helix, i, spans));
+        return maximum;
     }
 
     private static double HelixMidpointRadialDeviation(BSplineCurve curve, HelixParameters helix, int span, int spanCount)

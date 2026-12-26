@@ -20,6 +20,14 @@ public sealed partial class Brep
         if (HaveSameSplineBoundary())
             return operation == BrepBooleanOperation.Difference ? CreateEmptyBody(tolerance) : first;
 
+        if (operation == BrepBooleanOperation.Union &&
+            TryPairLoftWalls(first, second, tolerance, cancellationToken, out var left, out var right) &&
+            sidesA[left.Index]!.Value.IsReversed == sidesB[right.Index]!.Value.IsReversed &&
+            MatchSplineLoops(first, left, second, right, compareCharts: false, tolerance, cancellationToken) is { Count: 4 } rims)
+            return AssembleBooleanBoundary(first, second, ExteriorWithout(sidesA, left), ExteriorWithout(sidesB, right),
+                rims, tolerance, cancellationToken, planarCuts: [], matchSplineTrimIntervals: true,
+                provenance: provenance, guardUnionMaterial: true);
+
         var capsA = PlanarCaps(first, sidesA).ToArray();
         var capsB = PlanarCaps(second, sidesB).ToArray();
         foreach (var (a, normalA, anchor) in capsA)

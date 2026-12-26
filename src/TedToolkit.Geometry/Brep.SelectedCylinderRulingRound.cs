@@ -78,7 +78,7 @@ public sealed partial class Brep
 
     private Brep CoverSelectedRulingRoundoff(Brep result, BrepFaceId round, BrepVertexId start, BrepVertexId end, double tolerance)
     {
-        var candidate = result.WithCoveredSweepSewingVertexRoundoff(tolerance);
+        var candidate = result.WithCoveredSewingVertexRoundoff(tolerance);
         if (ReferenceEquals(result, candidate))
             return result;
 

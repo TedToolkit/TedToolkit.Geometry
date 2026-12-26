@@ -83,13 +83,24 @@ public sealed partial class BSplineSurface
             var v = degreeV + other.DegreeV;
             var result = new Coefficient[(u + 1) * (v + 1)];
             Span<Interval> wu = stackalloc Interval[Math.Min(degreeU, other.DegreeU) + 1];
-            Span<Interval> wv = stackalloc Interval[Math.Min(degreeV, other.DegreeV) + 1];
+            // The V product weights depend only on the output V coefficient, so each U row
+            // uses exactly the same outward-rounded weights. Retain the existing sum order.
+            var vWeightWidth = Math.Min(degreeV, other.DegreeV) + 1;
+            var vWeightCount = (v + 1) * vWeightWidth;
+            Span<Interval> wv = vWeightCount <= 1024 ? stackalloc Interval[vWeightCount] : new Interval[vWeightCount];
+            Span<int> firstVs = stackalloc int[v + 1];
+            Span<int> countsV = stackalloc int[v + 1];
+            for (var j = 0; j <= v; j++)
+                firstVs[j] = RoundedBernstein.FillProductWeights(degreeV, other.DegreeV, j,
+                    wv.Slice(j * vWeightWidth, vWeightWidth), out countsV[j]);
             for (var i = 0; i <= u; i++)
             {
                 var firstU = RoundedBernstein.FillProductWeights(degreeU, other.DegreeU, i, wu, out var nu);
                 for (var j = 0; j <= v; j++)
                 {
-                    var firstV = RoundedBernstein.FillProductWeights(degreeV, other.DegreeV, j, wv, out var nv);
+                    var firstV = firstVs[j];
+                    var nv = countsV[j];
+                    var weightsV = wv.Slice(j * vWeightWidth, nv);
                     Interval sum = default;
                     for (var a = 0; a < nu; a++)
                     for (var b = 0; b < nv; b++)
@@ -98,7 +109,7 @@ public sealed partial class BSplineSurface
                         var l = firstV + b;
                         var x = coefficients[k * (degreeV + 1) + l].Value;
                         var y = other.Coefficients[(i - k) * (other.DegreeV + 1) + j - l].Value;
-                        sum = sum.TightAdd(x.TightMultiply(y).TightMultiply(wu[a]).TightMultiply(wv[b]));
+                        sum = sum.TightAdd(x.TightMultiply(y).TightMultiply(wu[a]).TightMultiply(weightsV[b]));
                     }
                     result[i * (v + 1) + j] = new(sum);
                 }

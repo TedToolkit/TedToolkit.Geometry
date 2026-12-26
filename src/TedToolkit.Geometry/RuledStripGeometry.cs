@@ -8,7 +8,10 @@ namespace TedToolkit.Geometry;
 public static class RuledStripGeometry
 {
     /// <summary>The largest absolute extension angle in radians.</summary>
-    public const double AngleLimit = Math.PI / 2 - 1e-6;
+    public const double AngleLimit = Math.PI / 2;
+
+    /// <summary>Radian overshoot admitted when a right angle is converted from degrees.</summary>
+    public const double AngleRounding = 1e-12;
 
     /// <summary>The most refinements used when fitting a free far edge.</summary>
     public const int MaximumRefinements = 6;
@@ -18,7 +21,12 @@ public static class RuledStripGeometry
 
     /// <summary>Converts a signed angle to the source surface into an angle from its normal.</summary>
     /// <returns>The angle in radians, or null when the input is outside the admitted range.</returns>
-    public static double? GetRulingAngle(double radians) => Math.Abs(radians) <= AngleLimit ? Math.PI / 2 - radians : null;
+    /// <remarks>An overshoot up to <see cref="AngleRounding"/> snaps to the signed right angle.
+    /// The result runs from zero along the surface normal to π against it.</remarks>
+    public static double? GetRulingAngle(double radians) =>
+        double.IsFinite(radians) && Math.Abs(radians) <= AngleLimit + AngleRounding
+            ? AngleLimit - Math.Clamp(radians, -AngleLimit, AngleLimit)
+            : null;
 
     /// <summary>Gets the far-edge fitting tolerance from the model size and the strip length.</summary>
     public static double GetFarEdgeTolerance(double size, double length) => 1e-5 * (size + length);

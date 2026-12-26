@@ -26,6 +26,8 @@ internal sealed class StepAssemblyWriterTests
         await Assert.That(export.Products[4]).IsNull();
         await Assert.That(export.RootShapeRepresentationId).IsEqualTo(export.Products[3]!.ShapeRepresentationId);
         await Assert.That(Count(exchange, "PRODUCT")).IsEqualTo((int)productsAndBodies[0]);
+        foreach (var product in exchange.Entities.Values.Where(entity => entity.Name == "PRODUCT"))
+            await Assert.That(product.Parameters[0]).IsEqualTo(new Text(""));
         await Assert.That(Count(exchange, "MANIFOLD_SOLID_BREP")).IsEqualTo((int)productsAndBodies[1]);
         for (var i = 0; i < products.Length; i++)
         {
@@ -185,6 +187,6 @@ internal sealed class StepAssemblyWriterTests
     {
         var definition = Referenced(exchange, parameter);
         var formation = Referenced(exchange, definition.Parameters[2]);
-        return ((Text)Referenced(exchange, formation.Parameters[2]).Parameters[0]).Value;
+        return ((Text)Referenced(exchange, formation.Parameters[2]).Parameters[1]).Value;
     }
 }

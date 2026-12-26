@@ -13,7 +13,7 @@ public enum EvaluationFailureKind
     Unsupported,
     /// <summary>The geometry or query options are malformed.</summary>
     Invalid,
-    /// <summary>The control net exceeds the evaluator's work bounds.</summary>
+    /// <summary>The control net or knot vector exceeds the evaluator's supported storage.</summary>
     TooLarge,
     /// <summary>The point or a required derivative cannot be evaluated.</summary>
     Unevaluable,
@@ -41,7 +41,10 @@ public sealed record EvaluationFailure(EvaluationFailureKind Kind, string Detail
 
 public sealed partial class SurfaceEvaluationPlan
 {
-    /// <summary>Creates an evaluation plan within the native limits of degree 16, 4096 knots per axis, and 262144 controls.</summary>
+    private const int MaximumEvaluatorKnots = 1 << 18;
+
+    /// <summary>Creates an evaluation plan with degree at most 16 and up to 262144 knots per axis.</summary>
+    /// <remarks>The immutable control net is retained at its allocated size, within the managed array limits.</remarks>
     public static bool TryCreate(ISurface3d surface, Bounds2d domain, [NotNullWhen(true)] out SurfaceEvaluationPlan? plan,
         [NotNullWhen(false)] out EvaluationFailure? failure)
     {
@@ -70,7 +73,10 @@ public sealed partial class SurfaceEvaluationPlan
         {
             if (net.DegreeU is 0 or > 16 || net.DegreeV is 0 or > 16)
                 return new(EvaluationFailureKind.Unsupported, $"a spline surface of degree ({net.DegreeU}, {net.DegreeV})");
-            return net.KnotsU.Length > 4096 || net.KnotsV.Length > 4096 || (long)net.CountU * net.CountV > 262144
+            // The control sources already validate their grid against an allocated span.
+            // SolidCore limits the point count by addressable storage rather than a fixed work cap.
+            return net.KnotsU.Length > MaximumEvaluatorKnots || net.KnotsV.Length > MaximumEvaluatorKnots ||
+                (long)net.CountU * net.CountV > Array.MaxLength
                 ? new(EvaluationFailureKind.TooLarge, $"a spline surface of {net.CountU} × {net.CountV} points") : null;
         }
 

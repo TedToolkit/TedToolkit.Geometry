@@ -13,6 +13,10 @@ public sealed partial class Brep
         enclosure = default;
         if (!TryReadProjectionBounds(out var bounds, out var signs))
             return false;
+        // mass/enclosure.rs::Work::over_within uses the body box. When both
+        // seams meet at the only vertex, the vertex box gives no length scale.
+        if (bounds.MaximumLength == 0)
+            bounds = GetBounds();
         if (TryEncloseFastProjectedVolume(bounds, signs, out enclosure, cancellationToken))
             return true;
 

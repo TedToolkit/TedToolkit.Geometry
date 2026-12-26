@@ -25,22 +25,28 @@ public sealed partial class SplineImplicitField
     private readonly bool _continuesAfterU;
     private readonly bool _continuesAfterV;
     private readonly double _coefficientScale;
+    private readonly SplineFieldSourceProof? _analyticSourceProof;
+    private readonly Func<CancellationToken, SplineFieldSourceProof>? _readAnalyticSourceProof;
 
     internal SplineImplicitField(BernsteinSurfacePolynomial polynomial, Bounds2d domain, bool hasScale,
-        bool continuesAfterU, bool continuesAfterV, double coefficientScale = 1)
+        bool continuesAfterU, bool continuesAfterV, double coefficientScale = 1,
+        SplineFieldSourceProof? analyticSourceProof = null,
+        Func<CancellationToken, SplineFieldSourceProof>? readAnalyticSourceProof = null)
     {
         (Polynomial, Domain, _hasScale) = (polynomial, domain, hasScale);
         (_continuesAfterU, _continuesAfterV) = (continuesAfterU, continuesAfterV);
         _coefficientScale = coefficientScale;
+        _analyticSourceProof = analyticSourceProof;
+        _readAnalyticSourceProof = readAnalyticSourceProof;
     }
 
-    /// <summary>The normalized Bernstein equation over the unit square, with the same zeros and sign as the original.</summary>
+    /// <summary>The normalized Bernstein equation over the unit square, composed with the nominal cell.</summary>
     public BernsteinSurfacePolynomial Polynomial { get; }
 
     /// <summary>The rectangle in the spline's original coordinates corresponding to the unit square.</summary>
     public Bounds2d Domain { get; }
 
-    /// <summary>The relationship indicated by the normalized coefficient hull.</summary>
+    /// <summary>The relationship indicated by the nominal coefficient hull and, for a prepared analytic field with a source proof, the original-source enclosure.</summary>
     public SplineImplicitFieldRelation Relation
     {
         get
@@ -48,9 +54,10 @@ public sealed partial class SplineImplicitField
             if (!_hasScale)
                 return SplineImplicitFieldRelation.Unresolved;
             var (min, max) = Polynomial.CoefficientBounds;
-            if (min >= -1e-9 && max <= 1e-9)
-                return SplineImplicitFieldRelation.OnSurface;
-            return min > 1e-12 || max < -1e-12 ? SplineImplicitFieldRelation.Separated : SplineImplicitFieldRelation.Unresolved;
+            var relation = min >= -1e-9 && max <= 1e-9 ? SplineImplicitFieldRelation.OnSurface :
+                min > 1e-12 || max < -1e-12 ? SplineImplicitFieldRelation.Separated : SplineImplicitFieldRelation.Unresolved;
+            return _analyticSourceProof is { } source && source.Relation != relation
+                ? SplineImplicitFieldRelation.Unresolved : relation;
         }
     }
 }
@@ -64,6 +71,8 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <remarks>
     /// The spline must have positive weights. The equation describes both nappes of a cone.
     /// Analytic trims and branch selectors do not affect the equation.
+    /// Prepared analytic fields check root coincidence, one-sign shortcuts and empty traces against the original homogeneous source.
+    /// An inconclusive source comparison, including the radial proof's work limit, leaves that relationship unresolved.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
@@ -74,6 +83,7 @@ public readonly partial record struct SplineIntersectionBezierPiece
         var cell = ReadBezierCell();
         if (!AnalyticImplicitSupport.TryRead(support, out var equation))
             return false;
+        var controlProof = ControlProof;
         var points = cell.ControlPoints;
         var weights = cell.Weights;
         var count = points.Length;
@@ -149,8 +159,29 @@ public readonly partial record struct SplineIntersectionBezierPiece
         field = Create(polynomial, hasScale: true);
         return true;
 
-        SplineImplicitField Create(BernsteinSurfacePolynomial polynomial, bool hasScale) =>
-            new(polynomial, cell.ActiveSurfaceBounds, hasScale, continuesAfterU, continuesAfterV);
+        SplineImplicitField Create(BernsteinSurfacePolynomial polynomial, bool hasScale)
+        {
+            SplineFieldSourceProof? analyticSourceProof = null;
+            Func<CancellationToken, SplineFieldSourceProof>? readAnalyticSourceProof = null;
+            if (controlProof is { } proof)
+            {
+                if (equation.Kind == AnalyticImplicitKind.Plane)
+                    analyticSourceProof = proof.ReadPlaneFieldProof(equation.Frame);
+                else if (hasScale)
+                {
+                    // Compose for the nominal root shortcuts now. For a mixed field,
+                    // defer this check until the proposed section or empty result.
+                    var (min, max) = polynomial.CoefficientBounds;
+                    if (min >= -1e-9 && max <= 1e-9 || min > SplineImplicitField.RoundingThreshold ||
+                        max < -SplineImplicitField.RoundingThreshold)
+                        analyticSourceProof = proof.ReadRadialFieldProof(equation);
+                    else
+                        readAnalyticSourceProof = token => proof.ReadRadialFieldProof(equation, token);
+                }
+            }
+            return new(polynomial, cell.ActiveSurfaceBounds, hasScale, continuesAfterU, continuesAfterV,
+                analyticSourceProof: analyticSourceProof, readAnalyticSourceProof: readAnalyticSourceProof);
+        }
 
         BernsteinSurfacePolynomial Make(double[] coefficients) => new(degreeU, degreeV, coefficients.AsSpan());
 

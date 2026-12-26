@@ -56,6 +56,10 @@ public static partial class CurveGapQueries
                 return true;
             }
 
+            if (first is not RationalConic2d && second is not RationalConic2d &&
+                (IsCorrespondenceSpline(first) || IsCorrespondenceSpline(second)))
+                return TryBoundCenteredPair(first, firstRange, second, secondRange, reverseSecond, cancellationToken, out upperBound);
+
             var candidate = 0d;
             for (var i = 0; i < CorrespondenceCells; i++)
             {
@@ -223,7 +227,7 @@ public static partial class CurveGapQueries
             SplineBasis.ReadKnotMultiplicity(curve.Knots, parameter) > curve.Degree;
     }
 
-    private static bool TryBoundBezierPair(RoundedSplineControl[] first, RoundedSplineControl[] second,
+    internal static bool TryBoundBezierPair(RoundedSplineControl[] first, RoundedSplineControl[] second,
         CancellationToken token, out double upperBound)
     {
         upperBound = 0;
@@ -293,6 +297,216 @@ public static partial class CurveGapQueries
             bound = Math.Max(bound, length);
         }
         return true;
+    }
+
+    private static bool IsCorrespondenceSpline(ICurve3d curve) =>
+        curve is BSplineCurve or BSplineCurve2d or HomogeneousBSplineCurve or HomogeneousBSplineCurve2d;
+
+    // heal/stitch/bounds.rs::centred. One work budget for the pair. Never replace a
+    // cell by its children unless the entire next breadth level fits in the budget.
+    private static bool TryBoundCenteredPair(ICurve3d first, ParameterInterval firstRange, ICurve3d second,
+        ParameterInterval secondRange, bool reverseSecond, CancellationToken token, out double upperBound)
+    {
+        const int initial = 32, budget = 4096, depthLimit = 24;
+        upperBound = 0;
+        var p = new CorrespondenceCurve(first, firstRange, false);
+        var q = new CorrespondenceCurve(second, secondRange, reverseSecond);
+        var cells = new List<Interval>(initial);
+        for (var i = 0; i < initial; i++)
+            cells.Add(new(i / (double)initial, (i + 1d) / initial));
+        var upper = 0d;
+        var used = 0;
+        var pending = new List<(Interval Range, double Bound)>();
+        for (var level = 0; cells.Count > 0; level++)
+        {
+            pending.Clear();
+            foreach (var cell in cells)
+            {
+                token.ThrowIfCancellationRequested();
+                used++;
+                if (!p.Read(cell, token, out var x, out var a) || !q.Read(cell, token, out var y, out var b) ||
+                    !TryGetLength(TightDifference(x, y), out var bound))
+                    return false;
+
+                var middle = (cell.Low + cell.High) * .5;
+                var small = false;
+                if (a is { } da && b is { } db)
+                {
+                    if (!p.Read(middle, token, out var left, out _) || !q.Read(middle, token, out var right, out _))
+                        return false;
+
+                    // On a continuous piecewise-smooth cell the mean-value form cancels
+                    // common motion. The rates already include each signed chart length.
+                    var slope = TightDifference(da, db) * (cell - middle);
+                    var centered = TightDifference(left, right) + slope;
+                    if (TryGetLength(slope, out var spread) && TryGetLength(centered, out var tight))
+                    {
+                        bound = Math.Min(bound, tight);
+                        small = spread <= 1e-3 * bound;
+                    }
+                }
+                if (small || level == depthLimit || !(cell.Low < middle && middle < cell.High))
+                    upper = Math.Max(upper, bound);
+                else
+                    pending.Add((cell, bound));
+            }
+            pending.RemoveAll(item => item.Bound <= upper);
+            if (used + 2 * pending.Count > budget)
+            {
+                foreach (var item in pending)
+                    upper = Math.Max(upper, item.Bound);
+                break;
+            }
+            cells.Clear();
+            foreach (var (cell, _) in pending)
+            {
+                var middle = .5 * (cell.Low + cell.High);
+                cells.Add(new(cell.Low, middle));
+                cells.Add(new(middle, cell.High));
+            }
+        }
+        upperBound = upper;
+        return true;
+    }
+
+    // Celled::of. The immutable spline already owns a validated knot vector and
+    // finite Cartesian poles. Normalize rational controls once per operand. Every
+    // subsequent enclosure takes only the spans meeting that cell, including both
+    // one-sided limits at a break. The scratch storage belongs to this call only.
+    private sealed class CorrespondenceCurve
+    {
+        private readonly ICurve3d _curve;
+        private readonly ParameterInterval _domain;
+        private readonly bool _reversed;
+        private readonly Interval _clock;
+        private readonly RoundedSplineControl[]? _controls;
+        private readonly double[] _knots = [];
+        private readonly double[] _arguments = [];
+        private readonly RoundedSplineControl[] _work = [];
+
+        internal CorrespondenceCurve(ICurve3d curve, ParameterInterval domain, bool reversed)
+        {
+            _curve = curve;
+            _domain = domain;
+            _reversed = reversed;
+            _clock = reversed ? ((Interval)domain.Min).TightSubtract(domain.Max)
+                : ((Interval)domain.Max).TightSubtract(domain.Min);
+            var homogeneous = curve switch
+            {
+                BSplineCurve2d planar => planar.EmbeddedCurve,
+                HomogeneousBSplineCurve2d weighted => weighted.EmbeddedCurve,
+                HomogeneousBSplineCurve spline => spline,
+                _ => null,
+            };
+            if (curve is BSplineCurve cartesian)
+            {
+                _controls = CertifiedCurveSegments.ReadCartesianControls(cartesian);
+                _knots = cartesian.Knots.ToArray();
+                _arguments = new double[cartesian.Degree];
+            }
+            else if (homogeneous is not null)
+            {
+                var poles = homogeneous.ControlPoints;
+                var packed = new RoundedSplineControl[poles.Length];
+                for (var i = 0; i < poles.Length; i++)
+                {
+                    var p = poles[i];
+                    if (!(p.Weight > 0))
+                        return;
+                    packed[i] = new(p.Numerator.X, p.Numerator.Y, p.Numerator.Z, p.Weight);
+                }
+                _controls = packed;
+                _knots = homogeneous.Knots.ToArray();
+                _arguments = new double[homogeneous.Degree];
+            }
+            if (_controls is not null)
+                _work = new RoundedSplineControl[_arguments.Length + 1];
+        }
+
+        internal bool Read(Interval fraction, CancellationToken token, out RoundedVector3d box, out RoundedVector3d? rate)
+        {
+            var range = Map(_domain, fraction, _reversed);
+            rate = null;
+            if (_controls is null)
+            {
+                if (_curve is LineSegment3d segment)
+                    rate = TightDifference(new(segment.End), new(segment.Start)) * _clock;
+                else if (_curve is Line3d line)
+                    rate = new RoundedVector3d(line.Direction) * _clock;
+                return TryEncloseCurve(_curve, range, out box);
+            }
+
+            box = default;
+            if (!IsActiveRange(_curve, range))
+                return false;
+            var knots = _knots;
+            var degree = _arguments.Length;
+            var first = SplineBasis.FindSpan(knots, degree, range.Min, SplineKnotSide.Left);
+            var last = SplineBasis.FindSpan(knots, degree, range.Max, SplineKnotSide.Right);
+            var continuous = fraction.Low != fraction.High &&
+                (range.Min > _curve.DomainStart || knots[0] == _curve.DomainStart) &&
+                (range.Max < _curve.DomainEnd || knots[^1] == _curve.DomainEnd);
+            var found = false;
+            for (var span = first; span <= last; span++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!(knots[span] < knots[span + 1]))
+                    continue;
+                var from = Math.Max(knots[span], range.Min);
+                var to = Math.Min(knots[span + 1], range.Max);
+                var net = CertifiedCurveSegments.ExtractSpan(_controls, knots, span, from, to, _arguments, _work);
+                if (!RoundedSplineControl.TryMakeWeightsPositive(net))
+                {
+                    rate = null;
+                    return TryEncloseCurve(_curve, range, out box);
+                }
+                var part = net[0].Project();
+                foreach (var pole in net.AsSpan(1))
+                    part = Union(part, pole.Project());
+                if (!part.IsFinite)
+                    return false;
+                box = found ? Union(box, part) : part;
+                found = true;
+
+                // A jump prevents a derivative argument even when it lies exactly
+                // at a cut. The plain enclosure still includes both adjacent limits.
+                if (span > first && knots[span - degree] == knots[span])
+                    continuous = false;
+                if (!continuous || from == to || degree == 0)
+                    continue;
+                var velocity = ReadSpanRate(_controls, knots, degree, span, part) * _clock;
+                rate = rate is { } previous ? Union(previous, velocity) : velocity;
+            }
+            if (!continuous || range.Min == range.Max || rate is not { IsFinite: true })
+                rate = null;
+            return found;
+        }
+
+        // Differentiate the original homogeneous poles on the active span. Taking
+        // tiny differences of the clipped controls instead would lose the derivative
+        // where a rounded cell barely touches the neighboring knot. For P = H/W the
+        // quotient rule gives P' = (H' - P W') / W, with P enclosed by the clipped hull.
+        private static RoundedVector3d ReadSpanRate(ReadOnlySpan<RoundedSplineControl> poles, ReadOnlySpan<double> knots,
+            int degree, int span, RoundedVector3d positions)
+        {
+            var first = span - degree;
+            var weight = poles[first].Weight;
+            var derivative = default(RoundedVector3d);
+            var weightDerivative = default(Interval);
+            for (var i = first; i < span; i++)
+            {
+                var step = ((Interval)knots[i + degree + 1]).TightSubtract(knots[i + 1]);
+                var scale = ((Interval)degree).TightDivide(step);
+                var a = poles[i];
+                var b = poles[i + 1];
+                var slope = TightDifference(new(b.X, b.Y, b.Z), new(a.X, a.Y, a.Z)) * scale;
+                var dw = b.Weight.TightSubtract(a.Weight).TightMultiply(scale);
+                derivative = i == first ? slope : Union(derivative, slope);
+                weightDerivative = i == first ? dw : weightDerivative.Hull(dw);
+                weight = weight.Hull(b.Weight);
+            }
+            return TightDifference(derivative, positions * weightDerivative) / weight;
+        }
     }
 
     private static bool HasSplineParameter(ICurve3d curve) => curve is Line3d or LineSegment3d or BSplineCurve or

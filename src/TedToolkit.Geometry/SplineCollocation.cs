@@ -3,6 +3,11 @@
 
 namespace TedToolkit.Geometry;
 
+internal sealed class SplineSolveException(GordonFitFailure cause, string message) : ArithmeticException(message)
+{
+    internal GordonFitFailure Cause { get; } = cause;
+}
+
 internal sealed class SplineCollocation
 {
     private readonly int _halfBand;
@@ -57,7 +62,7 @@ internal sealed class SplineCollocation
         {
             var diagonal = Coefficient(pivot, pivot);
             if (!(Math.Abs(diagonal) >= 1e-9 && double.IsFinite(diagonal)))
-                throw new ArithmeticException("The interpolation system is numerically singular.");
+                throw new SplineSolveException(GordonFitFailure.Singular, "The interpolation system is numerically singular.");
             var last = Math.Min(length - 1, pivot + _halfBand);
             for (var row = pivot + 1; row <= last; row++)
             {
@@ -83,7 +88,7 @@ internal sealed class SplineCollocation
                 throw new ArithmeticException("The interpolated control weights must be positive and finite.");
             var cartesian = _values[row].Divide(weight);
             if (!cartesian.IsFinite)
-                throw new ArithmeticException("The interpolating controls exceed the finite coordinate range.");
+                throw new SplineSolveException(GordonFitFailure.Numerical, "The interpolating controls exceed the finite coordinate range.");
             points[row] = cartesian.AsPoint();
         }
     }

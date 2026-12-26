@@ -1,7 +1,9 @@
 # SolidCraft Sketch port
 
-The Git link for [SolidCraft](../../externals/solidcraft) pins
-`13a6beea21ffc0b256c746c4d794a2e9fa572c89`. This port follows
+The last verified Sketch baseline is `13a6beea21ffc0b256c746c4d794a2e9fa572c89`.
+The [active SolidCraft pin](../../solidcore-pin.json) is newer. The
+[migration inventory](../porting/solidcore-0c742e1.md#solidcraft-geometry-outside-the-mirror)
+tracks the pending cumulative Sketch update. This port follows
 `crates/sketch` for constraint geometry, solving, and solver diagnostics.
 Sketch exposes headless constraint data, measurements and solving behavior.
 The constraint tests submit numeric parameter changes and temporary point
@@ -13,7 +15,30 @@ fixtures. The [main solution](../../TedToolkit.Geometry.slnx) builds both
 suites. Build the [Sketch test project](../../tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj)
 for focused solver development.
 
-## Progress
+## Spatial wire contacts
+
+The current SolidCraft checkout supplies the cases in
+[`wire_solve_tests.rs`](../../externals/solidcraft/crates/sketch/src/wire_solve_tests.rs#L1513).
+The historical baseline below still applies to the other workstreams.
+
+| Constraint | Managed entry and source comparison |
+| --- | --- |
+| Perpendicular and plane tangent | `SketchConstraintSolver.SolveWires` binds a segment, an arc tip or a control spline leg to an explicit plane or a reference slot. [Plane contacts](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WirePlaneContactTests.cs) checks the initially flat line, endpoints of the vertical arc and both control legs. See `wire_solve.rs:644–665` and `cad-geom/src/constraint.rs::perpendicular_to_plane`, `line_tangent_to_plane`, `direction_tangent_to_plane` and `arc_end_tangent_to_plane`. |
+| Curve tangent | `SketchConstraintSolver.WireCurveTangencies.cs` evaluates the supporting line or circle of a fixed reference or moving target. [Curve contacts](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WireCurveContactTests.cs) reproduces the planar circle, line and 3D control curve fixture at `wire_solve_tests.rs:1554`. The direction equations use the leg or chord length in the automatic derivative calculation. The selected segment-end plane case uses the distance at the near point and the weighted leg direction. |
+
+Call `SketchConstraintSolver.ResolveWireTangent` when authoring a relation.
+It records the selected end before the solver moves any points.
+[Selection tests](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WireContactSelectionTests.cs)
+check explicit ends, a tie at equal distance, joined segments and arcs, and
+refusal of conflicting picks. See `wire_solve.rs::tangent_relation`,
+`tangent_kind` and `tangent_to_plane`.
+
+The Release runs passed 267/267, 275/275 and 281/281. The point addresses
+belong to the request. Resolve component placement and update fixed references
+before solving. Trim persistence and corner
+reassignment still require verification.
+
+## Historical progress at 13a6beea2
 
 All nine workstreams have managed Release verification, native comparisons,
 and recorded differences. Sketch takes resolved geometry and request
@@ -1718,3 +1743,69 @@ spans. All 51 native spatial solver regressions passed at the pin.
 The independent Release build completed with zero warnings and all
 137 managed tests passed. The Sketch reference set contains 198
 scenarios in fifteen files.
+
+## Current-pin offset, link and trim cases
+
+Wave 2K4c compares three groups with the revision in the
+[active ledger](../porting/solidcore-0c742e1.md). The pin at the top
+of this page records the earlier cumulative baseline.
+
+### A chamfer disappears during offset
+
+Call `SketchConstraintSolver.TryReduceOffsetChain` before you assign
+output addresses. Supply an ordered walk, the signed offset and the closed
+flag. For a closed walk, keep at least three pieces. For an open walk,
+keep at least two and retain the terminal segments. The reducer tests
+one line between two surviving neighbors, removes it when the new
+joints overrun it, then recomputes the walk before removing another.
+If a line fits again on refresh, inspect `FailingOffsets` and rebuild
+the affected association to include that line.
+
+[Short offset cases](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchShortLineOffsetParityTests.cs)
+follow `crates/engine/src/cmd/sketch_modify.rs::without_overrun_lines`,
+`solidcore/crates/cad-geom/src/sketch.rs::line_copy` and
+`crates/sketch/src/offset.rs::refresh_analytic_offsets`.
+The five-source example offsets the chamfered rectangle inward by 4.5.
+The surviving rectangle has corners at (4.5, 4.5) and (57.5, 43.5).
+The original order, a rotated walk and the opposite direction with the
+opposite sign give the same physical cuts. Outward motion preserves the
+chamfer. Complete collapse and revival exercise refusal and rollback.
+
+### A new seam preserves references to the old circle
+
+`SketchConstraintSolver.TryRebindProjectedFace` keeps the saved arc
+partition when the original and replacement unnamed, closed boundaries
+describe one turn of the same circle. Both sides must have 2 to 512
+arcs. Each end must have exactly one successor and one predecessor by
+position. Center and radius use `1e-8 * (1 + radius)`; total sweep uses
+`1e-8` radians. Named projections keep their explicit references.
+
+[Circle partition checks](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/ProjectedCirclePartitionParityTests.cs)
+follow `crates/sketch/src/link.rs::saved_circle_partition` and
+`solidcore/crates/cad-geom/src/sketch.rs::same_closed_arc_circle`.
+The four saved quadrants keep their point addresses when the projected
+circle becomes two arcs with a seam at (1.2, 1.6). The test solves the
+refreshed snapshot and rechecks the dependent offset. Open links,
+repeated arcs, two turns and changed radii exercise the other paths.
+
+### A spatial cut rebinds constraints to surviving tips
+
+Pass a preselected fractional interval to `SketchConstraintSolver.TrimWire`.
+For example, removing [0.25, 0.75] keeps the first quarter of the original
+segment or arc and creates a second piece for its last quarter. Use
+`PointMap` and `ConstraintMap` to look up the new indices. A value of
+−1 marks a retired item. Endpoint relations follow the piece containing
+the tip, while a whole-curve contact stays with the original survivor.
+Use `IsWireEndHeld` before moving a tip and `FindWireCornerConflict`
+to locate an existing corner relation.
+
+[Wire edit checks](../../tests/TedToolkit.Geometry.Sketch.Tests/SpatialWireTrimParityTests.cs)
+follow `crates/sketch/src/wire_modify.rs::{trim_drawn_wire,remap_trim_constraints,wire_end_is_held}`
+and the preflight in `wire_fillet.rs::fillet_drawn_lines`.
+They cover arc fit-point replacement, tangent operand ordering, reference
+addresses, plane contacts and equal-length refusal after splitting.
+The caller supplies the interval and any later fillet construction.
+
+The 2K4c Release build passed 300/300 Sketch cases with no skips.
+The [migration ledger](../porting/solidcore-0c742e1.md#wave-2k4c--sketch-circle-identity-offset-overrun-and-spatial-edits)
+records the exact shared Geometry assembly and report hashes.

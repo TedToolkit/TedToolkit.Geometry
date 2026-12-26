@@ -117,6 +117,7 @@ internal sealed class PlanarEdgeFittingTests
         var horizontal = FindEdge(record, (a, b) => Math.Abs(a.X - b.X) > 1 && a.Y == 0 && a.Z == 0);
         var vertical = FindEdge(record, (a, b) => Math.Abs(a.Z - b.Z) > 1 && a.X == 0 && a.Y == 0);
         var read = BrepOperations.ReadPlanarEdges(record, [vertical, horizontal, vertical], XY);
+        await Assert.That(read.Tolerance!.Value).IsEqualTo(box.GetPlanarEdgesTolerance());
         await Assert.That(() => BrepOperations.ReadPlanarEdges(record, [new(record.Edges.Length)], XY)).Throws<ArgumentOutOfRangeException>();
         var values = new List<double> { read.Tolerance!.Value, 1 };
         foreach (var result in read.Pieces)
@@ -134,6 +135,87 @@ internal sealed class PlanarEdgeFittingTests
         var noEdges = new Brep([], [], [], [], [], []);
         await Assert.That(noEdges.ReadPlanarEdges([], default).Tolerance).IsNull();
         await Assert.That(() => box.ReadPlanarEdges([], default, new(true))).Throws<OperationCanceledException>();
+    }
+
+    [Test]
+    public async Task Standalone_tolerance_should_match_the_native_box_query_and_use_actual_subunit_scale()
+    {
+        // SolidCraft's loopback::a_held_body_is_drawn_counted_and_picked_as_solidcore_draws_it_with_no_record.
+        var box = BrepPrimitives.CreateBox(default, 10, 20, 30);
+        await AssertTolerance(box, Math.Sqrt(1400) * 1e-7 * 10, Math.Sqrt(1400) * 1e-7 * 10);
+
+        var small = BrepPrimitives.CreateBox(default, .4, .3, .2).WithTolerance(.001);
+        await AssertTolerance(small, Math.Sqrt(.29) * 1e-7 * 10, 1e-6);
+
+        var tiny = BrepPrimitives.CreateBox(default, .001, .002, .003);
+        await AssertTolerance(tiny, 1e-8, 1e-6);
+        await Assert.That(() => box.GetPlanarEdgesTolerance(new(true))).Throws<OperationCanceledException>();
+        await Assert.That(() => BrepOperations.GetPlanarEdgesTolerance(BrepConverter.ToRecord(box), new(true)))
+            .Throws<OperationCanceledException>();
+    }
+
+    [Test]
+    public async Task Standalone_tolerance_should_include_quarter_samples_of_closed_and_trimmed_curves()
+    {
+        var circle = new Circle3d(default, 4);
+        var ring = new Brep([new(circle.Evaluate(0))], [new(circle, new(0, Math.Tau), new(0), new(0))], [], [],
+            [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+        // The seam contributes one vertex; the interior quarters extend the box to the diameter on both axes.
+        await AssertTolerance(ring, Math.Sqrt(128) * 1e-7 * 10, 1e-6);
+        await Assert.That(ring.ReadPlanarEdges([new(0)], default).Tolerance!.Value).IsEqualTo(1e-6);
+
+        // The rational form uses a unit parameter interval; the circle label's parameter is an angle.
+        var halfRingForm = new CircularArc3d(circle, 0, Math.PI).ToBSplineCurve();
+        var labeled = new Brep([new(halfRingForm.Evaluate(0)), new(halfRingForm.Evaluate(1))],
+            [new BrepEdge(halfRingForm, new(0, 1), new(0), new(1)) { CurveLabel = circle }], [], [],
+            [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+        await AssertTolerance(labeled, Math.Sqrt(80) * 1e-7 * 10, 8e-6);
+
+        // x = t, y = 4t(1-t). On [.25,.75] the three quarter samples include the point (.5,1),
+        // while the two topological endpoints lie at y=.75. The untrimmed control point has y=2.
+        var spline = new BSplineCurve(2, [default, new(.5, 2, 0), new(1, 0, 0)], [0, 0, 0, 1, 1, 1]);
+        var trimmed = new Brep([new(spline.Evaluate(.25)), new(spline.Evaluate(.75))],
+            [new(spline, new(.25, .75), new(0), new(1))], [], [], [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+        await AssertTolerance(trimmed, Math.Sqrt(.3125) * 1e-7 * 10, 1e-6);
+    }
+
+    [Test]
+    public async Task Standalone_tolerance_should_include_isolated_vertices_and_fallback_for_empty_or_degenerate_bodies()
+    {
+        var line = new LineSegment3d(default, new(1, 0, 0));
+        var mixed = new Brep([new(line.Start), new(line.End), new(new(0, 6, 0))],
+            [new(line, new(0, 1), new(0), new(1))], [], [], [new(new(0), [], [new(0)]), new(new(0), [], [], new(2))],
+            [new(true, [new(0), new(1)])]);
+        await AssertTolerance(mixed, Math.Sqrt(37) * 1e-7 * 10, 1e-6);
+
+        var points = new Brep([new(default), new(new(3, 4, 0))], [], [], [],
+            [new(new(0), [], [], new(0)), new(new(0), [], [], new(1))], [new(true, [new(0), new(1)])]);
+        await AssertTolerance(points, 5 * 1e-7 * 10);
+
+        var point = new Brep([new(new(3, 4, 5))], [], [], [], [new(new(0), [], [], new(0))], [new(true, [new(0)])]);
+        await AssertTolerance(point, 1e-6);
+        await AssertTolerance(new Brep([], [], [], [], [], []), 1e-6);
+    }
+
+    private static async Task AssertTolerance(Brep body, double expected, double? batchTolerance = null)
+    {
+        var tolerance = body.GetPlanarEdgesTolerance();
+        await Assert.That(Math.Abs(tolerance - expected)).IsLessThan(1e-15);
+        var record = BrepConverter.ToRecord(body);
+        await Assert.That(BrepOperations.GetPlanarEdgesTolerance(record)).IsEqualTo(tolerance);
+        var kernelRead = body.ReadPlanarEdges([], default);
+        var portableRead = BrepOperations.ReadPlanarEdges(record, [], XY);
+        // Portable prism readback also exposes its own endpoint-based kernel tolerance.
+        if (batchTolerance is null)
+        {
+            await Assert.That(kernelRead.Tolerance).IsNull();
+            await Assert.That(portableRead.Tolerance).IsNull();
+        }
+        else
+        {
+            await Assert.That(kernelRead.Tolerance!.Value).IsEqualTo(batchTolerance.Value).Within(1e-15);
+            await Assert.That(portableRead.Tolerance!.Value).IsEqualTo(batchTolerance.Value).Within(1e-15);
+        }
     }
 
     private static BrepEdgeId FindEdge(BrepRecord body, Func<Coordinate3, Coordinate3, bool> predicate)

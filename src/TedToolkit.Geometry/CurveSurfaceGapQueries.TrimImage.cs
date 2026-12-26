@@ -20,14 +20,23 @@ public static partial class CurveGapQueries
     /// <returns>True when both directions are bounded over the entire intervals.</returns>
     /// <remarks>Closest points guide a continuous piecewise-linear map between the intervals. The map pairs
     /// the start of each interval and the end of each interval, including when one curve stops short of the other.
-    /// Position breaks and UV coordinates outside the chosen target rectangle require a different proof.</remarks>
+    /// Position breaks and UV coordinates outside the chosen target rectangle require a different proof.
+    /// A positive sufficient bound permits fitting on a translated, quantized pair when its control perturbation
+    /// is independently enclosed. Translated copies can then reuse the same certified bound.</remarks>
     /// <exception cref="ArgumentException">A spatial UV control has nonzero Z.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The target rectangle, resolution, or sufficient bound is invalid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static bool TryBoundTrimImageGap(this BSplineCurve source, ICurve3d parameters, BSplineSurface target,
         out double upperBound, ParameterInterval? sourceInterval = null, ParameterInterval? trimInterval = null,
         Bounds2d? targetDomain = null, double resolution = 1e-7, double? sufficientBound = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        TryBoundTrimImageGapCore(source, parameters, target, DefaultTrimImageGapMemo, out upperBound, sourceInterval,
+            trimInterval, targetDomain, resolution, sufficientBound, cancellationToken: cancellationToken);
+
+    internal static bool TryBoundTrimImageGapCore(BSplineCurve source, ICurve3d parameters, BSplineSurface target,
+        TrimImageGapMemo? memo, out double upperBound, ParameterInterval? sourceInterval = null,
+        ParameterInterval? trimInterval = null, Bounds2d? targetDomain = null, double resolution = 1e-7,
+        double? sufficientBound = null, int? heldEditBudget = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -46,9 +55,13 @@ public static partial class CurveGapQueries
         var homogeneous = trim as HomogeneousBSplineCurve;
         var degree = homogeneous?.Degree ?? ((BSplineCurve)trim).Degree;
         var knots = homogeneous is not null ? homogeneous.Knots : ((BSplineCurve)trim).Knots;
-        return !HasPositionBreak(knots, degree, t, trim.DomainEnd) &&
-            new LiftGapSearch(source, target, domain, trim, null, resolution, sufficientBound, cancellationToken)
-                .TryBoundTrimImage(source, s, t, knots, out upperBound);
+        if (HasPositionBreak(knots, degree, t, trim.DomainEnd))
+            return false;
+        if (heldEditBudget is null && sufficientBound is double enough && TryBoundGridTrimImage(source, trim, target, s, t, domain, knots,
+                resolution, enough, memo, cancellationToken, out upperBound))
+            return true;
+        return new LiftGapSearch(source, target, domain, trim, null, resolution, sufficientBound, cancellationToken)
+            .TryBoundTrimImage(source, s, t, knots, out upperBound, heldEditBudget);
     }
 
     private static bool HasPositionBreak(ReadOnlySpan<double> knots, int degree, ParameterInterval interval, double domainEnd)
@@ -62,7 +75,7 @@ public static partial class CurveGapQueries
     private sealed partial class LiftGapSearch
     {
         internal bool TryBoundTrimImage(BSplineCurve curve, ParameterInterval spatial, ParameterInterval trim,
-            ReadOnlySpan<double> knots, out double upperBound)
+            ReadOnlySpan<double> knots, out double upperBound, int? heldEditBudget = null)
         {
             upperBound = default;
             var sites = new SortedSet<double>();
@@ -91,6 +104,13 @@ public static partial class CurveGapQueries
                 start = end;
             }
 
+            // keep_trim_covered limits the edited pair to 64 pieces while its endpoints
+            // could still be covered. All root endpoints are known here. A split makes
+            // two children and exposes their common endpoint before either is opened.
+            // Once a site is past the zone, finish the proof under its regular limits.
+            var enoughToKeep = sufficientBound ?? double.PositiveInfinity;
+            var made = pending.Count;
+            var past = heldEditBudget.HasValue && pending.Any(p => p.A.Gap > enoughToKeep || p.B.Gap > enoughToKeep);
             var best = 0d;
             var count = pending.Count;
             while (pending.TryPop(out var piece))
@@ -100,8 +120,11 @@ public static partial class CurveGapQueries
                 var endpoint = Math.Max(piece.A.Gap, piece.B.Gap);
                 var middle = double.Lerp(piece.A.TrimParameter, piece.B.TrimParameter, .5);
                 var outOfRoom = count >= MaxPieces || piece.Depth >= MaxDepth || middle <= piece.A.TrimParameter || middle >= piece.B.TrimParameter;
-                if (certified && (possible <= best || sufficientBound is double enough && possible <= enough ||
-                    correction <= Math.Max(resolution, Math.Max(1e-13, endpoint * .001)) || outOfRoom))
+                var closed = certified && (possible <= best || sufficientBound is double enough && possible <= enough ||
+                    correction <= Math.Max(resolution, Math.Max(1e-13, endpoint * .001)));
+                if (!closed && !past && heldEditBudget is int cap && made + 2 > cap)
+                    return false;
+                if (closed || certified && outOfRoom)
                 {
                     best = Math.Max(best, possible);
                     continue;
@@ -109,6 +132,9 @@ public static partial class CurveGapQueries
                 if (outOfRoom || !TryTrimSite(middle, piece.A.CurveParameter, piece.B.CurveParameter,
                         double.Lerp(piece.A.CurveParameter, piece.B.CurveParameter, .5), out var split))
                     return false;
+                made += 2;
+                if (heldEditBudget.HasValue && split.Gap > enoughToKeep)
+                    past = true;
                 count++;
                 pending.Push(new(split, piece.B, piece.Depth + 1));
                 pending.Push(new(piece.A, split, piece.Depth + 1));

@@ -72,7 +72,7 @@ public sealed partial class BSplineSurface
                 weights[index] = weight;
         }
 
-        var section = BSplineCurve.CreateUnclamped(varyingDegree, points, varyingKnots, weights);
+        var section = BSplineCurve.FromControlNet(varyingDegree, points, varyingKnots, weights);
         return interval is null || (domain == full && section.IsClamped) ? section : section.Extract(domain);
     }
 

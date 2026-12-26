@@ -44,6 +44,27 @@ internal sealed class SurfaceFoldCertificateTests
         await Assert.That(result.Status).IsEqualTo(expected);
     }
 
+    /// <summary>Checks both signed cone slopes on either side of the rounding band at an authored apex.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(-1)]
+    public async Task Should_allow_an_uncertain_apex_only_on_the_closed_natural_height_interval(int direction)
+    {
+        var cone = new ConeSurface3d(Frame, 1, direction * Math.PI / 4);
+        var natural = Extent(0);
+        var apex = Extent(1);
+        await Assert.That(Status(natural, Extent(1 - 1e-13))).IsEqualTo(SurfaceFoldStatus.Proved);
+        await Assert.That(Status(natural, Extent(1 - 1e-15))).IsEqualTo(SurfaceFoldStatus.AnalyticVanishes);
+        await Assert.That(Status(natural, Extent(1 + 1e-15))).IsEqualTo(SurfaceFoldStatus.AnalyticVanishes);
+        await Assert.That(Status(natural, Extent(1 + 1e-13))).IsEqualTo(SurfaceFoldStatus.AnalyticTurnsBack);
+        await Assert.That(Status(apex, apex)).IsEqualTo(SurfaceFoldStatus.Proved);
+
+        Bounds2d Extent(double extension) => direction > 0 ? new(0, -extension, Math.PI / 2, 1)
+            : new(0, -1, Math.PI / 2, extension);
+        SurfaceFoldStatus Status(Bounds2d original, Bounds2d candidate) =>
+            SurfaceContinuationValidation.CertifyNoFold(cone, original, candidate).Status;
+    }
+
     [Test]
     [Arguments("bilinear-short", SurfaceFoldStatus.Proved)]
     [Arguments("bilinear-fold", SurfaceFoldStatus.NormalNotProved)]

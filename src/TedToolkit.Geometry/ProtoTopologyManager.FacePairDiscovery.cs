@@ -72,6 +72,11 @@ internal sealed partial class ProtoTopologyManager
         }
         else
         {
+            if (HasExactAuthoredSpline(a.Face) && HasExactAuthoredSpline(b.Face) &&
+                SurfaceIntersections.ReadBooleanAffineSplineTrimCharts(a.Face.Surface, b.Face.Surface, cancellationToken) is { } exactCharts &&
+                TryPrepareExactSpline(exactCharts))
+                return new(first, second, sections, points);
+
             var torus = planeB is not null
                 ? SurfaceIntersections.IntersectLabeledTorusEquator(a.Face, a.Domain, planeB, b.Domain, tolerance, torusFirst: true)
                 : planeA is not null
@@ -124,6 +129,31 @@ internal sealed partial class ProtoTopologyManager
         }
 
         return new(first, second, sections, points);
+
+        static bool HasExactAuthoredSpline(BrepFace face) =>
+            ReferenceEquals(face.Surface, face.NurbsForm) && face is
+            {
+                Plane: null, SurfaceLabel: null, ProceduralBlend: null, ProceduralSweep: null,
+                DraftedSurface: null, ScrewSweepDefinition: null,
+            };
+
+        bool TryPrepareExactSpline(CoincidentSplineTrimCharts charts)
+        {
+            try
+            {
+                PrepareTrimBoundary(a, b, null, null, reverse: false, charts.FirstToSecond);
+                PrepareTrimBoundary(b, a, null, null, reverse: true, charts.SecondToFirst);
+                return true;
+            }
+            catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+            {
+                // The support identity itself is exact, but a double-precision trim transfer
+                // may be unrepresentable. Nothing is published yet; use the usual face search.
+                sections.Clear();
+                points.Clear();
+                return false;
+            }
+        }
 
         bool TryPrepareTorus((SplineSurfaceIntersectionCurve Section, ConicSectionForm Conic)[] rings)
         {

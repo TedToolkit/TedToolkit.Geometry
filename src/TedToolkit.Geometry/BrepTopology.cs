@@ -210,6 +210,8 @@ public sealed class BrepFace
         DraftedFaceSurface? draftedSurface = null, BrepSweepSurface3d? adoptedScrewSweep = null,
         NativeScrewExchange? nativeScrew = null)
     {
+        if (nurbsForm.HasInteriorBreaks || surface.HasInteriorBreaks)
+            throw new ArgumentException("A B-rep face requires a continuous spline chart. Extract each side of a full interior break first.", nameof(nurbsForm));
         Surface = surface;
         NurbsForm = nurbsForm;
         _loops = loops;

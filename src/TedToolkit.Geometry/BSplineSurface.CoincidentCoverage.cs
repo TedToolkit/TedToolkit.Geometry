@@ -125,6 +125,12 @@ public sealed partial class BSplineSurface
             return default;
         try
         {
+            // A cover must contain the middle of the requested chart. Check the
+            // authored domain before continuing a chart or projecting any points.
+            if (TryRecognizeAnalyticSupport(0, out var exact, cancellationToken) &&
+                AnalyticCoverRejects(exact.Support, other.Evaluate(otherDomain.Midpoint.X, otherDomain.Midpoint.Y), maximumDistance))
+                return default;
+
             var periodicity = GetCoverPeriodicity();
             var requested = other.ActiveSurfaceBounds == otherDomain ? other : other.Extract(otherDomain);
             var cropGap = ReferenceEquals(requested, other) ? 0 : other.CoverGap(requested, otherDomain, cancellationToken);
@@ -167,6 +173,36 @@ public sealed partial class BSplineSurface
             surface.DegreeU <= MaximumDeviationDegree && surface.DegreeV <= MaximumDeviationDegree &&
             IsClamped(surface.KnotsU, surface.DegreeU, surface.ControlPointCountU) &&
             IsClamped(surface.KnotsV, surface.DegreeV, surface.ControlPointCountV);
+    }
+
+    // surface/surface/p3.rs::analytic_far_from uses the whole support, not the
+    // parameter rectangle. A nonzero cone slope can also describe the other nappe.
+    internal static bool AnalyticCoverRejects(ISurface3d support, Point3d point, double tolerance)
+    {
+        var far = Math.Max(1000 * tolerance, 10 * Brep.DefaultTolerance);
+        var distance = support switch
+        {
+            PlanarSurface3d plane => point.OffsetFrom(plane.Origin).Dot(plane.Normal),
+            CylinderSurface3d cylinder => Radial(cylinder.Frame).Radius - cylinder.Radius,
+            SphereSurface3d sphere => point.OffsetFrom(sphere.Frame.Origin).Length - sphere.Radius,
+            TorusSurface3d torus => TubeGap(torus),
+            _ => double.NaN,
+        };
+        return double.IsFinite(distance) && double.IsFinite(far) && Math.Abs(distance) > far;
+
+        (double Radius, double Height) Radial(Frame3d frame)
+        {
+            var delta = point.OffsetFrom(frame.Origin);
+            var axis = frame.ZAxis;
+            var height = delta.Dot(axis);
+            return (delta.Subtract(axis.Scale(height)).Length, height);
+        }
+
+        double TubeGap(TorusSurface3d torus)
+        {
+            var (radius, height) = Radial(torus.Frame);
+            return double.Hypot(radius - torus.MajorRadius, height) - torus.MinorRadius;
+        }
     }
 
     internal SurfaceSeamDirections GetCoverPeriodicity() =>

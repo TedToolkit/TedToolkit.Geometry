@@ -10,7 +10,16 @@ namespace TedToolkit.Geometry.Record.Step;
 /// <param name="FormationId">The product definition formation instance.</param>
 /// <param name="ProductId">The product instance.</param>
 /// <param name="Shapes">Representation IDs in shape assignment order.</param>
-public sealed record StepProductDefinition(ulong FormationId, ulong ProductId, ImmutableArray<ulong> Shapes);
+public sealed record StepProductDefinition(ulong FormationId, ulong ProductId, ImmutableArray<ulong> Shapes)
+{
+    /// <summary>The product's part number, or an empty string when none is usable.</summary>
+    /// <remarks>An explicit part number or drawing number property can supply an identifier when the product ID is absent or unusable.</remarks>
+    public string PartNumber { get; init; } = "";
+
+    /// <summary>The revision, from a usable revision property or product definition formation ID.</summary>
+    /// <remarks>Empty when unspecified.</remarks>
+    public string Revision { get; init; } = "";
+}
 
 /// <summary>A named collection of geometry in a single STEP representation context.</summary>
 /// <param name="ContextId">The representation context, if present.</param>

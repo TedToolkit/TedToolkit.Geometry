@@ -77,6 +77,48 @@ public sealed partial class Brep
         return new(_vertices, _edges, _loops, _faces, shells, regions, _authoredRadialUses, tolerance: Tolerance);
     }
 
+    internal readonly record struct ShellRayCrossing(double Distance, BrepFaceId Face, int Leaving, int Entering);
+
+    // topology/shell.rs::thin_shell_face_tol_caps. The cap belongs to the face for
+    // this ray only, including any later crossing of it. A shell can be shared on
+    // either side, so comparing only the regions or the entering uses is insufficient.
+    internal Dictionary<BrepFaceId, double> ReadThinShellFaceCaps(IReadOnlyList<ShellRayCrossing> sorted,
+        double rayTolerance, CancellationToken cancellationToken = default)
+    {
+        var caps = new Dictionary<BrepFaceId, double>();
+        var threshold = 4 * rayTolerance;
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var a = sorted[i];
+            if (a.Leaving == a.Entering)
+                continue;
+            var left = GetFace(a.Face).Tolerance;
+            for (var j = i + 1; j < sorted.Count; j++)
+            {
+                var b = sorted[j];
+                if (b.Leaving == b.Entering || a.Face == b.Face ||
+                    a.Leaving == b.Leaving || a.Leaving == b.Entering ||
+                    a.Entering == b.Leaving || a.Entering == b.Entering)
+                    continue;
+                var gap = b.Distance - a.Distance;
+                var right = GetFace(b.Face).Tolerance;
+                if (gap > Math.Max(threshold, Math.Max(left, right)) && gap <= (left + right) * (1 + 1e-6))
+                {
+                    Record(a.Face, gap / 4);
+                    Record(b.Face, gap / 4);
+                }
+            }
+        }
+        return caps;
+
+        void Record(BrepFaceId face, double cap)
+        {
+            if (!caps.TryGetValue(face, out var previous) || cap < previous)
+                caps[face] = cap;
+        }
+    }
+
     private sealed class ShellContainmentSearch(Brep body, CancellationToken cancellationToken)
     {
         private static readonly Vector3d[] PointDirections = [new(1, .31, .57), new(-.47, 1, .23), new(.37, -.53, -1)];
@@ -191,10 +233,10 @@ public sealed partial class Brep
         private bool TryReadContainer(Point3d origin, Vector3d direction, BrepFaceId? source, out BrepShellId? container)
         {
             container = null;
-            if (!TryReadCrossings(origin, direction, source, null, out var crossings))
+            if (!TryReadCrossings(origin, direction, source, null, out var crossings, out _))
                 return false;
             var stack = new List<int>();
-            foreach (var (_, leaving, entering) in crossings)
+            foreach (var (_, _, leaving, entering) in crossings)
             {
                 Toggle(leaving);
                 Toggle(entering);
@@ -215,30 +257,50 @@ public sealed partial class Brep
         internal bool TryReadBoundaryParity(Point3d origin, Vector3d direction, BrepFaceId? source,
             int[] boundaryFaces, out bool odd)
         {
-            var found = TryReadCrossings(origin, direction, source, boundaryFaces, out var crossings);
+            var found = TryReadCrossings(origin, direction, source, boundaryFaces, out var crossings, out _);
             odd = found && crossings.Count % 2 != 0;
             return found;
         }
 
+        internal bool TryReadNestingParity(Point3d origin, int[] boundaryFaces, out bool inside)
+        {
+            var result = FireNestingRay(origin, new(1, 1, 1), Attempt);
+            inside = result.IsInside == true;
+            return result.IsInside.HasValue;
+
+            NestingRayAttempt Attempt(Point3d point, Vector3d direction)
+            {
+                // The staged sides still belong to one shell in this snapshot. Count
+                // crossings of the proposed boundary until the split publishes new IDs.
+                var found = TryReadCrossings(point, direction, null, boundaryFaces, out var crossings, out var start,
+                    nesting: true);
+                return new(found ? crossings.Count % 2 != 0 : null, start);
+            }
+        }
+
         private bool TryReadCrossings(Point3d origin, Vector3d direction, BrepFaceId? source, int[]? boundaryFaces,
-            out List<(double Distance, int Leaving, int Entering)> crossings)
+            out List<ShellRayCrossing> crossings, out BrepRayStartHit? hitAtStart,
+            bool nesting = false)
         {
             cancellationToken.ThrowIfCancellationRequested();
             crossings = [];
+            hitAtStart = null;
             if (!origin.IsFinite || !direction.TryNormalizeDirection(out var unit))
                 return false;
             var bounds = _bounds ??= ReadBounds();
             // A ray leaving a supporting side of the control hull starts in the exterior.
-            if (origin.X <= bounds.Min.X && unit.X < 0 || origin.X >= bounds.Max.X && unit.X > 0 ||
+            // Nesting must still detect a start hit on either side of the same point.
+            if (!nesting && (origin.X <= bounds.Min.X && unit.X < 0 || origin.X >= bounds.Max.X && unit.X > 0 ||
                 origin.Y <= bounds.Min.Y && unit.Y < 0 || origin.Y >= bounds.Max.Y && unit.Y > 0 ||
-                origin.Z <= bounds.Min.Z && unit.Z < 0 || origin.Z >= bounds.Max.Z && unit.Z > 0)
+                origin.Z <= bounds.Min.Z && unit.Z < 0 || origin.Z >= bounds.Max.Z && unit.Z > 0))
                 return true;
             var ray = new Line3d(origin, unit);
-            var tolerance = RayEffectiveZero * (1 + bounds.Size.Length) +
+            var tolerance = nesting ? body.Tolerance : RayEffectiveZero * (1 + bounds.Size.Length) +
                 16 * (Math.BitIncrement(1d) - 1d) * origin.MaximumMagnitude;
             if (!double.IsFinite(tolerance))
                 return false;
-            if (GetRaySearchLimit(ray, bounds, tolerance) is not { } distance || distance <= 0)
+            var zero = RayEffectiveZero * (1 + origin.MaximumMagnitude);
+            if (GetRaySearchLimit(ray, bounds, nesting ? tolerance + zero : tolerance) is not { } distance || distance <= 0)
                 return true;
             var range = new ParameterInterval(0, distance);
             for (var candidate = 0; candidate < (boundaryFaces?.Length ?? body._faces.Length); candidate++)
@@ -262,24 +324,64 @@ public sealed partial class Brep
                     var station = ray.ClosestParameterTo(hit.SurfacePoint);
                     if (station <= tolerance && source?.Index == i)
                         continue;
+                    if (nesting && station >= -zero && ReadRayStartHit(origin, station) is { } refusal)
+                    {
+                        hitAtStart = refusal;
+                        return false;
+                    }
                     var uv = hit.SurfaceParameters;
-                    if (!(station > tolerance) || !region.IsInterior(uv) ||
+                    if (!(nesting ? station >= zero : station > tolerance) || !region.IsInterior(uv) ||
                         !surface.TryEvaluateNormal(uv.X, uv.Y, out var normal, hit.SurfaceUSide, hit.SurfaceVSide))
                         return false;
                     var dot = normal.Dot(unit);
                     if (Math.Abs(dot) <= RayAngularZero)
                         return false;
-                    crossings.Add(dot < 0 ? (station, forward, reverse) : (station, reverse, forward));
+                    crossings.Add(dot < 0 ? new(station, new(i), forward, reverse) : new(station, new(i), reverse, forward));
                 }
             }
 
+            // The first solution of a ray from a face participates in the tolerance
+            // calculation. It is omitted from the subsequent container stack.
+            if (boundaryFaces is null && source is { } start)
+                crossings.Add(new(0, start, _sideShells[2 * start.Index], _sideShells[2 * start.Index + 1]));
             crossings.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            var previous = 0d;
-            foreach (var (station, _, _) in crossings)
+            if (boundaryFaces is null && crossings.Count > 1)
             {
-                if (station - previous <= tolerance)
+                var caps = body.ReadThinShellFaceCaps(crossings, tolerance, cancellationToken);
+                var previous = crossings[0];
+                var previousZone = ReadZone(previous.Face);
+                for (var i = 1; i < crossings.Count; i++)
+                {
+                    var current = crossings[i];
+                    var separation = current.Distance - previous.Distance;
+                    var zone = ReadZone(current.Face);
+                    // intersect/curve_class/p3.rs::find_interval compares spatial
+                    // distances with the sum of the two endpoint zones. Try a
+                    // different ray when the shell crossings cannot be separated.
+                    if (separation <= tolerance || separation < previousZone + zone)
+                        return false;
+                    previous = current;
+                    previousZone = zone;
+                }
+
+                double ReadZone(BrepFaceId id)
+                {
+                    var stored = body.GetFace(id).Tolerance;
+                    return caps.TryGetValue(id, out var cap) ? Math.Min(cap, stored) : stored;
+                }
+            }
+            if (boundaryFaces is null)
+            {
+                if (source.HasValue)
+                    crossings.RemoveAt(0);
+                return true;
+            }
+            var previousDistance = nesting ? double.NegativeInfinity : 0d;
+            foreach (var (station, _, _, _) in crossings)
+            {
+                if (nesting ? station - previousDistance < 1e-6 : station - previousDistance <= tolerance)
                     return false;
-                previous = station;
+                previousDistance = station;
             }
             return true;
         }

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed double-precision geometry for .NET.</Description>
+    <Description>Double-precision CAD geometry and boundary representation (B-rep) topology for .NET.</Description>
+    <PackageTags>cad;geometry;brep;nurbs;solid-modeling</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
@@ -10,10 +10,10 @@
     <InternalsVisibleTo Include="TedToolkit.Geometry.Ops" />
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tess" />
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tests" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
     <None Include="../../NOTICE" Pack="true" PackagePath="/" />
-    <None Include="../../README.md" Pack="true" PackagePath="/" Condition="'$(Configuration)' != 'Release'" />
   </ItemGroup>
 </Project>

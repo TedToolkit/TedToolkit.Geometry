@@ -6,6 +6,9 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineCurve
 {
+    // nurbs/spiral.rs::approx_spiral retains CURVE_CPT_LIMIT - 6 independently of placed helix refinement.
+    private const int MaximumSpiralSpans = 1000 - 6;
+
     // Keep each allocation, including the five diagonals of the interpolation matrix,
     // within the reference implementation's one-gibibyte per-allocation budget.
     private const int MaximumSpiralPointCount = (1 << 30) / (5 * sizeof(double)) - 2;
@@ -61,9 +64,9 @@ public sealed partial class BSplineCurve
             if (!double.IsFinite(deviation))
                 throw new ArithmeticException("The spiral radial deviation exceeds the finite coordinate range.");
             var missed = adaptive && deviation >= tolerance;
-            if (!missed || spans >= MaximumHelixSpans)
+            if (!missed || spans >= MaximumSpiralSpans)
                 return (curve, spans + 1, deviation, missed);
-            spans = Math.Min(2 * spans, MaximumHelixSpans);
+            spans = Math.Min(2 * spans, MaximumSpiralSpans);
         }
     }
 }

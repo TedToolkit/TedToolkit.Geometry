@@ -76,6 +76,95 @@ internal sealed class CheckEdgeGeometryTests
         await Assert.That(check.ApproximateLength.HasValue).IsEqualTo(native[row] == 0);
     }
 
+    /// <summary>Checks the SolidCore SCX catalogue 139 quartic and its reversal.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Should_report_the_coincident_control_pair_at_each_spline_end(bool reverse)
+    {
+        // b_spline_curve/p3.rs::coincident_end_control_points_fail_at_the_end_as_at_the_start.
+        var curve = new BSplineCurve(4, [default, default, default, new(1, 0, 0), new(1, 1, 0)],
+            [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
+        if (reverse)
+            curve = curve.Reverse();
+
+        var body = MakeEndpointValidationWire(curve);
+        var result = body.CheckEdgeGeometry(new(0));
+        const BrepEdgeGeometryIssues ends = BrepEdgeGeometryIssues.StartCoincidentSplineControls |
+            BrepEdgeGeometryIssues.EndCoincidentSplineControls;
+        await Assert.That(result.Issues & ends).IsEqualTo(reverse
+            ? BrepEdgeGeometryIssues.EndCoincidentSplineControls : BrepEdgeGeometryIssues.StartCoincidentSplineControls);
+        await Assert.That(result.CoincidentControlSpan).IsNull();
+    }
+
+    /// <summary>Checks the native zero-speed-end exception with the edge's support and interval context.</summary>
+    [Test]
+    [Arguments(false, "wire", true)]
+    [Arguments(true, "wire", true)]
+    [Arguments(false, "plane", false)]
+    [Arguments(true, "plane", false)]
+    [Arguments(false, "tangent", false)]
+    [Arguments(true, "tangent", false)]
+    [Arguments(false, "angled", true)]
+    [Arguments(true, "angled", true)]
+    [Arguments(false, "clipped", true)]
+    [Arguments(true, "clipped", true)]
+    public async Task Should_require_a_supported_zero_speed_spline_end(bool reverse, string context, bool fault)
+    {
+        var curve = new BSplineCurve(3, [default, default, new(1d / 3, 0, 0), new(1, 1, 0)],
+            [0, 0, 0, 0, 1, 1, 1, 1]).InsertKnot(5e-5);
+        if (reverse)
+            curve = curve.Reverse();
+
+        var body = MakeEndpointValidationWire(curve);
+        if (context != "wire")
+        {
+            // The native test supplies face-tangency and edge-end context independently of radius measurements.
+            Vector3d[] rays = context switch
+            {
+                "tangent" => [new(0, 1, 0), new(0, -1, 0)],
+                "angled" => [new(0, 1, 0), new(0, 0, 1)],
+                _ => [new(0, 1, 0)],
+            };
+            var sheets = BrepRadialSectorTests.JoinedSheets(rays);
+            var edges = sheets.Edges.ToArray();
+            var vertices = sheets.Vertices.ToArray();
+            var domain = context == "clipped"
+                ? reverse ? new ParameterInterval(0, .75) : new ParameterInterval(.25, 1)
+                : new ParameterInterval(0, 1);
+            edges[0] = edges[0] with { Curve = curve, Interval = domain };
+            vertices[0] = new(curve.Evaluate(domain.Min));
+            vertices[1] = new(curve.Evaluate(domain.Max));
+            body = new Brep(vertices, edges, sheets.Loops.ToArray(), sheets.Faces.ToArray(),
+                sheets.Shells.ToArray(), sheets.Regions.ToArray());
+        }
+
+        var result = body.CheckEdgeGeometry(new(0));
+        await Assert.That(result.Issues.HasFlag(BrepEdgeGeometryIssues.StartCoincidentSplineControls))
+            .IsEqualTo(fault && !reverse);
+        await Assert.That(result.Issues.HasFlag(BrepEdgeGeometryIssues.EndCoincidentSplineControls))
+            .IsEqualTo(fault && reverse);
+    }
+
+    /// <summary>Uses each endpoint's own effective zero, including an inclusive coincidence boundary.</summary>
+    [Test]
+    [Arguments(1e-7, true)]
+    [Arguments(1.001e-7, false)]
+    public async Task Should_scale_the_end_control_tolerance_from_the_actual_end(double distance, bool fault)
+    {
+        // The end X coordinate is 99999, giving a scaled effective zero of 1e-7.
+        // Vary Y so subtraction retains the authored distance even with a large X coordinate.
+        var curve = new BSplineCurve(3, [default, new(1, 1, 0), new(99999, distance, 0), new(99999, 0, 0)],
+            [0, 0, 0, 0, 1, 1, 1, 1]);
+        var result = MakeEndpointValidationWire(curve).CheckEdgeGeometry(new(0));
+        await Assert.That(result.Issues.HasFlag(BrepEdgeGeometryIssues.EndCoincidentSplineControls)).IsEqualTo(fault);
+        await Assert.That(result.Issues.HasFlag(BrepEdgeGeometryIssues.StartCoincidentSplineControls)).IsFalse();
+    }
+
+    private static Brep MakeEndpointValidationWire(BSplineCurve curve) =>
+        new([new(curve.Evaluate(0)), new(curve.Evaluate(1))], [new(curve, new(0, 1), new(0), new(1))],
+            [], [], [new(new(0), [], [new(0)])], [new(true, [new(0)])]);
+
     /// <summary>Compares the endpoint radius exemption on a lamina edge and on two tangent face occurrences.</summary>
     [Test]
     [Arguments(0)]

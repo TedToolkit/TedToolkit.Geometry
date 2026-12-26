@@ -12,6 +12,70 @@ namespace TedToolkit.Geometry.Tests.PlanarProfileOperationsTests;
 
 internal sealed class PlanarRegionBooleanHistoryTests
 {
+    // SolidCore prism.rs::apart_face_working and apart_regions_working (e0bc42b).
+    // solidcore-ops/tests/prism.rs::slotted_plate and both feature=profile intersections.
+    [Test]
+    public async Task Should_preserve_the_sixteen_fixed_slots_as_holes_and_as_independent_regions()
+    {
+        var slots = (from i in Enumerable.Range(0, 4)
+                     from j in Enumerable.Range(0, 4)
+                     let x = 10 + 20 * i
+                     let y = 10 + 12 * j
+                     select Polygon(new(x, y), new(x, y + 4), new(x + 6, y + 4), new(x + 6, y))).ToArray();
+        var outline = Rect(0, 0, 100, 60);
+        var narrow = outline with { Holes = [.. slots.Select(slot => slot.Outer)] };
+        var wide = Rect(0, 0, 101, 60) with { Holes = narrow.Holes };
+        var match = PlanarProfileOperations.Boolean([narrow], [wide], PlanarBooleanOperation.Intersection, 1e-7).Single();
+        await Assert.That(match.Holes.Length).IsEqualTo(16);
+        await Assert.That(PlanarProfileConverter.ToKernel(match).GetSignedArea().Value).IsEqualTo(5616d).Within(1e-6);
+
+        var windows = PlanarProfileOperations.Boolean(slots, [outline], PlanarBooleanOperation.Intersection, 1e-7);
+        await Assert.That(windows.Length).IsEqualTo(16);
+        await Assert.That(windows.Sum(item => PlanarProfileConverter.ToKernel(item).GetSignedArea().Value))
+            .IsEqualTo(384d).Within(1e-6);
+    }
+
+    [Test]
+    public async Task Should_batch_isolated_slots_and_preserve_the_original_hole_addresses()
+    {
+        var sheet = Rect(0, 0, 100, 20) with
+        {
+            Holes = [.. Enumerable.Range(0, 30).Select(i => Rect(2 + 3 * i, 2, 3 + 3 * i, 18).Outer)],
+        };
+        var clip = Rect(-1, -1, 101, 21);
+        var result = (await Combine([sheet], [clip], PlanarBooleanOperation.Intersection)).Single();
+        await Assert.That(Area(result)).IsEqualTo(1520d).Within(1e-9);
+        await Assert.That(result.HoleSources.Length).IsEqualTo(30);
+        var owners = new HashSet<int>();
+        foreach (var hole in result.HoleSources)
+        {
+            var addresses = hole.Select(source => source!.Value.Single()).ToArray();
+            await Assert.That(addresses.All(source => source.IsWhole && source.Operand == 0 && source.Region == 0)).IsTrue();
+            await Assert.That(addresses.Select(source => source.Segment).Order().SequenceEqual([0, 1, 2, 3])).IsTrue();
+            owners.Add(addresses.Select(source => source.Hole!.Value).Distinct().Single());
+        }
+        await Assert.That(owners.Count).IsEqualTo(30);
+    }
+
+    [Test]
+    public async Task Should_only_batch_separate_faces_and_keep_interacting_and_outside_slots_for_subtraction()
+    {
+        var panel = Rect(0, 0, 20, 10) with
+        {
+            Holes = [Rect(2, 2, 3, 6).Outer, Rect(5, 2, 6, 6).Outer, Rect(8, 2, 10, 6).Outer,
+                Rect(9, 2, 11, 6).Outer, Rect(14, 12, 15, 14).Outer],
+        };
+        var frame = Rect(-1, -1, 21, 11);
+        var kept = (await Combine([panel], [frame], PlanarBooleanOperation.Intersection)).Single();
+        await Assert.That(Area(kept)).IsEqualTo(180d).Within(1e-9);
+        await Assert.That(kept.Region.Holes.Length).IsEqualTo(3);
+
+        var parts = new[] { Rect(9, 2, 11, 6), Rect(5, 2, 6, 6), Rect(8, 2, 10, 6), Rect(2, 2, 3, 6) };
+        var cut = await Combine([frame], parts, PlanarBooleanOperation.Difference);
+        await Assert.That(cut.Single().Region.Holes.Length).IsEqualTo(3);
+        await Assert.That(Area(cut.Single())).IsEqualTo(244d).Within(1e-9);
+    }
+
     [Test]
     public async Task Should_name_each_source_of_a_clipped_intersection_in_canonical_order()
     {

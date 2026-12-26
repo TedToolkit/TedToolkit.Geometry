@@ -84,14 +84,19 @@ internal sealed class SearchSplinePatchSetsTests
         await Assert.That(outcome.Statistics.CandidatePatchPairs).IsEqualTo(1);
     }
 
-    /// <summary>Verifies that a failed transverse boundary solve is reported when the same contact is subdivided further.</summary>
+    /// <summary>Verifies that the fine search conservatively refuses the flat contact when the normal cones do not establish transversality.</summary>
     [Test]
     public async Task Should_report_a_boundary_solve_failure_after_finer_subdivision()
     {
         var result = SurfaceIntersections.SearchSplinePatchSets([FlatPlane()], [FlatContact()], Tolerance);
         await Assert.That(result.Intersection).IsNull();
-        await Assert.That(result.Failure!.Value.Kind).IsEqualTo(SplinePatchSearchFailureKind.BoundarySolveFailed);
+        // The pinned SSI loop_free test requires the sum of the normal cone angles plus 1e-9
+        // to be smaller than the angle between their axes. The formerly rounded cones allowed a
+        // boundary attempt at this sixth-order contact. The outward source cones cannot establish
+        // that condition on the unresolved cell, so the boundary solver has not failed.
+        await Assert.That(result.Failure!.Value.Kind).IsEqualTo(SplinePatchSearchFailureKind.UnresolvedCell);
         await Assert.That(result.Failure.Value.Location.HasValue).IsTrue();
+        await Assert.That(result.Failure.Value.Location!.Value.IsFinite).IsTrue();
         await Assert.That(result.Statistics.VisitedCellPairs).IsGreaterThan(1);
     }
 

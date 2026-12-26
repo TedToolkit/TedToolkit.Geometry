@@ -37,7 +37,8 @@ public static partial class SurfaceIntersections
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var bounds = new Bounds2d(u, v);
-                patches.Add(new(surface.Extract(bounds).Reparameterize(UnitSquare), bounds));
+                patches.Add(new(surface.Extract(bounds).Reparameterize(UnitSquare), bounds,
+                    surface.ReadIntersectionControlProof(bounds)));
             }
             return patches.ToArray();
         }
@@ -91,22 +92,10 @@ public static partial class SurfaceIntersections
             {
                 if (!vector.TryNormalizeDirection(out var axis))
                     return false;
-                var xa = Project(a.Surface, x.Point, axis);
-                var xb = Project(b.Surface, x.Point, axis);
-                return xa.Max + roundoff < xb.Min || xb.Max + roundoff < xa.Min;
-            }
-
-            static ParameterInterval Project(BSplineSurface surface, Point3d reference, Vector3d axis)
-            {
-                var lower = double.PositiveInfinity;
-                var upper = double.NegativeInfinity;
-                foreach (var control in surface.ControlPoints)
-                {
-                    var projection = control.OffsetFrom(reference).Dot(axis);
-                    lower = Math.Min(lower, projection);
-                    upper = Math.Max(upper, projection);
-                }
-                return new(lower, upper);
+                var xa = a.ControlProof.Project(x.Point, axis);
+                var xb = b.ControlProof.Project(x.Point, axis);
+                return xa is { } projectedA && xb is { } projectedB &&
+                    (projectedA.Max + roundoff < projectedB.Min || projectedB.Max + roundoff < projectedA.Min);
             }
         }
 
@@ -117,9 +106,9 @@ public static partial class SurfaceIntersections
         ];
 
         private IntervalVector ReadDerivative(BezierSectionPatch patch, bool alongU) =>
-            new(DerivativeRange(patch.Surface, _origin, new(1, 0, 0), alongU),
-                DerivativeRange(patch.Surface, _origin, new(0, 1, 0), alongU),
-                DerivativeRange(patch.Surface, _origin, new(0, 0, 1), alongU));
+            new(patch.ControlProof.DerivativeRange(new(1, 0, 0), alongU),
+                patch.ControlProof.DerivativeRange(new(0, 1, 0), alongU),
+                patch.ControlProof.DerivativeRange(new(0, 0, 1), alongU));
 
         private bool TraceCell(BezierSectionPatch a, BezierSectionPatch b, RegularSlice slice, double roundoff,
             CancellationToken cancellationToken)
@@ -477,18 +466,22 @@ public static partial class SurfaceIntersections
         private static Point2d Point(Point2d a, Point2d b, double t) =>
             new(Math.FusedMultiplyAdd(t, b.X - a.X, a.X), Math.FusedMultiplyAdd(t, b.Y - a.Y, a.Y));
 
-        private sealed class BezierSectionPatch(BSplineSurface surface, Bounds2d domain)
+        private sealed class BezierSectionPatch(BSplineSurface surface, Bounds2d domain,
+            SplineIntersectionControlProof? controlProof = null)
         {
             public BSplineSurface Surface { get; } = surface;
-            public Bounds3d Hull { get; } = surface.GetControlNetBounds();
+            public SplineIntersectionControlProof ControlProof { get; } =
+                controlProof ?? surface.ReadIntersectionControlProof(surface.ActiveSurfaceBounds);
+            public Bounds3d Hull => ControlProof.Hull;
             public Bounds2d Domain => domain;
+            public SplineIntersectionBezierPiece Piece => new(Surface, false, false, ControlProof);
 
             public Point2d ToInput(Point2d uv) => new(domain.U.Evaluate(uv.X), domain.V.Evaluate(uv.Y));
 
             public BezierSectionPatch Restrict(Bounds2d local) =>
                 new(Surface.Extract(local).Reparameterize(UnitSquare),
                     new(domain.U.Evaluate(local.Min.X), domain.V.Evaluate(local.Min.Y),
-                        domain.U.Evaluate(local.Max.X), domain.V.Evaluate(local.Max.Y)));
+                        domain.U.Evaluate(local.Max.X), domain.V.Evaluate(local.Max.Y)), ControlProof.Restrict(UnitSquare, local));
 
             public (BezierSectionPatch First, BezierSectionPatch Second) Split(bool alongU)
             {
@@ -498,8 +491,10 @@ public static partial class SurfaceIntersections
                 var v = new ParameterInterval(range.Midpoint, range.Max);
                 if (!(u.Length > 0 && v.Length > 0))
                     throw new ArithmeticException("The spline intersection cell cannot be subdivided.");
-                return (new(left.Reparameterize(UnitSquare), alongU ? domain.WithU(u) : domain.WithV(u)),
-                    new(right.Reparameterize(UnitSquare), alongU ? domain.WithU(v) : domain.WithV(v)));
+                return (new(left.Reparameterize(UnitSquare), alongU ? domain.WithU(u) : domain.WithV(u),
+                        ControlProof.Restrict(UnitSquare, left.ActiveSurfaceBounds)),
+                    new(right.Reparameterize(UnitSquare), alongU ? domain.WithU(v) : domain.WithV(v),
+                        ControlProof.Restrict(UnitSquare, right.ActiveSurfaceBounds)));
             }
         }
 

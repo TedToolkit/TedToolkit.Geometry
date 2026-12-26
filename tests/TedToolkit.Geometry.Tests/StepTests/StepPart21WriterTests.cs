@@ -29,7 +29,28 @@ internal sealed class StepPart21WriterTests
         writer.AddShared("EXAMPLE", words.Select(word => (StepParameter)new StepParameter.Text(word)).ToArray());
         var parameters = StepPart21.Parse(writer.WriteFile("words.stp", "AUTOMOTIVE_DESIGN")).Entities[1].Parameters;
         var decoded = parameters.Cast<StepParameter.Text>().Select(parameter => parameter.Value);
-        await Assert.That(decoded.SequenceEqual(words[..^1].Append("a'b\\🚀"))).IsTrue();
+        await Assert.That(decoded.SequenceEqual(words[..^1].Append("a'b\\🚀\n"))).IsTrue();
+    }
+
+    // SolidCore string_into preserves tab, LF, and CR as individual X2 escapes (f35c421).
+    [Test]
+    public async Task Should_preserve_only_tab_line_feed_and_carriage_return_among_ascii_control_characters()
+    {
+        var controls = new string(Enumerable.Range(0, 32).Select(value => (char)value).Append('\u007F').ToArray());
+        const string expected = @"'\X2\0009\X0\\X2\000A\X0\\X2\000D\X0\'";
+        await Assert.That(StepPart21Writer.FormatString(controls)).IsEqualTo(expected);
+
+        var writer = new StepPart21Writer();
+        var id = writer.AddShared("EXAMPLE", new StepParameter.Text(controls));
+        var shared = writer.AddShared("EXAMPLE", new StepParameter.Text("\t\n\r"));
+        var empty = writer.AddShared("EXAMPLE", new StepParameter.Text(""));
+        await Assert.That(shared).IsEqualTo(id);
+        await Assert.That(empty).IsNotEqualTo(id);
+
+        var parsed = StepPart21.Parse(writer.WriteFile("control\t\r\n\u007F.stp", "AUTOMOTIVE_DESIGN"));
+        await Assert.That(parsed.Header.FileName).IsEqualTo("control\t\r\n.stp");
+        await Assert.That(parsed.Entities[id].Parameters[0]).IsEqualTo(new StepParameter.Text("\t\n\r"));
+        await Assert.That(parsed.Entities[empty].Parameters[0]).IsEqualTo(new StepParameter.Text(""));
     }
 
     [Test]

@@ -33,7 +33,8 @@ public static class ProjectedCurveTracks
         FindCuts(tracks, tracks.Length, frame, tolerance, cancellationToken);
 
     internal static ImmutableArray<ImmutableArray<double>> FindCuts(ReadOnlySpan<ProjectedCurveTrack> tracks, int requestedCount,
-        Frame3d frame, double tolerance, CancellationToken cancellationToken, OrthographicWorkers workers = default)
+        Frame3d frame, double tolerance, CancellationToken cancellationToken, OrthographicWorkers workers = default, bool[]? needed = null,
+        Func<int, int, bool>? isIncidentSilhouette = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!frame.Origin.IsFinite || !frame.IsValid())
@@ -41,7 +42,7 @@ public static class ProjectedCurveTracks
         if (!(tolerance >= 0 && double.IsFinite(tolerance)))
             throw new ArgumentOutOfRangeException(nameof(tolerance));
         var prepared = workers.Map<ProjectedCurveTrack, PreparedTrack>(tracks, 16,
-            (i, track, _) => new(track, frame, i < requestedCount), cancellationToken);
+            (i, track, _) => new(track, frame, i < requestedCount && needed?[i] != false) { Index = i }, cancellationToken);
 
         var projection = PlaneProjection3d.Parallel(frame.Origin, frame.ZAxis);
         var search = prepared.Where(track => track.Bounds.MaximumLength > 0).OrderBy(track => track.Bounds.Min.X).ToArray();
@@ -64,11 +65,64 @@ public static class ProjectedCurveTracks
                 var other = ReferenceEquals(first.Spline, second.Spline)
                     ? BSplineCurve.FromControlNet(second.Spline.Degree, second.Spline.ControlPoints, second.Spline.Knots, second.Spline.Weights)
                     : second.Spline;
-                AddCuts(first, second, first.Spline.IntersectProjectedCurve(other, projection, tolerance));
+                var hits = first.Spline.IntersectProjectedCurve(other, projection, tolerance);
+                if (isIncidentSilhouette is not null && hits.Overlaps.Length > 0)
+                {
+                    if (isIncidentSilhouette(first.Index, second.Index))
+                        hits = RefineSilhouetteContact(first.Spline, other, projection, hits, firstIsSilhouette: true);
+                    else if (isIncidentSilhouette(second.Index, first.Index))
+                        hits = RefineSilhouetteContact(first.Spline, other, projection, hits, firstIsSilhouette: false);
+                }
+                AddCuts(first, second, hits);
             }
         }, cancellationToken);
-        var cuts = workers.Map(requestedCount, 16, (i, _) => prepared[i].GetCuts(tolerance), cancellationToken);
+        var cuts = workers.Map(requestedCount, 16, (i, _) => prepared[i].Requested ? prepared[i].GetCuts(tolerance) : ImmutableArray<double>.Empty, cancellationToken);
         return ImmutableCollectionsMarshal.AsImmutableArray(cuts);
+    }
+
+    // hlr.rs::refine and contact_splits. At a silhouette tip the projected tracks
+    // can stay within scene tolerance all the way to a nearby spline knot. A false
+    // overlap end there gives the classifier a short interval inside its own-ray margin.
+    private static ProjectedCurveIntersections RefineSilhouetteContact(BSplineCurve first, BSplineCurve second,
+        PlaneProjection3d projection, ProjectedCurveIntersections hits, bool firstIsSilhouette)
+    {
+        var side = firstIsSilhouette ? first : second;
+        if (!hits.Overlaps.Any(MeetsTip))
+            return hits;
+
+        // Resolve this pair down to rounding. Require a spatial tangent at the actual
+        // end of the generator, and preserve all other crossing and overlap witnesses.
+        var strict = first.IntersectProjectedCurve(second, projection, tolerance: 0);
+        var retained = hits.Overlaps.Where(run => !IsTipRun(run)).ToArray();
+        if (retained.Length == hits.Overlaps.Length)
+            return hits;
+        return new([.. hits.Points, .. strict.Points], [.. retained, .. strict.Overlaps]);
+
+        bool MeetsTip(ProjectedCurveOverlap run)
+        {
+            var interval = firstIsSilhouette ? run.FirstParameters : run.SecondParameters;
+            return run.Kind == ProjectedCurveOverlapKind.Curved && run.ProjectedGap > 0 &&
+                (interval.Min == side.DomainStart || interval.Max == side.DomainEnd);
+        }
+
+        bool IsTipRun(ProjectedCurveOverlap run)
+        {
+            if (!MeetsTip(run))
+                return false;
+            foreach (var hit in strict.Points)
+            {
+                var point = hit.Witness;
+                var tip = firstIsSilhouette ? point.FirstParameter : point.SecondParameter;
+                if (tip != side.DomainStart && tip != side.DomainEnd ||
+                    hit.Contact.Kind != CurveIntersectionContactKind.Tangent || hit.Contact.IsTolerant ||
+                    !run.FirstParameters.Contains(point.FirstParameter) || !run.SecondParameters.Contains(point.SecondParameter))
+                    continue;
+                var scale = Math.Max(point.FirstPoint.MaximumMagnitude, point.SecondPoint.MaximumMagnitude);
+                if (point.FirstPoint.OffsetFrom(point.SecondPoint).Length <= CertifiedGeometry.Gamma(128) * (1 + scale))
+                    return true;
+            }
+            return false;
+        }
     }
 
     private static void AddCuts(PreparedTrack first, PreparedTrack second, ProjectedCurveIntersections contacts)
@@ -156,6 +210,7 @@ public static class ProjectedCurveTracks
                         Cuts.Add(knot);
         }
 
+        internal int Index { get; init; }
         internal Bounds2d Bounds { get; }
         internal bool Requested { get; }
         internal BSplineCurve Spline { get; }

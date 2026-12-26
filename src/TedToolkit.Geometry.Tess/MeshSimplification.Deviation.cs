@@ -1,4 +1,4 @@
-// Adapts the source-triangle search in SolidCore's solidcore-tess/src/simplify/nearest.rs.
+// Adapts the two-way surface error in cad-geom/src/simplify.rs and its nearest.rs search.
 
 using System.Collections.Immutable;
 
@@ -6,7 +6,17 @@ namespace TedToolkit.Geometry.Tess;
 
 public static partial class MeshSimplification
 {
-    private sealed class OriginalMesh
+    // Where each source triangle's first vertex now lives, and the retained triangle fan at that vertex.
+    private sealed record LevelFans(int[] Vertex, int[] Start, int[] Around)
+    {
+        internal ReadOnlySpan<int> Of(int triangle)
+        {
+            var vertex = Vertex[triangle];
+            return vertex < 0 ? [] : Around.AsSpan(Start[vertex], Start[vertex + 1] - Start[vertex]);
+        }
+    }
+
+    private sealed class MeshSurface
     {
         private readonly Triangle3d[] _facets;
         private readonly Bounds3d[] _boxes;
@@ -14,7 +24,7 @@ public static partial class MeshSimplification
         private readonly Node _root;
         private readonly CancellationToken _cancellationToken;
 
-        internal OriginalMesh(Point3d[] vertices, MeshTriangle[] triangles, CancellationToken cancellationToken)
+        internal MeshSurface(ReadOnlySpan<Point3d> vertices, ReadOnlySpan<MeshTriangle> triangles, CancellationToken cancellationToken)
         {
             _cancellationToken = cancellationToken;
             _facets = new Triangle3d[triangles.Length];
@@ -39,27 +49,68 @@ public static partial class MeshSimplification
             for (var i = 0; i < points.Length; i++)
                 Sample(points[i], seeds[i]);
             foreach (var t in triangles)
-            {
-                var a = points[t.A];
-                var b = points[t.B];
-                var c = points[t.C];
-                const double third = 1d / 3;
-                Sample(new((a.X + b.X + c.X) * third, (a.Y + b.Y + c.Y) * third, (a.Z + b.Z + c.Z) * third), seeds[t.A]);
-            }
+                Sample(Centroid(points[t.A], points[t.B], points[t.C]), seeds[t.A]);
             return worst;
 
             void Sample(Point3d point, int seed)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                if (!point.IsFinite)
-                    return;
-                var best = DistanceToFacet(_facets[seed], point);
-                if (!double.IsFinite(best))
-                    best = double.PositiveInfinity;
-                Search(_root, point, new Bounds3d(point), worst, ref best);
+                Span<int> near = stackalloc int[1] { seed };
+                var best = DistanceBeyond(point, worst, near);
                 if (double.IsFinite(best))
                     worst = Math.Max(worst, best);
             }
+        }
+
+        internal double MeasureReverseDeviation(MeshSurface retained, Point3d[] positions, MeshTriangle[] triangles,
+            LevelFans fans, double floor)
+        {
+            if (retained._facets.Length == 0)
+                return double.PositiveInfinity;
+            var seen = new bool[positions.Length];
+            var worst = floor;
+            // Original welded triangles in source order: each centroid, followed by its previously unmeasured vertices.
+            for (var i = 0; i < triangles.Length; i++)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                var t = triangles[i];
+                var near = fans.Of(i);
+                worst = Math.Max(worst, retained.DistanceBeyond(Centroid(positions[t.A], positions[t.B], positions[t.C]), worst, near));
+                MeasureVertex(t.A, near);
+                MeasureVertex(t.B, near);
+                MeasureVertex(t.C, near);
+            }
+            return worst;
+
+            void MeasureVertex(int vertex, ReadOnlySpan<int> near)
+            {
+                if (seen[vertex])
+                    return;
+                seen[vertex] = true;
+                worst = Math.Max(worst, retained.DistanceBeyond(positions[vertex], worst, near));
+            }
+        }
+
+        private double DistanceBeyond(Point3d point, double floor, ReadOnlySpan<int> near)
+        {
+            _cancellationToken.ThrowIfCancellationRequested();
+            if (!point.IsFinite)
+                return double.PositiveInfinity;
+            var best = double.PositiveInfinity;
+            foreach (var seed in near)
+            {
+                var distance = DistanceToFacet(_facets[seed], point);
+                if (distance < best)
+                    best = distance;
+            }
+            Search(_root, point, new Bounds3d(point), floor, ref best);
+            return best;
+        }
+
+        private static Point3d Centroid(Point3d a, Point3d b, Point3d c)
+        {
+            const double third = 1d / 3;
+            return new((a.X + b.X + c.X) * third, (a.Y + b.Y + c.Y) * third, (a.Z + b.Z + c.Z) * third);
         }
 
         private static double DistanceToFacet(Triangle3d facet, Point3d point)

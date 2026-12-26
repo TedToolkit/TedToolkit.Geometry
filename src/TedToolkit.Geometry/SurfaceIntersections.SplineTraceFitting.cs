@@ -175,8 +175,8 @@ public static partial class SurfaceIntersections
                 cancellationToken.ThrowIfCancellationRequested();
                 var node = nodes[i];
                 var nearby = nodes[i == 0 ? 1 : i - 1];
-                var haveFirst = ReadJet(first, node.FirstParameters, nearby.FirstParameters, out var a);
-                var haveSecond = ReadJet(second, node.SecondParameters, nearby.SecondParameters, out var b);
+                var haveFirst = ReadJet(first, 0, node.FirstParameters, nearby.FirstParameters, out var a);
+                var haveSecond = ReadJet(second, 1, node.SecondParameters, nearby.SecondParameters, out var b);
                 if (haveFirst && haveSecond)
                 {
                     var cross = a.Normal.Cross(b.Normal);
@@ -203,10 +203,9 @@ public static partial class SurfaceIntersections
                 BuildHermiteTrace(st, secondUv, stations), tangent, 0);
             return true;
 
-            bool ReadJet(BSplineSurface surface, Point2d at, Point2d toward, out TraceJet jet) =>
-                TryReadTraceJet(surface, at, allowContinuation: false, out jet,
-                    charts is not null && toward.X > at.X ? SplineKnotSide.Right : SplineKnotSide.Left,
-                    charts is not null && toward.Y > at.Y ? SplineKnotSide.Right : SplineKnotSide.Left);
+            bool ReadJet(BSplineSurface surface, int side, Point2d at, Point2d toward, out TraceJet jet) =>
+                charts is null ? TryReadTraceJet(surface, at, allowContinuation: false, out jet) :
+                charts.TryReadFitJet(side, at, toward, out jet);
         }
 
         private double Gap(Point3d point, Point2d uv, Point2d st)
@@ -218,8 +217,21 @@ public static partial class SurfaceIntersections
                 return double.PositiveInfinity;
             uv = a.Clamp(uv);
             st = b.Clamp(st);
-            return Math.Max(point.OffsetFrom(first.Evaluate(uv.X, uv.Y)).Length,
-                point.OffsetFrom(second.Evaluate(st.X, st.Y)).Length);
+            if (charts is null)
+                return Math.Max(point.OffsetFrom(first.Evaluate(uv.X, uv.Y)).Length,
+                    point.OffsetFrom(second.Evaluate(st.X, st.Y)).Length);
+
+            // The preparation net can have changed during homogeneous restriction and projection.
+            // Measure the fit on the input surfaces, in the original parameter clocks.
+            try
+            {
+                return Math.Max(point.OffsetFrom(charts.ReadFitPoint(0, uv)).Length,
+                    point.OffsetFrom(charts.ReadFitPoint(1, st)).Length);
+            }
+            catch (ArithmeticException)
+            {
+                return double.PositiveInfinity;
+            }
         }
 
         private static Vector3d? PullBack(TraceJet jet, Vector3d tangent)

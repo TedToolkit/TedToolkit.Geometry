@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Serializable geometry records for TedToolkit.Geometry.</Description>
+    <Description>Portable geometry, B-rep topology, and CAD operation records for .NET.</Description>
+    <PackageTags>cad;geometry;brep;records;serialization</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
@@ -8,6 +9,7 @@
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tess" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />

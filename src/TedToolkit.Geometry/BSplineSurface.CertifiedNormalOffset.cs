@@ -136,12 +136,12 @@ public sealed partial class BSplineSurface
         var points = new Point3d[u.Length * v.Length];
         try
         {
-            for (var i = 0; i < u.Length; i++)
+            ForOffsetWork(u.Length, (long)u.Length * v.Length > OffsetPreparationBatchSize, i =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 for (var j = 0; j < v.Length; j++)
                     points[i * v.Length + j] = offset.Evaluate(u[i], v[j]);
-            }
+            }, cancellationToken);
             result = InterpolateGrid(points, u, v, OffsetFitDegree, OffsetFitDegree, ku, kv);
             return true;
         }

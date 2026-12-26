@@ -10,6 +10,8 @@ internal sealed class SurfaceDropBoundaryRepair(BSplineSurface surface, Bounds2d
     CancellationToken cancellationToken = default, double? offset = null)
 {
     private static readonly double InteriorBasisMaximum = Math.BitIncrement(4d / 9);
+    private const int MaxSpanBoundSplits = 32;
+    private const int MaxSpanBoundDepth = 10;
     private readonly Dictionary<(int U, int V), BlendSupportPatch> _cells = new();
 
     internal bool TryRepair(ReadOnlySpan<Point3d> traced, ReadOnlySpan<double> knots, Vector2d uvTolerance,
@@ -156,6 +158,131 @@ internal sealed class SurfaceDropBoundaryRepair(BSplineSurface surface, Bounds2d
 
     private bool TrySpanBound(ReadOnlySpan<Point3d> old, ReadOnlySpan<Point3d> moved, double budget, out double cost)
     {
+        if (!TryCoarseSpanBound(old, moved, out cost))
+            return false;
+        if (cost == 0 || cost <= budget)
+            return true;
+        if (!(budget > 0 && double.IsFinite(budget)))
+            return false;
+
+        var uMoved = false;
+        var vMoved = false;
+        var newInside = true;
+        for (var i = 0; i < old.Length; i++)
+        {
+            uMoved |= old[i].X != moved[i].X;
+            vMoved |= old[i].Y != moved[i].Y;
+            newInside &= domain.U.Contains(moved[i].X) && domain.V.Contains(moved[i].Y);
+        }
+
+        // A single box can combine the greatest displacement with the greatest surface
+        // speed even where they occur in different stretches of the Bezier span. Split both
+        // coordinate polygons at the same parameter and prove their clamped local hulls.
+        var pending = new Stack<MoveSpan>();
+        pending.Push(new(CubicAxis.Read(old, alongU: true), CubicAxis.Read(old, alongU: false),
+            CubicAxis.Read(moved, alongU: true), CubicAxis.Read(moved, alongU: false), 0));
+        var splits = 0;
+        var worst = 0d;
+        while (pending.TryPop(out var span))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var oldU = Clamp(span.OldU.Hull, domain.U);
+            var oldV = Clamp(span.OldV.Hull, domain.V);
+            var newU = Clamp(span.NewU.Hull, domain.U);
+            var newV = Clamp(span.NewV.Hull, domain.V);
+            if (!TryBoundPartials(oldU.Hull(newU), oldV.Hull(newV), out var speed))
+                return false;
+
+            var du = uMoved ? BoundCoordinateMove(span.OldU, span.NewU, oldU, newU, newInside) : 0;
+            var dv = vMoved ? BoundCoordinateMove(span.OldV, span.NewV, oldV, newV, newInside) : 0;
+            if (!(double.IsFinite(du) && double.IsFinite(dv)))
+                return false;
+            var piece = (((Interval)du).TightMultiply(speed.X) + ((Interval)dv).TightMultiply(speed.Y)).High;
+            if (double.IsFinite(piece) && piece <= budget)
+            {
+                worst = Math.Max(piece, worst);
+                continue;
+            }
+            if (span.Depth >= MaxSpanBoundDepth || splits >= MaxSpanBoundSplits)
+                return false;
+            splits++;
+            var (left, right) = span.Split();
+            pending.Push(right);
+            pending.Push(left);
+        }
+        cost = worst;
+        return true;
+
+        static Interval Clamp(Interval value, ParameterInterval axis) => new(axis.Clamp(value.Low), axis.Clamp(value.High));
+    }
+
+    private static double BoundCoordinateMove(CubicAxis old, CubicAxis moved, Interval clampedOld, Interval clampedNew,
+        bool newInside)
+    {
+        var sum = (Interval)0;
+        var maximum = 0d;
+        Add(old.First, moved.First, 1);
+        Add(old.Second, moved.Second, InteriorBasisMaximum);
+        Add(old.Third, moved.Third, InteriorBasisMaximum);
+        Add(old.Last, moved.Last, 1);
+        if (!(sum.IsFinite && double.IsFinite(maximum)))
+            return double.PositiveInfinity;
+        var best = Math.Min(sum.High, maximum);
+        // When the new cubic lies in the domain, clamping its old partner cannot increase
+        // the coordinate displacement. The two clamped hulls give another independent bound.
+        if (newInside)
+        {
+            var clampedDifference = clampedNew.TightSubtract(clampedOld).Magnitude;
+            if (!double.IsFinite(clampedDifference))
+                return double.PositiveInfinity;
+            best = Math.Min(best, clampedDifference);
+        }
+        return best;
+
+        void Add(Interval a, Interval b, double weight)
+        {
+            var difference = b.TightSubtract(a).Magnitude;
+            maximum = Math.Max(maximum, difference);
+            sum = sum.TightAdd(((Interval)difference).TightMultiply(weight));
+        }
+    }
+
+    private readonly record struct CubicAxis(Interval First, Interval Second, Interval Third, Interval Last)
+    {
+        internal Interval Hull => First.Hull(Second).Hull(Third).Hull(Last);
+
+        internal static CubicAxis Read(ReadOnlySpan<Point3d> controls, bool alongU) =>
+            new(Coordinate(controls[0], alongU), Coordinate(controls[1], alongU), Coordinate(controls[2], alongU),
+                Coordinate(controls[3], alongU));
+
+        internal (CubicAxis Left, CubicAxis Right) Split()
+        {
+            var a = Mid(First, Second);
+            var b = Mid(Second, Third);
+            var c = Mid(Third, Last);
+            var d = Mid(a, b);
+            var e = Mid(b, c);
+            var center = Mid(d, e);
+            return (new(First, a, d, center), new(center, e, c, Last));
+
+            static Interval Mid(Interval a, Interval b) => a.TightAdd(b).TightMultiply(.5);
+        }
+    }
+
+    private readonly record struct MoveSpan(CubicAxis OldU, CubicAxis OldV, CubicAxis NewU, CubicAxis NewV, int Depth)
+    {
+        internal (MoveSpan Left, MoveSpan Right) Split()
+        {
+            var (ou0, ou1) = OldU.Split();
+            var (ov0, ov1) = OldV.Split();
+            var (nu0, nu1) = NewU.Split();
+            var (nv0, nv1) = NewV.Split();
+            return (new(ou0, ov0, nu0, nv0, Depth + 1), new(ou1, ov1, nu1, nv1, Depth + 1));
+        }
+    }
+
+    private bool TryCoarseSpanBound(ReadOnlySpan<Point3d> old, ReadOnlySpan<Point3d> moved, out double cost)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         cost = 0;
         if (old.SequenceEqual(moved))
@@ -181,7 +308,7 @@ internal sealed class SurfaceDropBoundaryRepair(BSplineSurface surface, Bounds2d
         if (!TryBoundPartials(u, v, out var speed))
             return false;
         cost = (du * speed.X + dv * speed.Y).High;
-        return double.IsFinite(cost) && cost <= budget;
+        return double.IsFinite(cost);
 
         static Interval Delta(double a, double b) => a == b ? default : ((Interval)a).TightSubtract(b).Magnitude;
     }

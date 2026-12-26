@@ -35,14 +35,15 @@ public sealed partial class BSplineCurve
             ReadOnlySpan<double> sourceWeights = weights.Length == 0 ? [] : source._weights.AsSpan(section.SourceStart, sourcePoints.Length);
             var targetPoints = points.AsSpan(section.TargetStart, section.TargetLength - targetDegree - 1);
             Span<double> targetWeights = weights.Length == 0 ? [] : weights.AsSpan(section.TargetStart, targetPoints.Length);
+            var sourceKnots = source._knots.AsSpan(section.SourceStart, section.SourceLength);
+            var targetKnots = knots.AsSpan(section.TargetStart, section.TargetLength);
             var scale = ControlNetScale.Create(sourcePoints, sourceWeights);
             var normalized = new HomogeneousControl[sourcePoints.Length];
             for (var i = 0; i < normalized.Length; i++)
                 normalized[i] = scale.Normalize(sourcePoints[i], sourceWeights.IsEmpty ? 1 : sourceWeights[i]);
 
             var controls = new HomogeneousControl[targetPoints.Length];
-            SplineDegreeElevation.ElevateSection<HomogeneousControl>(source._knots.AsSpan(section.SourceStart, section.SourceLength),
-                normalized, knots.AsSpan(section.TargetStart, section.TargetLength), controls, bezier, carry, elevated);
+            SplineDegreeElevation.ElevateSection<HomogeneousControl>(sourceKnots, normalized, targetKnots, controls, bezier, carry, elevated);
             targetPoints[0] = sourcePoints[0];
             targetPoints[^1] = sourcePoints[^1];
             if (!sourceWeights.IsEmpty)
@@ -53,7 +54,16 @@ public sealed partial class BSplineCurve
 
             for (var i = 1; i < targetPoints.Length - 1; i++)
             {
-                var (point, weight) = scale.Restore(controls[i]);
+                var copied = SplineDegreeElevation.FindCopiedControl(sourceKnots, Degree, targetKnots, targetDegree, i);
+                if (copied >= 0)
+                {
+                    targetPoints[i] = sourcePoints[copied];
+                    if (!targetWeights.IsEmpty)
+                        targetWeights[i] = sourceWeights[copied];
+                    continue;
+                }
+                var control = sourceWeights.IsEmpty ? controls[i] with { Weight = 1 } : controls[i];
+                var (point, weight) = scale.Restore(control);
                 targetPoints[i] = point;
                 if (!targetWeights.IsEmpty)
                     targetWeights[i] = weight;

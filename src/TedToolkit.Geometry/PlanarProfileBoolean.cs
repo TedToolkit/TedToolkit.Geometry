@@ -136,13 +136,12 @@ public static partial class PlanarProfileBoolean
                 var positive = Unite(material.Select(AsOperand).ToList());
                 if (positive.IsEmpty)
                     continue;
-                var negative = Unite(holes.Select(AsOperand).ToList());
-                var retained = Combine(positive, negative, PlanarBooleanOperation.Difference);
+                var retained = material.Length == 1 ? SubtractHoles(positive, holes) : Subtract(positive, holes);
                 if (retained.IsEmpty)
                     throw new NotSupportedException("The holes take all the material of a region.");
                 operands.Add(retained);
             }
-            return Unite(operands);
+            return JoinRegions(operands);
         }
 
         private ImmutableArray<PlanarProfileRegion> Unite(List<ImmutableArray<PlanarProfileRegion>> operands)

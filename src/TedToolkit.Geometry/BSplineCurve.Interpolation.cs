@@ -183,7 +183,7 @@ public sealed partial class BSplineCurve
             // can use the same truncated averaging window more than once.
             var repeatedWindow = lower == previousLower && upper == previousUpper;
             if (!(knot < parameters[^1] && (knots[i - 1] < knot || (repeatedWindow && knots[i - 1] == knot))))
-                throw new ArithmeticException("The interpolation knots cannot be separated in double precision.");
+                throw new SplineSolveException(GordonFitFailure.Knots, "The interpolation knots cannot be separated in double precision.");
             knots[i] = knot;
             previousLower = lower;
             previousUpper = upper;

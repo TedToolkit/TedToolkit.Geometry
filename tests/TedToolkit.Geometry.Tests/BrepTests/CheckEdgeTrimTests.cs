@@ -229,6 +229,57 @@ internal sealed class CheckEdgeTrimTests
         }
     }
 
+    /// <summary>Checks both stored UV ends and the planar boundary exception using the native control patterns.</summary>
+    [Test]
+    [Arguments(false, true)]
+    [Arguments(true, true)]
+    [Arguments(false, false)]
+    [Arguments(true, false)]
+    public async Task Should_check_each_trim_end_and_require_a_nonzero_second_derivative(bool reverse, bool stationarySecondDerivative)
+    {
+        var sheet = BrepFaceLoopValidationTests.MakeFace(12);
+        var use = new BrepEdgeUseReference(new(0), 0, 0, false);
+        Point2d[] controls = stationarySecondDerivative
+            ? [default, default, default, new(1, 0), new(1, 1)]
+            : [default, default, new(1d / 3, 0), new(1, 1)];
+        if (reverse)
+            Array.Reverse(controls);
+        double[] knots = stationarySecondDerivative ? [0, 0, 0, 0, 0, 1, 1, 1, 1, 1] : [0, 0, 0, 0, 1, 1, 1, 1];
+        var trim = new BSplineCurve2d(controls.Length - 1, controls, knots);
+        var result = ReplaceTrim(sheet, sheet.Edges.ToArray(), use, trim).CheckEdgeTrim(use);
+
+        await Assert.That(result.Issues.HasFlag(BrepEdgeTrimIssues.StartCoincidentSplineControls))
+            .IsEqualTo(stationarySecondDerivative && !reverse);
+        await Assert.That(result.Issues.HasFlag(BrepEdgeTrimIssues.EndCoincidentSplineControls))
+            .IsEqualTo(stationarySecondDerivative && reverse);
+        await Assert.That(result.CoincidentControlSpan).IsNull();
+    }
+
+    /// <summary>Measures end-pair coincidence in the authored UV coordinates even on an expanded plane.</summary>
+    [Test]
+    [Arguments(false, 5e-13, true)]
+    [Arguments(true, 5e-13, true)]
+    [Arguments(false, 2e-12, false)]
+    [Arguments(true, 2e-12, false)]
+    public async Task Should_use_raw_uv_control_distance_for_a_trim_end(bool reverse, double distance, bool fault)
+    {
+        var plane = new PlanarSurface3d(default, new(1e6, 0, 0), new(0, 1, 0));
+        var sheet = BrepPrimitives.CreatePlanarRectangle(plane, new(0, 0, 1, 1));
+        var use = new BrepEdgeUseReference(new(0), 0, 0, false);
+        var edges = sheet.Edges.ToArray();
+        // The stored curve's coincident end is outside the active edge interval, so no zero-speed exemption applies.
+        edges[0] = edges[0] with { Interval = reverse ? new(0, .75) : new(.25, 1) };
+        Point2d[] controls = [default, new(distance, 0), new(.5, 0), new(1, 1)];
+        if (reverse)
+            Array.Reverse(controls);
+
+        var trim = new BSplineCurve2d(3, controls, [0, 0, 0, 0, 1, 1, 1, 1]);
+        var result = ReplaceTrim(sheet, edges, use, trim).CheckEdgeTrim(use);
+
+        await Assert.That(result.Issues.HasFlag(BrepEdgeTrimIssues.StartCoincidentSplineControls)).IsEqualTo(fault && !reverse);
+        await Assert.That(result.Issues.HasFlag(BrepEdgeTrimIssues.EndCoincidentSplineControls)).IsEqualTo(fault && reverse);
+    }
+
     /// <summary>Compares control coincidence after the trim chart expands or compresses UV steps.</summary>
     [Test]
     [Arguments(5, 4d)]

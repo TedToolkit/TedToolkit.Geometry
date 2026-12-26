@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
+    <Description>Geometric and dimensional constraint solving for planar sketches and spatial wires.</Description>
+    <PackageTags>cad;geometry;sketch;constraints;solver</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Sketch.Tests" />
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />

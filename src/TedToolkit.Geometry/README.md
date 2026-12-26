@@ -1,0 +1,89 @@
+# TedToolkit.Geometry
+
+A managed double-precision geometry and B-rep kernel for CAD applications. Construct exact geometry, evaluate curves and surfaces, and inspect or operate on runtime topology using .NET.
+
+Targets .NET 10. The package family is in alpha preview and supported input domains are documented in the capability guide.
+
+## Install
+
+```sh
+dotnet add package TedToolkit.Geometry --prerelease
+```
+
+## Quick start
+
+```csharp
+using TedToolkit.Geometry;
+
+var box = BrepPrimitives.CreateBox(Frame3d.Identity, 10, 20, 30);
+Console.WriteLine(box.GetVolume().ToString("F0")); // 6000
+```
+
+Coordinates and tolerances use model units. The box volume is 6,000 cubic model units.
+
+## Capabilities
+
+| What you can do | How to start |
+| --- | --- |
+| Create and transform geometry | Frames, vectors, analytic primitives, B-spline and NURBS curves, surfaces and volume maps. [Geometry foundations](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#geometry-and-numerical-foundations) |
+| Evaluate, fit, approximate and edit curves | Derivatives, bounds, arc length, parameterization, knot operations and curve fitting. [Curve capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#curves-and-curve-editing) |
+| Place links along a path | Use `ChordSpacing.TryCreateCopies` to keep a fixed straight-line distance between pins. Call `ChordCopy.GetPlacement` with the original pin and the pattern normal to map a link into place. |
+| Edit a local spline grid | Split cells with `TSplineSurface3d.SplitCells` and move visible controls. Build the resulting sheet with `BrepPrimitives.CreateTSplineSheet`. [T-spline editing](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#split-one-cell-of-a-t-spline) |
+| Repeat a Form around an axis | `FormCircularSymmetry3d.Project` returns a cage and its sector correspondence. Use `TryConstrain` to apply later edits to every copy. |
+| Refit a spline patch | Use `BSplineSurface.RefitUniform` to preserve its parameter rectangle. Use `RebuildUniform` for a unit-square fit with a certified deviation bound. |
+| Keep a seam closed during refit | Supply the matching sides and their direction to `BSplineSurface.RefitSharedPatches`. Inspect the final deviation bounds in patch order. [Shared edge example](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#refit-a-group-of-patches) |
+| Inspect a face before editing | Call `Brep.ReadFaceControlNet` with a point budget. Use `convertToFreeform: true` for the exact editable form of a supported analytic face. [Control nets](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#inspect-the-support-of-a-face) |
+| Replay a face edit | Save a field with `Brep.CreateFaceOffsetField` and replay it on the edited support with `WithFaceOffsetField`. [Surface editing](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#replay-a-face-edit) |
+| Evaluate and edit surfaces | Tensor-product and analytic surfaces, trimming, extension and fitting. Use `SurfaceProjector.TryProject` on a `ToroidalSurface3d` to find the nearest point on either side of a spindle torus. [Surface capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#surfaces-and-surface-editing) |
+| Extend a curved sheet | Use `Brep.ExtendSheetFeature` for straight tangent rulings. Check `MiddleOnly` to see whether the distance was met only at the midpoint. [Sheet extension](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#measure-a-sheet-extension) |
+| Construct and validate B-reps | `BrepPrimitives`, `Brep` and supported sweep, loft, Boolean, offset and blend operations. [Solids and topology](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
+| Measure and query geometry | Volume, area, mass properties, curve length and midpoint, distance and plane witnesses (`PlaneDistanceQueries`), intersections, point classification, physical cylinder and face boundary extents, principal-curvature radius, planar-edge tolerance, rays and conservative ray bounds. Use `Brep.RayFireAtShell` to restrict a ray query to one shell and inspect `HitAtStart` when a hit falls within the start tolerance. [Query capabilities](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solid-queries-and-measurements) |
+| Work with plane domains and placements | Clip curve ranges to a plane domain, match an oriented face and construct a proper placement frame from its z direction. |
+| Lay out a living hinge | Call `Brep.ReadLivingHingePlate` to project the material onto the sketch plane. Pass the field and plate loops to `LivingHingePattern.Plan` in millimeters. Use `LivingHingeSlot.ToRegion` for the cut outline and `LivingHingePattern.TurnFrame` for placement. |
+| Fit a helix on a round face | Call `Brep.PlaceHelix` with turns, pitch and endpoint conditions, then call `HelixPlacement.Fit`. Use `DatumCurveQueries.GetPointAtFraction` for an arc-length station. |
+| Join projected straight runs | Pass pieces from one planar family to `DrawingLineConsolidation.MergeFamilyLines`. Branches, corners and arcs stop a run. |
+| Place an imported spatial arc | Pass the center, radius, degree angles and extrusion vector to `SpatialArcPlacement.ReadArc`. Use `ReadBulge` for a polyline segment and `GetExtentPoints` for the world-coordinate extrema. |
+| Keep a leader on a sampled edge | Save `Polyline3d.GetNearestLengthFraction` at the pick. Read the same station with `GetPointAtLengthFraction` when the edge changes. |
+| Prepare exact drawing geometry | Set `OrthographicSceneOptions.DrawLines` to show selected placements while all placements participate in occlusion. Clip polylines, carry hidden-line dash phase across joins and place dimensions. Use `DrawingBreakMap.KeepsDirection` before displaying an angle across a view break. Lay out rotated text, table lines and arrows with `AnnotationTextFrame` and `AnnotationLayout`. |
+
+## Plan slots in a plate
+
+This example creates a 60 mm by 100 mm plate with its top at Z = 0. It places
+a 40 mm wide hinge field across the middle of the plate. The default pattern
+uses a 20 mm slot, a 3 mm bridge and 1.5 mm between rows.
+
+```csharp
+using TedToolkit.Geometry;
+
+var sketch = Frame3d.Identity;
+var body = BrepPrimitives.CreateBox(sketch.Translate(new(0, 0, -2)), 60, 100, 2);
+var plate = body.ReadLivingHingePlate(sketch).Regions.Single();
+var field = new PlanarProfileLoop([
+    new ProfileLine(new(0, 30), new(60, 30)),
+    new ProfileLine(new(60, 30), new(60, 70)),
+    new ProfileLine(new(60, 70), new(0, 70)),
+    new ProfileLine(new(0, 70), new(0, 30)),
+]);
+var spec = new LivingHingeSpec();
+var plan = LivingHingePattern.Plan([field], [plate.Outer], spec);
+Console.WriteLine($"{plan.Rows} rows, {plan.Slots.Length} slots");
+```
+
+For this plate the pattern contains 95 slots in 27 rows. For a plate with
+through holes, pass the outer loop and every hole loop together. The slot
+coordinates are in the hinge frame. Apply the same rotation with
+`LivingHingePattern.TurnFrame` when placing the outlines.
+
+## Related packages
+
+This package has no dependencies on the sibling Geometry packages. Use [TedToolkit.Geometry.Record](https://www.nuget.org/packages/TedToolkit.Geometry.Record) for portable data, [TedToolkit.Geometry.Convert](https://www.nuget.org/packages/TedToolkit.Geometry.Convert) for exchange, [TedToolkit.Geometry.Ops](https://www.nuget.org/packages/TedToolkit.Geometry.Ops) for record-based modeling, and [TedToolkit.Geometry.Tess](https://www.nuget.org/packages/TedToolkit.Geometry.Tess) for meshes.
+
+## Further documentation
+
+- [Capability index and verified input limits](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md)
+- [Geometry and topology model](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/geometry-model.md)
+- [Repository overview](https://github.com/TedToolkit/TedToolkit.Geometry)
+
+## License
+
+[LGPL-3.0-only](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/LICENSE). Included license texts and notices identify the applicable third-party terms.

@@ -84,9 +84,10 @@ public sealed partial class Brep
 
         static int Locate(double coordinate, double minimum, double width)
         {
-            var index = (coordinate - minimum) / width;
-            // Flat axes use the last cell, including the native conversion of 0/0.
-            return index >= 0 && index < cells ? (int)index : cells - 1;
+            // hash_table.rs::map_point_to_voxel clamps before conversion. On a flat
+            // axis the quotient is NaN and Rust's max selects the numeric operand.
+            var index = double.MaxNumber((coordinate - minimum) / width, 0);
+            return index < cells ? (int)index : cells - 1;
         }
 
         void Place(int bucket, int vertex)

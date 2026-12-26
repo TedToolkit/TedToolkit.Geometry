@@ -85,7 +85,7 @@ public sealed partial class Brep
                 body = free;
                 return body is not null;
             }
-            var sphericalMerge = merge && scene.HasClosedSphericalSweepBoundary();
+            var sphericalMerge = merge && scene.HasClosedSphericalBoundary();
             var nativeCurvedStitch = false;
             BrepEdgeId[] outline;
             if (planarOnly)
@@ -173,7 +173,7 @@ public sealed partial class Brep
         }
     }
 
-    private bool HasClosedSphericalSweepBoundary() => _faces.Length == 1 && IsManifoldSolid &&
+    internal bool HasClosedSphericalBoundary() => _faces.Length == 1 && IsManifoldSolid &&
         _faces[0].SurfaceLabel is SphereFaceLabel sphere &&
         _faces[0].Surface.LiesOnAnalyticSupport(new SphereSurface3d(sphere.Frame, sphere.Radius));
 

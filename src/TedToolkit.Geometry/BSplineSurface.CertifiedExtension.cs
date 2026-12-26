@@ -52,6 +52,9 @@ public enum CertifiedSurfaceExtensionStatus
 
     /// <summary>The support has no certified continuation for the requested mode and chart.</summary>
     UnsupportedSurface,
+
+    /// <summary>The continuing strip crosses the original sheet away from their shared boundary.</summary>
+    CrossesSource,
 }
 
 /// <summary>A spline boundary extension and its geometric evidence.</summary>
@@ -82,7 +85,9 @@ public sealed partial class BSplineSurface
     /// <returns>The extension outcome and, on success, its length enclosure and construction error.</returns>
     /// <remarks>The source parameterization is retained. A ruled extension beyond the reach of unequal end weight ratios
     /// re-expresses the source in a higher transverse degree and reports the displacement bound. The boundary knots become
-    /// an interior joint of degree multiplicity.</remarks>
+    /// an interior joint of degree multiplicity. Use <see cref="IsExtensionDistanceUniform"/> before interpreting the
+    /// midpoint certificate as a distance all along the side. A varying loft can reach the requested distance
+    /// at the midpoint while its rows closer to the corners travel different lengths.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The distance, side, continuation, or measurement rectangle is invalid.</exception>
     /// <exception cref="ArgumentException">The named boundary is unclamped or would require changing original knots.</exception>
     public CertifiedSurfaceExtension ExtendBoundaryByCertifiedDistance(double distance, SurfaceBoundarySides side,

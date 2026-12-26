@@ -30,13 +30,26 @@ public sealed partial class Brep
     {
         var edge = GetEdge(id);
         var check = CheckEdgeGeometry(id, cancellationToken: token);
-        if (check.Issues != BrepEdgeGeometryIssues.CoincidentSplineControls || check.CoincidentControlSpan is not { } span ||
-            !(span.Max < edge.Interval.Min || edge.Interval.Max < span.Min))
+        var issues = check.Issues;
+        if (issues == BrepEdgeGeometryIssues.None)
+            return null;
+
+        // Only inactive parts of the carrier may account for the original validation findings.
+        if (check.CoincidentControlSpan is { } span &&
+            (span.Max < edge.Interval.Min || edge.Interval.Max < span.Min))
+            issues &= ~BrepEdgeGeometryIssues.CoincidentSplineControls;
+        if (edge.Interval.Min > original.DomainStart)
+            issues &= ~BrepEdgeGeometryIssues.StartCoincidentSplineControls;
+        if (edge.Interval.Max < original.DomainEnd)
+            issues &= ~BrepEdgeGeometryIssues.EndCoincidentSplineControls;
+        if (issues != BrepEdgeGeometryIssues.None)
             return null;
 
         // Keep the edge clock and certify the exact restriction before replacing its carrier.
         var active = original.Extract(edge.Interval);
-        if (active.FindCoincidentControlSpan(SplineControlCoincidenceTolerance, token) is not null)
+        var (startCoincident, endCoincident) = CheckCoincidentSplineEnds(id, edge with { Curve = active }, active, token);
+        if (startCoincident || endCoincident ||
+            active.FindCoincidentControlSpan(SplineControlCoincidenceTolerance, token) is not null)
             return null;
 
         var scale = 1d;

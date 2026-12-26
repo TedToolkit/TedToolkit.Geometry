@@ -26,6 +26,7 @@ public readonly record struct OrthographicOcclusionTrack(ProjectedCurveTrack Sou
     ImmutableArray<BrepFaceId> IncidentFaces = default)
 {
     internal double SampledDeviation { get; init; }
+    internal bool IsSilhouette { get; init; }
 }
 
 /// <summary>A source interval having one sampled visibility classification.</summary>
@@ -43,7 +44,8 @@ public static class OrthographicOcclusion
     /// <param name="includeFreeform">Whether regular freeform spline faces can establish definite occlusion.</param>
     /// <param name="cancellationToken">Cancels track preparation, contact searches and ray evaluation.</param>
     /// <returns>Ordered visibility intervals in each track's source parameters.</returns>
-    /// <remarks>Projected boundaries and silhouettes provide cut candidates. Five interior depth samples classify
+    /// <remarks>Projected boundaries and silhouettes provide cut candidates. A trimmed silhouette endpoint
+    /// on an owned incident edge also cuts it at the nearest spatial parameter. Five interior depth samples classify
     /// each cut interval, and changes between samples are bisected. Excluded face bounds cut the tracks into
     /// additional potential occlusion intervals. Boundaries, grazing hits, and very close hits contribute
     /// uncertainty unless a later test proves occlusion.</remarks>
@@ -59,12 +61,13 @@ public static class OrthographicOcclusion
     internal static ImmutableArray<ImmutableArray<OrthographicOcclusionSpan>> Classify(ReadOnlySpan<OrthographicOcclusionTrack> tracks,
         ReadOnlySpan<Brep> bodies, Frame3d frame, bool includeFreeform, bool addBodyBoundaries,
         ImmutableArray<OrthographicUnsupportedFace> excludedFaces, int? maximumRays, ReadOnlySpan<PlacedOrthographicTrims> placedTrims,
-        OrthographicWorkers workers, CancellationToken cancellationToken, out double sceneSize)
+        OrthographicWorkers workers, CancellationToken cancellationToken, out double sceneSize, bool[]? needed = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!frame.Origin.IsFinite || !frame.IsValid())
             throw new ArgumentException("The projection frame must be finite and orthonormal.", nameof(frame));
         var boundaries = new List<ProjectedCurveTrack>(tracks.Length);
+        var contacts = new OrthographicSilhouetteContacts();
         foreach (var track in tracks)
         {
             if (track.Body is { } owner)
@@ -79,6 +82,7 @@ public static class OrthographicOcclusion
             }
             else if (!track.IncidentFaces.IsDefaultOrEmpty)
                 throw new ArgumentException("Incident faces require an owning body.", nameof(tracks));
+            contacts.Register(boundaries.Count, track);
             boundaries.Add(track.Source);
         }
 
@@ -112,19 +116,22 @@ public static class OrthographicOcclusion
         sceneSize = size;
         var unsupported = new HashSet<OrthographicUnsupportedFace>(excludedFaces);
         if (addBodyBoundaries)
-            AddBodyBoundaries(bodies, frame, includeFreeform, size, boundaries, unsupported, cancellationToken);
+            AddBodyBoundaries(bodies, frame, includeFreeform, size, boundaries, unsupported, contacts, cancellationToken);
 
         var cuts = ProjectedCurveTracks.FindCuts(CollectionsMarshal.AsSpan(boundaries), tracks.Length, frame,
-            1e-9 * size, cancellationToken, workers);
+            1e-9 * size, cancellationToken, workers, needed, contacts.IsIncidentSilhouette);
         var classifier = new VisibilityClassifier(faces, frame.ZAxis, size, maximumRays);
         var shadows = new OrthographicShadowIndex(faces, frame, unsupported, cancellationToken);
         var results = workers.Map(tracks, 16, (i, track, token) =>
-            classifier.Classify(track, cuts[i], shadows.Intervals(track.Source, frame, token), token), cancellationToken);
+            needed?[i] == false ? ImmutableArray<OrthographicOcclusionSpan>.Empty :
+            classifier.Classify(track, contacts.Split(track, cuts[i], size, token),
+                shadows.Intervals(track.Source, frame, token), token), cancellationToken);
         return ImmutableCollectionsMarshal.AsImmutableArray(results);
     }
 
     private static void AddBodyBoundaries(ReadOnlySpan<Brep> bodies, Frame3d frame, bool includeFreeform, double size,
-        List<ProjectedCurveTrack> boundaries, HashSet<OrthographicUnsupportedFace> unsupported, CancellationToken cancellationToken)
+        List<ProjectedCurveTrack> boundaries, HashSet<OrthographicUnsupportedFace> unsupported,
+        OrthographicSilhouetteContacts contacts, CancellationToken cancellationToken)
     {
         for (var bodyIndex = 0; bodyIndex < bodies.Length; bodyIndex++)
         {
@@ -141,7 +148,12 @@ public static class OrthographicOcclusion
             var silhouettes = new List<SpatialSilhouetteTrack>();
             foreach (var face in body.AddSpatialSilhouetteTracks(frame, includeFreeform, silhouettes, cancellationToken))
                 unsupported.Add(new(bodyIndex, face));
-            boundaries.AddRange(silhouettes.Select(track => track.Source));
+            foreach (var silhouette in silhouettes)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                contacts.Register(boundaries.Count, new(silhouette.Source, bodyIndex, silhouette.IncidentFaces) { IsSilhouette = true });
+                boundaries.Add(silhouette.Source);
+            }
         }
     }
 

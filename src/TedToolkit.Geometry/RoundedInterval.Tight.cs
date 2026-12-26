@@ -36,6 +36,12 @@ internal readonly partial record struct RoundedInterval
             return other;
         if (other == (RoundedInterval)1)
             return this;
+        // Sign reversal is exact, including at subnormal endpoints. Widening
+        // a negated homogeneous weight can hide a repeated root on a chart seam.
+        if (this == (RoundedInterval)(-1d))
+            return new(-other.High, -other.Low);
+        if (other == (RoundedInterval)(-1d))
+            return new(-High, -Low);
         return TightHull(Low * other.Low, Low * other.High, High * other.Low, High * other.High);
     }
 

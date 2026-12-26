@@ -159,7 +159,7 @@ difference for closed manifold solids with separate or transverse boundaries.
 They return closed B-reps with material and cavity regions. Empty results have
 an exterior region and can pass through Record and Convert. See the
 [verified Boolean cases](porting/solidcore.md).
-A controlled sweep can cut a symmetric [flute touching a cylinder](porting/solidcore-374713f.md#axial-twists-against-a-cylinder).
+A controlled sweep can cut a symmetric [flute touching a cylinder](https://github.com/TedToolkit/TedToolkit.Geometry/blob/9e5b083fb6316b028cd4d999058aba15397edcc4/docs/porting/solidcore-374713f.md#axial-twists-against-a-cylinder).
 Pass the cylinder first and the swept tool second with
 `BrepBooleanOperation.Difference`. The tool must span both end planes
 and its outer arc must follow the cylinder through the twist.
@@ -233,6 +233,94 @@ vertex hit and classifies the region on the origin side of that contact.
 
 [B-rep ray and point intersections](porting/brep-ray-intersection.md)
 return incident face UV coordinates, world positions, and outward normals.
+
+`PlaneDistanceQueries.TryGetGap` measures triangle/segment/point samples
+against an infinite plane, and `TryGetFarthest` measures point samples.
+Both return the perpendicular distance and the witnesses on the plane and
+shape. For portable B-reps, `PlaneDistanceOperations.TryGetGap` and
+`TryGetFarthest` use tight directional levels and closest-surface queries
+on the selected material region. Separate pieces on opposite sides retain
+their own distances. The query returns `false` when the bounded search
+cannot resolve an actual surface witness.
+
+`Brep.GetPlanarEdgesTolerance` and its `BrepOperations` record facade compute
+the body-scale tolerance for downstream planar-edge readback. The scale
+includes vertices and intrinsic quarter, midpoint and three-quarter edge
+stations. `Brep.GetCylinderAngleInV` identifies the chart's angular direction,
+and `GetCylinderAxialExtent` measures the actual trimmed boundary along the
+cylinder's physical axis. Check `WithinTolerance` before relying on the
+extent when a curve search consumes its work budget. See the
+[current migration evidence](porting/solidcore-0c742e1.md#wave-1f--cubic-profile-restriction-planar-edge-tolerance-and-bore-extent)
+for the supported inputs and outstanding Boolean integration case.
+
+`PlanarProfileOperations.CubicContains` tests whether a portable cubic Bézier
+segment is a restriction of another. Either traversal direction is accepted;
+the comparison proves all four restricted controls within the coordinate
+rounding tolerance after proposing endpoint parameters.
+
+`Brep.GetFaceBoundaryEnds` returns actual points at the directional extrema
+of selected face boundaries, including inner loops and shared edges. The query
+handles trimmed conics, exact spline images, regular surface traces and selected
+spline projections and offsets. The query refuses an offset if the trim contains
+an unresolved pole or singular direction. Use
+`Brep.GetFaceMinimumRadius` to search a trimmed face for its largest absolute
+principal curvature and the corresponding position. The radius query uses
+the retained exact definition of a procedural blend. Both queries have a
+`BrepOperations` record facade. The radius search is sampled, with a local
+compass refinement, and does not certify a global minimum.
+
+`MeshSimplification.CreateLevels` reports a running sampled deviation over
+source and simplified mesh vertices and triangle centroids in both directions.
+This includes coverage lost from the original surface and stops at an empty
+or unmeasurable level. The collapse preserves its documented topology guards.
+
+`Brep.GetRayBounds` and `BrepOperations.GetRayBounds` report the
+conservative body extent for ray selection, including interior control-net
+bulges on linear-axis spline faces and authored entity tolerances.
+`PlanarSurface3d.TrimCurveToDomain` returns source-parameter ranges inside
+the requested and owned plane rectangle. `PlanarSurface3d.MatchesOrientedFace`
+checks ordered orientation and plane height, while
+`Transform3d.TryCreateZFrame` builds a proper placement frame.
+`BrepMesh.IsPlacedCopy` compares the indexed geometry and transformed normals
+of a mesh under a given placement.
+
+`CurveLength.GetLengthAndMidpoint` and `CurveOperations.GetLengthAndMidpoint`
+return a curve's measured arc length and its halfway position over a bounded
+parameter interval. `DrawingLineGeometry`, `DrawingLoopGeometry` and
+`DrawingCentreLineGeometry` expose reusable planar view clipping, straight-run
+and circle recognition, alignment and dimension stroke geometry.
+
+To draw selected instances in an assembly, pass one flag per placement in
+`OrthographicSceneOptions.DrawLines` to `OrthographicScene.Project`. For example,
+`DrawLines = [true, false]` draws the first instance and lets the second hide
+parts of it. An empty selection array draws every placement. Use the placement
+index when reading the result because a suppressed track can have empty pieces.
+
+`DrawingSectionView.Create` accepts a straight full cut or a two-leg
+half cut. Pass the parent view frame, the cutting points in that view
+and the side to keep. Use `GetKeptLoop` for the closed cutting profile.
+For hatching, pass the projected material faces, with their holes, in
+paper millimetres to `Hatch`. Read `Filled` first. A group of narrow faces
+can request a solid fill and produce an empty stroke array.
+
+To test an angle across a shortened view, call
+`DrawingBreakMap.KeepsDirection` on each model edge. Use
+`KeepsPlacedDirection` for endpoints already placed on the unbroken sheet.
+`TryMapToPaper` returns false inside a deleted span and `TryMapToModel`
+returns false inside the gap. Measure the angle on the original edges.
+
+`DrawingDashPath.TryAdvance` writes the starting phase to `phase`.
+Supply the segment lengths in traversal order and reset the run when the
+source or visibility changes. `DrawingRadiusDimension.TryGetTubeCentres`
+finds both tube centres when the view normal is perpendicular to the torus axis.
+
+`AnnotationTextFrame.Turned` takes degrees in a Y-down drawing plane.
+Include the frame corners before querying `Anchor`. For a table, pass
+one rectangle per cell to `AnnotationLayout.TableLines`. Count a merged cell once.
+`AnnotationLayout.DimensionLines` returns ordered extension lines and arrows.
+
+`BrepHistory.SubstituteOperands` composes every operand's originating lineage
+in canonical record order.
 
 `BrepRayScene<TOwner>.TryPrepare` takes a portable body, one nullable owner
 per face and optional opaque context bodies. Call `TryFront` with a raw ray
@@ -555,6 +643,426 @@ oriented line segments and circular arcs and records the associated source inter
 parameter evaluation, inversion, reversal, and exact quadratic spline conversion.
 
 ## Surfaces and surface editing
+
+### Rebuild a patch within a tolerance
+
+Use `BSplineSurface.RefitUniform` to keep the original parameter rectangle.
+For a clamped polynomial patch, `RebuildUniform` returns a unit-square
+surface with a certified upper bound on the distance at corresponding
+normalized parameters. Both operations preserve the four corners. A
+degree-one fit with one span in each direction fits just those corners.
+
+For a single editable face, `Brep.RebuildSplineSheet` also checks the bound
+against your limit in model units. The bound is available when the fit
+exceeds the requested tolerance.
+
+```csharp
+var (sheet, bound) = body.RebuildSplineSheet(
+    degreeU: 3, degreeV: 3, spansU: 4, spansV: 2, maximumDeviation: 0.01);
+if (sheet is null)
+    Console.WriteLine($"Required deviation allowance: {bound:G6}");
+```
+
+### Refit a group of patches
+
+When a neighbor must stay fixed, use `GetHeldBoundary` to check whether
+the target spline space can represent its boundary curve. A null result
+means the requested degree and knots cannot preserve that row. Use
+`RefitWithHeldBoundaries` on one chart, or `RefitSharedPatches` when
+two or more charts share a whole side.
+
+For example, suppose the end of the first patch in U meets the start
+of the second in U. On each side, increasing V walks the seam in the
+same direction. Both patches use the same V degree and number of spans.
+
+```csharp
+SplinePatchRefitPlan[] plan = [new(left, 3, 3, 2, 4), new(right, 3, 3, 2, 4)];
+SplinePatchRefitJoin[] joins =
+[
+    new(0, SurfaceBoundarySides.MaximumU, 1, SurfaceBoundarySides.MinimumU)
+];
+var (patches, errors) = BSplineSurface.RefitSharedPatches(plan, joins, 0.01);
+if (patches is null)
+    Console.WriteLine($"Maximum deviation bound: {errors.Max():G6}");
+```
+
+Set `Reversed` when the two varying parameters run in opposite directions.
+The lower patch index supplies the shared row. A held corner takes priority.
+The fit checks the final rows and reports every patch's bound in input order.
+The caller supplies the edge correspondence and installs the new charts
+into the body after checking the result.
+
+### Measure a sheet extension
+
+On a single curved spline face, the midpoint and the rest of a side can
+travel different distances. For example, one common step on an edge
+whose generators have lengths 2 and 4 moves its ends by 2/3 and 4/3
+when the midpoint moves by one unit. Use `ExtendSheetMeasured` when
+the caller needs to distinguish the two results.
+
+```csharp
+var growth = sheet.ExtendSheetMeasured(edge, 1, SheetExtensionMeasure.AllAlong);
+if (growth.Result.Body is { } extended)
+{
+    if (growth.MiddleOnly is { } note)
+        Console.WriteLine($"Measured at the midpoint ({note.Reason})");
+    Console.WriteLine(extended.Edges.Length);
+}
+```
+
+`ExtendSheet` requests the all-along construction by default. A uniform
+spline control net can prove that a single parameter step meets the
+distance on every row. Otherwise the solver tries a surface offset and
+checks the fitted edge on its support. A successful midpoint fallback
+has a `MiddleOnly` note. Pass `SheetExtensionMeasure.AtMiddle` to request
+that measurement directly. `BrepOperations.ExtendSheetMeasured` carries
+the same outcome through the record conversion.
+
+The offset path supports a rectangular spline trim with straight
+geodesic neighbors. The new trim may vary in parameter space.
+`UnprovedMovedPieces` counts pieces whose first enclosure stayed open.
+Use `GetMovedSheetEdgeWitness` to distinguish an open proof from a
+measured tolerance breach. A witnessed excess prevents trim assembly.
+The single-face distance choice applies to whole curved sides. A spline
+grid uses the selected cell's measurement.
+
+For a whole side of a clamped rectangular spline face, use
+`Brep.ExtendSheetByTranslatedStrip` to attach a separate strip. The signed
+angle is in radians. Zero follows the outward tangent. At a positive
+right angle the ruling follows the face normal. At a negative right
+angle it points the other way. The result identifies both faces and
+their shared edge. The operation checks whether one translation fits
+the sampled rulings along the side.
+
+### Choose the tangent law and inspect the extended strip
+
+Use `sheet.ExtendSheetFeature(edge, distance, SheetExtensionMode.Tangent)`
+for straight rulings along the boundary tangent. Inspect `Result.Status`
+and `Result.Body` before using the sheet. On a single curved face,
+`Result.ReturnCheck` reports what the intersection test established.
+A proven transverse crossing returns `CrossesSource` with no body.
+`SelfCrossingUnchecked` leaves the question open. A short continuation
+of a hooked sheet can be clear even when a longer strip comes back
+through the same face.
+
+The lower-level `ExtendSheetMeasured` accepts a kernel continuation.
+`CertifiedSurfaceContinuation.Tangent` reflects the last span.
+`CertifiedSurfaceContinuation.Ruled` makes straight generators.
+Call `CheckSheetExtensionReturn` on the original sheet to check a
+low-level result explicitly.
+
+### Extend two adjacent strips to a corner
+
+Pass the two free end IDs to `Brep.ExtendSheetCorner` on a planar base
+with two rectangular side strips. Their attachment edges must meet at
+a right angle. The base can have a curved cutout elsewhere on its outer
+loop. The cutout stays on the same surface with its original trim.
+The shorter strip sets the length of the common seam. A longer strip keeps a
+free edge beyond that seam. The result keeps the input face order. The operation refuses
+picks that would meet behind the selected ends.
+
+### Inspect the support of a face
+
+Use `ReadFaceControlNet` to see the original spline, including the parts
+outside the trims. Set the point budget to the largest net you can display.
+The limit applies to the product of the row and column counts. A sphere
+with nine rows and five columns needs a budget of at least 45.
+
+```csharp
+var read = body.ReadFaceControlNet(face, maxPoints: 1024, convertToFreeform: true);
+if (read.Surface is { } surface)
+{
+    Console.WriteLine($"{surface.ControlPointCountU} × {surface.ControlPointCountV}");
+    Console.WriteLine(read.EditRefusal?.ToString() ?? "No trim or knot restriction");
+}
+else
+{
+    Console.WriteLine(read.Refusal);
+}
+```
+
+The default read requires an authored spline. Opt into conversion for a
+supported analytic face to inspect its exact spline form. `SameSense` is null on the converted
+net because its temporary sheet has no shell orientation. `Ties` groups the controls on a seam
+or pole. The same query accepts a portable body through
+`BrepOperations.ReadFaceControlNet`. Reading a trimmed patch returns the
+whole support. Inspect `EditRefusal` for the first restriction on editing it.
+
+### Replay a face edit
+
+Use `GetFaceControlSurface` to locate the control to move in the editable
+chart. In this example the selected support has at least four controls in
+each direction. The displacement is in model units.
+
+```csharp
+var field = body.CreateFaceOffsetField(face,
+    [new SurfaceControlPointOffset(new(1, 2), new Vector3d(0, 0, 0.25))]);
+var edited = body.WithFaceOffsetField(face, field);
+```
+
+The field stores displacement vectors in a normalized parameter rectangle.
+A polynomial patch can receive the same edit after knot insertion or degree
+elevation. A weighted patch needs the same normalized basis. A moved side
+also needs compatible neighbors. For portable bodies, use
+`BrepOperations.CreateFaceOffsetField` and `BrepOperations.ApplyFaceOffsetField`.
+
+For an open knot vector, replay on a polynomial surface can fill the
+active endpoints to degree plus one. It can also align a full interior
+break. The two pieces keep their distinct one-sided values. Both supports
+must admit the added knots inside their full knot vectors and at or
+between their active ends. Moving an entire seam requires compatible
+neighbors even when a field fits the selected support.
+
+### Refit a spline wall between planar caps
+
+Pass a `BrepFaceRefitPlan` for the wall to `Brep.RefitSplineFaces`.
+An exact boundary against an unselected neighbor keeps its edge. A cap can keep its plane
+and receive a new trim when the wall needs a different boundary row.
+The trim must fit inside the existing chart. The operation bounds the
+edge gap on the entire trim. If a valid fit exceeds the distance budget,
+`Body` is null and `DeviationBounds` gives the proposed bounds in input
+order. An incompatible edge raises `NotSupportedException`.
+
+### Split one cell of a T-spline
+
+The visible spans of a newly created cage each occupy one unit of its
+parameter chart. A 4 × 4 cubic grid has 16 visible cells. The controls
+outside the editable rectangle supply the end conditions.
+
+```csharp
+var cage = TSplineSurface3d.CreateFlat(100, 60, 4, 4);
+var split = cage.SplitCells([new(1.5, 1.5)]);
+Console.WriteLine(split.GetCells().Length); // 19
+var regular = split.AsOneTensor();
+if (regular.IsRegular)
+{
+    BSplineSurface patch = regular.ToTensor();
+    Console.WriteLine(patch.Evaluate(1.5, 1.5));
+}
+```
+
+Use parameter points strictly inside the cells. Each pick sees the
+result of the previous one. A split interpolates new cage positions
+and can change the surface near the junction. To export the current
+shape, `AsOneTensor` instead extends the existing grid lines and inserts
+the missing knots in homogeneous coordinates. If a regular net cannot
+be produced within the supported limits, keep the original cage and
+inspect `IsRegular` before calling `ToTensor`. Merging removes authored
+controls. Save the original snapshot for an exact undo.
+
+### Refine a short part of a spline grid
+
+Use `CreateFlatGrid` for an evaluator grid of odd degree from 1 through
+15. The grid limits include the outer frame. They allow up to 4,096 lines
+per axis and 1,048,576 index sites.
+Use `CreateFlat` for an editable document cage of degree one or three.
+When importing a weighted net, pass all four homogeneous components
+to `FromHomogeneous` and read them back with `WeightedControls` to
+retain the authored numerators.
+
+Use `TSplineSurface3d.Refine` to add a control row or column while
+preserving the current shape and chart. A column has constant U. Its
+range runs along V. Rows work the other way around. The following cut
+passes through one cell of a new cubic cage.
+
+```csharp
+var net = TSplineSurface3d.CreateFlat(100, 60, 4, 4);
+var local = net.Refine([new TSplineCut(true, 1.5, 1, 2)]);
+var before = net.Evaluate(1.25, 1.25);
+var after = local.Evaluate(1.25, 1.25);
+Console.WriteLine(after.OffsetFrom(before).Length);
+var elements = local.GetBezierElements();
+Console.WriteLine(elements.Count);
+```
+
+A cut can extend past the chosen cells to supply missing support knots or
+resolve a crossing between junctions. `IsAnalysisSuitable` tests whether
+the horizontal and vertical extensions are disjoint. They intersect even
+when only their endpoints touch. A suitable source stays suitable after
+refinement. You can also refine a grid that already has crossings.
+Check the result before using
+an algorithm that requires suitability.
+
+Inspect `GetJunctionExtensions()` to locate the closed ranges by knot-line
+index. `GetVertexIndex` returns null where a run passes through a site
+without a control. `HasMeshEdge` can still find the segment through it.
+
+Use `EvaluateBlendingFunction` to inspect the unweighted contribution of
+one control. For a rational surface, multiply each contribution by its
+weight and divide by the sum of the weighted contributions. Use
+`TryEvaluateNormal` to read the direction of the cross product of the
+two partials. At a singular point the cross product vanishes.
+
+`GetBezierElements()` pairs each source rectangle in `Chart` with a
+rational patch in `Surface`. Evaluate the patch at (0.5, 0.5) to get
+the point at the center of the rectangle. At a discontinuous knot each
+patch uses its own one-sided limit.
+
+### Keep an editable junction or build a sheet
+
+Save a `TSplineSurfaceRecord` to retain the short grid lines, rational
+weights and hidden frame. Use the declared type `SurfaceRecord` for JSON
+so the next reader can identify the surface from the `tSpline` tag.
+This example starts with the split cage above.
+
+```csharp
+SurfaceRecord record = SurfaceConverter.ToRecord(split);
+var json = JsonSerializer.Serialize<SurfaceRecord>(record);
+var saved = JsonSerializer.Deserialize<SurfaceRecord>(json)
+    ?? throw new InvalidOperationException("Missing surface.");
+var restored = (TSplineSurface3d)SurfaceConverter.ToKernel(saved);
+var sheet = BrepPrimitives.CreateTSplineSheet(restored, oneFace: false);
+```
+
+The example uses `System.Text.Json`, `TedToolkit.Geometry.Record` and
+`TedToolkit.Geometry.Convert`. With the default `oneFace: true`, the
+builder first tries to extend short lines into one complete grid. Set
+`oneFace` to false for local patches on an irregular cage. Each patch
+uses its own unit square. A long side can share separate edges with two
+neighbors. The builder checks the common edge against both trims and
+refuses a jump across repeated knots. A regular cage yields one face in
+its original active parameter range with either setting.
+
+Use `GetNearestControlPointIndex` for a visible control in cage coordinates.
+A tie goes to the first control in storage order. `MovePickedControlPointsTo`
+resolves all picks before moving any of them. Two hits on the same control
+cancel the request. A split can change the indices, so resolve the picks
+again after a topology edit. A corner move can also shift controls in the
+hidden frame. The 100,000-unit limit applies to each coordinate there too.
+
+### Pull controls to an offset
+
+Use `FormTargetPull.Land` to reach a measured clearance. Supply a batch
+measurement that returns the nearest foot and the material side of
+each active point. At contact include an outward normal. When a point
+lands, the next batch omits it. The final array keeps the original
+selection order.
+
+A positive offset is outside a solid. An offset of zero takes the supplied
+hits as they are. To pull in a direction, include the direction in
+`FormPullStart`. Inspect each return before editing the cage. A miss
+reports the closest measured distance to the requested offset. An
+unmeasured point has no distance. Neither gives a position to install.
+
+### Use a body as the pull target
+
+Call `FormTargetPull.PrepareBody(body, faces)` once for the controls
+that share a target. The optional face selection governs the initial hit.
+The offset walk measures against all faces. An unselected face can block
+a directed pull. Inspect each start and keep its original control index
+when collecting successful starts for a batch.
+
+```csharp
+var target = FormTargetPull.PrepareBody(body);
+var first = target.Start(point, offset);
+if (first.Start is { } start)
+{
+    var result = FormTargetPull.Land([start], offset,
+        target.LandingTolerance, target.Measure)[0];
+    if (result.Point is { } landed)
+        Console.WriteLine(landed);
+}
+```
+
+Use a nonnegative offset for a sheet. A solid also accepts negative
+offsets toward its interior. A successful landing certifies the measured
+point. The surface between the moved controls needs a separate clearance
+check.
+
+### Plan edits on a circular cage
+
+For a cage that repeats around an axis, prepare operations with the
+correspondence returned by `FormCircularSymmetry3d.Project`. Bind the
+correspondence to the current controls before making another edit.
+
+- Use `TryPlanFaceRefinement` on the original oriented quads. A 2 × 1 split
+  turns into 1 × 2 on a partner whose local axes turn sideways. A shared
+  request uses the larger count on each axis. The plan counts retired
+  faces toward the 10,000-slot limit.
+- Use `TryExpandCreaseSelection` for edges and corner controls. To
+  release a crease pass zero sharpness. Positive sharpness requires an
+  edge in the current cage.
+- For an offset edit use `FormTargetPull.TryPlanCircularControls`. When
+  two selected controls belong to one orbit, the nearest hit sets the
+  direction of the edit. Equal distances favor the first pick. Inspect
+  the proposed positions and the skipped controls before applying the
+  result. Freezing one control holds every partner.
+
+### Check clearance over a Form
+
+Use `FormTargetPull.CheckClearance` after moving a quad cage. Supply
+the target body and the cage face indices to check. Share one work
+counter across successive attempts. For a plate at Z = 0 and a cage
+above it, a positive offset asks for clearance on the outside.
+
+```csharp
+int remaining = FormTargetPull.MaximumClearanceLooks;
+var answer = FormTargetPull.CheckClearance(body, edited,
+    [5], .5, .001, ref remaining);
+Console.WriteLine(answer.Answer);
+```
+
+`Kept` covers the chosen limit faces, including their interiors.
+`Broken` means a measured point or a side classification violates the
+request. `Unproven` means the checker reached a limit or could not
+certify the target. The current proof accepts complete, flat rectangular
+charts with straight borders. The lowest measured position in `Least`
+can help locate a problem. Other points can lie closer to the target.
+
+### Repeat a Form around an axis
+
+Call `FormCircularSymmetry3d.Project` with a quad cage, a point on the
+axis, its direction and the number of sectors. Supply `sectorControl`
+to keep the sector containing that control. Omitting it averages the
+rotated copies. The reporting tolerance affects how many points count
+as moved or mismatched. The pairing and fold checks use their own limits.
+
+On success, keep the returned cage and its `Symmetry` together. Use
+`TryExpandFaceSelection` for a repeated face selection and `TryConstrain`
+for absolute control targets. Targets in a shared orbit are rotated to a
+common sector and averaged. A control on the axis can only slide along
+it. Recompute the correspondence after changing the face layout.
+
+### Smooth cage controls
+
+Use `FormControlCage3d.TrySmoothControls` for a quad cage. For several
+levels, pass the shared positions and a `FormCageSmoothLevel` for each
+level. Keep the same point IDs at every level and select a point on
+only one. Each pass reads the previous positions, so changing selection
+order gives the same result.
+
+Choose `FormCageSmoothing.Smooth` to reduce a bump. Use `EvenOut` to
+redistribute interior points in their tangent planes. On a rim or crease,
+movable points slide along the original chain. Corners and junctions
+stay fixed. The output contains only positions that moved more than
+1e-9 model units. A stationary edit succeeds with an empty result.
+`FormCageOperations.TrySmoothControls` accepts portable coordinates
+and returns the changed controls by their original index.
+
+### Choose controls on a refined cage
+
+Use `TrySmoothSelection` to apply pick permissions, mirror pairing and
+held boundary points before a step. Each mirror pair shares its larger
+picked weight. A held control still contributes to a neighbor's step.
+
+A control on a coarse level looks at its original neighbors even if the
+displayed mesh has extra points between them. Pass `TrySmoothRefinedControls`
+the current positions and one `FormCageSmoothSelection` per level, from
+coarse to fine. Include empty levels so fractional creases decay through
+the right number of subdivisions. In each `FormCageSmoothNet`, use
+`FirstSteps` to map a directed edge to its first neighbor on the displayed
+mesh. Supply the visible skin with the caps removed from filled openings.
+A change to a rim or a crease branch holds the control still. The returned moves
+use indices into the shared array of current positions.
+
+### Join two spline patches
+
+Call `first.Join(second, SurfaceParameterAxis.U, tolerance)` to attach
+the end of the first U domain to the start of the second. The patches
+must run the same way across the seam. When their V domains agree, the
+join reconciles different interior V knots before combining the boundary
+controls. The seam uses the homogeneous average of the two rows. Check
+edge coincidence separately. The tolerance controls knot removal.
 
 [Surface point drops](porting/surface-point-drops.md) find nearest,
 normal, and tolerance-qualified points on bounded spline surfaces, with

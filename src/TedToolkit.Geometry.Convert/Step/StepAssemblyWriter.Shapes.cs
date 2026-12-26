@@ -22,7 +22,8 @@ public static partial class StepAssemblyWriter
         var context = AddContext(writer, units, StepGeometryWriter.FacetedWeldToleranceMillimeters, 1);
         var origin = geometry.AddFrame(Frame3d.Identity);
         var name = new Text(ProductName(partName));
-        var (product, _, root) = AddProduct(writer, name, origin, [], context, productContexts);
+        var (product, _, root) = AddProduct(writer, name, header is null ? "" : header.PartNumber,
+            header is null ? "" : header.Revision, origin, [], context, productContexts);
         var items = new List<ulong>();
         var output = ImmutableArray.CreateBuilder<StepBrepItems>(bodies.Length);
         foreach (var body in bodies)
@@ -42,6 +43,7 @@ public static partial class StepAssemblyWriter
             !double.IsFinite(body.DistanceUncertaintyMillimeters) || body.DistanceUncertaintyMillimeters < 0)
             throw new ArgumentException($"Body {bodyIndex} of product {productIndex} requires a record, name and finite nonnegative uncertainty.");
         body.Record.ValidateStructure();
+        ValidateBodyColors(body);
         var uncertainty = Math.Max(MinimumUncertainty, body.DistanceUncertaintyMillimeters);
         foreach (var vertex in body.Record.Vertices)
             uncertainty = Math.Max(uncertainty, vertex.Tolerance);
@@ -64,7 +66,7 @@ public static partial class StepAssemblyWriter
 
     private static ImmutableArray<StepBrepItems> AddBodies(StepPart21Writer writer, StepGeometryWriter geometry,
         ReadOnlySpan<StepPartBody> bodies, ReadOnlySpan<double> accuracies, ulong[] units, Dictionary<double, ulong> contexts,
-        ulong origin, ulong root, Text name)
+        ulong origin, ulong root, Text name, List<ulong> styled)
     {
         var solids = new List<ShapeRun>();
         var sheets = new List<ShapeRun>();
@@ -82,6 +84,7 @@ public static partial class StepAssemblyWriter
             if (writer.NonFiniteRealCount != before)
                 throw new ArgumentException($"Body {i} cannot be written with finite STEP coordinates.", nameof(bodies));
             output.Add(items);
+            AddBodyStyles(writer, body, items, styled);
             if (!contexts.TryGetValue(accuracies[i], out var bodyContext))
             {
                 bodyContext = AddContext(writer, units, accuracies[i], contexts.Count + 1);
@@ -108,13 +111,23 @@ public static partial class StepAssemblyWriter
         return (productContext, definitionContext);
     }
 
-    private static (ulong Product, ulong Definition, ulong Representation) AddProduct(StepPart21Writer writer, Text name, ulong origin,
-        ulong[] placements, ulong context, (ulong Product, ulong Definition) productContexts)
+    private static (ulong Product, ulong Definition, ulong Representation) AddProduct(StepPart21Writer writer, Text name,
+        string partNumber, string revision, ulong origin, ulong[] placements, ulong context, (ulong Product, ulong Definition) productContexts)
     {
-        var product = writer.AddDistinct("PRODUCT", name, name, Empty, References([productContexts.Product]));
-        var formation = writer.AddDistinct("PRODUCT_DEFINITION_FORMATION", Empty, Empty, new Reference(product));
+        ArgumentNullException.ThrowIfNull(partNumber);
+        ArgumentNullException.ThrowIfNull(revision);
+        var product = writer.AddDistinct("PRODUCT", new Text(partNumber), name, Empty, References([productContexts.Product]));
+        var formation = writer.AddDistinct("PRODUCT_DEFINITION_FORMATION", new Text(revision), Empty, new Reference(product));
         var definition = writer.AddDistinct("PRODUCT_DEFINITION", new Text("design"), Empty, new Reference(formation), new Reference(productContexts.Definition));
         var shape = writer.AddDistinct("PRODUCT_DEFINITION_SHAPE", Empty, Empty, new Reference(definition));
+        // A named property distinguishes an authored number such as BODY-1 from a generated product name.
+        if (partNumber.Length != 0)
+        {
+            var property = writer.AddDistinct("PROPERTY_DEFINITION", new Text("part_number"), Empty, new Reference(definition));
+            var item = writer.AddDistinct("DESCRIPTIVE_REPRESENTATION_ITEM", Empty, new Text(partNumber));
+            var value = writer.AddDistinct("REPRESENTATION", Empty, References([item]), new Reference(context));
+            writer.AddDistinct("PROPERTY_DEFINITION_REPRESENTATION", new Reference(property), new Reference(value));
+        }
         var representation = writer.AddDistinct("SHAPE_REPRESENTATION", name, References(placements.Prepend(origin)), new Reference(context));
         writer.AddDistinct("SHAPE_DEFINITION_REPRESENTATION", new Reference(shape), new Reference(representation));
         return (product, definition, representation);

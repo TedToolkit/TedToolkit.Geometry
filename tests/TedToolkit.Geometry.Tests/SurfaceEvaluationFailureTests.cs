@@ -26,23 +26,34 @@ internal sealed class SurfaceEvaluationFailureTests
                 await Assert.That(reason.ToString()).IsEqualTo("not supported yet: a spline surface of degree (17, 1)");
             }
         }
-        foreach (var count in new[] { 4094, 4095 })
+        const int maximumKnots = 1 << 18;
+        foreach (var count in new[] { 4095, maximumKnots - 2, maximumKnots - 1 })
         {
             var knots = new double[count + 2];
             for (var i = 1; i <= count; i++)
                 knots[i] = i - 1;
             knots[^1] = count - 1;
             var accepted = SurfaceEvaluationPlan.TryCreate(Grid(1, count, knots), Unit, out _, out var reason);
-            await Assert.That(accepted).IsEqualTo(count == 4094);
-            if (!accepted)
+            await Assert.That(accepted).IsEqualTo(knots.Length <= maximumKnots);
+            if (accepted)
+                await Assert.That(reason).IsNull();
+            else
             {
                 await Assert.That(reason!.Kind).IsEqualTo(EvaluationFailureKind.TooLarge);
-                await Assert.That(reason.ToString()).IsEqualTo("too large: a spline surface of 4095 × 2 points");
+                await Assert.That(reason.ToString()).IsEqualTo("too large: a spline surface of 262143 × 2 points");
             }
         }
 
-        static BSplineSurface Grid(int degree, int n, double[] knots) => new(degree, 1,
-            [.. Enumerable.Range(0, n).SelectMany(u => new[] { new Point3d(u, 0, 0), new Point3d(u, 1, 0) })], knots, LinearKnots);
+        static BSplineSurface Grid(int degree, int count, double[] knots)
+        {
+            var points = new Point3d[2 * count];
+            for (var u = 0; u < count; u++)
+            {
+                points[2 * u] = new(u, 0, 0);
+                points[2 * u + 1] = new(u, 1, 0);
+            }
+            return new(degree, 1, points, knots, LinearKnots);
+        }
     }
 
     [Test]

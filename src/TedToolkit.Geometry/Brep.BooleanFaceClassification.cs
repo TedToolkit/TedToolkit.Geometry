@@ -216,7 +216,7 @@ public sealed partial class Brep
                         continue;
                     try
                     {
-                        if (Probe(witness, Line3d.EffectiveZero) is { } location)
+                        if (Probe(witness, queryTolerance: Line3d.EffectiveZero) is { } location)
                             locations[i] = location;
                     }
                     catch (ArithmeticException)
@@ -307,20 +307,29 @@ public sealed partial class Brep
                             continue;
                         var edge = body.GetEdge(id);
                         var position = edge.Curve.Evaluate(edge.Interval.Evaluate(sourceIsSecond ? .456789 : .45678));
-                        if (Probe(position) is { } location)
+                        if (Probe(position, face) is { } location)
                             return location;
                     }
-                    if (body.TryGetFaceInteriorPoint(face, out var interior) && Probe(interior.Point) is { } found)
+                    if (body.TryGetFaceInteriorPoint(face, out var interior) && Probe(interior.Point, face) is { } found)
                         return found;
                 }
                 return BooleanFaceLocation.Undetermined;
             }
 
-            BooleanFaceLocation? Probe(Point3d position, double? queryTolerance = null)
+            BooleanFaceLocation? Probe(Point3d position, BrepFaceId? sourceFace = null, double? queryTolerance = null)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var zone = queryTolerance ?? tolerance;
                 var found = originalOther.ClassifyPoint(position, tolerance: zone, bodyTolerance: zone);
+                // boolean/merge/p1.rs::classify_unmated_other_face_with_query probes a region
+                // with zero query tolerance and boundary testing off. A combined contact search
+                // can report a face even though neither face reaches the other (#32157).
+                // Keep the individual zones for unresolved near contacts and retain every
+                // imprinted or coincident classification's original boundary rules.
+                if (sourceFace is { } own && found.Boundary is { Face: { } support } boundary &&
+                    intersections.Edges.IsEmpty && intersections.CoincidentFaces.IsEmpty && intersections.IsolatedVertices.IsEmpty &&
+                    boundary.Distance > Math.Max(zone, Math.Max(body.GetFace(own).Tolerance, originalOther.GetFace(support).Tolerance)))
+                    found = originalOther.ClassifyPoint(position, includeBoundary: false, tolerance: 0, bodyTolerance: 0);
                 return found.Region is { } region ? (originalOther.GetRegion(region).IsVoid
                     ? BooleanFaceLocation.Outside : BooleanFaceLocation.Inside) : null;
             }

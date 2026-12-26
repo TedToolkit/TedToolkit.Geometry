@@ -50,6 +50,7 @@ public sealed partial class Brep
     {
         Area,
         AreaCentroid,
+        AreaMoments,
         OffsetArea,
         Volume,
         MassProperties,
@@ -97,6 +98,7 @@ public sealed partial class Brep
             _componentScale = integral switch
             {
                 FaceIntegral.AreaCentroid => [.001, .0001, .0001, .0001],
+                FaceIntegral.AreaMoments => [.001, .0001, .0001, .0001, .00001, .00001, .00001, .00001, .00001, .00001],
                 FaceIntegral.Volume => [.0001],
                 FaceIntegral.MassProperties => [.001, .0001, .0001, .0001, .0001, .00001, .00001, .00001, .00001, .00001, .00001],
                 _ => [.001],
@@ -129,7 +131,7 @@ public sealed partial class Brep
                     {
                         if (loopIndex == 0)
                             baseV = Math.Min(baseV, point.Y);
-                        if (plane is not null || closeBoundary)
+                    if (plane is not null || closeBoundary || _integral == FaceIntegral.AreaMoments)
                             integrationChart = integrationChart.Include(new(point.X, point.Y));
                     }
                 }
@@ -184,22 +186,27 @@ public sealed partial class Brep
             return ScaledNumber.From(Math.Abs(_total[AreaIndex].Value)).Multiply(scale).Multiply(scale);
         }
 
-        internal void MeasureNormalized(Span<double> destination)
+        internal double MeasureNormalized(Span<double> destination)
         {
-            Integrate();
+            var spread = Integrate();
             for (var component = 0; component < destination.Length; component++)
                 destination[component] = _total[component].Value;
+            return spread;
         }
 
-        private void Integrate()
+        private double Integrate()
         {
             if (_trims.Length == 0)
                 IntegrateUntrimmed();
             else
                 foreach (var (curve, reversed) in _trims)
                     IntegrateTrim(curve, reversed ? 1 : -1);
+            // Count the surface and its closure as separate volume summands, without changing their accumulated sum.
+            var volumeComponent = _integral == FaceIntegral.MassProperties ? 1 : 0;
+            var surfaceVolume = _total[volumeComponent].Value;
             if (_closureBoundary is { } boundary)
                 IntegrateBoundaryClosure(boundary.Body, boundary.Face);
+            return Math.Abs(surfaceVolume) + Math.Abs(_total[volumeComponent].Value - surfaceVolume);
         }
 
         private void IntegrateTrim(BSplineCurve curve, int sign)
@@ -313,12 +320,21 @@ public sealed partial class Brep
                 default:
                     var density = normal.Length;
                     derivative[AreaIndex] = density;
-                    if (_integral == FaceIntegral.AreaCentroid)
+                    if (_integral is FaceIntegral.AreaCentroid or FaceIntegral.AreaMoments)
                     {
                         var offset = position.OffsetFrom(_origin).Divide(_scale);
                         derivative[1] = density * offset.X;
                         derivative[2] = density * offset.Y;
                         derivative[3] = density * offset.Z;
+                        if (_integral == FaceIntegral.AreaMoments)
+                        {
+                            derivative[4] = derivative[1] * offset.X;
+                            derivative[5] = derivative[2] * offset.Y;
+                            derivative[6] = derivative[3] * offset.Z;
+                            derivative[7] = derivative[2] * offset.Z;
+                            derivative[8] = derivative[3] * offset.X;
+                            derivative[9] = derivative[1] * offset.Y;
+                        }
                     }
                     break;
             }

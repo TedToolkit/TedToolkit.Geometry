@@ -106,6 +106,27 @@ public static class SurfaceGeodesicOffset
         }
     }
 
+    // solidcore/src/curve/geodesic_offset.rs::geodesic_offset_between. Check the
+    // same shooting problem at quarter stations without constructing another fit.
+    internal static double GetExtensionQuarterError(ISurface3d surface, Bounds2d domain, ICurve3d guide,
+        ParameterInterval interval, double distance, CurveOffsetSide side, double tolerance, GeodesicOffsetResult fit,
+        CancellationToken cancellationToken)
+    {
+        var shot = new Shot(surface, domain, guide, distance, side, tolerance * .1, cancellationToken);
+        var worst = 0d;
+        var spans = fit.StationCount - 1;
+        for (var i = 0; i < spans; i++)
+        {
+            var a = interval.Evaluate((double)i / spans);
+            var b = interval.Evaluate((double)(i + 1) / spans);
+            worst = Math.Max(worst, Error(a + .25 * (b - a)));
+            worst = Math.Max(worst, Error(a + .75 * (b - a)));
+        }
+        return worst;
+
+        double Error(double t) => fit.Curve.Evaluate(t).OffsetFrom(shot.Shoot(t, false)).Length;
+    }
+
     private static bool IsPositiveFinite(double value) => value > 0 && double.IsFinite(value);
 
     private sealed class Shot

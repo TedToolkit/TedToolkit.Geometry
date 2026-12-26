@@ -30,12 +30,26 @@ public sealed partial class BSplineSurface
     /// <exception cref="ArgumentOutOfRangeException">Either tolerance is invalid.</exception>
     /// <exception cref="NotSupportedException">A curve has unequal rational weights, or the transverse speed map exceeds
     /// the supported polynomial degree.</exception>
-    /// <exception cref="GordonNetworkException">Crossings are missing, ambiguous, out of order, or cannot be certified within tolerance.</exception>
+    /// <exception cref="GordonNetworkException">A spline fit failed, or the crossings are missing, ambiguous, out of order or outside tolerance.</exception>
     /// <exception cref="ArithmeticException">The surface or its certificate cannot be represented.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static GordonNetworkSurface CreateBoundaryNetworkSurface(ReadOnlySpan<BoundaryNetworkCurve> curvesAlongU,
         ReadOnlySpan<BoundaryNetworkCurve> curvesAlongV, double crossingTolerance, double fitTolerance,
         CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return BuildBoundaryNetwork(curvesAlongU, curvesAlongV, crossingTolerance, fitTolerance, cancellationToken);
+        }
+        catch (SplineSolveException failure)
+        {
+            throw new GordonNetworkException(GordonNetworkFailure.FitFailed, fit: failure);
+        }
+    }
+
+    private static GordonNetworkSurface BuildBoundaryNetwork(ReadOnlySpan<BoundaryNetworkCurve> curvesAlongU,
+        ReadOnlySpan<BoundaryNetworkCurve> curvesAlongV, double crossingTolerance, double fitTolerance,
+        CancellationToken cancellationToken)
     {
         if (!(crossingTolerance > 0 && double.IsFinite(crossingTolerance)))
             throw new ArgumentOutOfRangeException(nameof(crossingTolerance));
@@ -74,7 +88,7 @@ public sealed partial class BSplineSurface
         if (!(remaining > 0))
             throw new GordonNetworkException(GordonNetworkFailure.InsufficientTolerance, deviationBound: gap);
         var surface = CreateCertifiedGordonSurfaceCore(layout.U, layout.V, crossingTolerance, remaining, cancellationToken,
-            layout.AssignedSites, layout.Conditions);
+            layout.AssignedSites, layout.Conditions, layout.OrderU, layout.OrderV);
         return surface with
         {
             DeviationBound = AddBoundaryGap(surface.DeviationBound, gap, fitTolerance),
@@ -171,13 +185,13 @@ public sealed partial class BSplineSurface
             orderedV[j] = j == collapsedV ? v[orderV[j]] : OrientBoundaryCurve(v[orderV[j]], column, uIndex: null, vIndex: orderV[j]);
         }
         if (!place)
-            return new(orderedU, orderedV, 0, null, null);
+            return new(orderedU, orderedV, 0, null, null, orderU, orderV);
         var conditions = facesAlongU || facesAlongV ? new CrossedBoundaryConditions(
             facesAlongU ? ReadCrossedBoundaryConditions(sourceU, orderU, orderV, alongU: true) : null,
             facesAlongV ? ReadCrossedBoundaryConditions(sourceV, orderV, orderU, alongU: false) : null) : null;
         var movement = PlaceBoundaryNetwork(orderedU, orderedV, parametersU, parametersV, sites, orderU, orderV, tolerance,
             collapsedU, collapsedV, conditions, cancellationToken, out var sitesU, out var sitesV);
-        return new(orderedU, orderedV, movement, requireKnownSites ? PlacedBoundarySites(sitesU, sitesV) : null, conditions);
+        return new(orderedU, orderedV, movement, requireKnownSites ? PlacedBoundarySites(sitesU, sitesV) : null, conditions, orderU, orderV);
     }
 
     private static BoundaryNetworkCrossing ReadBoundaryNetworkCrossing(BSplineCurve u, BSplineCurve v, double tolerance,
@@ -216,5 +230,5 @@ public sealed partial class BSplineSurface
     private readonly record struct BoundaryNetworkCrossing(double U, double V, Point3d Target);
 
     private readonly record struct BoundaryNetworkLayout(BSplineCurve[] U, BSplineCurve[] V, double CrossingMove,
-        CertifiedNetworkSites? AssignedSites, CrossedBoundaryConditions? Conditions);
+        CertifiedNetworkSites? AssignedSites, CrossedBoundaryConditions? Conditions, int[] OrderU, int[] OrderV);
 }

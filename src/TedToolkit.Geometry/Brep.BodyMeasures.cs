@@ -92,18 +92,32 @@ public sealed partial class Brep
         if (bounds.IsInitial || bounds.MaximumLength == 0)
             return bounds;
 
+        var spread = IntegrateMaterialBoundaryPass(relativeTolerance, integral, bounds, signs, total);
+        var volumeComponent = integral == FaceIntegral.MassProperties ? 1 : 0;
+        if (spread > MassCancellationFactor * Math.Abs(total[volumeComponent].Value) &&
+            !HasMassAttributes() && !_shells.Any(shell => shell.Vertex.HasValue))
+            TryIntegrateTurnedMass(relativeTolerance, integral, bounds, signs, total);
+        return bounds;
+    }
+
+    private double IntegrateMaterialBoundaryPass(double relativeTolerance, FaceIntegral integral, Bounds3d bounds,
+        ReadOnlySpan<int> signs, Span<CompensatedSum> total)
+    {
         Span<double> contributions = stackalloc double[total.Length];
         var measureArea = integral == FaceIntegral.MassProperties;
+        var spread = new CompensatedSum();
         for (var i = 0; i < signs.Length; i++)
         {
             if (signs[i] == 0)
                 continue;
-            new FaceIntegration(this, _faces[i], relativeTolerance, integral, bounds).MeasureNormalized(contributions);
+            var magnitude = new FaceIntegration(this, _faces[i], relativeTolerance, integral, bounds)
+                .MeasureNormalized(contributions);
+            spread.Add(Math.Abs((double)signs[i]) * magnitude);
             if (measureArea)
                 total[0].Add(Math.Abs(signs[i] * contributions[0]));
             for (var component = measureArea ? 1 : 0; component < total.Length; component++)
                 total[component].Add(signs[i] * contributions[component]);
         }
-        return bounds;
+        return spread.Value;
     }
 }

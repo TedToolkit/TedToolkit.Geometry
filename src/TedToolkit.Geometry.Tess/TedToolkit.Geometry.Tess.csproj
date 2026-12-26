@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Geometry tessellation and mesh generation for TedToolkit.Geometry.</Description>
+    <Description>Shared-edge tessellation and indexed B-rep meshes for CAD applications.</Description>
+    <PackageTags>cad;geometry;brep;tessellation;mesh</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
@@ -12,6 +13,7 @@
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />

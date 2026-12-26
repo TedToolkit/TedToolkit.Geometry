@@ -307,7 +307,7 @@ public sealed partial class Brep
             if (station.Length != 1 || validation.Findings.Any(finding => finding.Severity != BrepValidationSeverity.Warning &&
                     (finding.Kind != BrepValidationKind.ToleranceGap || finding.Entity != BrepTopologyEntity.Vertex || finding.Index != station[0])))
                 return null;
-            var covered = body.WithCoveredSweepSewingVertexRoundoff(_proofTolerance);
+            var covered = body.WithCoveredSewingVertexRoundoff(_proofTolerance);
             cancellationToken.ThrowIfCancellationRequested();
             return ReferenceEquals(covered, body) ? null : covered;
         }

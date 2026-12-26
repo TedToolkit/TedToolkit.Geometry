@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Geometry conversion and STEP import for TedToolkit.Geometry.</Description>
+    <Description>Conversion between managed geometry and portable records, with supported STEP and legacy BREP exchange.</Description>
+    <PackageTags>cad;geometry;brep;step;cadir;conversion</PackageTags>
     <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +12,7 @@
     <ProjectReference Include="../TedToolkit.Geometry.Record/TedToolkit.Geometry.Record.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />

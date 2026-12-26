@@ -50,6 +50,11 @@ public sealed class SplineImplicitSection
 
     internal ParameterInterval UnitSweep => _unitSweep;
 
+    // The trace solver subdivides the chart before choosing a monotone sweep.
+    // A rounded cut can move a crossing outside the nominal sweep interval
+    // while its source still crosses the cell that supplied the section.
+    internal Bounds2d SolverCell => _domain;
+
     internal Point2d EvaluateUnit(double station)
     {
         var across = SolveAcross(station);
@@ -126,11 +131,51 @@ public sealed partial class SplineImplicitField
     /// <remarks>
     /// A section along a high edge is assigned to the next cell when the chart continues there.
     /// A fully vanishing field or a cell that needs critical-point analysis returns false.
+    /// An empty result on a prepared analytic cell also requires an original-source zero exclusion.
+    /// A section contradicting certified separation of the original cell is refused.
     /// </remarks>
-    public bool TryGetMonotoneSections(out SplineImplicitSection[] sections) =>
-        TryGetMonotoneSections(null, out sections);
+    public bool TryGetMonotoneSections(out SplineImplicitSection[] sections)
+    {
+        if (!TryGetMonotoneSections(null, out sections))
+            return false;
+        if (sections.Length == 0)
+            return CanReturnEmptyAnalyticResult(default);
+        if (CanReturnAnalyticSections(default))
+            return true;
+        sections = [];
+        return false;
+    }
 
-    private bool TryGetMonotoneSections(SurfaceParameterAxis? requiredAcross, out SplineImplicitSection[] sections)
+    // field.rs::relate_field proves separation when every source coefficient is
+    // clear on one side. A nominal chart can round through that side on restriction.
+    private bool CanReturnAnalyticSections(CancellationToken cancellationToken)
+    {
+        var source = _analyticSourceProof ?? _readAnalyticSourceProof?.Invoke(cancellationToken);
+        if (source is null)
+            return true;
+        if (source is { Relation: SplineImplicitFieldRelation.Separated })
+            return false;
+        // Mixed source coefficients can still certify emptiness by outward half splits.
+        // Include all four edges: the neighboring chart's ownership must not turn
+        // a genuine zero shared by two cells into an exclusion for this check.
+        return source is not { StrictlyOneSign: false, FieldZeros: { } proof } ||
+            !proof.ProvesEmpty(false, false, cancellationToken);
+    }
+
+    private bool CanReturnEmptyAnalyticResult(CancellationToken cancellationToken)
+    {
+        var source = _analyticSourceProof ?? _readAnalyticSourceProof?.Invoke(cancellationToken);
+        return source is null || source is { StrictlyOneSign: true } ||
+            source is { FieldZeros: { } proof } && proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+    }
+
+    private bool CanUseOneSignShortcut(CancellationToken cancellationToken) =>
+        _analyticSourceProof is not { StrictlyOneSign: false } ||
+        _analyticSourceProof is { FieldZeros: { } proof } &&
+        proof.ProvesEmpty(_continuesAfterU, _continuesAfterV, cancellationToken);
+
+    private bool TryGetMonotoneSections(SurfaceParameterAxis? requiredAcross, out SplineImplicitSection[] sections,
+        CancellationToken cancellationToken = default)
     {
         sections = [];
         if (!_hasScale)
@@ -138,7 +183,7 @@ public sealed partial class SplineImplicitField
         var clear = RoundingThreshold * _coefficientScale;
         var (min, max) = Polynomial.CoefficientBounds;
         if (min > clear || max < -clear)
-            return true;
+            return CanUseOneSignShortcut(cancellationToken);
 
         var across = requiredAcross ?? SurfaceParameterAxis.V;
         var axis = across == SurfaceParameterAxis.U ? SurfaceParameterAxis.V : SurfaceParameterAxis.U;

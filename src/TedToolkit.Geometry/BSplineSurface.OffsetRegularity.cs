@@ -39,15 +39,20 @@ public sealed partial class BSplineSurface
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public SurfaceOffsetRegularityResult CheckOffsetRegularity(double distance, Bounds2d? domain = null,
         CancellationToken cancellationToken = default) =>
-        EvaluateOffsetRegularity(distance, domain, requirePositiveFactors: false, cancellationToken);
+        EvaluateOffsetRegularity(distance, domain, requirePositiveFactors: false, cancellationToken, out _);
+
+    internal SurfaceOffsetRegularityResult CheckOffsetRegularityCounted(double distance, out long examined,
+        Bounds2d? domain = null, CancellationToken cancellationToken = default) =>
+        EvaluateOffsetRegularity(distance, domain, requirePositiveFactors: false, cancellationToken, out examined);
 
     internal bool CertifyUnfoldedOffset(double distance, CancellationToken cancellationToken) =>
-        EvaluateOffsetRegularity(distance, null, requirePositiveFactors: true, cancellationToken).Status ==
+        EvaluateOffsetRegularity(distance, null, requirePositiveFactors: true, cancellationToken, out _).Status ==
             SurfaceOffsetRegularity.Regular;
 
     private SurfaceOffsetRegularityResult EvaluateOffsetRegularity(double distance, Bounds2d? domain,
-        bool requirePositiveFactors, CancellationToken cancellationToken)
+        bool requirePositiveFactors, CancellationToken cancellationToken, out long examined)
     {
+        examined = 0;
         if (!double.IsFinite(distance))
             throw new ArgumentOutOfRangeException(nameof(distance));
         var bounds = ValidateActiveDomain(domain, nameof(domain));
@@ -59,31 +64,31 @@ public sealed partial class BSplineSurface
         var maximumFormDegree = (rational ? 12L : 8L) * Math.Max(DegreeU, DegreeV) - 4;
         if (maximumFormDegree > BernsteinSurfacePolynomial.MaximumDegree)
             return default;
-        const int maximumPatches = 20_000;
+        const int maximumAdditionalPatches = 20_000;
         const int maximumDepth = 24;
-        var examined = 0;
+        const int maximumCollapsedSplits = 32;
+        var spansU = ReadSpans(_knotsU, DegreeU, bounds.U);
+        var spansV = ReadSpans(_knotsV, DegreeV, bounds.V);
+        // Account for every original knot cell as well as the refinement allowance.
+        // Stream the original cells to keep their polynomial forms out of the subdivision stack.
+        var rootCount = (long)spansU.Length * spansV.Length;
+        var budget = rootCount + maximumAdditionalPatches;
         var allRegular = true;
         var pending = new Stack<OffsetRegularityCell>();
-        foreach (var (u, spanU) in ReadSpans(_knotsU, DegreeU, bounds.U))
-        foreach (var (v, spanV) in ReadSpans(_knotsV, DegreeV, bounds.V))
+        foreach (var prepared in PreparedRoots())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var box = new Bounds2d(u, v);
-            var origin = _controlPoints[(spanU - DegreeU) * _countV + spanV - DegreeV];
-            var controls = ExtractSectionControls(this, box, spanU, spanV, origin, 1);
-            if (!RoundedSplineControl.TryMakeWeightsPositive(controls))
+            if (prepared is not { } root)
             {
                 allRegular = false;
                 continue;
             }
-            pending.Push(new(box, OffsetRegularityForms.Read(OffsetPolynomialPatch.Read(controls, DegreeU, DegreeV, rational),
-                distance, requirePositiveFactors), 0));
+            pending.Push(root.Cell);
             while (pending.TryPop(out var current))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++examined > maximumPatches)
-                    return default;
-                if (current.Forms.IsPositive)
+                examined++;
+                if (current.Depth == 0 ? root.Certified : current.Forms.IsPositive)
                     continue;
                 if (current.Forms.FirstDiagonal.High < 0)
                     return default;
@@ -95,6 +100,31 @@ public sealed partial class BSplineSurface
                         ? new(SurfaceOffsetRegularity.Fold, middle, site.Radius)
                         : default;
                 }
+                // The native budget only stops work on a patch that remains uncertified without a proved fold.
+                if (examined > budget)
+                    return default;
+
+                var canSplitU = current.Bounds.U.Min < middle.X && middle.X < current.Bounds.U.Max;
+                var canSplitV = current.Bounds.V.Min < middle.Y && middle.Y < current.Bounds.V.Max;
+                if (!(canSplitU && canSplitV))
+                {
+                    // An unsteppable physical parameter interval still has a complete
+                    // local Bernstein domain. Split the forms along both axes and
+                    // retain the original physical intervals on the collapsed axes.
+                    // All descendants of this narrow patch share its own split cap.
+                    var narrow = current.NarrowPatch ?? new NarrowOffsetPatch();
+                    if (!value.IsFinite || narrow.Splits >= maximumCollapsedSplits)
+                    {
+                        allRegular = false;
+                        continue;
+                    }
+                    narrow.Splits++;
+                    foreach (var child in current.Quarter(middle, canSplitU, canSplitV, narrow)
+                                 .OrderByDescending(cell => cell.Forms.AtMiddle().Low))
+                        pending.Push(child);
+                    continue;
+                }
+
                 if (current.Depth >= maximumDepth || !value.IsFinite || current.Forms.AreAllSamplesAmbiguous(value) ||
                     !current.TrySplit(out var first, out var second))
                 {
@@ -109,7 +139,40 @@ public sealed partial class BSplineSurface
             }
         }
         return allRegular ? new(SurfaceOffsetRegularity.Regular) : default;
+
+        IEnumerable<PreparedOffsetRegularityCell?> PreparedRoots()
+        {
+            var parallel = rootCount > OffsetPreparationBatchSize;
+            var window = parallel ? OffsetPreparationBatchSize : 1;
+            for (long first = 0; first < rootCount; first += window)
+            {
+                var count = (int)Math.Min(window, rootCount - first);
+                var prepared = MapOffsetWork<PreparedOffsetRegularityCell?>(count, parallel, i => PrepareRoot(first + i),
+                    cancellationToken);
+                foreach (var result in prepared)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    yield return result.Read();
+                }
+            }
+        }
+
+        PreparedOffsetRegularityCell? PrepareRoot(long index)
+        {
+            var (u, spanU) = spansU[(int)(index / spansV.Length)];
+            var (v, spanV) = spansV[(int)(index % spansV.Length)];
+            var box = new Bounds2d(u, v);
+            var origin = _controlPoints[(spanU - DegreeU) * _countV + spanV - DegreeV];
+            var controls = ExtractSectionControls(this, box, spanU, spanV, origin, 1);
+            if (!RoundedSplineControl.TryMakeWeightsPositive(controls))
+                return null;
+            var forms = OffsetRegularityForms.Read(OffsetPolynomialPatch.Read(controls, DegreeU, DegreeV, rational),
+                distance, requirePositiveFactors);
+            return new(new(box, forms, 0), forms.IsPositive);
+        }
     }
+
+    private readonly record struct PreparedOffsetRegularityCell(OffsetRegularityCell Cell, bool Certified);
 
     private bool ProvesOffsetFold(Point2d uv, double distance)
     {
@@ -131,8 +194,34 @@ public sealed partial class BSplineSurface
         return determinant.IsFinite && determinant.High < 0;
     }
 
-    private readonly record struct OffsetRegularityCell(Bounds2d Bounds, OffsetRegularityForms Forms, int Depth)
+    private sealed class NarrowOffsetPatch
     {
+        internal int Splits { get; set; }
+    }
+
+    private readonly record struct OffsetRegularityCell(Bounds2d Bounds, OffsetRegularityForms Forms, int Depth,
+        NarrowOffsetPatch? NarrowPatch = null)
+    {
+        internal OffsetRegularityCell[] Quarter(Point2d middle, bool canSplitU, bool canSplitV, NarrowOffsetPatch narrow)
+        {
+            var (lowerU, upperU) = Forms.Split(alongU: true);
+            var (lowerLower, lowerUpper) = lowerU.Split(alongU: false);
+            var (upperLower, upperUpper) = upperU.Split(alongU: false);
+            var (u0, u1) = canSplitU
+                ? (new ParameterInterval(Bounds.U.Min, middle.X), new ParameterInterval(middle.X, Bounds.U.Max))
+                : (Bounds.U, Bounds.U);
+            var (v0, v1) = canSplitV
+                ? (new ParameterInterval(Bounds.V.Min, middle.Y), new ParameterInterval(middle.Y, Bounds.V.Max))
+                : (Bounds.V, Bounds.V);
+            return
+            [
+                new(new(u0, v0), lowerLower, Depth + 1, narrow),
+                new(new(u1, v0), upperLower, Depth + 1, narrow),
+                new(new(u0, v1), lowerUpper, Depth + 1, narrow),
+                new(new(u1, v1), upperUpper, Depth + 1, narrow),
+            ];
+        }
+
         internal bool TrySplit(out OffsetRegularityCell first, out OffsetRegularityCell second)
         {
             first = second = default;

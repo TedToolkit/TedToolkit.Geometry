@@ -80,6 +80,85 @@ internal sealed class GlobalSpatialSearchParityTests
         await Compare(observed, expected);
     }
 
+    [Test]
+    [Arguments(GlobalSearchMode.MaximizeDistance, false)]
+    [Arguments(GlobalSearchMode.MaximizeDistance, true)]
+    [Arguments(GlobalSearchMode.DirectedMaximize, false)]
+    [Arguments(GlobalSearchMode.DirectedMaximize, true)]
+    [Arguments(GlobalSearchMode.ProjectedMaximize, false)]
+    [Arguments(GlobalSearchMode.ProjectedMaximize, true)]
+    public async Task Should_reset_every_native_maximum_from_the_unresolved_objective(GlobalSearchMode mode, bool explicitSentinel)
+    {
+        // geom/global_solver.rs::every_maximising_operation_resets_a_big_best_answer.
+        // The projection and directed axes here satisfy the public solver's axis contract.
+        var options = new GlobalSearchOptions(mode, InitialBestSquared: explicitSentinel ? 1e20 : null,
+            Projection: PlaneProjection3d.Parallel(default, new(0, 0, 1)), Direction: new(1, 0, 0));
+        await CheckStartingBound(options, 0);
+        await CheckStartingBound(options with { InitialBestSquared = 4 }, 4);
+    }
+
+    [Test]
+    public async Task Should_retain_the_signed_3d_objective_category()
+    {
+        var options = new GlobalSearchOptions(GlobalSearchMode.SignedDirectedMaximize3d);
+        await CheckStartingBound(options, 1e20);
+        await CheckStartingBound(options with { InitialBestSquared = -4 }, -4);
+    }
+
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    public async Task Should_visit_the_children_of_the_split_rayfire_tree_in_projected_order(bool splitRay, bool reverseChildren)
+    {
+        // geom/global_solver.rs::a_rayfire_split_reads_the_split_trees_children.
+        var split = SplitTree(splitRay ? 0 : 3, reverseChildren);
+        var leaf = SpatialTree<Number>.FromHierarchy(splitRay
+            ? new(new(new(3, 0, 0), new(4, 1, 1)), new(3))
+            : new(new(default(Point3d)), new(3)));
+        SpatialTree<Number>[] trees = splitRay ? [split, leaf] : [leaf, split];
+        await CheckRayOrder(trees, splitRay ? 0 : 1, GlobalSearchOptions.UnresolvedObjective);
+    }
+
+    [Test]
+    public async Task Should_order_the_ray_children_from_the_ray_origin_at_a_distant_target()
+    {
+        // From the target's minimum corner the two child midpoint parameters would
+        // round to the same value. From the ray's own origin the order is resolved.
+        var ray = SplitTree(0, reverseChildren: true);
+        var target = SpatialTree<Number>.FromHierarchy(new(
+            new(new(1e17, 0, 0), new(1e17 + 32, 1, 1)), new(3)));
+        await CheckRayOrder([ray, target], 0, 1e36);
+    }
+
+    private static async Task CheckStartingBound(GlobalSearchOptions options, double expected)
+    {
+        var accumulator = new GlobalSolutionAccumulator(options);
+        await Assert.That(accumulator.BestSquared).IsEqualTo(expected);
+        var observed = new List<double>();
+        new GlobalSolver<Number>().Traverse([SplitTree(0), SplitTree(5)], options, (_, bound) =>
+        {
+            observed.Add(bound);
+            return default;
+        });
+        await Assert.That(observed.Count).IsEqualTo(4);
+        await Assert.That(observed.All(bound => bound == expected)).IsTrue();
+    }
+
+    private static async Task CheckRayOrder(SpatialTree<Number>[] trees, int splitIndex, double initialBound)
+    {
+        var visited = new List<int>();
+        var options = new GlobalSearchOptions(GlobalSearchMode.RayIntersection, InitialBestSquared: initialBound,
+            Direction: new(1, 0, 0));
+        new GlobalSolver<Number>().Traverse(trees, options, (branch, _) =>
+        {
+            visited.Add(branch[splitIndex].Data!.Value);
+            return default;
+        });
+        await Assert.That(visited.SequenceEqual([1, 2])).IsTrue();
+    }
+
     /// <summary>Checks all three maximum search modes with opposite witness arrival orders and an exact objective tie.</summary>
     [Test]
     public async Task Should_keep_the_larger_duplicate_maximum()
@@ -156,11 +235,12 @@ internal sealed class GlobalSpatialSearchParityTests
 
     private static SpatialTree<object> Leaf(Bounds3d bounds) => SpatialTree<object>.FromHierarchy(new(bounds));
 
-    private static SpatialTree<Number> SplitTree(double x)
+    private static SpatialTree<Number> SplitTree(double x, bool reverseChildren = false)
     {
         var first = new SpatialTreeNode<Number>(new(new(x, 0, 0), new(x + 1, 1, 1)), new(1));
         var second = new SpatialTreeNode<Number>(new(new(x + 1, 0, 0), new(x + 2, 1, 1)), new(2));
-        return SpatialTree<Number>.FromHierarchy(SpatialTreeNode<Number>.Join(first, second));
+        return SpatialTree<Number>.FromHierarchy(reverseChildren
+            ? SpatialTreeNode<Number>.Join(second, first) : SpatialTreeNode<Number>.Join(first, second));
     }
 
     private static double[] Coordinates(Bounds3d bounds) =>

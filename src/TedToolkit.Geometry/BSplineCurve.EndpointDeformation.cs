@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts SmBSplineCurve::DeformToEndPointTargets in USD BRep v1.0.2. See NOTICE.
+// Tangent frames follow solidcore-kernel/src/nurbs/b_spline_curve_n_lib.rs.
 
 namespace TedToolkit.Geometry;
 
@@ -12,9 +14,12 @@ public sealed partial class BSplineCurve
     /// <remarks>
     /// An omitted tangent keeps its existing direction. The operation may elevate the degree and refine
     /// the knot vector to accommodate the displacement. The input curve is immutable.
+    /// A specified nonzero direction shorter than 1e-12 uses the native partial frame with its X axis
+    /// along positive Z. An originally stationary endpoint retains zero speed while its higher
+    /// derivatives follow the native partial-frame rotation. An explicitly zero target is invalid.
     /// </remarks>
     /// <exception cref="ArgumentException">A target contains a nonfinite position or an invalid tangent.</exception>
-    /// <exception cref="InvalidOperationException">A specified tangent has no original direction to rotate.</exception>
+    /// <exception cref="InvalidOperationException">A specified tangent has a nonfinite original control edge.</exception>
     /// <exception cref="ArithmeticException">The edited curve exceeds double precision.</exception>
     public BSplineCurve DeformEndpoints(CurveEndpointTarget start = default, CurveEndpointTarget end = default)
     {
@@ -119,28 +124,85 @@ public sealed partial class BSplineCurve
             displacements.Fill(translation.AsPoint());
             return;
         }
-        if (!chord.TryNormalizeDirection(out var from))
-            throw new InvalidOperationException("The original endpoint tangent has no finite nonzero direction.");
-        _ = direction.TryNormalizeDirection(out var to);
+        if (!chord.IsFinite)
+            throw new InvalidOperationException("The original endpoint control edge is not finite.");
 
         // A clamped rational spline's endpoint jet is parallel to its Cartesian control edge.
-        // Build a common rotation plane from the two directions, with a stable half turn for antiparallel tangents.
-        if (!from.Cross(to).TryNormalizeDirection(out var normal))
+        // Choose each frame's plane with the other tangent at unit length, and
+        // turn the first frame's Y axis by the same angle as its X axis.
+        var (fromX, fromY, fromBuilt) = BuildEndpointFrame(chord, EndpointFrameReference(direction));
+        var (toX, toY, toBuilt) = BuildEndpointFrame(direction, EndpointFrameReference(chord));
+        if (fromBuilt && toBuilt)
+            toY = fromY.Scale(fromX.Dot(toX)).Subtract(fromX.Scale(fromY.Dot(toX)));
+        else
+            toY = toY.Scale(-1);
+
+        // The native placement canonicalizes its axes and obtains Z from X cross Y.
+        if (Math.Abs(toY.LengthSquared - 1) > 1e-14)
+            _ = TryNormalizeEndpointFrameAxis(toY, out toY);
+        if (Math.Abs(toX.Dot(toY)) > 1e-12)
         {
-            var reference = Math.Abs(from.Y) < .9 ? new Vector3d(0, 1, 0) : new Vector3d(0, 0, 1);
-            _ = from.Cross(reference).TryNormalizeDirection(out normal);
+            (toX, toY, _) = BuildEndpointFrame(toX, toY);
         }
-        var fromY = normal.Cross(from);
-        var toY = normal.Cross(to);
+        _ = TryNormalizeEndpointFrameAxis(fromX.Cross(fromY), out var fromZ);
+        _ = TryNormalizeEndpointFrameAxis(toX.Cross(toY), out var toZ);
         for (var i = 0; i < controls.Length; i++)
         {
             var offset = controls[i].OffsetFrom(endpoint);
-            // The normal component is unchanged by the rotation.
-            var delta = translation.Add(to.Subtract(from).Scale(offset.Dot(from)))
-                .Add(toY.Subtract(fromY).Scale(offset.Dot(fromY)));
+            var delta = translation.Add(toX.Subtract(fromX).Scale(offset.Dot(fromX)))
+                .Add(toY.Subtract(fromY).Scale(offset.Dot(fromY)))
+                .Add(toZ.Subtract(fromZ).Scale(offset.Dot(fromZ)));
             if (!delta.IsFinite)
                 throw new ArithmeticException("A control point displacement exceeds the finite coordinate range.");
             displacements[i] = delta.AsPoint();
         }
+    }
+
+    private const double EndpointFrameZeroSquared = 1e-24;
+
+    private static Vector3d EndpointFrameReference(Vector3d value)
+    {
+        var length = Math.Sqrt(value.LengthSquared);
+        if (double.IsPositiveInfinity(length) && value.TryNormalizeDirection(out var unit))
+            return unit;
+        return length > 0 ? value.Scale(1 / length) : value;
+    }
+
+    private static bool TryNormalizeEndpointFrameAxis(Vector3d value, out Vector3d axis)
+    {
+        var squaredLength = value.LengthSquared;
+        if (squaredLength >= EndpointFrameZeroSquared)
+        {
+            if (double.IsFinite(squaredLength))
+            {
+                axis = squaredLength == 1 ? value : value.Divide(Math.Sqrt(squaredLength));
+                return true;
+            }
+            if (value.TryNormalizeDirection(out axis))
+                return true;
+        }
+
+        // The native routine writes Z on a failed unitization and retains the other axes.
+        axis = new(0, 0, 1);
+        return false;
+    }
+
+    private static (Vector3d X, Vector3d Y, bool Built) BuildEndpointFrame(Vector3d tangent, Vector3d reference)
+    {
+        var y = new Vector3d(0, 1, 0);
+        if (!TryNormalizeEndpointFrameAxis(tangent, out var x))
+            return (x, y, false);
+
+        var z = x.Cross(reference);
+        if (!(z.LengthSquared > EndpointFrameZeroSquared))
+        {
+            z = x.Cross(y);
+            if (z.LengthSquared < EndpointFrameZeroSquared)
+                z = x.Cross(new(0, 0, 1));
+        }
+        if (!TryNormalizeEndpointFrameAxis(z, out z))
+            return (x, y, false);
+        _ = TryNormalizeEndpointFrameAxis(z.Cross(x), out y);
+        return (x, y, true);
     }
 }

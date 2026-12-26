@@ -5,6 +5,30 @@ internal sealed class VoxelGridTests
     private static readonly Bounds3d Unit = new(0, 0, 0, 1, 1, 1);
     private static readonly Vector3d X = new(1, 0, 0);
 
+    // solidcore-kernel/src/geom/hash_table.rs::map_point_and_bbox (SCX 148).
+    [Test]
+    public async Task Should_clamp_each_outside_coordinate_to_the_nearest_boundary_voxel()
+    {
+        var grid = new VoxelGrid3d<int>(Unit, 4, 2, 1);
+        var interior = grid.GetVoxelIndex(new(.6, .7, .5), out var outside);
+        await Assert.That(interior).IsEqualTo(new VoxelIndex(2, 1, 0));
+        await Assert.That(outside).IsFalse();
+        await Assert.That(grid.GetVoxelBounds(interior)).IsEqualTo(new Bounds3d(.5, .5, 0, .75, 1, 1));
+        foreach (var x in new[] { -.1, -.3, -2d })
+        {
+            var cell = grid.GetVoxelIndex(new(x, .1, .1), out outside);
+            await Assert.That(cell).IsEqualTo(new VoxelIndex(0, 0, 0));
+            await Assert.That(outside).IsTrue();
+        }
+
+        var mixed = grid.GetVoxelIndex(new(.6, -5, 3), out outside);
+        await Assert.That(mixed).IsEqualTo(new VoxelIndex(2, 0, 0));
+        await Assert.That(outside).IsTrue();
+        var past = grid.GetVoxelIndex(new(9, .1, .1), out outside);
+        await Assert.That(past).IsEqualTo(new VoxelIndex(3, 0, 0));
+        await Assert.That(outside).IsTrue();
+    }
+
     [Test]
     public async Task Should_match_native_layout_address_clamping_and_registration_order()
     {

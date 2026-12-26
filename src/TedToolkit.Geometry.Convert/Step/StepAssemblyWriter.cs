@@ -17,7 +17,14 @@ public readonly record struct StepProductOccurrence(int ProductIndex, Transform3
 /// <param name="Bodies">The product's own bodies, in input order.</param>
 /// <param name="Children">The product's child occurrences, in input order.</param>
 public sealed record StepAssemblyProduct(string Name, ImmutableArray<StepPartBody> Bodies = default,
-    ImmutableArray<StepProductOccurrence> Children = default);
+    ImmutableArray<StepProductOccurrence> Children = default)
+{
+    /// <summary>The product's part number, or an empty string when unspecified.</summary>
+    public string PartNumber { get; init; } = "";
+
+    /// <summary>The product definition formation's revision, or an empty string when unspecified.</summary>
+    public string Revision { get; init; } = "";
+}
 
 /// <summary>The emitted representation and body correspondence of one product definition.</summary>
 /// <param name="ShapeRepresentationId">The product's shape representation instance.</param>
@@ -41,7 +48,7 @@ public static partial class StepAssemblyWriter
     /// <summary>Writes the products reachable from a selected root and returns their emitted topology IDs.</summary>
     /// <param name="products">The product definitions referenced by assembly occurrences.</param>
     /// <param name="rootProductIndex">The root definition's index.</param>
-    /// <param name="header">Optional metadata for the AP242 exchange.</param>
+    /// <param name="header">Optional file metadata for the AP242 exchange. Product identifiers come from each product.</param>
     /// <returns>The STEP exchange and its product and body correspondence.</returns>
     /// <exception cref="ArgumentException">A reference, placement, or input record is invalid, a reachable path is cyclic or longer than sixty-five products, or the root reaches no faces.</exception>
     /// <exception cref="NotSupportedException">A reachable body has no supported STEP representation.</exception>
@@ -89,16 +96,19 @@ public static partial class StepAssemblyWriter
         var definitionIds = new ulong[products.Length];
         var output = new StepProductExport?[products.Length];
         var productIds = new List<ulong>();
+        var styled = new List<ulong>();
         for (var i = 0; i < products.Length; i++)
         {
             if (heights[i] == 0)
                 continue;
             var product = products[i];
             var name = new Text(ProductName(product.Name));
-            var (id, definition, representation) = AddProduct(writer, name, origin, placements[i], context, productContexts);
+            var (id, definition, representation) = AddProduct(writer, name, product.PartNumber, product.Revision,
+                origin, placements[i], context, productContexts);
             productIds.Add(id);
             definitionIds[i] = definition;
-            var bodyItems = AddBodies(writer, geometry, product.Bodies.AsSpan(), accuracies[i], units, contexts, origin, representation, name);
+            var bodyItems = AddBodies(writer, geometry, product.Bodies.AsSpan(), accuracies[i], units, contexts,
+                origin, representation, name, styled);
             output[i] = new(representation, bodyItems);
         }
 
@@ -117,6 +127,8 @@ public static partial class StepAssemblyWriter
                     output[child]!.ShapeRepresentationId, origin, placements[parent][slot]);
             }
         }
+        if (styled.Count != 0)
+            writer.AddDistinct("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION", Empty, References(styled), new Reference(context));
         AddPresentationLayers(writer, products, output);
         return new(writer.WriteFile(Ap242Header(header)), output[rootProductIndex]!.ShapeRepresentationId, [.. output]);
     }
@@ -162,6 +174,8 @@ public static partial class StepAssemblyWriter
             var product = products[i];
             if (product is null || product.Name is null)
                 throw new ArgumentException($"Product {i} requires a definition and name.", nameof(products));
+            if (product.PartNumber is null || product.Revision is null)
+                throw new ArgumentException($"Product {i} requires nonnull part number and revision values.", nameof(products));
             foreach (var occurrence in product.Children.AsSpan())
                 if ((uint)occurrence.ProductIndex >= (uint)products.Length)
                     throw new ArgumentException($"Product {i} references an index outside the product table.", nameof(products));

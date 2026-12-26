@@ -16,17 +16,21 @@ internal sealed class RuledStripTests
     public async Task Should_match_native_angle_limits_tolerance_and_finite_length_bisection()
     {
         var native = await ReadNative();
+        // The archived d8b62e4 capture predates #31971. Its fourth input was π/2 − 1e−6.
+        // Replay that input and the unchanged controls. The right-angle refusal in
+        // slot 4 is superseded by the pin's explicit signed endpoints below.
         var expected = native["strip-parameters"];
         await SplineSpaceTests.Match([
             RuledStripOperations.GetRulingAngle(0) ?? double.NaN,
             RuledStripOperations.GetRulingAngle(Math.PI / 6) ?? double.NaN,
             RuledStripOperations.GetRulingAngle(-Math.PI / 3) ?? double.NaN,
-            RuledStripOperations.GetRulingAngle(RuledStripGeometry.AngleLimit) ?? double.NaN,
-            Flag(RuledStripOperations.GetRulingAngle(Math.PI / 2) is null),
+            RuledStripOperations.GetRulingAngle(Math.PI / 2 - 1e-6) ?? double.NaN,
             Flag(RuledStripOperations.GetRulingAngle(double.NaN) is null),
             RuledStripOperations.GetFarEdgeTolerance(10, 5), RuledStripGeometry.MaximumRefinements,
             RuledStripGeometry.HalveLength(2000), RuledStripGeometry.BisectLength(7.8125, 15.625),
-        ], expected[..^1], "ruled strip parameters");
+        ], [.. expected[..4], .. expected[5..^1]], "ruled strip parameters");
+        await Assert.That(RuledStripOperations.GetRulingAngle(Math.PI / 2) ?? double.NaN).IsEqualTo(0d);
+        await Assert.That(RuledStripOperations.GetRulingAngle(-Math.PI / 2) ?? double.NaN).IsEqualTo(Math.PI);
         var length = RuledStripGeometry.BisectLength(1e308, 1.6e308);
         await Assert.That(double.IsFinite(length)).IsTrue();
         await Assert.That(Math.Abs(length / expected[^1] - 1)).IsLessThan(1e-15);

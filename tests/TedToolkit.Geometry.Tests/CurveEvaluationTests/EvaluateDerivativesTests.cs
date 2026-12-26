@@ -380,14 +380,15 @@ internal sealed class EvaluateDerivativesTests
         await Assert.That(throughSecond.All(value => value == Sentinel)).IsTrue();
     }
 
-    /// <summary>Replays both one-sided perspective evaluations at the pinned spline knot.</summary>
+    /// <summary>Differentiates the perspective map on both sides of the spline knot.</summary>
     [Test]
-    [Arguments(SplineKnotSide.Left, 1294.871794871792, -6019.230769230771)]
-    [Arguments(SplineKnotSide.Right, -3.979039320256561e-13, -1250.0000000000002)]
-    public async Task Should_project_perspective_derivatives_as_finite_displacements(SplineKnotSide side,
+    [Arguments(SplineKnotSide.Left, -412.6077777648102, 2003.2537570657735)]
+    [Arguments(SplineKnotSide.Right, 2.4152334120474497, -1528.550976662037)]
+    public async Task Should_differentiate_the_perspective_projection_at_a_spline_knot(SplineKnotSide side,
         double thirdX, double thirdY)
     {
-        // Pinned curve.projected_curve goldens: perspective_eval_knot_right and perspective_eval_t0.4_n3.
+        // At .4, the source jet is (-6, 5, .5), (20, 0, 2.5), (0, 150, 0),
+        // and either (-312.5, 1500, 31.25) or (0, -1250, 0). Differentiate E + a(P - E)/g.
         var projection = PlaneProjection3d.Perspective(new(0, 0, -5), new(0, 0, 1), new(1, 2, 20));
         var curve = new ProjectedCurve3d(PinnedProjectionSpline(), projection);
         var derivatives = MakeBuffer(3);
@@ -395,10 +396,71 @@ internal sealed class EvaluateDerivativesTests
 
         await Assert.That(position.OffsetFrom(new(-7.9743589743589745, 5.846153846153847, -5)).Length)
             .IsEqualTo(0).Within(1e-12);
-        await Assert.That(derivatives[0].Subtract(new(21.225071225071225, .42735042735042716, 0)).Length)
+        await Assert.That(derivatives[0].Subtract(new(24.490466798159105, .49309664694280303, 0)).Length)
             .IsEqualTo(0).Within(1e-10);
-        await Assert.That(derivatives[1].Subtract(new(0, 149.99999999999997, 0)).Length).IsEqualTo(0).Within(1e-10);
+        await Assert.That(derivatives[1].Subtract(new(6.279606871322825, 192.43412734536992, 0)).Length).IsEqualTo(0).Within(1e-10);
         await Assert.That(derivatives[2].Subtract(new(thirdX, thirdY, 0)).Length).IsEqualTo(0).Within(1e-9);
+    }
+
+    /// <summary>Matches the native rational jet of a perspective-projected segment.</summary>
+    [Test]
+    [Arguments(0)]
+    [Arguments(2)]
+    [Arguments(3)]
+    [Arguments(64)]
+    public async Task Should_differentiate_perspective_projected_line_through_the_requested_order(int order)
+    {
+        // SCX catalogue 126, projected_curve.rs::perspective_derivatives_are_the_projected_curves.
+        // The managed segment has the native line's parameter interval scaled to [0, 1].
+        var line = new LineSegment3d(new(0, 0, 1), new(1, 0, 2));
+        var curve = new ProjectedCurve3d(line, PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default));
+        var derivatives = MakeBuffer(order);
+
+        var point = CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives);
+        await Assert.That(point.OffsetFrom(new(1d / 3, 0, 1)).Length).IsEqualTo(0).Within(1e-12);
+        var expected = 4d / 9;
+        for (var i = 0; i < order; i++)
+        {
+            await Assert.That(derivatives[i].Subtract(new(expected, 0, 0)).Length).IsEqualTo(0)
+                .Within(1e-12 * (1 + Math.Abs(expected)));
+            expected *= -(i + 2) / 1.5;
+        }
+
+        var jet = curve.EvaluateJet(.5);
+        var third = jet.ThirdDerivative ?? throw new InvalidOperationException("The source jet has a third derivative.");
+        await Assert.That(jet.Position.OffsetFrom(new(1d / 3, 0, 1)).Length).IsEqualTo(0).Within(1e-12);
+        await Assert.That(jet.FirstDerivative.Subtract(new(4d / 9, 0, 0)).Length).IsEqualTo(0).Within(1e-12);
+        await Assert.That(jet.SecondDerivative.Subtract(new(-16d / 27, 0, 0)).Length).IsEqualTo(0).Within(1e-12);
+        await Assert.That(third.Subtract(new(32d / 27, 0, 0)).Length).IsEqualTo(0).Within(1e-12);
+    }
+
+    /// <summary>Compares the tilted-plane Hermite projection with differences of its projected positions.</summary>
+    [Test]
+    [Arguments(.2)]
+    [Arguments(.5)]
+    [Arguments(.8)]
+    public async Task Should_match_native_perspective_Hermite_derivative_differences(double t)
+    {
+        // SCX catalogue 126 uses this Hermite curve and a normalized tilted plane.
+        var source = new HermiteCurve3d(new(0, 0, 1), new(1, 0, 2), new(2, 1, 3), new(1, 1, 0));
+        var curve = new ProjectedCurve3d(source,
+            PlaneProjection3d.Perspective(new(0, 0, 6), new(.2, -.1, 1), new(.3, -2, -4)));
+        const double h = 1e-4;
+        var derivatives = MakeBuffer(2);
+
+        var point = CurveEvaluation.EvaluateDerivatives(curve, t, derivatives);
+        var low = CurveEvaluation.EvaluateDerivatives(curve, t - h, []).OffsetFrom(default);
+        var middle = CurveEvaluation.EvaluateDerivatives(curve, t, []).OffsetFrom(default);
+        var high = CurveEvaluation.EvaluateDerivatives(curve, t + h, []).OffsetFrom(default);
+        var first = high.Subtract(low).Divide(2 * h);
+        var second = high.Subtract(middle.Scale(2)).Add(low).Divide(h * h);
+        await Assert.That(derivatives[0].Subtract(first).Length).IsEqualTo(0).Within(1e-6 * (1 + first.Length));
+        await Assert.That(derivatives[1].Subtract(second).Length).IsEqualTo(0).Within(1e-4 * (1 + second.Length));
+
+        var jet = curve.EvaluateJet(t);
+        await Assert.That(jet.Position.OffsetFrom(point).Length).IsEqualTo(0).Within(1e-12);
+        await Assert.That(jet.FirstDerivative.Subtract(derivatives[0]).Length).IsEqualTo(0).Within(1e-12);
+        await Assert.That(jet.SecondDerivative.Subtract(derivatives[1]).Length).IsEqualTo(0).Within(1e-12);
     }
 
     /// <summary>Replays the pinned projection onto the rotation axis and its in-plane direction.</summary>
@@ -421,17 +483,29 @@ internal sealed class EvaluateDerivativesTests
             .IsEqualTo(0).Within(1e-9);
     }
 
-    /// <summary>Leaves the destination intact if a projected perspective displacement reaches the eye plane.</summary>
+    /// <summary>Evaluates the finite perspective derivative even when projecting it as a displacement would reach the eye plane.</summary>
     [Test]
-    public async Task Should_preserve_the_destination_when_the_perspective_displacement_is_nonfinite()
+    public async Task Should_differentiate_the_projection_when_a_displaced_point_would_be_singular()
     {
         var projection = PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default);
         var source = new LineSegment3d(new(1, 2, 2), new(2, 1, 1));
         var curve = new ProjectedCurve3d(source, projection);
         var derivatives = MakeBuffer(1);
         await Assert.That(CurveEvaluation.EvaluateDerivatives(curve, .5, [])).IsEqualTo(new Point3d(1, 1, 1));
+        await Assert.That(CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives)).IsEqualTo(new Point3d(1, 1, 1));
+        await Assert.That(derivatives[0].Subtract(new(4d / 3, 0, 0)).Length).IsEqualTo(0).Within(1e-12);
+    }
+
+    /// <summary>Preserves caller storage at the actual eye-plane singularity.</summary>
+    [Test]
+    public async Task Should_preserve_the_destination_when_the_perspective_curve_reaches_the_eye_plane()
+    {
+        var projection = PlaneProjection3d.Perspective(new(0, 0, 1), new(0, 0, 1), default);
+        var curve = new ProjectedCurve3d(new LineSegment3d(new(1, 2, -1), new(1, 2, 1)), projection);
+        var derivatives = MakeBuffer(3);
+        await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, [])).Throws<ArithmeticException>();
         await Assert.That(() => CurveEvaluation.EvaluateDerivatives(curve, .5, derivatives)).Throws<ArithmeticException>();
-        await Assert.That(derivatives[0]).IsEqualTo(Sentinel);
+        await Assert.That(derivatives.All(value => value == Sentinel)).IsTrue();
     }
 
     /// <summary>Leaves the managed oblique projection available through its typed evaluation.</summary>
