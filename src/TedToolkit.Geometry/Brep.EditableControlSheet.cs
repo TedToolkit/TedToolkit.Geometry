@@ -20,7 +20,7 @@ public sealed partial class Brep
         var source = RequireFaceForQuery(face);
         if (source.Loops.Length != 1)
             throw new NotSupportedException("An editable face requires one outer loop.");
-        if (source.Plane is { } plane)
+        if (ReadEditablePlane(source) is { } plane)
             return CreatePlanarControlSheet(source, plane);
         if (source.ProceduralBlend is not null || source.ProceduralSweep is not null ||
             (source.SurfaceLabel is not null && !HasEditableAnalyticForm(source)))
@@ -38,6 +38,34 @@ public sealed partial class Brep
         var spline = new BrepFace(source.NurbsForm, [new(0)], source.FirstSideIsReversed, modeledDomain: source.ModeledDomain);
         var input = new Brep(isolated._vertices, isolated._edges, isolated._loops, [spline], isolated._shells, isolated._regions, Tolerance);
         return input.WithSplineSheetControlSurface(spline.NurbsForm);
+    }
+
+    // Profile prisms can store caps on an affine spline. Keep full spline rectangles in
+    // their authored chart, but build a trimmed planar cap from the actual loop edges.
+    private PlanarSurface3d? ReadEditablePlane(BrepFace face)
+    {
+        if (face.Plane is { } plane)
+            return plane;
+        if (face.Loops.Length != 1 || face.SurfaceLabel is not null || face.ProceduralBlend is not null ||
+            face.ProceduralSweep is not null || face.DraftedSurface is not null)
+            return null;
+
+        var loop = GetLoop(face.Loops[0]);
+        if (loop.TrimCount is < 3 or > 4 || loop.Edges.Length != loop.TrimCount ||
+            SurfaceParameterCurves.TryReadAffinePatch(face.Surface, relativeTolerance: 0) is not { } affine)
+            return null;
+        if (loop.TrimCount == 3)
+            return affine;
+
+        var box = face.Surface.ActiveSurfaceBounds;
+        foreach (var edge in loop.Edges)
+        {
+            var trim = edge.ParameterCurve;
+            var start = trim.Evaluate(trim.DomainStart);
+            if ((start.X != box.Min.X && start.X != box.Max.X) || (start.Y != box.Min.Y && start.Y != box.Max.Y))
+                return affine;
+        }
+        return null;
     }
 
     private static bool HasEditableAnalyticForm(BrepFace face) =>
@@ -66,14 +94,26 @@ public sealed partial class Brep
         var domain = form.ActiveSurfaceBounds;
         for (var i = 1; i <= 5; i++)
             for (var j = 1; j <= 5; j++)
-            {
-                var (_, du, dv) = form.EvaluateWithDerivatives(domain.U.Evaluate(i / 6d), domain.V.Evaluate(j / 6d),
-                    SplineKnotSide.Left, SplineKnotSide.Left);
-                if (!(UnitDirection(du).Cross(UnitDirection(dv)).Dot(normal) > 0))
-                    throw new NotSupportedException("The planar boundary folds its Coons patch.");
-            }
+                CheckOrientation(i / 6d, j / 6d);
+
+        // A reflex corner can fold outside the grid. Stay inside the chart because a
+        // triangular patch collapses one side and has no regular normal on that side.
+        const double inset = 1e-4;
+        CheckOrientation(inset, inset);
+        CheckOrientation(1 - inset, inset);
+        CheckOrientation(inset, 1 - inset);
+        CheckOrientation(1 - inset, 1 - inset);
+
         var sheet = triangle ? BrepPrimitives.CreateTriangularControlSheet(form) : BrepPrimitives.CreateRectangularSplineSheet(form, null);
         return sheet.WithTolerance(Tolerance);
+
+        void CheckOrientation(double u, double v)
+        {
+            var (_, du, dv) = form.EvaluateWithDerivatives(domain.U.Evaluate(u), domain.V.Evaluate(v),
+                SplineKnotSide.Left, SplineKnotSide.Left);
+            if (!(UnitDirection(du).Cross(UnitDirection(dv)).Dot(normal) > 0))
+                throw new NotSupportedException("The planar boundary folds its Coons patch.");
+        }
 
         static Vector3d UnitDirection(Vector3d vector) => vector.TryNormalizeDirection(out var unit) ? unit : default;
     }

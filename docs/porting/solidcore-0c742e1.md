@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **39 current-pin items verified, 17 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **41 current-pin items verified, 20 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -1152,6 +1152,58 @@ Across 303 behavior rows, 39 have targeted proof and one belongs to the host.
 The 263 open candidates include 17 partial entries. Of 72 audits, 59 are
 reviewed and 13 remain partial. All 13 host boundaries have decisions.
 
+### Wave 2E20–2E23 — spline surface edits and directed depth
+
+**2E19 integration evidence.** Sketch passed 281/281 against the frozen
+Geometry library. The Sketch build followed the commit, which changed the
+binary's embedded revision. The verifier populated a separate Sketch input
+folder with the frozen 2E19 library before binding and checking its manifest.
+The 2E19 unfiltered Geometry run exposed the 124-turn spiral regression.
+The fixed `nurbs/spiral.rs::approx_spiral` still uses 1,000 − 6 spans as
+the adaptive limit. Only `b_spline_curve_n_lib.rs::create_helix_segment`
+refines past this threshold. The portable `ApproximateSpiralTests` fixture
+requires 997 controls, 995 actual sites, the original midpoint deviation
+and endpoint jets. Its recorded reported count includes a rejected doubling.
+
+2E20 exposed six chart routing refusals on the new prism group. 2E21 passed all seven corner controls, including the three convex cases.
+
+The three 2E21 failures came from two field replay controls and the
+partly completed seam removal. Replay on a reversed sheet now tests
+the original UV chart and the opposite first side. A refined target can
+already hold a coarser displacement. A finer field moving a boundary
+on a coarse target would change the grid, so the face operation refuses
+it. For the quadratic seam the left recovered control is 1.000002.
+Only the right receives the average, 1.000001. Both saved controls survive
+the rejected row. Their joint value is 1.0000015. The revised checks cover
+both rows, the accepted first pass, and the remaining knot vector.
+
+| Case | Pinned source, public entry and checks |
+| --- | --- |
+| #33811 transverse knots | `nurbs/srf_tool/p3.rs::join` and `p2.rs::remove_conditional_rows` map to `BSplineSurface.Join`. `SurfaceJoinParityTests` splits the pinned cubic-by-quadratic patch at .4 in U or .3 in V, inserts .5 on one transverse basis and .2 on the other, and compares both halves on an 11 by 11 grid within 1e-9. The inputs include a count refusal, mixed weights, translated domains, the homogeneous tolerance on a translated net and partial row retention. |
+| #33814 planar fold | `topology/brep/sheet.rs::face_spline_sheet` and `solidcore-ops/tests/face_cvs.rs` map to `Brep.GetFaceControlSurface` and `CreateEditableControlSheet`. The first six prism cap probes stopped at the rectangle reader on 2E20. The new path recognizes trimmed affine supports and builds the patch from oriented edge uses. The patch must keep its orientation at 25 interior stations and at four corner probes inset by 1e-4. `CoonsCornerFoldParityTests` exercises both sides of the reflex limit and the small fold inside the inset. |
+| #32569 boundary | `BSplineSurface.GetHeldBoundary` follows `nurbs/srf_rebuild.rs::held_row`. `SurfaceHeldBoundaryParityTests` compares the exact raised controls on all four sides, reserves exact slots before rounding, and checks knot ordering and multiplicity. |
+| #32569 refit | `nurbs/srf_rebuild.rs::{refit,refit_certificate,exact_poles}` and `solidcore-ops/src/surface_cvs.rs::rebuild` map to `RefitUniform`, `RebuildUniform` and `RebuildSplineSheet`. `SurfaceRefitParityTests` uses the native nonunit bent patch, an exact pole, a 1e-170 gap, a one-ULP sample domain and the certificate size refusal. `SurfaceRebuildTests` checks the fifth archived refusal at a cap of one via the certified bound and accepts the same two-by-two fit at 100. The stored capture and reference source remain the original controls. `SurfaceConstrainedRefitParityTests` compares exact and elevated held rows, incompatible plans, shared knots, budget refusals and the final certified bound. Multi-face constraints remain open. |
+| #33514 field | `nurbs/offset_field.rs` maps to `CreateOffsetField`, `SplineOffsetField.Apply` and `GetMovedSides`. `SplineOffsetFieldParityTests` compares normalized replay after retiming, refinement and elevation. It covers repeated selections, held rows, weighted supports, changing basis, exterior knots and endpoint station rounding. |
+| #33534 face | `solidcore-ops/src/surface_cvs/field.rs` maps to `Brep.CreateFaceOffsetField`, `WithFaceOffsetField` and `BrepOperations.ApplyFaceOffsetField`. `SheetOffsetFieldParityTests` follows a side into an adjacent sheet, checks a cylinder cap and rejects displacements that would open a seam. |
+| #33323 signed search | `query/contact.rs::{directed_penetration,signed_depth_at,point_trim_lower}` maps to `Brep.GetPenetrationDepth`. `PenetrationSearchParityTests` compares the torus inside a box against the diagonal inner equator, the disk center against a planar boundary, and a point beyond a circular trim. `PenetrationCylinderParityTests` covers a pin with other end stations, a lateral shift, a cap witness, an eccentric disk corner and conical taper. Both scans preserve outstanding upper bounds on exhaustion. Axial sample tightening uses a canonical cone or cylinder with certified cap stations and rational wall radii. A nonzero taper still needs a variable radial bound. Further curved support pruning and exact caller fuel accounting remain open. |
+
+| Frozen run | Build | Targeted | Passed / run | TUnit report SHA-256 |
+| --- | --- | --- | --- | --- |
+| 2E20 | 00:03:15.8466262 | 00:00:04.4831973 | 71/77 | `1F2D08A3D671D87B4B5324B23F31C828B7B808C8913F0DD5792481DB9E9A0D3D` |
+| 2E21 | 00:03:18.4129999 | 00:02:29.3224627 | 170/173 | `2B632928B951F2614823BEA4472EFE3C6B755C7668B491262D97A72A96D9110B` |
+| 2E22 | 00:01:31.4257179 | 00:00:51.8893857 | 194/194 | `DEE0F8F4F3A9E9EA6819E85D9E53506C5F96262539CD8E276C839D24A529B845` |
+| 2E23 | 00:01:03.8592228 | 00:00:08.9664055 | 207/207 | `7495904791772F14CA7E799DDA3A03DB24A920CBCA7AC4D4B3125954F360FB35` |
+
+2E22 passed 194/194, including all three earlier failures. 2E23 passed 207/207 with zero skips under the broader filter. The 2E23 candidate is `17A0AAA71A2C7D475E727B1DE958BD561216CED686A9B0448B45DDA28665E211`. Both targeted receipts have zero pending rechecks. Full-suite rechecks are recorded separately when the complete report is available.
+
+Sketch passed 281/281 on the exact 2E23 shared Geometry binary with SHA-256 `188F3ED75A780B4BDFE82B4CBE84308498EF186E9385ED974DEE9A07E4CF74ED`. Sketch report SHA-256 `5E65E9B133C412397DF9947BBDEE42F3B18463AFBF835D958A1E5C021287FEAA`.
+
+The completed **2E19** unfiltered Geometry receipt reports **18777/18778**,
+one failure, zero skips and a wall time of 00:52:05.8075034.
+The failing case was `ApproximateSpiralTests.Should_match_native_sites_radial_deviation_and_endpoint_derivatives(limit, 2, 2, 124, True, 0, 1E-09)`.
+Its exact arguments and assertion passed on the 2E23 frozen candidate.
+The 2E19 unfiltered report SHA-256 is `8C45ABF63C1FC1A3B5C977DED79580606B7A74AF1F9EDE8687E84A4967953962`.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -1217,19 +1269,19 @@ classification is subject to correction from the actual managed comparison.
 | [`efbbe67`](https://github.com/tangency-labs/solidcore/commit/efbbe67fe32fa78822a6a08e726762be3f588e64) #31553 solidcore: unions of densely knotted lofts no longer spend minutes certifying surfaces that are far apart | Audit | — | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` | Partial — wave 2E10 raw mismatch and common-grid controls plus opposing whole-wall union. Native end-to-end timing pending |
 | [`f639165`](https://github.com/tangency-labs/solidcore/commit/f6391657bc029a48070038bcf9402dfca878b99e) #32744 solidcore: the T-spline library moves from crates/geom into solidcore | Audit | — | `crates/solidcore-nurbs/src/lib.rs` (+6) | Partial — T-spline library relocation reviewed; managed T-mesh and sheet proof pending N5 |
 | [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Partial — wave 2E source bounds for regular sections in separated solver cells. Shared cells and tangencies pending |
-| [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Pending |
+| [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Partial — wave 2E23 bilinear and higher degree fits, poles, held rows and installed chart certificates. Shared topology pending |
 | [`4b4994f`](https://github.com/tangency-labs/solidcore/commit/4b4994ffcd1b7033c1e51c8cc7f145626a9e6a3c) #33396 NURBS evaluation: size the curve derivative and basis tables to the degree (same bits) | Audit | — | `crates/solidcore-kernel/src/nurbs/crv_nurb.rs` (+1) | Reviewed — degree/order-sized managed curve basis scratch already available |
 | [`6ed560d`](https://github.com/tangency-labs/solidcore/commit/6ed560d0876738c479f883cf53320cec3bd84fc3) #33464 Kernel: thicken, offset and import spline nets past 2^18 points (an imported 869 × 515 aircraft loft) | Behavior | N1 | `crates/solidcore-kernel/src/eval/spline.rs` (+7) | Verified — waves 1E, 1F and 2D4 (full 300 × 240 fuselage thickening and portable form) |
 | [`483bbfc`](https://github.com/tangency-labs/solidcore/commit/483bbfc7b4daf6e5fe793f4111cbe75249a99e42) #33484 NURBS surfaces: size the first-derivative tables to each direction's degree (same bits, up to 15% faster on ruled walls) | Audit | — | `crates/solidcore-kernel/src/nurbs/srf_nurb.rs` | Reviewed — separate U/V managed allocation sizes already available |
-| [`fefc5a2`](https://github.com/tangency-labs/solidcore/commit/fefc5a290b4e155e9e50bfcdfe2d821d32ebc357) #33514 solidcore: offset fields, a live edit of a spline surface that follows the surface's later changes | Behavior | N4 | `crates/solidcore-kernel/src/nurbs.rs` (+2) | Pending |
+| [`fefc5a2`](https://github.com/tangency-labs/solidcore/commit/fefc5a290b4e155e9e50bfcdfe2d821d32ebc357) #33514 solidcore: offset fields, a live edit of a spline surface that follows the surface's later changes | Behavior | N4 | `crates/solidcore-kernel/src/nurbs.rs` (+2) | Partial — wave 2E23 replay, held rows, weighted nets and open end sites. Exterior insertions beyond the active interval remain open |
 | [`291d955`](https://github.com/tangency-labs/solidcore/commit/291d95591f096e2212df97e33c324fcbd053c1ad) #33667 solidcore: a translated copy of a fitted trim reads back its proof | Behavior | N2 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Verified — wave 2A (translation-invariant certified fit reuse and proof-key bounds) |
 | [`2411e74`](https://github.com/tangency-labs/solidcore/commit/2411e74960bd661a7985faa72cfb8e8eccf83581) #33790 Kernel stub: stand-ins refuse instead of answering wrong values, and fuzz sample shapes move to cad-geom | Behavior | N1 | `crates/cad-geom/src/lib.rs` (+1) | Reviewed — SolidCraft host stub and fuzz tooling (no managed runtime path) |
-| [`be9b17e`](https://github.com/tangency-labs/solidcore/commit/be9b17e420c900d5e6d805d58ba52abbaa494328) #33534 solidcore-ops: Edit Face's in-place edit of a spline face by an offset field | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/offset_field.rs` (+3) | Pending |
+| [`be9b17e`](https://github.com/tangency-labs/solidcore/commit/be9b17e420c900d5e6d805d58ba52abbaa494328) #33534 solidcore-ops: Edit Face's in-place edit of a spline face by an offset field | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/offset_field.rs` (+3) | Partial — wave 2E22 field replay on refined and reversed supports, seam propagation, cap checks and radial record uses. Additional trim and continuity cases pending |
 | [`7365d81`](https://github.com/tangency-labs/solidcore/commit/7365d818ecc359efd832c40422589b7b9905135e) #33998 solidcore: a B-spline curve check finds coincident control points at its end as at its start | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p3.rs` | Verified — wave 1B |
 | [`4c1d529`](https://github.com/tangency-labs/solidcore/commit/4c1d529bac0ef0b21d5b8fb2628d97349682fede) #34117 solidcore: the global solver's maximising start and Rayfire split order hold for every set-up | Behavior | N1 | `crates/solidcore-kernel/src/geom/global_solver.rs` | Verified — wave 1D |
 | [`f3e59bb`](https://github.com/tangency-labs/solidcore/commit/f3e59bbb88c04de0e3831a729979baaa33a5c67d) #34011 solidcore: a perspective-projected curve's derivatives are those of the projected curve | Behavior | N1 | `crates/solidcore-kernel/src/curve/projected_curve.rs` | Verified — wave 1A |
 | [`94e836a`](https://github.com/tangency-labs/solidcore/commit/94e836a8d2ba237692d8d5787ca122cf3d168829) #32926 Surface Extend: Curvature builds every distance on a B-spline edge that it can reach (#32920) | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+1) | Pending |
-| [`819f0e0`](https://github.com/tangency-labs/solidcore/commit/819f0e0c1fe25872c8599e59a8abbf5912961aef) #33814 Spline edit: a dart-shaped flat face whose Coons patch folds at its reflex corner is refused | Behavior | N4 | `crates/solidcore-kernel/src/topology/brep/sheet.rs` (+1) | Pending |
+| [`819f0e0`](https://github.com/tangency-labs/solidcore/commit/819f0e0c1fe25872c8599e59a8abbf5912961aef) #33814 Spline edit: a dart-shaped flat face whose Coons patch folds at its reflex corner is refused | Behavior | N4 | `crates/solidcore-kernel/src/topology/brep/sheet.rs` (+1) | Verified — wave 2E21 reflex prism refusals, convex neighbors and triangular inset control |
 | [`53a564c`](https://github.com/tangency-labs/solidcore/commit/53a564c38ee938baa80edbc969bae843aaa848f0) #33669 Kernel: degree elevation stays on the curve when two knots are ulps apart | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/crv_tool/p1.rs` (+1) | Verified — wave 1B |
 | [`192fc1a`](https://github.com/tangency-labs/solidcore/commit/192fc1a4ac8f9ac9a93eedc09f02a94458e9a2ba) #33547 Enclose rounding when restricting SSI faces | Behavior | N2 | `crates/solidcore-ssi/src/patch.rs` (+1) | Partial — wave 2E original hulls over complete child rectangles including displaced cone and torus sweeps. Full branch coverage pending |
 | [`268b844`](https://github.com/tangency-labs/solidcore/commit/268b844f5e11eabd218a0fb0d5f761461c675cff) #33579 solidcore: the bounding box of a 'line' Bezier span of degree 4 or more covers where it runs past its ends (#33569) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p2.rs` | Verified — wave 1C |
@@ -1241,7 +1293,7 @@ classification is subject to correction from the actual managed comparison.
 | [`65bc149`](https://github.com/tangency-labs/solidcore/commit/65bc1492204adb5a118b23717c5a4b872008608d) #33475 Kernel: thicken and offset a big spline net several times faster (its patches worked beside each other) | Audit | — | `crates/solidcore-kernel/src/offset/construction/sheets.rs` (+2) | Reviewed — wave 2D4 deterministic parallel offset work and native full-size fuselage witness |
 | [`05e347b`](https://github.com/tangency-labs/solidcore/commit/05e347bcedefc8ea59ebdd924f9ca115210922ca) #32523 Forms: Pull moves the points of a Form onto a CAD body and proves the offset over the whole surface (#29425) | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+22) | Pending |
 | [`27eb568`](https://github.com/tangency-labs/solidcore/commit/27eb56887011b4b50f3802086e03a2b49b10d56d) #35041 solidcore-nurbs: geom's spline types move in (spline, Grid) | Audit | — | `crates/solidcore-nurbs/src/grid.rs` (+7) | Reviewed — native spline/grid relocation with original re-exports |
-| [`5a53eca`](https://github.com/tangency-labs/solidcore/commit/5a53eca6952434ec10a2545c2ad360b696b4cbaf) #33811 solidcore: joining two surface pieces keeps both when their knots across the joint differ | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/srf_tool/p3.rs` | Pending |
+| [`5a53eca`](https://github.com/tangency-labs/solidcore/commit/5a53eca6952434ec10a2545c2ad360b696b4cbaf) #33811 solidcore: joining two surface pieces keeps both when their knots across the joint differ | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/srf_tool/p3.rs` | Verified — wave 2E22 both split directions, unequal transverse knots and homogeneous seam budget with partial row retention |
 | [`cca95ef`](https://github.com/tangency-labs/solidcore/commit/cca95eff206aa0dce15396e09ba3a3ffbb919dea) #31971 Extend: Tangent runs off flat, and a strip can stand perpendicular to the surface | Behavior | N3 | `crates/solidcore-kernel/src/eval/surface.rs` (+4) | Pending |
 | [`33a3601`](https://github.com/tangency-labs/solidcore/commit/33a360193e28ed4f2577f07b03890f9bd6788207) #34257 Boundary Surface: a failed curve fit says which curve and why, instead of "status 1001" | Behavior | N3 | `crates/solidcore-kernel/src/geom/spline_space.rs` (+1) | Pending |
 | [`27c9b59`](https://github.com/tangency-labs/solidcore/commit/27c9b59e53c8b038224416c98ae93ae06eb17c93) #34169 solidcore: the degenerate row check measures a row's size, and calls a collapsed row degenerate only where an iso line collapses (#34157) | Behavior | N1 | `crates/solidcore-kernel/src/surface/surface/assert_valid.rs` | Verified — wave 1C |
@@ -1551,7 +1603,7 @@ classification is subject to correction from the actual managed comparison.
 | [`99e5228`](https://github.com/tangency-labs/solidcore/commit/99e52285d4412ebcea26aacacea4690580eea215) #33023 Hole threads: find tapped walls from exact geometry | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+1) | Pending |
 | [`d0d853d`](https://github.com/tangency-labs/solidcore/commit/d0d853ded8bf5a13120dead14f4497b8b04faf2b) #33545 solidcore: a probe's rays share the body's query cache instead of building it every ray | Audit | — | `crates/solidcore-kernel/src/query/brep.rs` (+3) | Reviewed — wave 2D5 fresh and cached scans and both missing-trim seam crossings pass |
 | [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 2E7 adds rational projected and offset spline extrema, including continued charts. Other procedural carriers remain open |
-| [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Partial — wave 2E19 sphere, equal-span coaxial walls, planar slabs and retained support refusals. General curved depth search pending |
+| [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Partial — wave 2E23 signed subdivision, trimmed witnesses, cylinder ceilings and finite axial depth intervals. General curved pruning and work accounting remain open |
 | [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Partial — wave 2D5 retained-offset and form-only controls pass; fast edit policy pending |
 | [`89026bf`](https://github.com/tangency-labs/solidcore/commit/89026bf88ebea1bf3dcaa7445ba7edfc7a41ff02) #33614 solidcore goldens: the below-tolerance cone test no longer pins the face count of a B-rep that the refusal drops (#32293) | Audit | — | `crates/goldens/src/units/primitive_primitive_creation_p2.rs` | Reviewed — reference scratch topology assertion removed; public refusal tracked in T1 |
 | [`f68e2e9`](https://github.com/tangency-labs/solidcore/commit/f68e2e9d1637f7fb052891bf1f0fa2dc32b2aef5) #33744 solidcore: a probe's ray hits are placed by their face, and plane and cylinder faces are crossed in closed form | Behavior | Q2 | `crates/solidcore-kernel/src/query/brep.rs` (+1) | Verified — waves 2D7–D9 plane and cylinder crossings, prepared face placement and stale labels |

@@ -76,7 +76,7 @@ public sealed partial class Brep
     private ControlNetFace ReadSelectedControlFace(BrepFaceId id, bool softSelection = false)
     {
         var face = RequireFaceForQuery(id);
-        if (face.Plane is not { } plane)
+        if (ReadEditablePlane(face) is not { } plane)
         {
             var sides = ReadSplineFaceSides(face, allowAnalyticForm: true);
             CheckSelectionSize(face.NurbsForm);

@@ -644,6 +644,52 @@ parameter evaluation, inversion, reversal, and exact quadratic spline conversion
 
 ## Surfaces and surface editing
 
+### Rebuild a patch within a tolerance
+
+Use `BSplineSurface.RefitUniform` to keep the original parameter rectangle.
+For a clamped polynomial patch, `RebuildUniform` returns a unit-square
+surface with a certified upper bound on the distance at corresponding
+normalized parameters. Both operations preserve the four corners. A
+degree-one fit with one span in each direction fits just those corners.
+
+For a single editable face, `Brep.RebuildSplineSheet` also checks the bound
+against your limit in model units. The bound is available when the fit
+exceeds the requested tolerance.
+
+```csharp
+var (sheet, bound) = body.RebuildSplineSheet(
+    degreeU: 3, degreeV: 3, spansU: 4, spansV: 2, maximumDeviation: 0.01);
+if (sheet is null)
+    Console.WriteLine($"Required deviation allowance: {bound:G6}");
+```
+
+### Replay a face edit
+
+Use `GetFaceControlSurface` to locate the control to move in the editable
+chart. In this example the selected support has at least four controls in
+each direction. The displacement is in model units.
+
+```csharp
+var field = body.CreateFaceOffsetField(face,
+    [new SurfaceControlPointOffset(new(1, 2), new Vector3d(0, 0, 0.25))]);
+var edited = body.WithFaceOffsetField(face, field);
+```
+
+The field stores displacement vectors in a normalized parameter rectangle.
+A polynomial patch can receive the same edit after knot insertion or degree
+elevation. A weighted patch needs the same normalized basis. A moved side
+also needs compatible neighbors. For portable bodies, use
+`BrepOperations.CreateFaceOffsetField` and `BrepOperations.ApplyFaceOffsetField`.
+
+### Join two spline patches
+
+Call `first.Join(second, SurfaceParameterAxis.U, tolerance)` to attach
+the end of the first U domain to the start of the second. The patches
+must run the same way across the seam. When their V domains agree, the
+join reconciles different interior V knots before combining the boundary
+controls. The seam uses the homogeneous average of the two rows. Check
+edge coincidence separately. The tolerance controls knot removal.
+
 [Surface point drops](porting/surface-point-drops.md) find nearest,
 normal, and tolerance-qualified points on bounded spline surfaces, with
 UV parameters and spatial witnesses.

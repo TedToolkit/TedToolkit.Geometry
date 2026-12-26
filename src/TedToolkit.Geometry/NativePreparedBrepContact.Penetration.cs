@@ -42,12 +42,7 @@ internal sealed partial class NativePreparedBrepContact
         var left = ReadPlanes(first, work);
         var right = ReadPlanes(other, work);
         if (left is null || right is null)
-        {
-            // Any point inside a solid has clearance at most half its
-            // narrowest enclosing width. Both hulls also limit the overlap.
-            var upper = Math.Min(Ceiling(a.X, b.X), Math.Min(Ceiling(a.Y, b.Y), Ceiling(a.Z, b.Z)));
-            return new(0, Math.Max(0, upper));
-        }
+            return SearchDepth(first, other, left, right, origin, tolerance, double.PositiveInfinity, 0, work);
 
         var axes = new List<Vector3d>();
         foreach (var face in left.Concat(right))
@@ -77,20 +72,15 @@ internal sealed partial class NativePreparedBrepContact
         }
         var ab = DirectedDepth(left, other, right, slabsB, origin, tolerance, ceiling, 0, work);
         var ba = DirectedDepth(right, first, left, slabsA, origin, tolerance, ceiling, ab.LowerBound, work);
-        return new(ba.LowerBound, Math.Max(ab.UpperBound, ba.UpperBound));
+        var result = new BrepPenetrationDepth(ba.LowerBound, Math.Max(ab.UpperBound, ba.UpperBound));
+        return result.IsResolved(tolerance) ? result :
+            SearchDepth(first, other, left, right, origin, tolerance, result.UpperBound, result.LowerBound, work);
 
         static double Shift(ParameterInterval first, ParameterInterval second)
         {
             var lo = Math.Min(first.Min, second.Min);
             var hi = Math.Max(first.Max, second.Max);
             return lo > 0 && lo >= .5 * hi ? lo : hi < 0 && hi <= .5 * lo ? hi : 0;
-        }
-
-        static double Ceiling(ParameterInterval first, ParameterInterval second)
-        {
-            var overlap = Math.Min(((Interval)first.Max - second.Min).High, ((Interval)second.Max - first.Min).High);
-            var width = Math.Max(((Interval)first.Max - first.Min).High, ((Interval)second.Max - second.Min).High);
-            return Math.Min(overlap, Math.BitIncrement(.5 * width));
         }
     }
 

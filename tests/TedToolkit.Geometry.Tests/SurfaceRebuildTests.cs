@@ -93,7 +93,18 @@ internal sealed class SurfaceRebuildTests
         await Assert.That(() => surface.GetCertifiedDeviationBound(surface.Reparameterize(Retimed))).Throws<ArgumentException>();
         await Assert.That(() => surface.RebuildUniform(0, 3, 1, 1)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => surface.RebuildUniform(3, 3, 0, 1)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(() => surface.RebuildUniform(1, 1, 1, 1)).Throws<ArgumentOutOfRangeException>();
+        // The archived fifth refusal now follows from the certified bound at the original tolerance.
+        var coarse = sheet.RebuildSplineSheet(1, 1, 1, 1, 1d);
+        await Assert.That(coarse.Sheet).IsNull();
+        await Assert.That(coarse.DeviationBound).IsGreaterThan(1d);
+        var accepted = sheet.RebuildSplineSheet(1, 1, 1, 1, 100);
+        await Assert.That(accepted.DeviationBound).IsEqualTo(coarse.DeviationBound);
+        var patch = accepted.Sheet!.GetSplineSheetControlSurface();
+        await Assert.That(patch.ControlPointCountU).IsEqualTo(2);
+        await Assert.That(patch.ControlPointCountV).IsEqualTo(2);
+        foreach (var u in new[] { 0d, 1d })
+            foreach (var v in new[] { 0d, 1d })
+                await Assert.That(surface.Evaluate(u, v).OffsetFrom(patch.Evaluate(u, v)).Length).IsLessThan(1e-12);
         await Assert.That(() => sheet.RebuildSplineSheet(3, 3, 1, 1, double.NaN)).Throws<ArgumentOutOfRangeException>();
         await Assert.That(() => surface.RebuildUniform(3, 3, 500, 500)).Throws<ArgumentException>();
         await Assert.That(() => surface.RebuildUniform(3, 3, 1, 1, new(true))).Throws<OperationCanceledException>();

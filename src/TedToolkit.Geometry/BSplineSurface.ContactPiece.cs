@@ -8,11 +8,13 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineSurface
 {
-    internal IEnumerable<ContactPiece> ReadContactPieces(Bounds2d modeled, Point3d origin, Point3d? analyticOrigin)
+    internal IEnumerable<ContactPiece> ReadContactPieces(Bounds2d modeled, Point3d origin, Point3d? analyticOrigin, Action? poll = null)
     {
         var netSize = 0d;
         for (var i = 0; i < _controlPoints.Length; i++)
         {
+            if ((i & 255) == 0)
+                poll?.Invoke();
             var w = _weights.Length == 0 ? 1 : _weights[i];
             var point = _controlPoints[i];
             var weighted = new Vector3d(point.X * w, point.Y * w, point.Z * w);
@@ -30,6 +32,7 @@ public sealed partial class BSplineSurface
         const double endpointSlack = 8 * 2.220446049250313e-16;
         foreach (var patch in DecomposeToBezierPatches())
         {
+            poll?.Invoke();
             var (u, v) = (patch.ActiveSurfaceBounds.U, patch.ActiveSurfaceBounds.V);
             if (modeled.Max.X <= u.Min || modeled.Min.X >= u.Max || modeled.Max.Y <= v.Min || modeled.Min.Y >= v.Max)
                 continue;
@@ -149,6 +152,46 @@ public sealed partial class BSplineSurface
             }
             var slack = _widen * norm + Gamma(3) * _magnitude * norm;
             return (min - slack, max + slack);
+        }
+
+        // surface/distance_bound.rs::hull_bound. ReadContactPieces has already
+        // subtracted the query point from the homogeneous numerator. The mean
+        // support separates a slanting patch sooner than its coordinate box can.
+        internal double DistanceFloor()
+        {
+            var sum = default(Vector3d);
+            var net = Bounds3d.Empty;
+            foreach (var point in _points)
+            {
+                sum = sum.Add(point.OffsetFrom(default));
+                net = net.Include(point);
+            }
+
+            var x = Gap(net.Min.X, net.Max.X);
+            var y = Gap(net.Min.Y, net.Max.Y);
+            var z = Gap(net.Min.Z, net.Max.Z);
+            var box = Math.Sqrt(x * x + y * y + z * z) * (1 - Gamma(5));
+            if (!double.IsFinite(box))
+                throw new ArithmeticException("The contact patch distance exceeds double precision.");
+            var length = Math.Sqrt(sum.LengthSquared);
+            if (!(length > 0 && double.IsFinite(length)))
+                return box;
+
+            var unit = sum.Divide(length);
+            var norm = Math.Sqrt(unit.LengthSquared) * (1 + Gamma(6));
+            var least = double.PositiveInfinity;
+            foreach (var point in _points)
+                least = Math.Min(least, point.X * unit.X + point.Y * unit.Y + point.Z * unit.Z);
+            var size = Math.Max(net.Min.MaximumMagnitude, net.Max.MaximumMagnitude);
+            var slack = 2 * _widen * norm + Gamma(3) * size * 3 * norm;
+            var support = (least - slack) / norm * (1 - Gamma(2));
+            return double.IsFinite(support) ? Math.Max(box, support) : box;
+
+            double Gap(double low, double high)
+            {
+                var gap = Math.Max(0, Math.Max(low - _widen, -(high + _widen)));
+                return Math.Max(0, gap - Gamma(1) * (Math.Max(Math.Abs(low), Math.Abs(high)) + _widen));
+            }
         }
 
         internal ContactPiece[] Quarters()
