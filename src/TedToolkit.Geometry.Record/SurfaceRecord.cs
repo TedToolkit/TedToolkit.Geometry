@@ -13,6 +13,7 @@ namespace TedToolkit.Geometry.Record;
 [JsonDerivedType(typeof(TorusSurfaceRecord), "torus")]
 [JsonDerivedType(typeof(ToroidalSurfaceRecord), "toroidal")]
 [JsonDerivedType(typeof(SplineSurfaceRecord), "spline")]
+[JsonDerivedType(typeof(TSplineSurfaceRecord), "tSpline")]
 [JsonDerivedType(typeof(HomogeneousSplineSurfaceRecord), "homogeneousSpline")]
 [JsonDerivedType(typeof(PlacedRevolutionSurfaceRecord), "placedRevolution")]
 [JsonDerivedType(typeof(LinearExtrusionSurfaceRecord), "linearExtrusion")]

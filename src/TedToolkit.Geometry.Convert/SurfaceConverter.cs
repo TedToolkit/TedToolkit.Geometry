@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using TedToolkit.Geometry.Record;
 using static TedToolkit.Geometry.Convert.CoordinateConversion;
 
@@ -23,6 +24,7 @@ public static partial class SurfaceConverter
             TorusSurface3d torus => new TorusSurfaceRecord(Write(torus.Frame), torus.MajorRadius, torus.MinorRadius, torus.TubeStartRadians),
             ToroidalSurface3d torus => new ToroidalSurfaceRecord(Write(torus.Frame), torus.MajorRadius, torus.MinorRadius, torus.SelectOuter),
             BSplineSurface spline => WriteSpline(spline),
+            TSplineSurface3d cage => WriteTSpline(cage),
             HomogeneousBSplineSurface spline => new HomogeneousSplineSurfaceRecord(spline.DegreeU, spline.DegreeV,
                 Write(spline.ControlPoints), [.. spline.KnotsU], [.. spline.KnotsV]),
             PeriodicSplineSurface3d periodic => ToRecord(periodic.Spline),
@@ -64,6 +66,7 @@ public static partial class SurfaceConverter
             SphereSurfaceRecord sphere => new SphereSurface3d(ReadFrame(sphere.Frame), sphere.Radius),
             TorusSurfaceRecord torus => new TorusSurface3d(ReadFrame(torus.Frame), torus.MajorRadius, torus.MinorRadius, torus.TubeStartRadians),
             ToroidalSurfaceRecord torus => new ToroidalSurface3d(ReadFrame(torus.Frame), torus.MajorRadius, torus.MinorRadius, torus.SelectOuter),
+            TSplineSurfaceRecord cage => ReadTSpline(cage),
             HomogeneousSplineSurfaceRecord splineRecord => ReadHomogeneousSpline(splineRecord),
             PlacedRevolutionSurfaceRecord revolution => ReadRevolution(revolution),
             LinearExtrusionSurfaceRecord extrusion => new LinearExtrusionSurface3d(CurveConverter.ToKernel(extrusion.Profile),
@@ -80,6 +83,28 @@ public static partial class SurfaceConverter
             OffsetFaceDefinitionRecord offset => ReadOffsetFaceDefinition(offset),
             _ => throw new NotSupportedException($"Unsupported surface record {surface.GetType().Name}."),
         };
+    }
+
+    private static TSplineSurfaceRecord WriteTSpline(TSplineSurface3d surface)
+    {
+        var runs = ImmutableArray.CreateBuilder<TSplineRunRecord>(surface.Runs.Length);
+        foreach (var run in surface.Runs)
+            runs.Add(new(run.IsColumn, run.Line, run.From, run.To));
+        return new(surface.DegreeU, surface.DegreeV, [.. surface.KnotsU], [.. surface.KnotsV],
+            runs.MoveToImmutable(), Write(surface.ControlPoints), [.. surface.Weights]);
+    }
+
+    private static TSplineSurface3d ReadTSpline(TSplineSurfaceRecord surface)
+    {
+        surface.ValidateStructure();
+        var runs = new TSplineRun[surface.Runs.Length];
+        for (var i = 0; i < runs.Length; i++)
+        {
+            var edge = surface.Runs[i];
+            runs[i] = new(edge.IsColumn, edge.Line, edge.From, edge.To);
+        }
+        return new(surface.DegreeU, surface.DegreeV, surface.KnotsU.AsSpan(), surface.KnotsV.AsSpan(), runs,
+            Read(surface.Controls), surface.Weights.AsSpan());
     }
 
     private static BSplineSurface ReadWeldFaceForm(WeldBeadSectionDefinitionRecord record)

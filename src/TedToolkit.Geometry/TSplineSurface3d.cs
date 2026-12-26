@@ -126,6 +126,7 @@ public sealed partial class TSplineSurface3d : ISurface3d
     /// <param name="degree">The authored degree in both directions, one or three.</param>
     /// <returns>A unit-weight cage with one unit of parameter per visible span.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A dimension, span count or degree is outside the creation limits.</exception>
+    /// <exception cref="NotSupportedException">A frame control exceeds 100,000 units on either axis.</exception>
     public static TSplineSurface3d CreateFlat(double width, double height, int spansU, int spansV, int degree = 3)
     {
         if (width is not (> 0 and <= 100_000))
@@ -152,7 +153,11 @@ public sealed partial class TSplineSurface3d : ISurface3d
             points[k] = new(width * Greville(u, i) / spansU, height * Greville(v, j) / spansV, 0);
             weights[k] = 1;
         }
-        return new(degree, degree, mesh, points, weights);
+        // The saved definition checks every coordinate after initial construction.
+        // The exterior Greville points can reach beyond a valid visible size.
+        var result = new TSplineSurface3d(degree, degree, mesh, points, weights);
+        result.RequireEditableCage();
+        return result;
 
         // Rays reaching the frame repeat the last line. The inner p values
         // of a local vector on the full mesh therefore straddle its anchor.

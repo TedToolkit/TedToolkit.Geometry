@@ -34,6 +34,7 @@ The intersection is a 5 × 10 × 10 rectangular solid. Modeling inputs must sati
 | --- | --- |
 | Run Boolean operations and edit topology | `BrepOperations` union, intersection, difference, split, sew and healing. [Solid operations](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
 | Build and modify solids or sheets | Extrusions, revolutions, sweeps, lofts, rounds, chamfers, shell, thickening, draft and offsets. |
+| Edit a portable T-spline | Use `SurfaceOperations.SplitTSplineCells`, `MoveTSplineControls` and `MergeTSplineCells` to keep local edits. Call `ToSplineSurface` when you need a complete tensor grid. |
 | Extend a sheet edge | `BrepOperations.ExtendSheetFeature` returns the new record and any midpoint fallback. For a curved face, inspect `Result.ReturnCheck` for unresolved contact with the source. [Sheet extension](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#measure-a-sheet-extension) |
 | Read a face control grid | Use `BrepOperations.ReadFaceControlNet` to inspect trim restrictions, tied poles and seams before choosing a control. [Control nets](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#inspect-the-support-of-a-face) |
 | Replay a control point edit | Capture the moves with `BrepOperations.CreateFaceOffsetField` and apply them to a compatible body with `BrepOperations.ApplyFaceOffsetField`. The returned record retains the radial edge uses. |

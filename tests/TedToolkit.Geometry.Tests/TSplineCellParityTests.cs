@@ -164,6 +164,48 @@ internal sealed class TSplineCellParityTests
             new Point3d[9], Enumerable.Repeat(1d, 9).ToArray())).Throws<ArgumentException>();
     }
 
+    [Test]
+    public async Task Should_enforce_the_size_limit_against_visible_and_hidden_points_during_creation_and_editing()
+    {
+        var linear = TSplineSurface3d.CreateFlat(100_000, 100_000, 1, 1, 1);
+        await Assert.That(linear.Evaluate(1, 1)).IsEqualTo(new Point3d(100_000, 100_000, 0));
+        await Assert.That(() => linear.MoveControlPoints([new(3, new(0, 1, 0))])).Throws<NotSupportedException>();
+        await Assert.That(() => TSplineSurface3d.CreateFlat(100_001, 1, 1, 1, 1)).Throws<ArgumentOutOfRangeException>();
+
+        // The last hidden line of a one-span cubic sits at Greville value 5/3.
+        var cubic = TSplineSurface3d.CreateFlat(60_000, 60_000, 1, 1);
+        await Assert.That(cubic.ControlPoints[15]).IsEqualTo(new Point3d(100_000, 100_000, 0));
+        await Assert.That(() => TSplineSurface3d.CreateFlat(60_001, 1, 1, 1)).Throws<NotSupportedException>();
+        await Assert.That(() => TSplineSurface3d.CreateFlat(1, 100_000, 1, 1)).Throws<NotSupportedException>();
+        await Assert.That(() => cubic.MoveControlPoints([new(6, new(1, 0, 0))])).Throws<NotSupportedException>();
+        // cage.rs::edge_share_line applies rows, then columns. At either
+        // end the frame takes 5/3 of the edge shift and −2/3 of its neighbour.
+        // Moving 6 alone by −1 gives 7 a shift of −5/3. That makes 7 the
+        // inside neighbour of 11, so 15 goes outward by 10/9 past the limit.
+        await Assert.That(() => cubic.MoveControlPoints([new(6, new(-1, 0, 0))])).Throws<NotSupportedException>();
+        var inward = cubic.MoveControlPoints([new(6, new(-1, 0, 0)), new(10, new(-1, 0, 0))]);
+        await Assert.That(inward.ControlPoints[15].X).IsEqualTo(100_000d - 5d / 3).Within(1e-9);
+        await Assert.That(inward.Evaluate(1, 0).X).IsEqualTo(59_999d).Within(1e-9);
+        await Assert.That(cubic.ControlPoints[6].X).IsEqualTo(60_000d);
+    }
+
+    [Test]
+    public async Task Should_evaluate_the_authored_cross_before_and_after_removing_its_lifted_middle_control()
+    {
+        var cage = TSplineSurface3d.CreateFlat(100, 60, 4, 4);
+        var split = cage.SplitCells([new(1.5, 1.5)]);
+        var lifted = split.MoveControlPoints([new(23, new(0, 0, 10))]);
+        // At (3/2,3/2), the new control contributes (3/4)^2 while the
+        // denominator of this crossed mesh is 577/576, despite unit weights.
+        await Assert.That(lifted.Evaluate(1.5, 1.5).Z).IsEqualTo(3240d / 577).Within(1e-12);
+        var sample = lifted.Evaluate(1.25, 1.25);
+        await Assert.That(sample.OffsetFrom(new(32.598649945323544, 19.55918996719413, 3.635011951020268)).Length)
+            .IsLessThan(1e-11);
+        var recovered = lifted.MergeCells(Quarters(1.5, 1.5));
+        await SameCage(cage, recovered);
+        await Assert.That(recovered.Evaluate(1.25, 1.25).OffsetFrom(new(31.25, 18.75, 0)).Length).IsLessThan(1e-12);
+    }
+
     private static Point2d[] Quarters(double u, double v) =>
         [new(u - .25, v - .25), new(u + .25, v - .25), new(u - .25, v + .25), new(u + .25, v + .25)];
 

@@ -850,6 +850,38 @@ be produced within the supported limits, keep the original cage and
 inspect `IsRegular` before calling `ToTensor`. Merging removes authored
 controls. Save the original snapshot for an exact undo.
 
+### Keep an editable junction or build a sheet
+
+Save a `TSplineSurfaceRecord` to retain the short grid lines, rational
+weights and hidden frame. Use the declared type `SurfaceRecord` for JSON
+so the next reader can identify the surface from the `tSpline` tag.
+This example starts with the split cage above.
+
+```csharp
+SurfaceRecord record = SurfaceConverter.ToRecord(split);
+var json = JsonSerializer.Serialize<SurfaceRecord>(record);
+var saved = JsonSerializer.Deserialize<SurfaceRecord>(json)
+    ?? throw new InvalidOperationException("Missing surface.");
+var restored = (TSplineSurface3d)SurfaceConverter.ToKernel(saved);
+var sheet = BrepPrimitives.CreateTSplineSheet(restored, oneFace: false);
+```
+
+The example uses `System.Text.Json`, `TedToolkit.Geometry.Record` and
+`TedToolkit.Geometry.Convert`. With the default `oneFace: true`, the
+builder first tries to extend short lines into one complete grid. Set
+`oneFace` to false for local patches on an irregular cage. Each patch
+uses its own unit square. A long side can share separate edges with two
+neighbors. The builder checks the common edge against both trims and
+refuses a jump across repeated knots. A regular cage yields one face in
+its original active parameter range with either setting.
+
+Use `GetNearestControlPointIndex` for a visible control in cage coordinates.
+A tie goes to the first control in storage order. `MovePickedControlPointsTo`
+resolves all picks before moving any of them. Two hits on the same control
+cancel the request. A split can change the indices, so resolve the picks
+again after a topology edit. A corner move can also shift controls in the
+hidden frame. The 100,000-unit limit applies to each coordinate there too.
+
 ### Pull controls to an offset
 
 Use `FormTargetPull.Land` to reach a measured clearance. Supply a batch
@@ -863,6 +895,45 @@ hits as they are. To pull in a direction, include the direction in
 `FormPullStart`. Inspect each return before editing the cage. A miss
 reports the closest measured distance to the requested offset. An
 unmeasured point has no distance. Neither gives a position to install.
+
+### Use a body as the pull target
+
+Call `FormTargetPull.PrepareBody(body, faces)` once for the controls
+that share a target. The optional face selection governs the initial hit.
+The offset walk measures against all faces. An unselected face can block
+a directed pull. Inspect each start and keep its original control index
+when collecting successful starts for a batch.
+
+```csharp
+var target = FormTargetPull.PrepareBody(body);
+var first = target.Start(point, offset);
+if (first.Start is { } start)
+{
+    var result = FormTargetPull.Land([start], offset,
+        target.LandingTolerance, target.Measure)[0];
+    if (result.Point is { } landed)
+        Console.WriteLine(landed);
+}
+```
+
+Use a nonnegative offset for a sheet. A solid also accepts negative
+offsets toward its interior. A successful landing certifies the measured
+point. The surface between the moved controls needs a separate clearance
+check.
+
+### Repeat a Form around an axis
+
+Call `FormCircularSymmetry3d.Project` with a quad cage, a point on the
+axis, its direction and the number of sectors. Supply `sectorControl`
+to keep the sector containing that control. Omitting it averages the
+rotated copies. The reporting tolerance affects how many points count
+as moved or mismatched. The pairing and fold checks use their own limits.
+
+On success, keep the returned cage and its `Symmetry` together. Use
+`TryExpandFaceSelection` for a repeated face selection and `TryConstrain`
+for absolute control targets. Targets in a shared orbit are rotated to a
+common sector and averaged. A control on the axis can only slide along
+it. Recompute the correspondence after changing the face layout.
 
 ### Smooth cage controls
 
