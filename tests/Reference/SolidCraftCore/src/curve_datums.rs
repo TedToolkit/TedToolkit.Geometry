@@ -139,7 +139,7 @@ fn main() {
         (asym, UNIT)], 0.75), read_along);
     report("chain-empty", ops::point_along_curves(&[], 0.5), read_along);
     let kernel = Kernel::default();
-    let tolerance = Tolerances { linear: 1e-9, ..Tolerances::of_model(&kernel) };
+    let tolerance = Tolerances { linear: 1e-10, ..Tolerances::of_model(&kernel) };
     let line = solidcore_convert::curve(&line([-40., 0., 0.], O)).unwrap();
     let spline = solidcore_convert::curve(&regular).unwrap();
     let error = kernel::curve::point_at_fraction_of_chain(&kernel, &[(&line, UNIT), (&spline, UNIT)], 0.75, &tolerance)

@@ -131,9 +131,72 @@ internal sealed class CurveDatumTests
             [new(new SegmentRecord(O, new(2e-6, 0, 0)), 0, 1),
                 new(new SegmentRecord(new(2e-6, 0, 0), new(4e-6, 0, 0)), 0, 1)], .5)));
         await Compare(reference, "chain-empty", () => Read(DatumOperations.GetPointAlongChain([], .5)));
-        await Compare(reference, "chain-floor", () => Read(DatumCurveQueries.GetPointAtFraction(
-            [new(new LineSegment3d(new(-40, 0, 0), default), 0, 1),
-                new(CurveConverter.ToKernel(Symmetric), 0, 1)], .75, new DatumTolerances(1e-9, 50))));
+    }
+
+    // geom/datum/curve/tests.rs::a_chain_too_short_or_too_fine_is_refused_by_variant.
+    // The archived chain-floor query at 1e-9 now succeeds under the Simpson enclosure.
+    [Test]
+    public async Task Should_certify_the_chain_at_one_nanounit_and_report_its_floor_at_a_tenth()
+    {
+        var cubic = CurveConverter.ToKernel(Symmetric);
+        DatumCurveSpan[] pieces = [new(new LineSegment3d(new(-40, 0, 0), default), 0, 1), new(cubic, 0, 1)];
+        var located = DatumCurveQueries.GetPointAtFraction(pieces, .75, new DatumTolerances(1e-9, 50));
+        var expected = IndependentChainStation();
+        await Assert.That(located.ErrorBound).IsLessThanOrEqualTo(1e-9);
+        await Assert.That(located.Point.OffsetFrom(expected).Length + 1e-13).IsLessThanOrEqualTo(located.ErrorBound);
+
+        const double fine = 1e-10;
+        var status = CurveLength.ReadLengthBounds(cubic, new(0, 1), fine / 8, out var bracket);
+        await Assert.That(status).IsEqualTo(CurveLength.LengthBoundsStatus.WiderThanRequested);
+        var half = .5 * (bracket.Upper - bracket.Lower);
+        await Assert.That(half + .75 * half).IsGreaterThan(fine);
+        var refused = await Assert.That(() => DatumCurveQueries.GetPointAtFraction(pieces, .75, new DatumTolerances(fine, 50)))
+            .Throws<DatumConstructionException>();
+        await Assert.That(refused?.Reason).IsEqualTo(DatumFailure.LengthBelowFloor);
+        await Assert.That(refused?.RequestedAccuracy ?? double.NaN).IsEqualTo(fine);
+        await Assert.That(refused?.ReachedBound ?? double.NaN).IsGreaterThan(fine);
+    }
+
+    private static Point3d IndependentChainStation()
+    {
+        // Speed = 30 sqrt(2) sqrt(1 + 2t²(1-t)²). Integrate the binomial series
+        // independently of spline subdivision and invert the prefix by bisection.
+        var target = .75m * (40 + Length(1)) - 40;
+        var low = 0m;
+        var high = 1m;
+        for (var i = 0; i < 56; i++)
+        {
+            var middle = (low + high) / 2;
+            if (Length(middle) < target)
+                low = middle;
+            else
+                high = middle;
+        }
+        var t = (low + high) / 2;
+        return new((double)(t * (30 + t * (30 - 20 * t))), (double)(30 * t * (1 - t)), 0);
+
+        static decimal Length(decimal t)
+        {
+            // I_k = integral of [s(1-s)]^k from 0 to t. Differentiate
+            // (1-2s)[s(1-s)]^k to obtain the recurrence below. The expansion
+            // argument is at most 1/8. The first omitted term bounds the arc-length
+            // error by 30 sqrt(2) / 8^17, leaving under 1e-13 in position.
+            var integral = t;
+            var power = 1m;
+            var coefficient = 1m;
+            var sum = t;
+            for (var k = 1; k <= 32; k++)
+            {
+                power *= t * (1 - t);
+                integral = (k * integral - (1 - 2 * t) * power) / (4 * k + 2);
+                if (k % 2 != 0)
+                    continue;
+                var j = k / 2;
+                coefficient = coefficient * (3 - 2 * j) / j;
+                sum += coefficient * integral;
+            }
+            return 30 * 1.414213562373095048801688724m * sum;
+        }
     }
 
     [Test]

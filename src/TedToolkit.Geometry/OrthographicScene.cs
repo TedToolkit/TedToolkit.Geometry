@@ -50,6 +50,10 @@ public enum OrthographicSceneLimit
     Tracks,
     /// <summary>The number of visibility rays used to classify the tracks.</summary>
     Rays,
+    /// <summary>The number of projected straight chord entries across the crossing grid.</summary>
+    CrossingGrid,
+    /// <summary>The number of candidate visits listed by the straight chord crossing grid.</summary>
+    CrossingPairs,
 }
 
 /// <summary>Reports that the scene query exceeded one of its work limits.</summary>
@@ -138,7 +142,7 @@ public static class OrthographicScene
     /// body enclosure exceeds 10¹² model units in absolute value along any world axis.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A placement names a definition outside the supplied list,
     /// a track, ray, or worker limit is negative, or the trim sample count is outside 1 through 4,096.</exception>
-    /// <exception cref="OrthographicSceneLimitException">The scene exceeds a placement, track, or ray limit. No partial result is returned.</exception>
+    /// <exception cref="OrthographicSceneLimitException">The scene exceeds a placement, track, straight crossing or ray limit. No partial result is returned.</exception>
     /// <exception cref="ArithmeticException">A required preparation or projection exceeds available precision.</exception>
     /// <exception cref="NotSupportedException">A source curve has no supported bounded projection.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
@@ -165,7 +169,7 @@ public static class OrthographicScene
         var screens = draw.IsDefaultOrEmpty ? null : new Bounds2d[placements.Length];
         var prepared = new Dictionary<int, CenteredDefinition>();
         var center = PrepareScene(definitions, placements, prepared, localViewFrame, screens, cancellationToken, out var scale);
-        var apart = SeparatePlacements(screens, draw, scale, cancellationToken);
+        var apart = SeparatePlacements(screens, draw, scale, cancellationToken, out var wanted);
         var screenShift = view.DropToPlane(center);
         var maximumTracks = options.MaximumTracks ?? MaximumPlacements;
         var workers = new OrthographicWorkers(options.MaximumWorkers, options.WorkerScheduler);
@@ -292,6 +296,8 @@ public static class OrthographicScene
         }
 
         var excludedFaces = unsupported.ToImmutable();
+        OrthographicChordWork.Check(tracks, localViewFrame, scale, wanted, draw, localViewFrame.DropToPlane(center),
+            cancellationToken);
         var needed = OrthographicSceneCoverage.NeededTracks(CollectionsMarshal.AsSpan(tracks), draw,
             localViewFrame, scale, workers, cancellationToken);
         var spans = OrthographicOcclusion.Classify(CollectionsMarshal.AsSpan(tracks), bodies, localViewFrame, options.IncludeFreeform,
@@ -326,12 +332,13 @@ public static class OrthographicScene
     // solidcore-hlr/src/hlr.rs::WantedBoxes. Use the same placed bounds
     // for the scene scale and for each body's projected range.
     private static bool[]? SeparatePlacements(Bounds2d[]? screens, ImmutableArray<bool> draw,
-        double scale, CancellationToken token)
+        double scale, CancellationToken token, out List<Bounds2d>? grown)
     {
+        grown = null;
         if (screens is null)
             return null;
 
-        var grown = new List<Bounds2d>();
+        grown = [];
         for (var i = 0; i < screens.Length; i++)
             if (draw[i])
                 grown.Add(screens[i].Expand(1e-4 * scale));

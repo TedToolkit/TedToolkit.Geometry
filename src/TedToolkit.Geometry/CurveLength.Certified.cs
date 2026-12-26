@@ -96,11 +96,13 @@ public static partial class CurveLength
         foreach (var net in nets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ReadBezierLengthBounds(net) is not { } measured)
+            if (!limit.HasValue && net.Length is > 2 and <= 17 && !PrepareLengthSpan(net))
+                return LengthBoundsStatus.Unavailable;
+            if (ReadBezierLengthBounds(net, !limit.HasValue, out var geometric) is not { } measured)
                 return LengthBoundsStatus.Unavailable;
             lower += measured.Lower;
             upper += measured.Upper;
-            Enqueue(net, measured, 0);
+            Enqueue(net, measured, 0, geometric);
         }
 
         var min = 0d;
@@ -126,7 +128,10 @@ public static partial class CurveLength
                 return LengthBoundsStatus.WithinWidth;
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (splitCount >= splitBudget || !pending.TryDequeue(out var piece, out _))
+            // curve/length_bound.rs::spline_bound orders the queue by the part
+            // subdivision can reduce. Stop when even this piece is mostly rounding.
+            if (splitCount >= splitBudget || !pending.TryDequeue(out var piece, out var priority) ||
+                (!limit.HasValue && -priority <= piece.Bounds.Upper - piece.Bounds.Lower + priority))
             {
                 bounds = new(min, max);
                 return LengthBoundsStatus.WiderThanRequested;
@@ -134,19 +139,20 @@ public static partial class CurveLength
             var (left, right) = SplineControlNet.SplitBezier<RoundedSplineControl, double>(piece.Controls, .5,
                 static (first, second, _) => new(Halfway(first.X, second.X), Halfway(first.Y, second.Y),
                     Halfway(first.Z, second.Z), Halfway(first.Weight, second.Weight)));
-            if (ReadBezierLengthBounds(left) is not { } a || ReadBezierLengthBounds(right) is not { } b)
+            if (ReadBezierLengthBounds(left, !limit.HasValue, out var leftWidth) is not { } a ||
+                ReadBezierLengthBounds(right, !limit.HasValue, out var rightWidth) is not { } b)
                 return LengthBoundsStatus.Unavailable;
             lower += (RoundedInterval)a.Lower + b.Lower - piece.Bounds.Lower;
             upper += (RoundedInterval)a.Upper + b.Upper - piece.Bounds.Upper;
-            Enqueue(left, a, piece.Depth + 1);
-            Enqueue(right, b, piece.Depth + 1);
+            Enqueue(left, a, piece.Depth + 1, leftWidth);
+            Enqueue(right, b, piece.Depth + 1, rightWidth);
             splitCount++;
         }
 
-        void Enqueue(RoundedSplineControl[] controls, CurveLengthBounds measured, int depth)
+        void Enqueue(RoundedSplineControl[] controls, CurveLengthBounds measured, int depth, double geometric)
         {
             if (controls.Length > 2 && depth < MaximumLengthSubdivisionDepth && measured.Upper > measured.Lower)
-                pending.Enqueue(new(controls, measured, depth), measured.Lower - measured.Upper);
+                pending.Enqueue(new(controls, measured, depth), -geometric);
         }
     }
 
@@ -164,8 +170,10 @@ public static partial class CurveLength
         }
     }
 
-    private static CurveLengthBounds? ReadBezierLengthBounds(ReadOnlySpan<RoundedSplineControl> controls)
+    private static CurveLengthBounds? ReadBezierLengthBounds(ReadOnlySpan<RoundedSplineControl> controls,
+        bool narrow, out double geometric)
     {
+        geometric = default;
         var first = controls[0].Project();
         var previous = first;
         var polygon = (RoundedInterval)0;
@@ -178,8 +186,25 @@ public static partial class CurveLength
             previous = point;
         }
         var chord = (previous - first).Length().Low;
-        return first.IsFinite && double.IsFinite(chord) && double.IsFinite(polygon.High)
-            ? new(Math.Max(0, chord), polygon.High) : null;
+        if (!first.IsFinite || !double.IsFinite(chord) || !double.IsFinite(polygon.High))
+            return null;
+        var lower = Math.Max(0, chord);
+        var upper = polygon.High;
+        geometric = upper - lower;
+        // Only width requests consume Simpson certificates. Keep the work-limited
+        // threshold decision on its geometric enclosure, as in curve/length_bound.rs.
+        if (narrow && controls.Length > 2 && ReadSimpsonBracket(controls) is { } proof)
+        {
+            var bracket = proof.Length;
+            if (bracket.High - bracket.Low < geometric)
+                geometric = proof.RemainderWidth;
+            lower = Math.Max(lower, bracket.Low);
+            upper = Math.Min(upper, bracket.High);
+            if (lower > upper)
+                return null;
+        }
+        geometric = Math.Min(geometric, upper - lower);
+        return new(lower, upper);
     }
 
     private readonly record struct LengthPiece(RoundedSplineControl[] Controls, CurveLengthBounds Bounds, int Depth);
