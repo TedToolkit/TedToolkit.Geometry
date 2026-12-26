@@ -290,20 +290,27 @@ parameter interval. `DrawingLineGeometry`, `DrawingLoopGeometry` and
 `DrawingCentreLineGeometry` expose reusable planar view clipping, straight-run
 and circle recognition, alignment and dimension stroke geometry.
 
+`DrawingSectionView.Create` accepts a straight full cut or a two-leg
+half cut. Pass the parent view frame, the cutting points in that view
+and the side to keep. Use `GetKeptLoop` for the closed cutting profile.
+For hatching, pass the projected material faces, with their holes, in
+paper millimetres to `Hatch`. Read `Filled` first. A group of narrow faces
+can request a solid fill and produce an empty stroke array.
+
 To test an angle across a shortened view, call
 `DrawingBreakMap.KeepsDirection` on each model edge. Use
 `KeepsPlacedDirection` for endpoints already placed on the unbroken sheet.
 `TryMapToPaper` returns false inside a deleted span and `TryMapToModel`
 returns false inside the gap. Measure the angle on the original edges.
 
-`DrawingDashPath.TryAdvance` writes the starting dash phase to its `out` parameter.
+`DrawingDashPath.TryAdvance` writes the starting phase to `phase`.
 Supply the segment lengths in traversal order and reset the run when the
 source or visibility changes. `DrawingRadiusDimension.TryGetTubeCentres`
 finds both tube centres when the view normal is perpendicular to the torus axis.
 
 `AnnotationTextFrame.Turned` takes degrees in a Y-down drawing plane.
-Include the frame corners before querying `Anchor`. For merged tables, pass
-one local rectangle per cell, including each merged cell once to `AnnotationLayout.TableLines`.
+Include the frame corners before querying `Anchor`. For a table, pass
+one rectangle per cell to `AnnotationLayout.TableLines`. Count a merged cell once.
 `AnnotationLayout.DimensionLines` returns ordered extension lines and arrows.
 
 `BrepHistory.SubstituteOperands` composes every operand's originating lineage

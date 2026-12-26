@@ -16,17 +16,17 @@ internal static partial class CurveDirectionalEnds
         var breaks = new SortedSet<double> { range.Min, range.Max };
         switch (curve)
         {
-            case CurveOnSurface trace when !trace.Surface.HasInteriorBreaks && !trace.UsesStoredUv &&
-                !trace.ContinuesEndSpans:
+            case CurveOnSurface trace when !trace.Surface.HasInteriorBreaks:
                 foreach (var site in trace.GetBreaks(range))
                     breaks.Add(site.Parameter);
                 break;
             case ProjectedCurve3d { SourceCurve: BSplineCurve basis }:
                 AddKnots(basis);
                 break;
-            case OffsetCurve3d { SourceCurve: BSplineCurve carrier, IsReversed: false } offset
-                when offset.SourceInterval == offset.Domain:
-                AddKnots(carrier);
+            case OffsetCurve3d { SourceCurve: BSplineCurve } offset:
+                // The displayed knot clock is reflected on reversal, including after a trim.
+                foreach (var knot in offset.GetKnots(range))
+                    breaks.Add(knot);
                 break;
             default:
                 throw new NotSupportedException("No tangent enclosure is available for this procedural trim.");
@@ -102,11 +102,25 @@ internal static partial class CurveDirectionalEnds
         {
             if (!SurfaceCertification.TryReadGapCurveJetAcrossSpans(trace.ParameterCurve, t, 1, out var uv))
                 return false;
-            var (u, du) = Clip(uv.Position.X, uv.First.X, trace.SurfaceDomain.U);
-            var (v, dv) = Clip(uv.Position.Y, uv.First.Y, trace.SurfaceDomain.V);
-            if (!SurfaceCertification.TryReadGapSurfaceJet(trace.Surface, u, v, 1, out var sheet, useDifferenceNets: true))
-                return false;
-            tangent = sheet.U * du + sheet.V * dv;
+            // Stored UV is the actual surface clock. Its rectangle is metadata only.
+            // Other traces clamp to the authored chart, even when that chart extends past the net.
+            var (u, du) = trace.UsesStoredUv ? (uv.Position.X, uv.First.X) :
+                Clip(uv.Position.X, uv.First.X, trace.SurfaceDomain.U);
+            var (v, dv) = trace.UsesStoredUv ? (uv.Position.Y, uv.First.Y) :
+                Clip(uv.Position.Y, uv.First.Y, trace.SurfaceDomain.V);
+            if (trace.UsesStoredUv || trace.ContinuesEndSpans)
+            {
+                if (!SurfaceCertification.TryEncloseChartJet(trace.Surface, u, v, SurfaceCertification.ChartJet.PartialU, out var pu) ||
+                    !SurfaceCertification.TryEncloseChartJet(trace.Surface, u, v, SurfaceCertification.ChartJet.PartialV, out var pv))
+                    return false;
+                tangent = pu * du + pv * dv;
+            }
+            else
+            {
+                if (!SurfaceCertification.TryReadGapSurfaceJet(trace.Surface, u, v, 1, out var sheet, useDifferenceNets: true))
+                    return false;
+                tangent = sheet.U * du + sheet.V * dv;
+            }
             return tangent.IsFinite;
         }
 
@@ -121,9 +135,16 @@ internal static partial class CurveDirectionalEnds
             return position.IsFinite && tangent.IsFinite;
         }
 
-        if (curve is OffsetCurve3d offset &&
-            SurfaceCertification.TryReadGapCurveJet(offset.SourceCurve, t, 2, SplineKnotSide.Right, out var basis))
+        if (curve is OffsetCurve3d offset)
         {
+            // Zero crossings of the projected derivative are invariant under the offset's
+            // nonzero affine parameter scale. Keep the normal and distance on the source side.
+            var active = offset.SourceInterval == offset.Domain && !offset.IsReversed
+                ? new ParameterInterval(t.Low, t.High)
+                : offset.Trim(new(t.Low, t.High)).SourceInterval;
+            if (!SurfaceCertification.TryReadGapCurveJet(offset.SourceCurve, new(active.Min, active.Max), 2,
+                    SplineKnotSide.Right, out var basis))
+                return false;
             tangent = basis.First;
             if (offset.Distance == 0)
                 return true;

@@ -1,5 +1,6 @@
 using TedToolkit.Geometry.Convert;
 using TedToolkit.Geometry.Ops;
+using TedToolkit.Geometry.Record;
 
 namespace TedToolkit.Geometry.Tests;
 
@@ -274,6 +275,78 @@ internal sealed class FaceBoundaryEndsTests
         await CheckPoint(CurveDirectionalEnds.Get(hyperbola, span, new(2, 1, 0)).Minimum,
             hyperbola.Evaluate(Math.Atanh(-1d / 3)));
         await CheckPoint(CurveDirectionalEnds.Get(hyperbola, new(.1, .75), new(2, 1, 0)).Minimum, hyperbola.Evaluate(.1));
+    }
+
+    [Test]
+    [Arguments(true, false, 1.5)]
+    [Arguments(true, true, 1.5)]
+    [Arguments(false, true, 1.25)]
+    public async Task Should_distinguish_raw_legacy_uv_from_an_extended_clipped_chart_on_portable_faces(
+        bool stored, bool continued, double peak, CancellationToken cancellationToken)
+    {
+        // The stored parabola v=6t(1-t) on (u,0,v) passes beyond the last surface span.
+        // A continued, clipped chart has a horizontal shelf at 1.25. Raw UV reaches 1.5.
+        var support = new SplineSurfaceRecord(1, 1,
+            [default, new(0, 0, 1), new(1, 0, 0), new(1, 0, 1)], [0, 0, 1, 1], [0, 0, 1, 1], []);
+        var uv = new SplineCurveRecord(2, [default, new(.5, 3, 0), new(1, 0, 0)], [0, 0, 0, 1, 1, 1], []);
+        var trace = new CurveOnSurfaceRecord(support, uv, new(0, 0, 1, 1.25), ContinueEndSpans: continued, UseStoredUv: stored);
+        var spatial = new BSplineCurve(2, [default, new(.5, 0, 3), new(1, 0, 0)], [0, 0, 0, 1, 1, 1]);
+        var sheet = BrepPrimitives.CreatePlanarFaces([spatial, new LineSegment3d(new(1, 0, 0), default)],
+            cancellationToken: cancellationToken);
+        var body = BrepConverter.ToRecord(sheet);
+        var index = Enumerable.Range(0, body.Edges.Length).Single(i => body.Edges[i].Curve is SplineCurveRecord { Degree: 2 });
+        var edge = body.Edges[index] with { Curve = trace, CurveLabel = null };
+        var authored = body with { Edges = body.Edges.SetItem(index, edge) };
+        var ends = BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), cancellationToken);
+        await Assert.That(ends.HasValue).IsTrue();
+        var result = ends.GetValueOrDefault();
+        await Assert.That(Math.Abs(result.Minimum.Z)).IsLessThan(1e-12);
+        await Assert.That(Math.Abs(result.Maximum.Z - peak)).IsLessThan(1e-12);
+        if (stored)
+            await CheckPoint(result.Maximum, new(.5, 0, 1.5));
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(authored, [new(0)], new(0, 0, 1), new(true)))
+            .Throws<OperationCanceledException>();
+    }
+
+    [Test]
+    public async Task Should_keep_the_source_offset_side_when_a_reversed_edge_is_trimmed_again(CancellationToken cancellationToken)
+    {
+        // Source clock [0,4], reflection in [.25,3.25]. The peak at source 2 is at offset 1.5.
+        var basis = new BSplineCurve(2, [default, new(.5, 1, 0), new(1, 0, 0)], [0, 0, 0, 4, 4, 4]);
+        var offset = new OffsetCurve3d(basis, new(0, 0, 1), .05).Trim(new(.25, 3.25)).Reverse().Trim(new(1, 1.875));
+        var axis = new Vector3d(0, 1, 0);
+        var full = CurveDirectionalEnds.Get(offset, offset.Domain, axis, cancellationToken);
+        await CheckPoint(full.Maximum, new(.5, .45, 0));
+        var cut = CurveDirectionalEnds.Get(offset, new(1.625, 1.875), axis, cancellationToken);
+        await CheckPoint(cut.Maximum, offset.Evaluate(1.625));
+        await CheckPoint(cut.Minimum, offset.Evaluate(1.875));
+
+        // Offset carriers are kernel geometry. The portable format has no offset record.
+        var start = offset.Evaluate(offset.DomainStart);
+        var end = offset.Evaluate(offset.DomainEnd);
+        var spatial = new BSplineCurve(2, [start, new(.5, .45, 0), end], [0, 0, 0, 1, 1, 1]);
+        var sheet = BrepPrimitives.CreatePlanarFaces([spatial, new LineSegment3d(end, start)],
+            cancellationToken: cancellationToken);
+        var edges = sheet.Edges.ToArray();
+        var index = Array.FindIndex(edges, edge => edge.Curve is BSplineCurve { Degree: 2 });
+        await Assert.That(index >= 0).IsTrue();
+        edges[index] = edges[index] with { Curve = offset, Interval = offset.Domain, CurveLabel = null };
+        var lifted = new Brep(sheet.Vertices.ToArray(), edges, sheet.Loops.ToArray(), sheet.Faces.ToArray(),
+            sheet.Shells.ToArray(), sheet.Regions.ToArray(), tolerance: sheet.Tolerance);
+        var selected = lifted.GetFaceBoundaryEnds([new(0)], axis, cancellationToken);
+        await Assert.That(selected.HasValue).IsTrue();
+        await CheckPoint(selected.GetValueOrDefault().Maximum, new(.5, .45, 0));
+    }
+
+    [Test]
+    public async Task Should_split_at_the_reflected_knot_and_keep_both_offset_limits()
+    {
+        var corner = new BSplineCurve(1, [default, new(1, 0, 0), new(1, 1, 0)], [0, 0, .25, 1, 1]);
+        var offset = new OffsetCurve3d(corner, new(0, 0, 1), .1).Reverse();
+        var axis = new Vector3d(1, -.2, 0);
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(0, 1), axis).Maximum, new(1.1, 0, 0));
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(.8, 1), axis).Maximum, new(.8, -.1, 0));
+        await CheckPoint(CurveDirectionalEnds.Get(offset, new(.1, .75), axis).Maximum, new(1.1, 0, 0));
     }
 
     private static async Task CheckPoint(Point3d actual, Point3d expected) =>
