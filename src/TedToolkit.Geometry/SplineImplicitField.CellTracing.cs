@@ -37,7 +37,8 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <returns>True when the zero set was resolved, including an empty cell.</returns>
     /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.
     /// A prepared analytic cell also refuses a nominally empty trace if the original-source zero set cannot be excluded,
-    /// and refuses sections if the original coefficients certify separation.</remarks>
+    /// refuses sections if the original coefficients certify separation, and refuses
+    /// isolated contacts proved outside the model tolerance at their source UV.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
@@ -61,7 +62,20 @@ public readonly partial record struct SplineIntersectionBezierPiece
             _ = ReadBezierCell();
             if (!equation.TryCompose(this, out var field))
                 return false;
-            return field.TryTraceCells(Surface, equation, tolerance, cancellationToken, out trace);
+            if (!field.TryTraceCells(Surface, equation, tolerance, cancellationToken, out var candidate))
+                return false;
+            if (!candidate.IsolatedContacts.IsEmpty && ControlProof is { } proof &&
+                equation.Analytic is { } support && AnalyticImplicitSupport.TryRead(support, out var analytic))
+            {
+                foreach (var uv in candidate.IsolatedContacts.Span)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (proof.ExcludesContact(field.Domain, uv, analytic, tolerance))
+                        return false;
+                }
+            }
+            trace = candidate;
+            return true;
         }
         catch (ArithmeticException)
         {

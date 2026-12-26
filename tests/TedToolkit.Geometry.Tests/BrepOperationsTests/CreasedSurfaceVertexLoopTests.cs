@@ -111,7 +111,7 @@ internal sealed class CreasedSurfaceVertexLoopTests
         support.CreateIsoCurveAtU(u0, new(v0, v1)).Reverse(),
     ];
 
-    private static BSplineSurface CreateSupport(bool creaseU, bool creaseV)
+    internal static BSplineSurface CreateSupport(bool creaseU, bool creaseV)
     {
         double[] plain = [0, 0, 0, .25, .5, .75, 1, 1, 1];
         double[] creased = [0, 0, 0, .25, .5, .5, .75, 1, 1, 1];

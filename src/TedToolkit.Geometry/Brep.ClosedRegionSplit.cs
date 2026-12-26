@@ -110,7 +110,7 @@ public sealed partial class Brep
                         continue;
                     }
                     var item = GetShell(member);
-                    if (!TryLocateShell(rays, item.Faces, item.WireEdges, item.Vertex, boundary, out var inside))
+                    if (!TryLocateShell(rays, item.Faces, item.WireEdges, item.Vertex, boundary, out var inside, nesting: true))
                         return null;
                     if (inside == innerIsNew)
                     {
@@ -226,21 +226,34 @@ public sealed partial class Brep
     }
 
     private bool TryLocateShell(ShellContainmentSearch rays, ReadOnlySpan<BrepFaceUse> faces, ReadOnlySpan<BrepEdgeId> wires,
-        BrepVertexId? vertex, int[] boundary, out bool inside)
+        BrepVertexId? vertex, int[] boundary, out bool inside, bool nesting = false)
     {
         inside = false;
         if (vertex is { } point)
-            return TryLocateSplitPoint(rays, GetVertex(point).Point, boundary, out inside);
+            return Place(GetVertex(point).Point, out inside);
         foreach (var side in faces)
-            if (TryGetFaceInteriorPoint(side.Face, out var face) && TryLocateSplitPoint(rays, face.Point, boundary, out inside))
-                return true;
+            if (TryGetFaceInteriorPoint(side.Face, out var face))
+            {
+                if (Place(face.Point, out inside))
+                    return true;
+                if (nesting)
+                    return false;
+            }
         foreach (var wire in wires)
         {
             var edge = GetEdge(wire);
-            if (TryLocateSplitPoint(rays, edge.Curve.Evaluate(edge.Interval.Midpoint), boundary, out inside))
+            if (Place(edge.Curve.Evaluate(edge.Interval.Midpoint), out inside))
                 return true;
+            if (nesting)
+                return false;
         }
         return false;
+
+        // Only shell redistribution corresponds to p6.rs::nest_shells. The
+        // wire distributors and staged radial pieces keep their own probes.
+        bool Place(Point3d origin, out bool located) => nesting
+            ? rays.TryReadNestingParity(origin, boundary, out located)
+            : TryLocateSplitPoint(rays, origin, boundary, out located);
     }
 
     private bool TryDistributeSplitWires(ShellContainmentSearch rays, ReadOnlySpan<BrepEdgeId> wires, int[] boundary,

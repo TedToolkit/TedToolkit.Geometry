@@ -13,6 +13,8 @@ public sealed class PreparedBrepRayQueries
 {
     private readonly Brep _body;
     private readonly ConcurrentDictionary<BrepFaceId, Lazy<FaceUvRegion>> _regions = new();
+    private readonly ConcurrentDictionary<BrepFaceId, Lazy<CylinderFaceLabel?>> _rayCylinders = new();
+    private readonly ConcurrentDictionary<BrepFaceId, Lazy<PreparedBrepFaceQueries?>> _rayClassifiers = new();
     private readonly Lazy<Bounds3d> _bodyBounds;
     private readonly Lazy<Bounds3d[]> _faceRayBounds;
     private readonly Lazy<TopologyBoundsIndex?> _pointIndex;
@@ -132,6 +134,42 @@ public sealed class PreparedBrepRayQueries
 
     internal FaceUvRegion ReadRegion(BrepFaceId face) => _regions.GetOrAdd(face,
         static (id, body) => new(() => CreateRegion(body, id)), _body).Value;
+
+    internal CylinderFaceLabel? ReadRayCylinder(BrepFaceId face) => _rayCylinders.GetOrAdd(face,
+        static (id, body) => new(() => CertifyCylinder(body.GetFace(id))), _body).Value;
+
+    internal PreparedBrepFaceQueries? ReadRayClassifier(BrepFaceId face) => _rayClassifiers.GetOrAdd(face,
+        static (id, body) => new(() => CreateClassifier(body, id)), _body).Value;
+
+    private static PreparedBrepFaceQueries? CreateClassifier(Brep body, BrepFaceId face)
+    {
+        // The face classifier requires authored UV curves. The topology query can also recover missing ones.
+        var entity = body.GetFace(face);
+        if (entity.Loops.IsEmpty)
+            return null;
+        foreach (var id in entity.Loops)
+        {
+            var loop = body.GetLoop(id);
+            for (var i = 0; i < loop.TrimCount; i++)
+                if (loop.GetTrim(i).ParameterCurve is null)
+                    return null;
+        }
+        return body.PrepareFaceQueries(face);
+    }
+
+    private static CylinderFaceLabel? CertifyCylinder(BrepFace face)
+    {
+        // surface/cone/p1.rs::orthonormal_axes. A label alone cannot rule out a hit on a spline.
+        if (face.SurfaceLabel is not CylinderFaceLabel label || !(label.Radius > 0 && double.IsFinite(label.Radius)))
+            return null;
+        var x = label.Frame.XAxis;
+        var y = label.Frame.YAxis;
+        var z = label.Frame.ZAxis;
+        if (!(Math.Abs(x.Length - 1) <= 1e-12 && Math.Abs(y.Length - 1) <= 1e-12 && Math.Abs(z.Length - 1) <= 1e-12 &&
+            Math.Abs(x.Dot(y)) <= 1e-12 && Math.Abs(x.Dot(z)) <= 1e-12 && Math.Abs(y.Dot(z)) <= 1e-12))
+            return null;
+        return face.Surface.LiesOnAnalyticSupport(new CylinderSurface3d(label.Frame, label.Radius)) ? label : null;
+    }
 
     internal BrepTrim ReadTrim(BrepFaceId face, int loop, int index, BrepTrim trim) =>
         trim.ParameterCurve is null ? ReadRegion(face).GetTrim(loop, index) : trim;

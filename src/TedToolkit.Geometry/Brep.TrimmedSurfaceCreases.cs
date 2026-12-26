@@ -13,8 +13,13 @@ public sealed partial class Brep
     {
         var alongU = !creasesU.IsEmpty;
         var creases = alongU ? creasesU : creasesV;
+        // Periodic seam partitioning can already have produced adjacent faces
+        // that share edges and endpoint IDs. Only a real crease separates sheets.
         if (creases.IsEmpty)
-            return AddSheetVertexLoops(loopPoints, cancellationToken);
+        {
+            var trimmed = AddSheetVertexLoops(loopPoints, cancellationToken);
+            return _faces.Length == 1 ? trimmed : trimmed.WithCoveredSewingVertexRoundoff(tolerance);
+        }
         var box = support.ActiveSurfaceBounds;
         var transverse = alongU ? box.V : box.U;
         var zone = Math.Max(Tolerance, Math.Max(1e-9, tolerance));
@@ -113,7 +118,10 @@ public sealed partial class Brep
                 ? piece.SplitTrimmedSurfaceAtCreases(faces[i].Surface, [], creasesV, points, tolerance, cancellationToken)
                 : piece.AddSheetVertexLoops(points, cancellationToken);
         }
-        return BrepStitcher.Compose(sheets, preserveRadialOrder: true);
+        var assembled = BrepStitcher.Compose(sheets, preserveRadialOrder: true);
+        // topology/brep/p9.rs covers twice the farthest incident endpoint gap.
+        // Recover only measured roundoff at joins and newly extracted patch corners.
+        return assembled.WithCoveredSewingVertexRoundoff(tolerance);
 
         static ParameterInterval FindBand(ParameterInterval interval, double[] stations)
         {
@@ -134,21 +142,22 @@ public sealed partial class Brep
         CancellationToken cancellationToken)
     {
         var byFace = new List<Point3d>?[_faces.Length];
-        var order = Enumerable.Range(0, _faces.Length)
-            .OrderBy(i => alongU ? _faces[i].Surface.DomainU.Start : _faces[i].Surface.DomainV.Start).ToArray();
+        var pieces = Enumerable.Range(0, _faces.Length)
+            .GroupBy(i => alongU ? _faces[i].Surface.DomainU.Start : _faces[i].Surface.DomainV.Start)
+            .OrderBy(group => group.Key).Select(group => group.ToArray()).ToArray();
         foreach (var point in loopPoints)
         {
             var nearest = double.PositiveInfinity;
             var owner = -1;
-            foreach (var index in order)
+            foreach (var group in pieces)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var support = _faces[index].Surface;
+                var support = _faces[group[0]].Surface;
                 if (!support.TryDropPoint(point, out var drop))
                     throw new ArithmeticException("The gap to a trimmed support piece could not be resolved.");
                 if (drop.Distance <= tolerance)
                 {
-                    owner = index;
+                    owner = ReadVertexLoopGroup(group, drop.Parameters, tolerance, cancellationToken);
                     break;
                 }
                 nearest = Math.Min(nearest, drop.Distance);
@@ -162,17 +171,49 @@ public sealed partial class Brep
         return byFace;
     }
 
+    // topology/brep/p8.rs::loop_points_by_group tests only the outer loop.
+    // Use the spline winding about the dropped parameters so narrow arcs are
+    // classified on their authored side even between successive display chords.
+    private int ReadVertexLoopGroup(int[] group, Point2d uv, double tolerance, CancellationToken cancellationToken)
+    {
+        if (group.Length == 1)
+            return group[0];
+        foreach (var index in group)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var outer = _faces[index].Loops[0];
+            var location = ClassifyLoopUv(new(index), outer, uv, tolerance).Location;
+            if (location is BrepLoopUvLocation.Inside or BrepLoopUvLocation.Boundary)
+                return index;
+            if (location == BrepLoopUvLocation.Undetermined)
+                throw new ArithmeticException("The outer loop containing the dropped point could not be resolved.");
+        }
+        return group[0];
+    }
+
     // topology/brep/p7.rs::make_face_with_curves retains the supplied spatial position.
     private Brep AddSheetVertexLoops(ReadOnlySpan<Point3d> loopPoints, CancellationToken cancellationToken)
     {
         if (loopPoints.IsEmpty)
             return this;
         var sites = new List<(BrepFaceId Face, BrepVertex Vertex)>(loopPoints.Length);
-        foreach (var point in loopPoints)
+        if (_faces.Length == 1)
+            AddSites(new(0), loopPoints);
+        else
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            sites.Add((new(0), new(point) { Tolerance = Tolerance }));
+            var owners = LoopPointsByPiece(loopPoints, alongU: true, Tolerance, cancellationToken);
+            for (var i = 0; i < owners.Length; i++)
+                AddSites(new(i), CollectionsMarshal.AsSpan(owners[i]));
         }
         return WithFaceVertexLoops(sites, cancellationToken);
+
+        void AddSites(BrepFaceId id, ReadOnlySpan<Point3d> points)
+        {
+            foreach (var point in points)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                sites.Add((id, new(point) { Tolerance = Tolerance }));
+            }
+        }
     }
 }

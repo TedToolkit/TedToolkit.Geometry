@@ -59,14 +59,25 @@ internal sealed partial class SplineIntersectionControlProof
         // Homogeneous scaling leaves the roots and the native relative coefficient
         // thresholds unchanged. Enclose the fields divided by m^2 or m^4, with m the
         // positive upper bound on the largest source term, before any products.
+        // Keep the exact factor x−r before normalizing. On an axis-aligned
+        // cylinder generator this factor vanishes on the entire shared edge.
+        // Subtracting two independently rounded Bernstein squares loses it.
+        FieldTensor? delta = null;
+        if (equation.Kind == AnalyticImplicitKind.Cylinder)
+        {
+            var difference = new Interval[x.Length];
+            for (var i = 0; i < difference.Length; i++)
+                difference[i] = x[i].TightSubtract(radius[i]);
+            delta = Normalize(difference);
+        }
         var lx = Normalize(x);
         var ly = Normalize(y);
         var lz = Normalize(z);
         var r = Normalize(radius);
-        var radial = lx.Square().Add(ly.Square());
+        var radial = (delta?.Product(lx.Add(r)) ?? lx.Square()).Add(ly.Square());
         var polynomial = equation.Kind switch
         {
-            AnalyticImplicitKind.Cylinder => radial.Subtract(r.Square()),
+            AnalyticImplicitKind.Cylinder => radial,
             AnalyticImplicitKind.Sphere => radial.Add(lz.Square()).Subtract(r.Square()),
             AnalyticImplicitKind.Cone => radial.Subtract(r.Add(lz.Scale(equation.Slope)).Square()),
             AnalyticImplicitKind.Torus => Torus(),
@@ -114,10 +125,16 @@ internal sealed partial class SplineIntersectionControlProof
     private static (Interval X, Interval Y, Interval Z) ReadLocalFieldPoint(RoundedSplineControl control,
         RoundedVector3d origin, Frame3d frame)
     {
-        var local = new RoundedVector3d(control.X.TightAdd(origin.X.TightMultiply(control.Weight)),
-            control.Y.TightAdd(origin.Y.TightMultiply(control.Weight)),
-            control.Z.TightAdd(origin.Z.TightMultiply(control.Weight)));
+        var local = new RoundedVector3d(Shift(control.X, origin.X), Shift(control.Y, origin.Y), Shift(control.Z, origin.Z));
         return (Dot(local, frame.XAxis), Dot(local, frame.YAxis), Dot(local, frame.ZAxis));
+
+        Interval Shift(Interval coordinate, Interval offset)
+        {
+            var scaled = offset.TightMultiply(control.Weight);
+            return coordinate.Low == coordinate.High && scaled.Low == scaled.High
+                ? Sum(coordinate.Low, scaled.Low)
+                : coordinate.TightAdd(scaled);
+        }
     }
 
     private static double MinimumMagnitude(Interval value) =>

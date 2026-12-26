@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // Adapts SmBrep::RayFire and SmBrep::LocalCurveSector in USD BRep v1.0.2.
+// Adapts topology/brep/p2.rs::ray_fire_with_bbox_and_solver and error/topology.rs::HitAtRayStart.
 
 namespace TedToolkit.Geometry;
 
@@ -41,12 +42,21 @@ public readonly struct BrepRayHit
     public BrepVertexId? Vertex => Kind == BrepRayHitKind.Vertex ? new(_index) : null;
 }
 
+/// <summary>The measurements of a selected contact too close to the ray origin to resolve its side.</summary>
+/// <param name="Distance">The signed distance of the selected contact from the original ray origin.</param>
+/// <param name="Tolerance">The strict distance threshold scaled by the origin's largest coordinate magnitude.</param>
+public readonly record struct BrepRayStartHit(double Distance, double Tolerance);
+
 /// <summary>The first contact and the region inferred from the ray segment up to that contact.</summary>
 /// <param name="Hit">The first contact, or null when the ray misses or starts on the boundary.</param>
-/// <param name="Region">The region ID in the queried B-rep. A miss returns the exterior region.
+/// <param name="Region">The region ID in the queried B-rep. A body miss returns the exterior region and a shell miss returns null.
 /// The value is null when no region exists, the origin is on the boundary, or the local sector is indeterminate.</param>
 /// <param name="StartsOnBoundary">Whether the ray contacts the boundary at the origin to numerical precision.</param>
-public readonly record struct BrepRayResult(BrepRayHit? Hit, BrepRegionId? Region, bool StartsOnBoundary);
+public readonly record struct BrepRayResult(BrepRayHit? Hit, BrepRegionId? Region, bool StartsOnBoundary)
+{
+    /// <summary>Gets the distance and strict threshold for a start hit reported by the query, or null otherwise.</summary>
+    public BrepRayStartHit? HitAtStart { get; internal init; }
+}
 
 public sealed partial class Brep
 {
@@ -96,18 +106,46 @@ public sealed partial class Brep
         if (contacts.Count == 0)
             return new(null, exterior, false);
 
-        var nearest = contacts.Min(contact => contact.Hit.Distance);
-        if (nearest < zero)
-            return new(null, null, true);
-
-        // Native RayFire breaks distance ties in favor of fewer topological parameters.
         var radius = bounds.Max.OffsetFrom(bounds.Midpoint).Length;
-        var stationTolerance = 1e-4 * (1 + radius);
-        var first = contacts.Where(contact => contact.Hit.Distance - nearest < stationTolerance)
-            .OrderByDescending(contact => contact.Hit.Kind).ThenBy(contact => contact.Hit.Distance).First();
+        return ResolveRayContact(ray, contacts, 1e-6 * 100 * (1 + radius), preparation);
+    }
+
+    private BrepRayResult ResolveRayContact(Line3d ray, List<RayContact> contacts, double stationTolerance,
+        PreparedBrepRayQueries preparation)
+    {
+        // The native tie band follows the minimum, but the start check is made on
+        // the selected contact, which can be a slightly later edge or vertex.
+        var first = contacts[0];
+        var minimum = first.Station;
+        for (var i = 1; i < contacts.Count; i++)
+        {
+            var candidate = contacts[i];
+            var station = candidate.Station;
+            if (station < minimum - stationTolerance)
+            {
+                first = candidate;
+                minimum = station;
+            }
+            else if (station - minimum < stationTolerance)
+            {
+                minimum = Math.Min(minimum, station);
+                if ((int)candidate.Hit.Kind > (int)first.Hit.Kind ||
+                    candidate.Hit.Kind == first.Hit.Kind && station < first.Station)
+                    first = candidate;
+            }
+        }
+        if (ReadRayStartHit(ray.Origin, first.Station) is { } refusal)
+            return new(null, null, true) { HitAtStart = refusal };
+
         var towardOrigin = ray.Direction.Scale(-1);
         var probe = ray.Evaluate(first.Hit.Distance).Along(towardOrigin, 10 * RayDefaultTolerance);
         return new(first.Hit, FindRayRegion(first, towardOrigin, probe, preparation), false);
+    }
+
+    private static BrepRayStartHit? ReadRayStartHit(Point3d origin, double distance)
+    {
+        var threshold = RayEffectiveZero * (1 + origin.MaximumMagnitude);
+        return distance < threshold ? new(distance, threshold) : null;
     }
 
     private sealed record RaySearchGeometry(Bounds3d Bounds, BSplineCurve[] EdgeSplines, PreparedBrepRayQueries Preparation);
@@ -199,12 +237,13 @@ public sealed partial class Brep
     }
 
     private void CollectRayFaces(Line3d ray, double end, double tolerance, double trimTolerance, List<RayContact> contacts,
-        PreparedBrepRayQueries preparation)
+        PreparedBrepRayQueries preparation, int[]? targetFaces = null)
     {
         var range = new ParameterInterval(0, end);
         var zero = RayEffectiveZero * (1 + ray.Origin.MaximumMagnitude);
-        for (var i = 0; i < _faces.Length; i++)
+        for (var candidate = 0; candidate < (targetFaces?.Length ?? _faces.Length); candidate++)
         {
+            var i = targetFaces is null ? candidate : targetFaces[candidate];
             var face = _faces[i];
             var candidates = face.Surface.IntersectCurve(ray, tolerance, range, face.Surface.ActiveSurfaceBounds);
             if (candidates.Points.IsEmpty && candidates.Overlaps.IsEmpty)
@@ -217,7 +256,7 @@ public sealed partial class Brep
                 var station = ray.ClosestParameterTo(hit.SurfacePoint);
                 if (station >= -zero && station <= end + zero)
                     contacts.Add(new(new(BrepRayHitKind.Face, i, hit.SurfacePoint, range.Clamp(station)), hit.SurfaceParameters,
-                        hit.SurfaceUSide, hit.SurfaceVSide));
+                        hit.SurfaceUSide, hit.SurfaceVSide, SignedStation: station));
             }
             foreach (var overlap in intersections.Overlaps)
             {
@@ -388,5 +427,8 @@ public sealed partial class Brep
 
     private readonly record struct RayContact(BrepRayHit Hit, Point2d Parameters = default,
         SplineKnotSide USide = SplineKnotSide.Right, SplineKnotSide VSide = SplineKnotSide.Right,
-        double EdgeParameter = 0, SplineKnotSide EdgeSide = SplineKnotSide.Right);
+        double EdgeParameter = 0, SplineKnotSide EdgeSide = SplineKnotSide.Right, double? SignedStation = null)
+    {
+        internal double Station => SignedStation ?? Hit.Distance;
+    }
 }

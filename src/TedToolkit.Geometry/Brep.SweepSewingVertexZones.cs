@@ -5,7 +5,7 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    internal Brep WithCoveredSweepSewingVertexRoundoff(double modelTolerance) =>
+    internal Brep WithCoveredSewingVertexRoundoff(double modelTolerance) =>
         WithCoveredSweepSewingVertexGaps(modelTolerance, []);
 
     internal Brep WithCoveredSweepSewingVertexGaps(double modelTolerance, ReadOnlySpan<SweepCornerChordAuthority> corners)

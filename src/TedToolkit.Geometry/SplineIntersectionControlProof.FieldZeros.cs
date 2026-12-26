@@ -63,11 +63,13 @@ internal sealed partial class SplineIntersectionControlProof
                 var coefficient = cell.Controls[u * (degreeV + 1) + v];
                 if (!coefficient.IsFinite)
                     return false;
-                // Non-strict signs on a continued high edge are sufficient if
-                // every other coefficient is strictly of the same sign.
-                var ignored = degreeU > 0 && u == degreeU && cell.IgnoreUpperU || degreeV > 0 && v == degreeV && cell.IgnoreUpperV;
-                positive &= ignored ? coefficient.Low >= 0 : coefficient.Low > 0;
-                negative &= ignored ? coefficient.High <= 0 : coefficient.High < 0;
+                // All Bernstein weights are nonnegative. Every owned point has at
+                // least one retained corner with strictly positive weight, even at
+                // a repeated zero on a shared high edge such as (1 - u)^2.
+                var retainedCorner = (u == 0 || u == degreeU && !cell.IgnoreUpperU) &&
+                    (v == 0 || v == degreeV && !cell.IgnoreUpperV);
+                positive &= retainedCorner ? coefficient.Low > 0 : coefficient.Low >= 0;
+                negative &= retainedCorner ? coefficient.High < 0 : coefficient.High <= 0;
                 if (!(positive || negative))
                     return false;
             }

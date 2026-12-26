@@ -51,11 +51,13 @@ public sealed partial class Brep
         if (far <= 2 * Line3d.EffectiveZero)
             return [];
 
-        var segment = new LineSegment3d(origin, ray.Evaluate(far));
+        var end = ray.Evaluate(far);
+        var segment = new LineSegment3d(origin, end);
         var domain = new ParameterInterval(0, 1);
         var zone = Tolerance;
-        var pad = 10 * Math.Max(zone, FaceHitShallowSolveTolerance);
-        var points = new List<Point3d>();
+        var reach = Math.Max(zone, FaceHitShallowSolveTolerance);
+        var pad = 10 * reach;
+        var points = new List<FaceRayPoint>();
         var stretches = new List<FaceRayStretch>();
         for (var i = 0; i < _faces.Length; i++)
         {
@@ -65,20 +67,30 @@ public sealed partial class Brep
             var box = preparation.ReadFaceRayBounds(id);
             if (!MayMeetFaceRayBox(ray, far, box, pad))
                 continue;
+            var cylinder = face.SurfaceLabel is CylinderFaceLabel ? preparation.ReadRayCylinder(id) : null;
+            if (TryReadAnalyticCrossings(id, face.Plane, cylinder, ray, far, reach, points))
+                continue;
+            var within = cylinder is null || !SegmentMissesCylinder(cylinder, origin, end, zone);
+            var plain = cylinder is null || !SegmentMissesCylinder(cylinder, origin, end, FaceHitShallowSolveTolerance);
+            if (!within && !plain)
+                continue;
             var region = preparation.ReadRegion(id);
             if (TryReadSphericalFaceRayPoints(face, ray, far, zone, region, points))
                 continue;
 
-            var exact = IntersectFace(surface, region, segment, zone, domain, zone, region.Domain);
-            foreach (var point in exact.Points)
-                points.Add(point.CurvePoint);
-            foreach (var overlap in exact.Overlaps)
-                stretches.Add(new(id, overlap.CurveParameters.Min * far, overlap.CurveParameters.Max * far));
-            if (zone == FaceHitShallowSolveTolerance)
+            if (within)
+            {
+                var exact = IntersectFace(surface, region, segment, zone, domain, zone, region.Domain);
+                foreach (var point in exact.Points)
+                    points.Add(new(point.CurvePoint));
+                foreach (var overlap in exact.Overlaps)
+                    stretches.Add(new(id, overlap.CurveParameters.Min * far, overlap.CurveParameters.Max * far));
+            }
+            if (!plain || zone == FaceHitShallowSolveTolerance)
                 continue;
             var shallow = IntersectFace(surface, region, segment, FaceHitShallowSolveTolerance, domain, zone, region.Domain);
             foreach (var point in shallow.Points)
-                points.Add(point.CurvePoint);
+                points.Add(new(point.CurvePoint));
         }
 
         var hits = new List<BrepFaceHit>();
@@ -87,12 +99,23 @@ public sealed partial class Brep
             TryAddEnd(stretch.Face, stretch.Start);
             TryAddEnd(stretch.Face, stretch.End);
         }
-        foreach (var point in points)
+        foreach (var (point, analyticFace) in points)
         {
             var station = ray.ClosestParameterTo(point);
             if (!double.IsFinite(station))
                 throw new ArithmeticException("A ray contact lies at no finite station.");
             var distance = Math.Max(0, station);
+            if (analyticFace is { } source)
+            {
+                var location = ClassifyAnalyticRayPoint(source, point, zone, preparation);
+                if (location == BrepFacePointLocation.Outside)
+                    continue;
+                if (location == BrepFacePointLocation.Interior)
+                {
+                    TryAddPoint(source);
+                    continue;
+                }
+            }
             var boundary = FindPointBoundary(point, zone, 0, preparation, useCachedIndex: true);
             if (boundary is { Vertex: { } vertex })
             {
@@ -192,7 +215,7 @@ public sealed partial class Brep
     }
 
     private static bool TryReadSphericalFaceRayPoints(BrepFace face, Line3d ray, double end, double zone,
-        FaceUvRegion region, List<Point3d> points)
+        FaceUvRegion region, List<FaceRayPoint> points)
     {
         if (face.SurfaceLabel is not SphereFaceLabel label ||
             !face.Surface.LiesOnAnalyticSupport(new SphereSurface3d(label.Frame, label.Radius)))
@@ -223,7 +246,7 @@ public sealed partial class Brep
             var roundoff = RayEffectiveZero * (1 + point.MaximumMagnitude);
             if (gap <= zone + roundoff && ReadSphereRayWitness(face.Surface, point, roundoff) is { } witness &&
                 witness.Distance <= zone + roundoff && region.Contains(witness.Parameters, zone, witness.Point))
-                points.Add(point);
+                points.Add(new(point));
         }
     }
 

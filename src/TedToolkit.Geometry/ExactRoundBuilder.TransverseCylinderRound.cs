@@ -81,7 +81,7 @@ public static partial class ExactRoundBuilder
             foreach (var issue in gaps.Issues)
                 if (issue.Vertex is not { } vertex || !contacts.Contains(vertex.Index))
                     return false;
-            var covered = result.WithCoveredSweepSewingVertexRoundoff(tolerance / 8);
+            var covered = result.WithCoveredSewingVertexRoundoff(tolerance / 8);
             if (ReferenceEquals(result, covered) || !covered.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
                 return false;
             result = covered;
@@ -182,7 +182,7 @@ public static partial class ExactRoundBuilder
             foreach (var issue in gaps.Issues)
                 if (issue.Vertex is not { } contact || !contacts.Contains(contact.Index))
                     return false;
-            var covered = result.WithCoveredSweepSewingVertexRoundoff(tolerance / 8);
+            var covered = result.WithCoveredSewingVertexRoundoff(tolerance / 8);
             if (ReferenceEquals(result, covered) || !covered.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid)
                 return false;
             result = covered;

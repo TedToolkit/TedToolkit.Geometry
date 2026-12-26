@@ -44,4 +44,31 @@ public static partial class BrepOperations
         return BrepConverter.ToRecordWithRadialUses(
             BrepPrimitives.CreateTrimmedSurfaceSheetWithVertexLoops(support, loops, points, tolerance, cancellationToken));
     }
+
+    /// <summary>Creates portable spline sheets from ordered UV trims, grouped by their outer loops.</summary>
+    /// <param name="surface">The spline support in its authored chart.</param>
+    /// <param name="boundaries">Counterclockwise outer UV loops and clockwise holes in traversal order.</param>
+    /// <param name="loopPoints">Finite spatial points of additional vertex loops.</param>
+    /// <param name="tolerance">The model distance for lifts, joins and placement.</param>
+    /// <param name="cancellationToken">Cancels conversion, lifting, crease cutting and assembly.</param>
+    /// <returns>The sheet faces in a portable record with edge uses in radial order.</returns>
+    /// <inheritdoc cref="BrepPrimitives.CreateUvTrimmedSurfaceSheets" path="/exception"/>
+    public static BrepRecord CreateUvTrimmedSurfaceSheets(SplineSurfaceRecord surface,
+        ReadOnlySpan<ImmutableArray<UvCurveRecord>> boundaries, ReadOnlySpan<Coordinate3> loopPoints = default,
+        double tolerance = Brep.DefaultTolerance, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var support = (BSplineSurface)SurfaceConverter.ToKernel(surface);
+        var loops = new ImmutableArray<ICurve2d>[boundaries.Length];
+        for (var i = 0; i < boundaries.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            loops[i] = boundaries[i].IsDefault ? default : [.. boundaries[i].Select(UvCurveConverter.ToKernel)];
+        }
+        var points = new Point3d[loopPoints.Length];
+        for (var i = 0; i < points.Length; i++)
+            points[i] = new(loopPoints[i].X, loopPoints[i].Y, loopPoints[i].Z);
+        return BrepConverter.ToRecordWithRadialUses(
+            BrepPrimitives.CreateUvTrimmedSurfaceSheets(support, loops, points, tolerance, cancellationToken));
+    }
 }

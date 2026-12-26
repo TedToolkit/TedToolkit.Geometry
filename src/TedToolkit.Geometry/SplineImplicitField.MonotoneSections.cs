@@ -146,7 +146,15 @@ public sealed partial class SplineImplicitField
     private bool CanReturnAnalyticSections(CancellationToken cancellationToken)
     {
         var source = _analyticSourceProof ?? _readAnalyticSourceProof?.Invoke(cancellationToken);
-        return source is not { Relation: SplineImplicitFieldRelation.Separated };
+        if (source is null)
+            return true;
+        if (source is { Relation: SplineImplicitFieldRelation.Separated })
+            return false;
+        // Mixed source coefficients can still certify emptiness by outward half splits.
+        // Include all four edges: the neighboring chart's ownership must not turn
+        // a genuine zero shared by two cells into an exclusion for this check.
+        return source is not { StrictlyOneSign: false, FieldZeros: { } proof } ||
+            !proof.ProvesEmpty(false, false, cancellationToken);
     }
 
     private bool CanReturnEmptyAnalyticResult(CancellationToken cancellationToken)

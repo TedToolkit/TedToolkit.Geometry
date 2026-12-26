@@ -12,6 +12,48 @@ namespace TedToolkit.Geometry.Tests.PlanarProfileOperationsTests;
 
 internal sealed class PlanarRegionBooleanHistoryTests
 {
+    // SolidCore prism.rs::apart_face_working and apart_regions_working (e0bc42b).
+    [Test]
+    public async Task Should_batch_isolated_slots_and_preserve_the_original_hole_addresses()
+    {
+        var sheet = Rect(0, 0, 100, 20) with
+        {
+            Holes = [.. Enumerable.Range(0, 30).Select(i => Rect(2 + 3 * i, 2, 3 + 3 * i, 18).Outer)],
+        };
+        var clip = Rect(-1, -1, 101, 21);
+        var result = (await Combine([sheet], [clip], PlanarBooleanOperation.Intersection)).Single();
+        await Assert.That(Area(result)).IsEqualTo(1520d).Within(1e-9);
+        await Assert.That(result.HoleSources.Length).IsEqualTo(30);
+        var owners = new HashSet<int>();
+        foreach (var hole in result.HoleSources)
+        {
+            var addresses = hole.Select(source => source!.Value.Single()).ToArray();
+            await Assert.That(addresses.All(source => source.IsWhole && source.Operand == 0 && source.Region == 0)).IsTrue();
+            await Assert.That(addresses.Select(source => source.Segment).Order().SequenceEqual([0, 1, 2, 3])).IsTrue();
+            owners.Add(addresses.Select(source => source.Hole!.Value).Distinct().Single());
+        }
+        await Assert.That(owners.Count).IsEqualTo(30);
+    }
+
+    [Test]
+    public async Task Should_only_batch_separate_faces_and_keep_interacting_and_outside_slots_for_subtraction()
+    {
+        var panel = Rect(0, 0, 20, 10) with
+        {
+            Holes = [Rect(2, 2, 3, 6).Outer, Rect(5, 2, 6, 6).Outer, Rect(8, 2, 10, 6).Outer,
+                Rect(9, 2, 11, 6).Outer, Rect(14, 12, 15, 14).Outer],
+        };
+        var frame = Rect(-1, -1, 21, 11);
+        var kept = (await Combine([panel], [frame], PlanarBooleanOperation.Intersection)).Single();
+        await Assert.That(Area(kept)).IsEqualTo(180d).Within(1e-9);
+        await Assert.That(kept.Region.Holes.Length).IsEqualTo(3);
+
+        var parts = new[] { Rect(9, 2, 11, 6), Rect(5, 2, 6, 6), Rect(8, 2, 10, 6), Rect(2, 2, 3, 6) };
+        var cut = await Combine([frame], parts, PlanarBooleanOperation.Difference);
+        await Assert.That(cut.Single().Region.Holes.Length).IsEqualTo(3);
+        await Assert.That(Area(cut.Single())).IsEqualTo(244d).Within(1e-9);
+    }
+
     [Test]
     public async Task Should_name_each_source_of_a_clipped_intersection_in_canonical_order()
     {

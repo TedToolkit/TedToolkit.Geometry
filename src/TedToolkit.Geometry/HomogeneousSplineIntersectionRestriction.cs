@@ -97,9 +97,24 @@ internal sealed class HomogeneousSplineIntersectionRestriction
         {
             var h = controls[i];
             var weight = h.Weight.TightDivide(scale);
-            controls[i] = new(h.X.TightDivide(scale).TightSubtract(weight.TightMultiply(origin.X)),
-                h.Y.TightDivide(scale).TightSubtract(weight.TightMultiply(origin.Y)),
-                h.Z.TightDivide(scale).TightSubtract(weight.TightMultiply(origin.Z)), weight);
+            controls[i] = new(Shift(h.X, origin.X), Shift(h.Y, origin.Y), Shift(h.Z, origin.Z), weight);
+
+            Interval Shift(Interval coordinate, double center)
+            {
+                // Preserve the source gap before normalizing a translated chart.
+                // Dividing numerator and weight independently first can consume
+                // the entire local displacement in the rounding of a world pole.
+                if (center == 0)
+                    return coordinate.TightDivide(scale);
+                if (coordinate.Low == coordinate.High && h.Weight.Low == h.Weight.High)
+                {
+                    var local = Math.FusedMultiplyAdd(-center, h.Weight.Low, coordinate.Low);
+                    var enclosed = Interval.Outward(local, local).TightDivide(scale);
+                    if (enclosed.IsFinite)
+                        return enclosed;
+                }
+                return coordinate.TightDivide(scale).TightSubtract(weight.TightMultiply(center));
+            }
         }
 
         controls = BSplineSurface.ExtractAxis(controls, countU, countV, firstV, _knotsV,

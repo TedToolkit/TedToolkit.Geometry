@@ -4,7 +4,7 @@ namespace TedToolkit.Geometry.Tests;
 
 internal sealed class SplineAnalyticEmptySourceProofTests
 {
-    // The source sheet crosses the outer radius twice on its z=0 edge. Projecting
+    // The source sheet crosses the outer branch twice along its first V edge. Projecting
     // these homogeneous controls first moves the whole edge outside the support.
     [Test]
     [Arguments("cylinder", 1d)]
@@ -29,10 +29,18 @@ internal sealed class SplineAnalyticEmptySourceProofTests
         await Assert.That(numerator.CompareTo(boundary - Exact.FromDouble(weight))).IsGreaterThan(0);
         await Assert.That(Exact.FromDouble(c).CompareTo(boundary)).IsGreaterThan(0);
 
+        // At z = 0, Cartesian evaluation at this large translation rounds
+        // back to the radial foot and reports a nominal isolated contact on
+        // curved meridians. Offset that edge and prove both crossings remain.
+        var height = kind is "sphere" or "torus" ? -.0078125 : 0d;
+        var radial = numerator - boundary + Exact.FromDouble(weight);
+        await Assert.That((radial * radial + Exact.FromDouble(height) * Exact.FromDouble(height))
+            .CompareTo(Exact.FromDouble(weight) * Exact.FromDouble(weight))).IsLessThan(0);
+
         var source = new HomogeneousBSplineSurface(2, 1,
-            [new(new(a, 0, 0), weight), new(new(a, 0, -.125 * weight), weight),
-                new(new(b, 0, 0), weight), new(new(b, 0, -.125 * weight), weight),
-                new(new(c, 0, 0), weight), new(new(c, 0, -.125 * weight), weight)],
+            [new(new(a, 0, height), weight), new(new(a, 0, -.125 * weight), weight),
+                new(new(b, 0, height), weight), new(new(b, 0, -.125 * weight), weight),
+                new(new(c, 0, height), weight), new(new(c, 0, -.125 * weight), weight)],
             [0, 0, 0, 1, 1, 1], [0, 0, 1, 1]);
         var cell = SurfaceIntersections.PrepareHomogeneousSplineIntersectionPatch(source).Pieces.Span[0];
         await Assert.That(cell.Surface.ControlPoints.ToArray().Select(point => point.X - p)
