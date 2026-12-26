@@ -38,7 +38,7 @@ The first point stays fixed and the second is constrained horizontally with it. 
 | Apply geometric and dimensional constraints | Supported distances, angles, coincidence, tangency, alignment, symmetry, equal measures and radius constraints. |
 | Edit constraints and inspect degrees of freedom | `SketchSolveRequest2d` for complete requests, parameter updates and temporary targets, with result diagnostics. |
 | Work with complex sketches | Supported analytic and spline entities, linked geometry, patterns, offsets and continuation. |
-| Solve spatial wires | Supported 3D wire geometry, dimensions and reference constraints. [Sketch solver guide](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/sketch/porting.md) |
+| Solve spatial wires | Set a segment perpendicular to a plane or constrain an arc endpoint or spline control leg to a plane, line or circle. Call `SketchConstraintSolver.ResolveWireTangent` to select the contact before solving. [Sketch solver guide](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/sketch/porting.md) |
 
 ## Related packages
 

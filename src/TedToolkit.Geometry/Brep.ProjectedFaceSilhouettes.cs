@@ -58,13 +58,34 @@ public sealed partial class Brep
     private BrepProjectedFaceSilhouettes ProjectFaceSilhouettes(Frame3d frame, bool includeFreeform, CancellationToken cancellationToken,
         List<SpatialSilhouetteTrack>? spatialTracks, OrthographicTrimBoundary?[]? trims = null, bool trace = true)
     {
+        var output = new SilhouetteOutput(spatialTracks);
+        var sets = PrepareSilhouetteSets(frame, includeFreeform, cancellationToken, output.Unsupported, trims, trace);
+        foreach (var set in sets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            set(output, cancellationToken);
+        }
+        return new([.. output.Curves.OrderBy(curve => curve.Face.Index)], [.. output.Unsupported.OrderBy(face => face.Index)]);
+    }
+
+    internal sealed class SilhouetteOutput(List<SpatialSilhouetteTrack>? tracks)
+    {
+        internal List<SpatialSilhouetteTrack>? Tracks { get; } = tracks;
+        internal List<BrepProjectedFaceSilhouette> Curves { get; } = [];
+        internal List<BrepFaceId> Unsupported { get; } = [];
+    }
+
+    internal delegate void TraceSilhouetteSet(SilhouetteOutput output, CancellationToken cancellationToken);
+
+    internal List<TraceSilhouetteSet> PrepareSilhouetteSets(Frame3d frame, bool includeFreeform, CancellationToken cancellationToken,
+        List<BrepFaceId> unsupported, OrthographicTrimBoundary?[]? trims, bool trace)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (!frame.Origin.IsFinite || !frame.IsValid())
             throw new ArgumentException("The projection frame must be finite and orthonormal.", nameof(frame));
 
         var sets = new List<SilhouetteSupport>();
-        var curves = ImmutableArray.CreateBuilder<BrepProjectedFaceSilhouette>();
-        var unsupported = ImmutableArray.CreateBuilder<BrepFaceId>();
+        var work = new List<TraceSilhouetteSet>();
         for (var index = 0; index < _faces.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -91,8 +112,22 @@ public sealed partial class Brep
                 if (ReadSilhouetteAxis(analytic) is not { } axis)
                 {
                     if (includeFreeform && trace)
-                        curves.AddRange(ProjectFreeformSilhouettes(id, face.Surface, region ?? new FaceUvRegion(this, face), frame,
-                            cancellationToken, spatialTracks));
+                    {
+                        var chart = region ?? new FaceUvRegion(this, face);
+                        work.Add((output, token) =>
+                        {
+                            try
+                            {
+                                var pieces = ProjectFreeformSilhouettes(id, face.Surface, chart, frame, token, output.Tracks);
+                                if (output.Tracks is null)
+                                    output.Curves.AddRange(pieces);
+                            }
+                            catch (ArithmeticException)
+                            {
+                                output.Unsupported.Add(id);
+                            }
+                        });
+                    }
                     else if (!includeFreeform)
                         unsupported.Add(id);
                     continue;
@@ -120,85 +155,90 @@ public sealed partial class Brep
             }
         }
 
+        // Retain the preexisting order of freeform charts followed by shared analytic supports.
         foreach (var set in sets)
+            work.Add((output, token) => TraceSupport(set, frame, output, token));
+        return work;
+    }
+
+    private static void TraceSupport(SilhouetteSupport set, Frame3d frame, SilhouetteOutput output, CancellationToken cancellationToken)
+    {
+        var spatialTracks = output.Tracks;
+        var traces = set.Trace(frame.ZAxis, cancellationToken).ToArray();
+        var parts = new List<SilhouettePart>(set.Parts.Count);
+        var rangesByTrack = Array.ConvertAll(traces, _ => new List<ParameterInterval>());
+        foreach (var part in set.Parts)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var traces = set.Trace(frame.ZAxis, cancellationToken).ToArray();
-            var parts = new List<SilhouettePart>(set.Parts.Count);
-            var rangesByTrack = Array.ConvertAll(traces, _ => new List<ParameterInterval>());
-            foreach (var part in set.Parts)
+            var clips = Array.ConvertAll(traces, track => part.Clip(track, cancellationToken));
+            if (Array.Exists(clips, clip => clip is null))
             {
-                var clips = Array.ConvertAll(traces, track => part.Clip(track, cancellationToken));
-                if (Array.Exists(clips, clip => clip is null))
-                {
-                    // Keep every track from an independently resolved face and discard this face's partial result.
-                    unsupported.Add(part.Face);
-                    continue;
-                }
-                parts.Add(part);
-                for (var i = 0; i < clips.Length; i++)
-                    if (clips[i] is { } resolved)
-                        rangesByTrack[i].AddRange(resolved);
-            }
-            if (parts.Count == 0)
+                // Keep every track from an independently resolved face and discard this face's partial result.
+                output.Unsupported.Add(part.Face);
                 continue;
-            var incident = spatialTracks is null ? default : parts.Select(part => part.Face).ToImmutableArray();
-            var isCertifiedSphere = spatialTracks is not null && parts.TrueForAll(part => part.IsCertifiedSphere);
-            var owner = parts[0].Face;
-            for (var index = 0; index < traces.Length; index++)
+            }
+            parts.Add(part);
+            for (var i = 0; i < clips.Length; i++)
+                if (clips[i] is { } resolved)
+                    rangesByTrack[i].AddRange(resolved);
+        }
+        if (parts.Count == 0)
+            return;
+        var incident = spatialTracks is null ? default : parts.Select(part => part.Face).ToImmutableArray();
+        var isCertifiedSphere = spatialTracks is not null && parts.TrueForAll(part => part.IsCertifiedSphere);
+        var owner = parts[0].Face;
+        for (var index = 0; index < traces.Length; index++)
+        {
+            var track = traces[index];
+            var candidate = track.Curve;
+            var ranges = rangesByTrack[index];
+            ranges.Sort(static (a, b) => a.Min.CompareTo(b.Min));
+            var resolution = 1e-12 * (candidate.DomainEnd - candidate.DomainStart);
+            var merged = new List<ParameterInterval>();
+            foreach (var range in ranges)
             {
-                var track = traces[index];
-                var candidate = track.Curve;
-                var ranges = rangesByTrack[index];
-                ranges.Sort(static (a, b) => a.Min.CompareTo(b.Min));
-                var resolution = 1e-12 * (candidate.DomainEnd - candidate.DomainStart);
-                var merged = new List<ParameterInterval>();
-                foreach (var range in ranges)
+                if (merged.Count > 0 && range.Min <= merged[^1].Max + resolution)
+                    merged[^1] = new(merged[^1].Min, Math.Max(merged[^1].Max, range.Max));
+                else
+                    merged.Add(range);
+            }
+            if (candidate is Circle3d && merged.Count > 1 &&
+                merged[0].Min == candidate.DomainStart && merged[^1].Max == candidate.DomainEnd)
+            {
+                merged[^1] = new(merged[^1].Min, merged[0].Max + Math.Tau);
+                merged.RemoveAt(0);
+            }
+            foreach (var range in merged)
+            {
+                var min = range.Min;
+                var max = range.Max;
+                if (max - min <= resolution)
+                    continue;
+                var piece = candidate switch
                 {
-                    if (merged.Count > 0 && range.Min <= merged[^1].Max + resolution)
-                        merged[^1] = new(merged[^1].Min, Math.Max(merged[^1].Max, range.Max));
+                    Circle3d circle => ProjectSilhouetteCircle(circle, min, max, frame),
+                    Polyline3d chords => ProjectSilhouetteChords(chords, min, max, frame),
+                    _ => MakeSilhouetteLine(ToSilhouettePlane(frame, candidate.Evaluate(min)),
+                        ToSilhouettePlane(frame, candidate.Evaluate(max))),
+                };
+                if (piece is not null)
+                {
+                    if (spatialTracks is null)
+                        output.Curves.Add(new(owner, piece) { MaximumSampledDeviation = track.SampledDeviation });
                     else
-                        merged.Add(range);
-                }
-                if (candidate is Circle3d && merged.Count > 1 &&
-                    merged[0].Min == candidate.DomainStart && merged[^1].Max == candidate.DomainEnd)
-                {
-                    merged[^1] = new(merged[^1].Min, merged[0].Max + Math.Tau);
-                    merged.RemoveAt(0);
-                }
-                foreach (var range in merged)
-                {
-                    var min = range.Min;
-                    var max = range.Max;
-                    if (max - min <= resolution)
-                        continue;
-                    var piece = candidate switch
                     {
-                        Circle3d circle => ProjectSilhouetteCircle(circle, min, max, frame),
-                        Polyline3d chords => ProjectSilhouetteChords(chords, min, max, frame),
-                        _ => MakeSilhouetteLine(ToSilhouettePlane(frame, candidate.Evaluate(min)),
-                            ToSilhouettePlane(frame, candidate.Evaluate(max))),
-                    };
-                    if (piece is not null)
-                    {
-                        curves.Add(new(owner, piece) { MaximumSampledDeviation = track.SampledDeviation });
-                        if (spatialTracks is not null)
+                        if (max > candidate.DomainEnd)
                         {
-                            if (max > candidate.DomainEnd)
-                            {
-                                spatialTracks.Add(new(new(candidate, new(min, candidate.DomainEnd)), owner, incident,
-                                    track.SampledDeviation, isCertifiedSphere));
-                                spatialTracks.Add(new(new(candidate, new(candidate.DomainStart, max - Math.Tau)), owner, incident,
-                                    track.SampledDeviation, isCertifiedSphere));
-                            }
-                            else
-                                spatialTracks.Add(new(new(candidate, range), owner, incident, track.SampledDeviation, isCertifiedSphere));
+                            spatialTracks.Add(new(new(candidate, new(min, candidate.DomainEnd)), owner, incident,
+                                track.SampledDeviation, isCertifiedSphere));
+                            spatialTracks.Add(new(new(candidate, new(candidate.DomainStart, max - Math.Tau)), owner, incident,
+                                track.SampledDeviation, isCertifiedSphere));
                         }
+                        else
+                            spatialTracks.Add(new(new(candidate, range), owner, incident, track.SampledDeviation, isCertifiedSphere));
                     }
                 }
             }
         }
-        return new([.. curves.OrderBy(curve => curve.Face.Index)], [.. unsupported.OrderBy(face => face.Index)]);
     }
 
     private Point3d[] ReadSilhouetteBoundary(BrepFace face, CancellationToken cancellationToken)

@@ -61,12 +61,38 @@ public enum WireConstraintKind
     PointOnArc,
     /// <summary>Holds a segment and arc at a shared endpoint with outgoing tangent continuity.</summary>
     Tangent,
+    /// <summary>Holds a segment parallel to the plane normal in either direction.</summary>
+    PerpendicularToPlane,
+    /// <summary>Places both ends of a segment on the plane.</summary>
+    TangentSegmentToPlane,
+    /// <summary>Places the selected arc endpoint on the plane with its tangent in that plane.</summary>
+    TangentArcToPlane,
+    /// <summary>Places the selected endpoint of a clamped control spline and its first control leg in the plane.</summary>
+    TangentSplineToPlane,
+    /// <summary>Holds the selected segment endpoint and the direction to its far endpoint in a plane.</summary>
+    TangentSegmentEndToPlane,
+    /// <summary>Holds a segment's infinite line in the target circle plane at one radius from its center.</summary>
+    TangentSegmentToArc,
+    /// <summary>Holds the selected segment endpoint on the target circle with a tangent direction there.</summary>
+    TangentSegmentEndToArc,
+    /// <summary>Holds the selected arc endpoint on the target line with a tangent parallel to that line.</summary>
+    TangentArcToSegment,
+    /// <summary>Holds the selected arc endpoint on the second supporting circle with a common tangent line.</summary>
+    TangentArcToArc,
+    /// <summary>Holds the selected control spline endpoint and its adjacent control point on the target line.</summary>
+    TangentSplineToSegment,
+    /// <summary>Holds the selected control spline endpoint on the target circle with its control leg tangent there.</summary>
+    TangentSplineToArc,
 }
 
 /// <summary>Addresses a spatial wire constraint or reference dimension by index.</summary>
 /// <param name="Kind">The kind of relation.</param>
-/// <param name="First">The first index in the applicable point, segment or arc collection. For tangency, this is the segment.</param>
-/// <param name="Second">The second index for a binary relation. This is the curve index for point-on-curve and the arc index for tangency.</param>
+/// <param name="First">The first index in the applicable point, segment, arc or spline collection.</param>
+/// <param name="Second">The target segment or arc index for curve relations, or a slot in the fixed reference list when selected.</param>
+/// <remarks>Curve contacts use the full supporting line or circle of the second operand. Select the
+/// source tip with <see cref="ArcEnd"/> or <see cref="SegmentEnd"/>. A control spline uses the control
+/// point next to that tip. <see cref="WireConstraintKind.Tangent"/> joins endpoints and also matches
+/// their outgoing directions.</remarks>
 public readonly record struct WireConstraint3d(WireConstraintKind Kind, int First, int Second = -1)
 {
     /// <summary>Gets or initializes the fixed position for <see cref="WireConstraintKind.Fix"/>.</summary>
@@ -96,7 +122,7 @@ public readonly record struct WireConstraint3d(WireConstraintKind Kind, int Firs
     /// <summary>Gets or initializes whether to reverse the second line direction of a line angle.</summary>
     public bool SecondReversed { get; init; }
 
-    /// <summary>Gets or initializes the segment endpoint used by a tangent relation.</summary>
+    /// <summary>Gets or initializes the segment or control spline endpoint used by a tangent relation.</summary>
     public WireEnd3d SegmentEnd { get; init; }
 
     /// <summary>Gets or initializes the arc endpoint used by a tangent relation.</summary>

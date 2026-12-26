@@ -15,6 +15,29 @@ fixtures. The [main solution](../../TedToolkit.Geometry.slnx) builds both
 suites. Build the [Sketch test project](../../tests/TedToolkit.Geometry.Sketch.Tests/TedToolkit.Geometry.Sketch.Tests.csproj)
 for focused solver development.
 
+## Spatial wire contacts
+
+The current SolidCraft checkout supplies the cases in
+[`wire_solve_tests.rs`](../../externals/solidcraft/crates/sketch/src/wire_solve_tests.rs#L1513).
+The historical baseline below still applies to the other workstreams.
+
+| Constraint | Managed entry and source comparison |
+| --- | --- |
+| Perpendicular and plane tangent | `SketchConstraintSolver.SolveWires` binds a segment, an arc tip or a control spline leg to an explicit plane or a reference slot. [Plane contacts](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WirePlaneContactTests.cs) checks the initially flat line, endpoints of the vertical arc and both control legs. See `wire_solve.rs:644–665` and `cad-geom/src/constraint.rs::perpendicular_to_plane`, `line_tangent_to_plane`, `direction_tangent_to_plane` and `arc_end_tangent_to_plane`. |
+| Curve tangent | `SketchConstraintSolver.WireCurveTangencies.cs` evaluates the supporting line or circle of a fixed reference or moving target. [Curve contacts](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WireCurveContactTests.cs) reproduces the planar circle, line and 3D control curve fixture at `wire_solve_tests.rs:1554`. The direction equations use the leg or chord length in the automatic derivative calculation. The selected segment-end plane case uses the distance at the near point and the weighted leg direction. |
+
+Call `SketchConstraintSolver.ResolveWireTangent` when authoring a relation.
+It records the selected end before the solver moves any points.
+[Selection tests](../../tests/TedToolkit.Geometry.Sketch.Tests/SketchConstraintSolverTests/WireContactSelectionTests.cs)
+check explicit ends, a tie at equal distance, joined segments and arcs, and
+refusal of conflicting picks. See `wire_solve.rs::tangent_relation`,
+`tangent_kind` and `tangent_to_plane`.
+
+The Release runs passed 267/267, 275/275 and 281/281. The point addresses
+belong to the request. Resolve component placement and update fixed references
+before solving. Trim persistence and corner
+reassignment still require verification.
+
 ## Historical progress at 13a6beea2
 
 All nine workstreams have managed Release verification, native comparisons,

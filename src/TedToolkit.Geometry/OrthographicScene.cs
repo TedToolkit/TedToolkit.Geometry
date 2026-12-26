@@ -224,20 +224,43 @@ public static class OrthographicScene
             requests[request] = current with { Placements = current.Placements + (apart?[i] == true ? 0 : 1) };
         }
 
-        long trackCount = edgeTracks.Count;
-        var traced = workers.Map(requests.Count, 1, (i, token) =>
+        // hlr.rs::silhouette_sets and trace_silhouette_set. A definition seen along one direction
+        // shares its supports across placements. Submit each support once, even for a single body.
+        var plans = workers.Map(requests.Count, 16, (i, token) =>
         {
             var request = requests[i];
             if (!Frame3d.TryCreateFromStep(default, request.Direction, default, out var localView))
                 throw new ArithmeticException("A placed view direction exceeds available precision.");
+            var faces = new List<BrepFaceId>();
+            var sets = prepared[request.Body].Body.PrepareSilhouetteSets(localView, options.IncludeFreeform,
+                token, faces, sampled[request.Body], trace: request.Placements > 0);
+            return (Sets: sets, Faces: faces, Tracks: new List<SpatialSilhouetteTrack>());
+        }, cancellationToken);
+
+        long trackCount = edgeTracks.Count;
+        var jobs = plans.SelectMany((plan, i) => plan.Sets.Select(set => (Request: i, Trace: set))).ToArray();
+        var results = workers.Map(jobs.Length, 1, (i, token) =>
+        {
+            var job = jobs[i];
             var spatial = new List<SpatialSilhouetteTrack>();
-            var faces = prepared[request.Body].Body.AddSpatialSilhouetteTracks(localView, options.IncludeFreeform,
-                spatial, token, sampled[request.Body], trace: request.Placements > 0);
-            var count = (long)spatial.Count * request.Placements;
+            var output = new Brep.SilhouetteOutput(spatial);
+            job.Trace(output, token);
+            var count = (long)spatial.Count * requests[job.Request].Placements;
             if (Interlocked.Add(ref trackCount, count) > maximumTracks)
                 throw new OrthographicSceneLimitException(OrthographicSceneLimit.Tracks, maximumTracks);
-            return (Tracks: spatial, Faces: faces);
+            return (Tracks: spatial, Faces: output.Unsupported);
         }, cancellationToken);
+
+        // Only the ordered reduction writes shared per-request results.
+        for (var i = 0; i < jobs.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var plan = plans[jobs[i].Request];
+            plan.Tracks.AddRange(results[i].Tracks);
+            plan.Faces.AddRange(results[i].Faces);
+        }
+        foreach (var plan in plans)
+            plan.Faces.Sort(static (a, b) => a.Index.CompareTo(b.Index));
 
         var tracks = new List<OrthographicOcclusionTrack>((int)trackCount);
         var sources = new List<(OrthographicSceneSource Source, bool IsCertifiedSphere)>((int)trackCount);
@@ -245,7 +268,7 @@ public static class OrthographicScene
         for (var i = 0; i < placements.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var silhouettes = traced[placementRequests[i]];
+            var silhouettes = plans[placementRequests[i]];
             foreach (var face in silhouettes.Faces)
                 unsupported.Add(new(i, face));
             if (apart?[i] == true)

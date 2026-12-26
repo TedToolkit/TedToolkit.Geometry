@@ -22,9 +22,15 @@ public static partial class SketchConstraintSolver
 
         public int RowCount => Constraint.Kind switch
         {
-            WireConstraintKind.AlongAxis or WireConstraintKind.PointOnArc => 2,
-            WireConstraintKind.PointOnLine or WireConstraintKind.Parallel => 3,
-            WireConstraintKind.Collinear or WireConstraintKind.Tangent => 6,
+            WireConstraintKind.AlongAxis or WireConstraintKind.PointOnArc or WireConstraintKind.TangentSegmentToPlane or
+                WireConstraintKind.TangentArcToPlane or WireConstraintKind.TangentSplineToPlane or
+                WireConstraintKind.TangentSegmentEndToPlane => 2,
+            WireConstraintKind.PointOnLine or WireConstraintKind.Parallel or WireConstraintKind.PerpendicularToPlane or
+                WireConstraintKind.TangentSegmentToArc => 3,
+            WireConstraintKind.TangentSegmentEndToArc or WireConstraintKind.TangentSplineToArc => 4,
+            WireConstraintKind.TangentArcToArc => 5,
+            WireConstraintKind.Collinear or WireConstraintKind.Tangent or WireConstraintKind.TangentArcToSegment or
+                WireConstraintKind.TangentSplineToSegment => 6,
             WireConstraintKind.Angle when Constraint.Value is <= WireDirectionTolerance or >= Math.PI - WireDirectionTolerance => 3,
             WireConstraintKind.PlaneAngle when Constraint.Value >= Math.PI / 2 - WireDirectionTolerance => 3,
             _ => 1,
@@ -32,7 +38,9 @@ public static partial class SketchConstraintSolver
 
         public bool LimitsStepBySize => Constraint.Kind is WireConstraintKind.Angle or WireConstraintKind.PlaneAngle or
             WireConstraintKind.Parallel or WireConstraintKind.Perpendicular or WireConstraintKind.Collinear or
-            WireConstraintKind.ParallelToPlane or WireConstraintKind.Tangent;
+            WireConstraintKind.ParallelToPlane or WireConstraintKind.PerpendicularToPlane or WireConstraintKind.Tangent or
+            WireConstraintKind.TangentSegmentToPlane or WireConstraintKind.TangentArcToPlane or WireConstraintKind.TangentSplineToPlane or
+            WireConstraintKind.TangentSegmentEndToPlane || IsWireCurveContact(Constraint.Kind);
     }
 
     private static WireRelation BindWireRelation(WireSolveRequest3d request, int index)
@@ -42,6 +50,8 @@ public static partial class SketchConstraintSolver
         var available = true;
         WireSpace3d? space = null;
         if ((relation.FirstIsReference || relation.SecondIsReference) &&
+            !(relation.Kind == WireConstraintKind.Tangent && !relation.SecondIsReference) &&
+            !(IsWireCurveContact(relation.Kind) && !relation.FirstIsReference) &&
             relation.Kind is not (WireConstraintKind.Coincident or WireConstraintKind.Distance or
             WireConstraintKind.AxisDistance or WireConstraintKind.PointOnLine or WireConstraintKind.PointOnArc or
             WireConstraintKind.Parallel or WireConstraintKind.Perpendicular or WireConstraintKind.Collinear or
@@ -59,11 +69,21 @@ public static partial class SketchConstraintSolver
             WireConstraintKind.Coincident or WireConstraintKind.Distance or WireConstraintKind.AxisDistance =>
                 [Point(request, first, fixedFirst), Point(request, Other(), fixedSecond)],
             WireConstraintKind.PointOnLine => [Point(request, first, fixedFirst), .. Segment(request, second, fixedSecond)],
-            WireConstraintKind.AlongAxis or WireConstraintKind.ParallelToPlane or WireConstraintKind.PlaneAngle =>
+            WireConstraintKind.AlongAxis or WireConstraintKind.ParallelToPlane or WireConstraintKind.PlaneAngle or
+                WireConstraintKind.PerpendicularToPlane or WireConstraintKind.TangentSegmentToPlane =>
                 Segment(request, first, fixedFirst),
             WireConstraintKind.Parallel or WireConstraintKind.Perpendicular or WireConstraintKind.Collinear or
                 WireConstraintKind.EqualLength or WireConstraintKind.Angle =>
                     [.. Segment(request, first, fixedFirst), .. Segment(request, Other(), fixedSecond)],
+            WireConstraintKind.TangentArcToPlane when (uint)relation.ArcEnd <= (uint)WireEnd3d.End => Arc(request, first, false),
+            WireConstraintKind.TangentSplineToPlane => ControlLeg(request),
+            WireConstraintKind.TangentSegmentEndToPlane => SegmentTip(request),
+            WireConstraintKind.TangentSegmentToArc => [.. Segment(request, first, false), .. Arc(request, second, fixedSecond)],
+            WireConstraintKind.TangentSegmentEndToArc => [.. SegmentTip(request), .. Arc(request, second, fixedSecond)],
+            WireConstraintKind.TangentSplineToSegment => [.. ControlLeg(request), .. Segment(request, second, fixedSecond)],
+            WireConstraintKind.TangentSplineToArc => [.. ControlLeg(request), .. Arc(request, second, fixedSecond)],
+            WireConstraintKind.TangentArcToSegment => [.. ArcTip(request), .. Segment(request, second, fixedSecond)],
+            WireConstraintKind.TangentArcToArc => [.. ArcTip(request), .. Arc(request, Other(), fixedSecond)],
             WireConstraintKind.ArcRadius => Arc(request, first, fixedFirst),
             WireConstraintKind.EqualRadius => [.. Arc(request, first, fixedFirst), .. Arc(request, Other(), fixedSecond)],
             WireConstraintKind.PointOnArc => [Point(request, first, fixedFirst), .. Arc(request, second, fixedSecond)],
@@ -88,7 +108,8 @@ public static partial class SketchConstraintSolver
             throw Invalid("A fit point is already on its own arc.");
 
         if (relation.Kind is WireConstraintKind.OnPlane or WireConstraintKind.PlaneDistance or WireConstraintKind.ParallelToPlane or
-            WireConstraintKind.PlaneAngle)
+            WireConstraintKind.PlaneAngle or WireConstraintKind.PerpendicularToPlane or WireConstraintKind.TangentSegmentToPlane or
+            WireConstraintKind.TangentArcToPlane or WireConstraintKind.TangentSplineToPlane or WireConstraintKind.TangentSegmentEndToPlane)
         {
             if (relation.PlaneReference is { } plane)
                 relation = relation with { Plane = Reference(request.References, plane, WireReferenceKind.ModelPlane).Plane };
@@ -142,6 +163,37 @@ public static partial class SketchConstraintSolver
                 throw Invalid("A spatial segment index is invalid.");
             var line = inputs.Segments[segment];
             return [Point(inputs, line.Start, false), Point(inputs, line.End, false)];
+        }
+
+        WireOperand[] SegmentTip(WireSolveRequest3d inputs)
+        {
+            if ((uint)relation.SegmentEnd > (uint)WireEnd3d.End)
+                throw Invalid("The segment endpoint is invalid.");
+            var pair = Segment(inputs, first, false);
+            if (relation.SegmentEnd == WireEnd3d.End)
+                Array.Reverse(pair);
+            return pair;
+        }
+
+        WireOperand[] ArcTip(WireSolveRequest3d inputs)
+        {
+            if ((uint)relation.ArcEnd > (uint)WireEnd3d.End)
+                throw Invalid("The arc endpoint is invalid.");
+            return Arc(inputs, first, false);
+        }
+
+        WireOperand[] ControlLeg(WireSolveRequest3d inputs)
+        {
+            if ((uint)first >= (uint)inputs.Splines.Length || (uint)relation.SegmentEnd > (uint)WireEnd3d.End)
+                throw Invalid("A control spline index or endpoint is invalid.");
+            var spline = inputs.Splines[first];
+            if (!spline.ControlDegree.HasValue)
+                throw Invalid("Tangency needs a control spline.");
+
+            var ids = spline.Points;
+            return relation.SegmentEnd == WireEnd3d.Start
+                ? [Point(inputs, ids[0], false), Point(inputs, ids[1], false)]
+                : [Point(inputs, ids[^1], false), Point(inputs, ids[^2], false)];
         }
 
         WireOperand[] Arc(WireSolveRequest3d inputs, int arc, bool isReference)
@@ -240,6 +292,18 @@ public static partial class SketchConstraintSolver
                 rows[0] = ConstraintGeometry3d.PlaneDistance(first, ConstraintVector3d<T>.Constant(relation.Plane.Origin),
                     DirectedNormal<T>(relation)) - (relation.Kind == WireConstraintKind.OnPlane ? T.Constant(0) : target);
                 break;
+            // cad-geom/src/constraint.rs::perpendicular_to_plane and the three
+            // tangent_to_plane residuals in sketch/src/wire_solve.rs.
+            case WireConstraintKind.PerpendicularToPlane:
+                ConstraintGeometry3d.Unit(offset).Cross(ConstraintVector3d<T>.Constant(relation.Plane.Normal))
+                    .Scale(ConstraintGeometry3d.Weight(offset.Length())).CopyTo(rows);
+                break;
+            case WireConstraintKind.TangentSegmentToPlane:
+            case WireConstraintKind.TangentSegmentEndToPlane:
+            case WireConstraintKind.TangentSplineToPlane:
+            case WireConstraintKind.TangentArcToPlane:
+                WritePlaneContact(relation, points, rows);
+                break;
             case WireConstraintKind.ParallelToPlane:
                 rows[0] = ConstraintGeometry3d.Unit(offset).Dot(DirectedNormal<T>(relation)) * ConstraintGeometry3d.Weight(offset.Length());
                 break;
@@ -260,10 +324,41 @@ public static partial class SketchConstraintSolver
             case WireConstraintKind.Tangent:
                 WriteWireTangent(relation, points, rows);
                 break;
+            case var kind when IsWireCurveContact(kind):
+                WriteWireCurveContact(relation, points, rows);
+                break;
             default:
                 WriteWireLinePair(relation, offset, points[3] - points[2], points[2] - first, rows);
                 break;
         }
+    }
+
+    private static void WritePlaneContact<T>(WireConstraint3d relation, ReadOnlySpan<ConstraintVector3d<T>> points, Span<T> rows)
+        where T : struct, IConstraintScalar<T>
+    {
+        var origin = ConstraintVector3d<T>.Constant(relation.Plane.Origin);
+        var normal = ConstraintVector3d<T>.Constant(relation.Plane.Normal);
+        var start = points[0];
+        var run = points[1] - start;
+        rows[0] = ConstraintGeometry3d.PlaneDistance(start, origin, normal);
+        if (relation.Kind == WireConstraintKind.TangentSegmentToPlane)
+        {
+            rows[1] = ConstraintGeometry3d.PlaneDistance(points[1], origin, normal);
+            return;
+        }
+
+        if (relation.Kind is WireConstraintKind.TangentSplineToPlane or WireConstraintKind.TangentSegmentEndToPlane)
+        {
+            rows[1] = ConstraintGeometry3d.Unit(run).Dot(normal) * ConstraintGeometry3d.Weight(run.Length());
+            return;
+        }
+
+        var chord = points[2] - start;
+        var contact = relation.ArcEnd == WireEnd3d.Start ? start : points[2];
+        var center = ConstraintGeometry3d.Circumcenter(start, points[1], points[2]);
+        var tangent = ConstraintGeometry3d.Unit(run.Cross(chord).Cross(contact - center));
+        rows[0] = ConstraintGeometry3d.PlaneDistance(contact, origin, normal);
+        rows[1] = tangent.Dot(normal) * ConstraintGeometry3d.Weight(chord.Length());
     }
 
     private static void WriteWireTangent<T>(WireConstraint3d relation, ReadOnlySpan<ConstraintVector3d<T>> points, Span<T> rows)
