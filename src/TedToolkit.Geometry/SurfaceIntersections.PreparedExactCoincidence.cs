@@ -14,8 +14,13 @@ public static partial class SurfaceIntersections
     // The complete working rectangle must be proved on both original sources. A rounded restricted
     // Cartesian net, even when identical to the other chart, is not the authoritative coincidence input.
     internal static PreparedExactCoincidence? CertifyPreparedExactCoincidence(PreparedSplineIntersectionPatch first,
-        PreparedSplineIntersectionPatch second, CancellationToken cancellationToken = default)
+        PreparedSplineIntersectionPatch second, CancellationToken cancellationToken = default) =>
+        CertifyPreparedExactCoincidence(first, second, out _, cancellationToken);
+
+    internal static PreparedExactCoincidence? CertifyPreparedExactCoincidence(PreparedSplineIntersectionPatch first,
+        PreparedSplineIntersectionPatch second, out int pointRejections, CancellationToken cancellationToken = default)
     {
+        pointRejections = 0;
         cancellationToken.ThrowIfCancellationRequested();
         if (first.Surface.HasInteriorBreaks || second.Surface.HasInteriorBreaks ||
             !SupportsOriginal(first) || !SupportsOriginal(second))
@@ -27,10 +32,16 @@ public static partial class SurfaceIntersections
             var work = CountPieces(left) + CountPieces(nativeRight);
             if (work > BooleanSplineCoincidenceWork)
                 return null;
+            var probe = left.HasDenseKnots || nativeRight.HasDenseKnots;
             foreach (var map in CandidateMaps(null))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var right = new PreparedSourceChart(second, map, cancellationToken);
+                if (probe && left.HasPointMismatch(right, cancellationToken))
+                {
+                    pointRejections++;
+                    continue;
+                }
                 var u = CommonBreaks(left.UKnots, right.UKnots);
                 var v = CommonBreaks(left.VKnots, right.VKnots);
                 if ((long)(u.Length - 1) * (v.Length - 1) > MaximumExactGridCells)
@@ -156,6 +167,7 @@ public static partial class SurfaceIntersections
         internal int CountV => VKnots.Length - DegreeV - 1;
         internal Exact[] UKnots { get; }
         internal Exact[] VKnots { get; }
+        internal bool HasDenseKnots => (long)UKnots.Length + VKnots.Length > 256;
 
         internal PreparedSourceChart(PreparedSplineIntersectionPatch patch, BooleanSplineAffineMap map, CancellationToken token)
         {
@@ -185,6 +197,48 @@ public static partial class SurfaceIntersections
                 result[i] = reverse ? Exact.One - value : value;
             }
             return result;
+        }
+
+        // The four probes of bspline_coincide.rs::fp_map_has_point_mismatch still work
+        // past the 256-knot raw witness limit. Use the original homogeneous blossom so
+        // even a probe at a continuous knot compares exact points on the applied domain.
+        // A mismatch rules out this whole chart map only. Equal probes prove nothing.
+        internal bool HasPointMismatch(PreparedSourceChart other, CancellationToken token)
+        {
+            ReadOnlySpan<(double U, double V)> probes = [(.5, .5), (.25, .75), (.75, .25), (.375, .125)];
+            try
+            {
+                foreach (var (u, v) in probes)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var x = Exact.FromDouble(u);
+                    var y = Exact.FromDouble(v);
+                    if (!ReadPoint(x, y, token).HasSamePoint(other.ReadPoint(x, y, token)))
+                        return true;
+                }
+            }
+            catch (ArithmeticException)
+            {
+                // A bounded probe may run out of bits even when the knot cells are representable.
+            }
+            return false;
+        }
+
+        private ExactPole ReadPoint(Exact u, Exact v, CancellationToken token)
+        {
+            var i = ExactSplineChart.FindSpan(UKnots, DegreeU, CountU, u);
+            var j = ExactSplineChart.FindSpan(VKnots, DegreeV, CountV, v);
+            var rows = new ExactPole[DegreeU + 1];
+            var line = new ExactPole[DegreeV + 1];
+            var work = new ExactPole[line.Length];
+            for (var k = 0; k < rows.Length; k++)
+            {
+                token.ThrowIfCancellationRequested();
+                for (var l = 0; l < line.Length; l++)
+                    line[l] = ReadPole(i - DegreeU + k, j - DegreeV + l);
+                rows[k] = ExactSplineChart.Blossom(line, work, VKnots, j, v, v, DegreeV);
+            }
+            return ExactSplineChart.Blossom(rows, new ExactPole[rows.Length], UKnots, i, u, u, DegreeU);
         }
 
         internal ExactBezierPatch Restrict(Exact u0, Exact u1, Exact v0, Exact v1, CancellationToken token)

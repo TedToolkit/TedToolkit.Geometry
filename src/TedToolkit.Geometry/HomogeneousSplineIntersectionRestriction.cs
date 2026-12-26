@@ -8,6 +8,7 @@ namespace TedToolkit.Geometry;
 
 internal sealed class HomogeneousSplineIntersectionRestriction
 {
+    private readonly HomogeneousBSplineSurface? _clippedSource;
     private readonly Control[] _controls;
     private readonly double[] _knotsU;
     private readonly double[] _knotsV;
@@ -42,6 +43,9 @@ internal sealed class HomogeneousSplineIntersectionRestriction
         countV = _knotsV.Length - _degreeV - 1;
         controls = Transpose(rows, countV, countU);
         (controls, _knotsU) = Restrict(controls, _knotsU, _degreeU, countV, domain.U);
+
+        if (!_knotsU.AsSpan().SequenceEqual(source.KnotsU) || !_knotsV.AsSpan().SequenceEqual(source.KnotsV))
+            _clippedSource = source;
 
         var points = new Point3d[controls.Length];
         var weights = rational ? new double[controls.Length] : [];
@@ -80,18 +84,50 @@ internal sealed class HomogeneousSplineIntersectionRestriction
         var countV = _degreeV + 1;
         var stride = Surface.ControlPointCountV;
         var origin = Surface.ControlPoints[firstU * stride + firstV];
-        var controls = new RoundedSplineControl[countU * countV];
-        var maximumWeight = 0d;
-        var minimumWeight = double.PositiveInfinity;
-        for (var u = 0; u < countU; u++)
-        for (var v = 0; v < countV; v++)
+        // Recenter the authored numerators before clipping. A world-space knot insertion
+        // can widen a translated cut by an entire local crossing, which every child inherits.
+        if (_clippedSource is { } source)
         {
-            var bounds = _controls[(firstU + u) * stride + firstV + v].Bounds;
-            maximumWeight = Math.Max(maximumWeight, bounds.Weight.High);
-            minimumWeight = Math.Min(minimumWeight, bounds.Weight.Low);
-            controls[u * countV + v] = bounds;
+            var knotsU = source.KnotsU;
+            var knotsV = source.KnotsV;
+            var sourceU = SplineBasis.FindSpan(knotsU, _degreeU, domain.U.Min) - _degreeU;
+            var sourceV = SplineBasis.FindSpan(knotsV, _degreeV, domain.V.Min) - _degreeV;
+            var sourceStride = knotsV.Length - _degreeV - 1;
+            var authored = new RoundedSplineControl[countU * countV];
+            for (var u = 0; u < countU; u++)
+            for (var v = 0; v < countV; v++)
+            {
+                var pole = source.ControlPoints[(sourceU + u) * sourceStride + sourceV + v];
+                authored[u * countV + v] = new(pole.Numerator.X, pole.Numerator.Y, pole.Numerator.Z, pole.Weight);
+            }
+
+            var local = ExtractLocal(authored, origin, sourceU, sourceV, knotsU, knotsV, domain);
+            // Signed source weights may need the tighter knot-by-knot positivity proof.
+            if (local.All(c => c.Weight.Low > 0 && c.Weight.IsFinite && c.X.IsFinite && c.Y.IsFinite && c.Z.IsFinite))
+                return new(local, origin, _degreeU, _degreeV, _rational);
         }
 
+        var controls = new RoundedSplineControl[countU * countV];
+        for (var u = 0; u < countU; u++)
+        for (var v = 0; v < countV; v++)
+            controls[u * countV + v] = _controls[(firstU + u) * stride + firstV + v].Bounds;
+
+        return new(ExtractLocal(controls, origin, firstU, firstV, _knotsU, _knotsV, domain),
+            origin, _degreeU, _degreeV, _rational);
+    }
+
+    private RoundedSplineControl[] ExtractLocal(RoundedSplineControl[] controls, Point3d origin,
+        int firstU, int firstV, ReadOnlySpan<double> knotsU, ReadOnlySpan<double> knotsV, Bounds2d domain)
+    {
+        var countU = _degreeU + 1;
+        var countV = _degreeV + 1;
+        var maximumWeight = 0d;
+        var minimumWeight = double.PositiveInfinity;
+        foreach (var control in controls)
+        {
+            maximumWeight = Math.Max(maximumWeight, control.Weight.High);
+            minimumWeight = Math.Min(minimumWeight, control.Weight.Low);
+        }
         var scale = ((Interval)minimumWeight).TightDivide(maximumWeight).Low > 0 ? maximumWeight : 1;
         for (var i = 0; i < controls.Length; i++)
         {
@@ -106,6 +142,8 @@ internal sealed class HomogeneousSplineIntersectionRestriction
                 // the entire local displacement in the rounding of a world pole.
                 if (center == 0)
                     return coordinate.TightDivide(scale);
+                if (coordinate.Low == coordinate.High && h.Weight == (Interval)1)
+                    return SplineIntersectionControlProof.DirectedDifference(coordinate.Low, center).TightDivide(scale);
                 if (coordinate.Low == coordinate.High && h.Weight.Low == h.Weight.High)
                 {
                     var local = Math.FusedMultiplyAdd(-center, h.Weight.Low, coordinate.Low);
@@ -117,11 +155,11 @@ internal sealed class HomogeneousSplineIntersectionRestriction
             }
         }
 
-        controls = BSplineSurface.ExtractAxis(controls, countU, countV, firstV, _knotsV,
+        controls = BSplineSurface.ExtractAxis(controls, countU, countV, firstV, knotsV,
             domain.V.Min, domain.V.Max, alongU: false);
-        controls = BSplineSurface.ExtractAxis(controls, countU, countV, firstU, _knotsU,
+        controls = BSplineSurface.ExtractAxis(controls, countU, countV, firstU, knotsU,
             domain.U.Min, domain.U.Max, alongU: true);
-        return new(controls, origin, _degreeU, _degreeV, _rational);
+        return controls;
     }
 
     private static Control[] Transpose(Control[] controls, int rows, int columns)

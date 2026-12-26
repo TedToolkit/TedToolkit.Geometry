@@ -885,6 +885,37 @@ slots as independent regions gives 16 regions with total area 384.
 `PlanarRegionBooleanHistoryTests` passed 15/15.
 The comparison checks counts, signed areas and original segment addresses. Native primitive-call counts remain open.
 
+### Wave 2E1 — spline source bounds and dense loft comparisons
+
+The unfiltered 2D5 Release suite finished in 1h 40m 32s with **18,410/18,414**
+passing and zero skips. Its TUnit report SHA-256 is
+`780638A37B6B1394E2E9DA4846A931A31CC5C23DF70DCEE4EF17A29EC5D26232`. Replaying the frozen batches in order matched
+the cylinder tangent and both interior-knot cases to passing 2D8 results.
+The oblique clevis STEP round trip passed on 2D10. All four cases passed
+again on 2E1. The earlier full-suite receipt retains its four failures.
+
+The frozen 2E1 Release build completed with zero warnings and errors.
+The targeted run passed **228/228** with zero skips
+and zero pending rechecks. The candidate ID is
+`783CB32275F713E5F48F1E0F6E8C15D9F0E6AF2A8C9B3A41F0D2F5A8369DDEEE` and the targeted report SHA-256 is
+`98B61361B25B6C6CE1BE53FE6DC3029E2F37493DBD097EC1250F4198D1E37A1D`.
+
+- **N2 source bounds.** Following `solidcore-ssi/src/patch.rs` and
+  `patches/intersect.rs`, center the authored homogeneous controls before
+  restricting a translated patch. Preserve the existing positivity fallback
+  for signed weights. `RecursiveSplineSourceEnclosureParityTests` covers
+  a nonrepresentable corner and plane and cylinder sections through two
+  successive axis splits. A cut at 0.19 rejects the crossing introduced by
+  rounding. A cut at 0.20 retains the real section on both axis orders.
+  Mixed branches in a single cell still need coverage.
+- **N2 near-coincident lofts.** The four probes in
+  `bspline_coincide.rs::fp_map_has_point_mismatch` reject unequal chart maps
+  before constructing a dense common grid. The exact grid still checks
+  surviving maps. `NearCoincidentLoftParityTests` covers a 300-span zigzag,
+  a local perturbation missed by the probes, four boundary traces after
+  axis exchange and 40- and 400-span lofts with a sub-tolerance difference.
+  The complete loft union remains open.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -946,10 +977,10 @@ classification is subject to correction from the actual managed comparison.
 | [`9e2cf51`](https://github.com/tangency-labs/solidcore/commit/9e2cf518d33a4d5af1fc6aa7a26f620c44e3f09f) #32912 solidcore: a body's faces share their trim pieces over the beside pool | Audit | — | `crates/solidcore-kernel/src/beside.rs` (+1) | Reviewed — native mass-piece scheduling preserves sum order |
 | [`b7e99e8`](https://github.com/tangency-labs/solidcore/commit/b7e99e8e564cd1cea5b44a7ef87a96d1ddaef4df) #33093 solidcore: work ahead a round of the workers at once; a lifted trim's parts ahead | Audit | — | `crates/solidcore-kernel/src/beside.rs` (+3) | Reviewed — native speculative work-ahead scheduling preserves consumed order |
 | [`876dc74`](https://github.com/tangency-labs/solidcore/commit/876dc7452d17bed61faed8690d62873160bd398c) #33139 solidcore: a surface gap bisection's stack pieces worked out beside each other | Audit | — | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` | Reviewed — native gap-bisection scheduling only |
-| [`4664549`](https://github.com/tangency-labs/solidcore/commit/4664549db21e070d5c32dc0c14f377079c132f74) #32774 solidcore: a join of two near-identical lofted faces no longer hangs proving they coincide | Behavior | N2 | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` (+3) | Partial — wave 2D4 prepared exact coincidence and common-grid proofs; complete native loft union pending |
+| [`4664549`](https://github.com/tangency-labs/solidcore/commit/4664549db21e070d5c32dc0c14f377079c132f74) #32774 solidcore: a join of two near-identical lofted faces no longer hangs proving they coincide | Behavior | N2 | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` (+3) | Partial — wave 2E1 dense map probes and exact grid fallback pass. Complete loft union pending |
 | [`efbbe67`](https://github.com/tangency-labs/solidcore/commit/efbbe67fe32fa78822a6a08e726762be3f588e64) #31553 solidcore: unions of densely knotted lofts no longer spend minutes certifying surfaces that are far apart | Audit | — | `crates/solidcore-kernel/src/surface/bspline_coincide.rs` | Partial — wave 2D4 bounded common-grid and exact coincidence; complete dense loft timing pending |
 | [`f639165`](https://github.com/tangency-labs/solidcore/commit/f6391657bc029a48070038bcf9402dfca878b99e) #32744 solidcore: the T-spline library moves from crates/geom into solidcore | Audit | — | `crates/solidcore-nurbs/src/lib.rs` (+6) | Partial — T-spline library relocation reviewed; managed T-mesh and sheet proof pending N5 |
-| [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Partial — wave 2D4 homogeneous source restriction and fit proof; recursive and nonempty coverage pending |
+| [`9d70607`](https://github.com/tangency-labs/solidcore/commit/9d70607cbc1147f853c4e2c7d0540f24f904d84f) #32677 Surface intersections: preserve spline bounds through subdivision | Behavior | N2 | `crates/solidcore-ssi/src/patches/intersect.rs` (+6) | Partial — wave 2E1 recursive plane and cylinder source sections pass. Mixed branches pending |
 | [`4d48cfa`](https://github.com/tangency-labs/solidcore/commit/4d48cfa0682ac08f9fb1660ebcf21c4d27c6bc84) #32569 Rebuild Surface: refit B-spline faces to a chosen degree and span count, within a certified tolerance | Behavior | N4 | `crates/solidcore-kernel/src/geom/assert_array.rs` (+13) | Pending |
 | [`4b4994f`](https://github.com/tangency-labs/solidcore/commit/4b4994ffcd1b7033c1e51c8cc7f145626a9e6a3c) #33396 NURBS evaluation: size the curve derivative and basis tables to the degree (same bits) | Audit | — | `crates/solidcore-kernel/src/nurbs/crv_nurb.rs` (+1) | Reviewed — degree/order-sized managed curve basis scratch already available |
 | [`6ed560d`](https://github.com/tangency-labs/solidcore/commit/6ed560d0876738c479f883cf53320cec3bd84fc3) #33464 Kernel: thicken, offset and import spline nets past 2^18 points (an imported 869 × 515 aircraft loft) | Behavior | N1 | `crates/solidcore-kernel/src/eval/spline.rs` (+7) | Verified — waves 1E, 1F and 2D4 (full 300 × 240 fuselage thickening and portable form) |
@@ -964,7 +995,7 @@ classification is subject to correction from the actual managed comparison.
 | [`94e836a`](https://github.com/tangency-labs/solidcore/commit/94e836a8d2ba237692d8d5787ca122cf3d168829) #32926 Surface Extend: Curvature builds every distance on a B-spline edge that it can reach (#32920) | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+1) | Pending |
 | [`819f0e0`](https://github.com/tangency-labs/solidcore/commit/819f0e0c1fe25872c8599e59a8abbf5912961aef) #33814 Spline edit: a dart-shaped flat face whose Coons patch folds at its reflex corner is refused | Behavior | N4 | `crates/solidcore-kernel/src/topology/brep/sheet.rs` (+1) | Pending |
 | [`53a564c`](https://github.com/tangency-labs/solidcore/commit/53a564c38ee938baa80edbc969bae843aaa848f0) #33669 Kernel: degree elevation stays on the curve when two knots are ulps apart | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/crv_tool/p1.rs` (+1) | Verified — wave 1B |
-| [`192fc1a`](https://github.com/tangency-labs/solidcore/commit/192fc1a4ac8f9ac9a93eedc09f02a94458e9a2ba) #33547 Enclose rounding when restricting SSI faces | Behavior | N2 | `crates/solidcore-ssi/src/patch.rs` (+1) | Partial — wave 2D4 source rounding and root field proof; recursive coverage pending |
+| [`192fc1a`](https://github.com/tangency-labs/solidcore/commit/192fc1a4ac8f9ac9a93eedc09f02a94458e9a2ba) #33547 Enclose rounding when restricting SSI faces | Behavior | N2 | `crates/solidcore-ssi/src/patch.rs` (+1) | Partial — wave 2E1 source corner and two-axis child enclosures pass. Mixed branches pending |
 | [`268b844`](https://github.com/tangency-labs/solidcore/commit/268b844f5e11eabd218a0fb0d5f761461c675cff) #33579 solidcore: the bounding box of a 'line' Bezier span of degree 4 or more covers where it runs past its ends (#33569) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve/p2.rs` | Verified — wave 1C |
 | [`9eda27d`](https://github.com/tangency-labs/solidcore/commit/9eda27dd42675a00796b6683ac88d2ef9462434e) #33577 solidcore: bernstein_roots returns a root on a split point once (#33570) | Behavior | N1 | `crates/solidcore-kernel/src/query/tangent_edge.rs` | Verified — waves 1C and 1F (root, rail and portable cubic restriction) |
 | [`f2beb01`](https://github.com/tangency-labs/solidcore/commit/f2beb019394ab8b2ab0343427bd9567fe0123afd) #33136 Kernel: a cone that ends near its apex keeps its frame and its angles when it is read far from the origin | Behavior | N1 | `crates/solidcore-kernel/src/surface/cone/p2.rs` (+1) | Verified — wave 1D |
