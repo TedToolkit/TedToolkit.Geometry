@@ -33,6 +33,7 @@ The segment retains its portable curve type and endpoint coordinates after JSON 
 | --- | --- |
 | Store curves and surfaces | Analytic and spline curve records, surface records and parameter/trim intervals. |
 | Preserve an editable T-spline | `TSplineSurfaceRecord` stores the degree, knot lines, grid runs, control positions and rational weights. Serialize as `SurfaceRecord` to include the `tSpline` type tag. |
+| Replay a T-spline sheet | `TSplineSheetDefinitionRecord` stores the editable local cage, its origin and all three authored axes. Save the occurrence transform with the containing component. |
 | Store B-rep structure | `BrepRecord`, vertex/edge/loop/face/shell/region tables, orientation and tolerance metadata. |
 | Exchange operation data | Portable profiles, measures, modeling inputs, history, results and typed refusal records. |
 | Compose feature lineage | `BrepHistory.SubstituteOperands` composes originating histories in source order with canonical face and edge lineage. |

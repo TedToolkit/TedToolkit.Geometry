@@ -74,7 +74,7 @@ public sealed partial class TSplineSurface3d
             for (var i = 0; i < nu; i++)
             {
                 var at = i * nv + j;
-                points[at] = ControlPoints[j * nu + i];
+                points[at] = ProjectedControl(j * nu + i);
                 if (weights.Length != 0)
                     weights[at] = Weights[j * nu + i];
             }

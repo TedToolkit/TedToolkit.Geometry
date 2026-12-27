@@ -53,6 +53,10 @@ public sealed partial class TSplineSurface3d : ISurface3d
         ReadOnlySpan<Point3d> controlPoints, ReadOnlySpan<double> weights)
         : this(degreeU, degreeV, mesh, WeightControlNet(mesh, controlPoints, weights))
     {
+        // Definition::local_spline validates the weighted net but retains the
+        // supplied Cartesian points for picks and moves. Even one division
+        // after weighting can change the winner of a nearest-control tie.
+        controlPoints.CopyTo(_points);
     }
 
     private TSplineSurface3d(int degreeU, int degreeV, Mesh mesh, HomogeneousPoint3d[] controls)
@@ -82,6 +86,15 @@ public sealed partial class TSplineSurface3d : ISurface3d
             mesh.Trace(mesh.Anchors[k], true, LocalU(k));
             mesh.Trace(mesh.Anchors[k], false, LocalV(k));
         }
+    }
+
+    // Definition::placed_spline and cage.rs::Edges::of operate on the
+    // kernel's projected controls. Construction checked every projection.
+    private Point3d ProjectedControl(int vertex)
+    {
+        if (!_controls[vertex].TryGetCartesianPoint(out var point))
+            throw new ArithmeticException("The weighted T-spline control has no finite projection.");
+        return point;
     }
 
     private static HomogeneousPoint3d[] WeightControlNet(Mesh mesh, ReadOnlySpan<Point3d> points, ReadOnlySpan<double> weights)
@@ -117,6 +130,9 @@ public sealed partial class TSplineSurface3d : ISurface3d
     public ReadOnlySpan<double> KnotsV => _mesh.V;
 
     /// <summary>Gets the Cartesian controls in mesh order, with U varying fastest.</summary>
+    /// <remarks>Cartesian input and control moves retain the supplied positions. A homogeneous
+    /// net or a kernel refinement reports its projected positions. Rounding can make these differ
+    /// even with the same <see cref="WeightedControls"/>.</remarks>
     public ReadOnlySpan<Point3d> ControlPoints => _points;
 
     /// <summary>Gets the positive weights in the same order as the controls.</summary>

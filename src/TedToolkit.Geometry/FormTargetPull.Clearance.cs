@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts solidcore-forms/src/form_clearance.rs, form_clearance/{target,separate}.rs.
-// The target reader accepts single, complete, planar rectangular pieces. See NOTICE.
+// Complete rectangular charts and supported rounds. See NOTICE.
 
 namespace TedToolkit.Geometry;
 
@@ -62,7 +62,8 @@ public static partial class FormTargetPull
     /// <param name="controlError">Nonnegative error per coordinate of each supplied control.</param>
     /// <param name="cancellationToken">Cancels the proof, including the reconstruction of the measured witnesses.</param>
     /// <returns>The verdict for the whole selection and the least favorable measured point, when available.</returns>
-    /// <remarks>Supported targets have full rectangular, planar, nonrational bilinear charts.
+    /// <remarks>Supports complete affine and positive-weight rectangular spline charts, and full spherical or ring toroidal
+    /// charts with the canonical rational net and analytic label.
     /// Other supports and trims return <see cref="FormClearanceReason.TargetSurface"/>. A whole-cell
     /// separation bound and a material-side decision are both required on solids.</remarks>
     /// <exception cref="ArgumentException">A distance, face index, crease, cage or target is invalid.</exception>
@@ -71,6 +72,27 @@ public static partial class FormTargetPull
         double offset, double tolerance, ref int remainingLooks, ReadOnlySpan<SubdivisionCrease> creases = default,
         ReadOnlySpan<double> cornerSharpness = default, double controlError = 0, CancellationToken cancellationToken = default)
     {
+        var ready = PrepareClearance(body, cage, faces, offset, tolerance, remainingLooks, creases,
+            cornerSharpness, controlError, cancellationToken, out var reason);
+        if (ready is not { } prepared)
+            return new(FormClearanceAnswer.Unproven, reason, null, 0);
+        var (work, surface) = prepared;
+        try
+        {
+            return work.Check(surface, faces.ToArray().Distinct().Order().ToArray());
+        }
+        finally
+        {
+            remainingLooks = work.Left;
+        }
+    }
+
+    private static (ClearanceWalk Walk, FormLimitCage Surface)? PrepareClearance(Brep body, FormControlCage3d cage,
+        ReadOnlySpan<int> faces, double offset, double tolerance, int remainingLooks, ReadOnlySpan<SubdivisionCrease> creases,
+        ReadOnlySpan<double> cornerSharpness, double controlError, CancellationToken cancellationToken,
+        out FormClearanceReason? reason)
+    {
+        reason = null;
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(cage);
         if (!double.IsFinite(offset))
@@ -103,7 +125,10 @@ public static partial class FormTargetPull
         if (!origin.IsFinite)
             throw new ArgumentException("The body and cage need a finite common origin.");
         if (!ClearanceTarget.TryRead(body, origin, cancellationToken, out var target))
-            return Refuse(FormClearanceReason.TargetSurface);
+        {
+            reason = FormClearanceReason.TargetSurface;
+            return null;
+        }
         var gap = Math.Abs(offset);
         var shift = 0d;
         var floor = gap - tolerance;
@@ -111,14 +136,23 @@ public static partial class FormTargetPull
         if (!(floor > margin))
         {
             if (!target.Solid)
-                return Refuse(FormClearanceReason.Sheet);
+            {
+                reason = FormClearanceReason.Sheet;
+                return null;
+            }
             shift = tolerance * (1 - 1d / 1024);
             floor = Math.Max(gap - (tolerance - shift), margin);
             if (floor >= gap + .75 * shift)
-                return Refuse(FormClearanceReason.TargetTolerance);
+            {
+                reason = FormClearanceReason.TargetTolerance;
+                return null;
+            }
         }
         else if (!target.Solid && offset < 0)
-            return Refuse(FormClearanceReason.Sheet);
+        {
+            reason = FormClearanceReason.Sheet;
+            return null;
+        }
 
         var far = Math.Max(FormLimitCage.Largest(positions), origin.MaximumMagnitude);
         for (var i = 0; i < positions.Length; i++)
@@ -126,17 +160,7 @@ public static partial class FormTargetPull
         var error = controlError + CertifiedGeometry.Gamma(4) * 2 * far;
         var surface = new FormLimitCage(cage, positions, error, creases.ToArray(), cornerSharpness.ToArray());
         var request = new ClearanceGoal(offset < 0 ? -1 : 1, floor, gap + shift, shift, gap - tolerance, tolerance);
-        var work = new ClearanceWalk(target, request, remainingLooks, cancellationToken);
-        try
-        {
-            return work.Check(surface, faces.ToArray().Distinct().Order().ToArray());
-        }
-        finally
-        {
-            remainingLooks = work.Left;
-        }
-
-        static FormPullClearance Refuse(FormClearanceReason why) => new(FormClearanceAnswer.Unproven, why, null, 0);
+        return (new ClearanceWalk(target, request, remainingLooks, cancellationToken), surface);
     }
 
     // Target::look and Work::shadow both use the evaluator's VecExt::normalized
@@ -163,11 +187,11 @@ public static partial class FormTargetPull
 
     private readonly record struct ClearanceGoal(int Side, double Floor, double Aim, double Shift, double Least, double Tolerance);
     private readonly record struct ClearanceView(double Distance, Vector3d Away);
-    private readonly record struct ClearanceNear(int Face, Vector3d Hint);
+    private readonly record struct ClearanceNear(int Face, Vector3d Hint, int Patch = 0, ClearancePatch? Leaf = null);
     private sealed record ClearanceLow(double Value, FormLimitCage.FormLimitCell Cell);
     private sealed record ClearanceOpen(FormLimitCage.FormLimitCell Cell, ClearanceNear[] Near);
 
-    private sealed class ClearanceWalk(ClearanceTarget target, ClearanceGoal goal, int looks, CancellationToken token)
+    private sealed partial class ClearanceWalk(ClearanceTarget target, ClearanceGoal goal, int looks, CancellationToken token)
     {
         private const int Measured = 16;
         private int _spared = looks - looks / 2;
@@ -193,7 +217,7 @@ public static partial class FormTargetPull
             {
                 var coarse = pass == 0;
                 var before = Left;
-                var (clear, lowest) = Examine(proved, faces, coarse);
+                var (clear, lowest) = Examine(proved, faces, coarse, null, out _);
                 cells += before - Left;
 
                 // A sample can disprove the claim, never certify a whole hull.
@@ -245,8 +269,10 @@ public static partial class FormTargetPull
             return surface.Moved(moved);
         }
 
-        private (bool Clear, List<ClearanceLow> Lowest) Examine(FormLimitCage proved, int[] faces, bool coarse)
+        private (bool Clear, List<ClearanceLow> Lowest) Examine(FormLimitCage proved, int[] faces,
+            bool coarse, List<RaiseStation>? stations, out bool blind)
         {
+            blind = false;
             var fine = .125 * goal.Tolerance;
             var saved = _spared;
             if (coarse)
@@ -275,12 +301,13 @@ public static partial class FormTargetPull
                 }
                 var (cell, near) = next.Value;
                 var size = Box(cell.Controls).Size.Length;
-                var remaining = target.NotClear(cell, near, goal.Floor);
+                var remaining = target.NotClear(cell, near, goal.Floor, Math.Min(fine, .05 * size));
                 if (remaining.Length == 0 && cell.Cuts.Length > 0)
                     continue;
                 var center = cell.Center();
                 if (target.Seen(center, fine) is not { } seen)
                 {
+                    blind = true;
                     clear = false;
                     break;
                 }
@@ -289,6 +316,8 @@ public static partial class FormTargetPull
                     value = target.Measured(center, goal.Side) is { } exact ? goal.Side * exact : goal.Aim;
                 worst = Math.Min(worst, value);
                 Keep(lowest, new(value, cell));
+                if (stations is not null && value < goal.Aim - .1 * goal.Tolerance)
+                    stations.Add(new(value, cell, seen.Away.Scale(goal.Side)));
                 if (value < goal.Floor)
                 {
                     clear = false;
@@ -366,15 +395,14 @@ public static partial class FormTargetPull
         }
     }
 
-    // A target face is admitted here only when all four sides walk the full chart.
-    // Such a piece has no interior trim segment, no rational conversion, and no
-    // direction of bend. In Target::not_clear its two leaves never need halving.
     private sealed class ClearanceTarget(Brep body, Point3d origin, bool solid, double zone, ClearancePiece[] pieces,
-        double size, CancellationToken token)
+        double size, ClearanceBudget budget, CancellationToken token)
     {
         internal double Zone => zone;
         internal bool Solid => solid;
-        internal ClearanceNear[] All { get; } = Array.ConvertAll(pieces, p => new ClearanceNear(p.Face.Index, default));
+        internal ClearanceNear[] All { get; } = pieces.SelectMany(p =>
+            Enumerable.Range(0, p.Round?.Patches.Length ?? p.Spans?.Length ?? 1)
+                .Select(i => new ClearanceNear(p.Face.Index, default, i, p.Spans?[i]))).ToArray();
         internal Point3d World(Point3d p) => origin.Along(p.OffsetFrom(default), 1);
 
         internal static bool TryRead(Brep target, Point3d origin, CancellationToken token, out ClearanceTarget result)
@@ -389,14 +417,39 @@ public static partial class FormTargetPull
             foreach (var vertex in target.Vertices)
                 zone = Math.Max(zone, vertex.Tolerance);
             var size = 0d;
+            var budget = new ClearanceBudget();
             for (var i = 0; i < pieces.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var face = target.Faces[i];
                 var support = face.Surface;
-                if (support.DegreeU != 1 || support.DegreeV != 1 || support.ControlPoints.Length != 4 ||
-                    !support.Weights.IsEmpty || face.Loops.Length != 1 ||
-                    !Walked(target.GetLoop(face.Loops[0]), support.ActiveSurfaceBounds))
+                if (face.Loops.Length != 1 ||
+                    !Walked(target.GetLoop(face.Loops[0]), support.ActiveSurfaceBounds, face.SurfaceLabel is SphereFaceLabel))
+                    return false;
+                if (face.SurfaceLabel is SphereFaceLabel or TorusFaceLabel)
+                {
+                    try
+                    {
+                        if (!ClearanceRound.TryRead(face, origin, ref size, out var round, out var allowance))
+                            return false;
+                        pieces[i] = new(new(i), [], allowance, solid ? outward[i] : null, default, round);
+                        continue;
+                    }
+                    catch (Exception failure) when (failure is ArgumentException or ArithmeticException or NotSupportedException)
+                    {
+                        return false;
+                    }
+                }
+                if (face.Plane is null && face.SurfaceLabel is null &&
+                    face.ProceduralBlend is null && face.ProceduralSweep is null)
+                {
+                    var spans = ClearancePatch.ReadSpans(support, origin, budget, token, ref size);
+                    if (spans is null)
+                        return false;
+                    pieces[i] = new(new(i), [], 0, solid ? outward[i] : null, default, Spans: spans);
+                    continue;
+                }
+                if (support.DegreeU != 1 || support.DegreeV != 1 || support.ControlPoints.Length != 4 || !support.Weights.IsEmpty)
                     return false;
                 var net = support.ControlPoints;
                 var u = net[2].OffsetFrom(net[0]);
@@ -431,11 +484,11 @@ public static partial class FormTargetPull
             }
             if (!double.IsFinite(size) || !double.IsFinite(zone))
                 return false;
-            result = new(target, origin, solid, zone, pieces, size, token);
+            result = new(target, origin, solid, zone, pieces, size, budget, token);
             return true;
         }
 
-        private static bool Walked(BrepLoop loop, Bounds2d box)
+        private static bool Walked(BrepLoop loop, Bounds2d box, bool poles)
         {
             if (loop.TrimCount != 4)
                 return false;
@@ -447,10 +500,12 @@ public static partial class FormTargetPull
             var previous = -1;
             var first = -1;
             var sides = 0;
+            var walkedEdge = false;
             for (var i = 0; i < 4; i++)
             {
                 var trim = loop.GetTrim(i);
-                if (!trim.Edge.HasValue)
+                walkedEdge |= trim.Edge.HasValue;
+                if (!trim.Edge.HasValue && !(poles && trim.SingularVertex.HasValue))
                     return false;
                 var ends = trim.ParameterCurve switch
                 {
@@ -472,7 +527,7 @@ public static partial class FormTargetPull
                 previous = b;
                 sides |= 1 << a;
             }
-            return sides == 15 && first == previous;
+            return walkedEdge && sides == 15 && first == previous;
 
             static Point3d Lift(Point2d point) => new(point.X, point.Y, 0);
         }
@@ -496,7 +551,11 @@ public static partial class FormTargetPull
                 var away = off;
                 var signed = distance;
                 var normal = piece.Normal;
-                if (piece.Reversed is { } reversed)
+                if (piece.Round is { } round && !round.TryNormal(hit.Point, out normal))
+                    return null;
+                if (piece.Spans is not null && hit.SurfaceParameters is { } uv)
+                    body.GetFace(piece.Face).Surface.TryEvaluateNormal(uv.X, uv.Y, out normal);
+                if (piece.Reversed is { } reversed && normal != default)
                 {
                     if (reversed)
                         normal = normal.Scale(-1);
@@ -509,7 +568,7 @@ public static partial class FormTargetPull
                     }
                 }
                 if (!TryClearanceDirection(away, out var unit))
-                    unit = normal;
+                    unit = normal == default ? new(0, 0, 1) : normal;
                 least = Math.Min(least, distance);
                 feet.Add((distance, square, new(signed, unit)));
             }
@@ -530,6 +589,21 @@ public static partial class FormTargetPull
         {
             try
             {
+                // Target::seen and Work::measured need the same closest station.
+                // TryRead has checked the entire pole-to-pole chart and analytic
+                // definition. The radial foot is on this face even at the seam.
+                if (pieces[face.Index].Round is { Major: 0 } &&
+                    body.GetFace(face).SurfaceLabel is SphereFaceLabel sphere)
+                {
+                    var center = sphere.Frame.Origin;
+                    if (!TryClearanceDirection(point.OffsetFrom(center), out var radial))
+                        return null;
+                    var station = center.Along(radial, sphere.Radius);
+                    var distance = point.OffsetFrom(station).Length;
+                    if (!station.IsFinite || !double.IsFinite(distance))
+                        return null;
+                    return new BrepClosestPoint(station, distance, face: face);
+                }
                 return body.ClosestPointOnFace(face, point, body.Tolerance);
             }
             catch (Exception error) when (error is ArithmeticException or NotSupportedException)
@@ -571,32 +645,56 @@ public static partial class FormTargetPull
 
         // A search direction is only a proposal. The rounded support inequality
         // is recomputed for that plane and is the sole acceptance criterion.
-        internal ClearanceNear[] NotClear(FormLimitCage.FormLimitCell cell, ClearanceNear[] near, double want)
+        internal ClearanceNear[] NotClear(FormLimitCage.FormLimitCell cell, ClearanceNear[] near, double want, double fine)
         {
             var points = Array.ConvertAll(cell.Controls, p => p.OffsetFrom(default));
             var strip = Math.Min(16e-9 * size, Zone);
             var kept = new List<ClearanceNear>();
-            for (var i = near.Length - 1; i >= 0; i--)
+            var bend = cell.Bend();
+            var visited = 0;
+            var pending = new Stack<ClearanceNear>(near);
+            while (pending.TryPop(out var next))
             {
-                if ((i & 63) == 0)
+                if ((visited++ & 63) == 0)
                     token.ThrowIfCancellationRequested();
-                var (face, hint) = near[i];
+                var (face, hint, patch, leaf) = next;
                 var piece = pieces[face];
-                var off = cell.Error + piece.Widening;
+                var hull = leaf?.Hull ?? piece.Round?.Patches[patch] ?? piece.Hull;
+                var off = cell.Error + (leaf?.Widening ?? piece.Widening);
                 var by = off + strip + CertifiedGeometry.Gamma(40) * (size + off + want);
-                if (!Enough(hint))
+                if (Enough(hint))
+                    continue;
+                if (piece.Round is { } round)
                 {
-                    var direction = Between(points, piece.Hull, want + 1.8 * by, hint);
-                    if (!Enough(direction))
-                        kept.Add(new(face, direction));
+                    var middle = default(Vector3d);
+                    foreach (var point in points)
+                        middle = middle.Add(point);
+                    middle = middle.Divide(points.Length);
+                    if (round.TryDirection(middle, out var proposal) && Enough(proposal))
+                        continue;
                 }
+                var direction = Between(points, hull, want + 1.8 * by, hint);
+                if (Enough(direction))
+                    continue;
+                // target.rs::not_clear. Halve an unseparated, looser
+                // target before charging a split to the limit surface.
+                if (leaf is not null && leaf.Loose(Math.Max(fine, bend)) && leaf.Halves(budget) is { } halves)
+                {
+                    foreach (var child in halves)
+                        pending.Push(new(face, direction, patch, child));
+                }
+                else
+                    kept.Add(new(face, direction, patch, leaf));
 
                 bool Enough(Vector3d axis)
                 {
                     var length = Math.Sqrt(axis.LengthSquared) * (1 + CertifiedGeometry.Gamma(4));
                     if (!(length > 0 && double.IsFinite(length)))
                         return false;
-                    var gap = Minimum(points, axis).Projection + Minimum(piece.Hull, axis.Scale(-1)).Projection;
+                    var low = Minimum(points, axis).Projection;
+                    var gap = low + Minimum(hull, axis.Scale(-1)).Projection;
+                    if (piece.Round is { } support)
+                        gap = Math.Max(gap, low - support.Reach(axis));
                     var slack = (Math.Abs(axis.X) + Math.Abs(axis.Y) + Math.Abs(axis.Z)) * by;
                     var lower = (gap - slack) / length * (1 - CertifiedGeometry.Gamma(2));
                     return double.IsFinite(lower) && lower >= want;
@@ -720,5 +818,6 @@ public static partial class FormTargetPull
         }
     }
 
-    private sealed record ClearancePiece(BrepFaceId Face, Vector3d[] Hull, double Widening, bool? Reversed, Vector3d Normal);
+    private sealed record ClearancePiece(BrepFaceId Face, Vector3d[] Hull, double Widening, bool? Reversed, Vector3d Normal,
+        ClearanceRound? Round = null, ClearancePatch[]? Spans = null);
 }

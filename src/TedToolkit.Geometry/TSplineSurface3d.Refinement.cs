@@ -257,7 +257,7 @@ public sealed partial class TSplineSurface3d
         }
     }
 
-    private void RequireEditableCage()
+    internal void RequireEditableCage()
     {
         if (DegreeU is not (1 or 3) || DegreeV is not (1 or 3) ||
             _mesh.Nu > 1024 || _mesh.Nv > 1024 || _points.Length > MaximumAuthoredPoints ||
@@ -268,7 +268,7 @@ public sealed partial class TSplineSurface3d
                 throw new NotSupportedException("An editable control must stay within 100,000 units per coordinate.");
     }
 
-    // The pin identifies saved controls by their knot values, not their old
+    // Edges::of indexes the projected controls by their knot values, not their old
     // array positions. A crossing which already exists wins over a new blend.
     private readonly record struct CageValue(Point3d Point, double Weight);
 
@@ -278,7 +278,7 @@ public sealed partial class TSplineSurface3d
         for (var k = 0; k < _points.Length; k++)
         {
             var (i, j) = GetVertexIndices(k);
-            values[(_mesh.U[i], _mesh.V[j])] = new(_points[k], _weights[k]);
+            values[(_mesh.U[i], _mesh.V[j])] = new(ProjectedControl(k), _weights[k]);
         }
         return values;
     }
@@ -328,6 +328,6 @@ public sealed partial class TSplineSurface3d
             points[i] = entry.Point;
             weights[i] = entry.Weight;
         }
-        return new(DegreeU, DegreeV, mesh, points, weights);
+        return new(DegreeU, DegreeV, mesh, WeightControlNet(mesh, points, weights));
     }
 }
