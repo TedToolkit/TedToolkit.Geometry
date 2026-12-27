@@ -55,6 +55,7 @@ public sealed partial class BSplineSurface
             throw new ArgumentOutOfRangeException(nameof(crossingTolerance));
         if (!(fitTolerance > 0 && double.IsFinite(fitTolerance)))
             throw new ArgumentOutOfRangeException(nameof(fitTolerance));
+        CheckBoundaryTracks(curvesAlongU, curvesAlongV, crossingTolerance, cancellationToken);
         if (curvesAlongU.IsEmpty || curvesAlongV.IsEmpty)
             return curvesAlongV.IsEmpty
                 ? CreateBoundaryLoft(curvesAlongU, alongU: true, crossingTolerance, fitTolerance, cancellationToken)

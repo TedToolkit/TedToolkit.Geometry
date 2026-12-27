@@ -103,6 +103,14 @@ cylindrical edge rounds, and spherical vertices in one closed solid.
 edges of an existing rectangular solid with planar clips, elliptic mitres,
 and spherical corners. Disconnected groups can use different radii.
 
+For a rectangular blind pocket, select the four floor edges and three
+upright edges in one `BrepOperations.TryRoundSelectedEdges` call.
+Assign the same radius to all seven. The unselected corner keeps a
+vertical edge from the shoulder to the opening. The two floor rounds
+below it meet along an ellipse. The other three corners have spherical
+patches. The depth must exceed the radius and each clear floor span must
+exceed its diameter. [Tray regression](../tests/TedToolkit.Geometry.Tests/TrayFilletVolumeParityTests.cs)
+
 For a symmetric extruded [U-channel](../tests/TedToolkit.Geometry.Tests/BrepOperationsTests/ChannelRimRoundTests.cs),
 `TryRoundSelectedEdgesWithRefusal` accepts one common radius on the
 five inner rim edges. The line and arc guides can depart from tangency
@@ -734,6 +742,20 @@ angle it points the other way. The result identifies both faces and
 their shared edge. The operation checks whether one translation fits
 the sampled rulings along the side.
 
+Use `BSplineSurface.CreateExtensionStrip` to build the strip separately
+when the outward direction varies along the edge. Supply the model size
+to set the fitting tolerance. For example, a length of 5 at 30° on the
+upper rim of a radius-10 quarter cylinder gives an outer radius of 12.5
+and an axial rise of about 4.33. The original rim uses the same parameter
+range on the strip at V = 0. Evaluate at V = 1 to inspect the far edge.
+For a fitted edge the construction checks the displacement at 65 stations.
+
+Call `Brep.ExtendSheetByLawStrip` to attach the strip to one full free
+edge of a single clamped spline rectangle. Read `Seam` on the result
+to recover the input edge ID. The new face can use extra knots as
+the fit refines. Both trims must agree with the seam over its full
+parameter range.
+
 ### Choose the tangent law and inspect the extended strip
 
 Use `sheet.ExtendSheetFeature(edge, distance, SheetExtensionMode.Tangent)`
@@ -760,6 +782,18 @@ loop. The cutout stays on the same surface with its original trim.
 The shorter strip sets the length of the common seam. A longer strip keeps a
 free edge beyond that seam. The result keeps the input face order. The operation refuses
 picks that would meet behind the selected ends.
+
+A disconnected sheet can overlap the new free edge without sharing it.
+The operation measures reach on the selected component and preserves
+the other component's topology. In a portable model, call
+`BrepOperations.ExtendSheetCorner` with edge IDs from the input record.
+The result includes the radial uses needed to recover the two sides of
+the joint.
+
+With a third strip on the opposite side of the base, you can close
+one corner and then pick the two free ends at the other. Use the edge
+IDs from the first result. The second cut preserves the first seam
+and the free tip left above it.
 
 ### Inspect the support of a face
 

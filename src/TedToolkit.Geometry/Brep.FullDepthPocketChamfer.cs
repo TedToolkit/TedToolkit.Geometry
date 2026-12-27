@@ -126,7 +126,7 @@ public sealed partial class Brep
     }
 
     private RectangularPocket? ReadRectangularPocket(ReadOnlySpan<BrepEdgeId> selected, double capSetback, double wallSetback,
-        double tolerance, CancellationToken cancellationToken, bool readActualFloor = false)
+        double tolerance, CancellationToken cancellationToken, bool readActualFloor = false, double stationError = 0)
     {
         var cap = -1;
         for (var i = 0; i < _faces.Length; i++)
@@ -156,12 +156,14 @@ public sealed partial class Brep
         if (!Frame3d.TryCreateFromStep(origin, normal, x, out var frame))
             return null;
         var coordinates = Array.ConvertAll(_vertices, vertex => frame.ToLocal(vertex.Point));
-        if (coordinates.All(point => point.Z >= 0))
+        if (coordinates.All(point => point.Z >= -stationError))
         {
             if (!Frame3d.TryCreateFromStep(origin, normal.Scale(-1), x, out frame))
                 return null;
             coordinates = Array.ConvertAll(_vertices, vertex => frame.ToLocal(vertex.Point));
         }
+        if (stationError > 0)
+            AlignTrayStations(coordinates, stationError);
         var bottom = coordinates.Min(point => point.Z);
         if (coordinates.Any(point => !point.IsFinite || point.Z > 0) || !(bottom < -wallSetback - tolerance))
             return null;

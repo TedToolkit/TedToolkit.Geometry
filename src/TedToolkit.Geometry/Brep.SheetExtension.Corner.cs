@@ -8,16 +8,18 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    /// <summary>Continues the two end edges of adjacent rectangular strips until their planes meet.</summary>
+    /// <summary>Continues the two end edges of adjacent strips until their planes meet.</summary>
     /// <param name="ends">One free end edge on each strip, sharing the base corner.</param>
     /// <param name="continuation">Natural, tangent or curvature continuation. Each keeps the plane on itself.</param>
     /// <param name="cancellationToken">Cancels selection, cutting and result validation.</param>
     /// <returns>A sewn sheet with the same face order. The common edge reaches the nearer top.
     /// Any remaining length of the intersection bounds the taller strip alone.</returns>
-    /// <remarks>The supported sheet has a planar base with a single outer trim and two rectangular strips
-    /// attached to perpendicular sides at one corner. Both strips must meet in front of their selected ends and
+    /// <remarks>The supported sheet has a planar base with a single outer trim and two strips
+    /// attached to perpendicular sides at one corner. A third strip may attach at the opposite end, including
+    /// along a previously sewn joint. Both strips must meet in front of their selected ends and
     /// within four times their combined bounding-box diagonal. An extension along or across an
-    /// incident face is refused. The two continued faces keep their original plane charts.</remarks>
+    /// incident face is refused. The two continued faces keep their original plane charts.
+    /// Other sheet components keep their own edges, even along a newly extended boundary.</remarks>
     /// <exception cref="ArgumentException">The selection does not pick two distinct free ends at one corner.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A topology ID or mode is invalid.</exception>
     /// <exception cref="NotSupportedException">The supports, corner or meeting are outside the supported case.</exception>
@@ -44,13 +46,17 @@ public sealed partial class Brep
             throw new ArgumentException("The end edges must meet at the same corner.", nameof(ends));
         if (GetFaceEdgeIds(first[0]).Intersect(GetFaceEdgeIds(second[0])).Any())
             throw new NotSupportedException("The selected faces already meet.");
-        if (!IsSheet || _faces.Length != 3 || !(Tolerance > 0))
-            throw new NotSupportedException("The corner requires a planar base and exactly two attached strips.");
+        if (_faces.Length > 4 || _faces.Length == 4 && !IsSheet)
+            return ExtendSeparateSheetCorner(ends, first[0], second[0], continuation, cancellationToken);
+        if (!IsSheet || _faces.Length < 3 || !(Tolerance > 0))
+            throw new NotSupportedException("The corner requires two strips attached to a planar base.");
 
-        var floor = new BrepFaceId(3 - first[0].Index - second[0].Index);
-        var panels = new PlanarTrimUse[3][];
-        var planes = new PlanarSurface3d[3];
-        for (var i = 0; i < 3; i++)
+        var count = _faces.Length;
+        var floor = count == 3 ? new BrepFaceId(3 - first[0].Index - second[0].Index) :
+            FindCornerBase(first[0], second[0], corner);
+        var panels = new PlanarTrimUse[count][];
+        var planes = new PlanarSurface3d[count];
+        for (var i = 0; i < count; i++)
         {
             var face = _faces[i];
             planes[i] = face.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(face.Surface)
@@ -63,7 +69,7 @@ public sealed partial class Brep
             if (i == floor.Index)
             {
                 if (loop.TrimCount < 4 || loop.Edges.Length != loop.TrimCount ||
-                    _edges.Length != loop.TrimCount + 6 || _vertices.Length != loop.TrimCount + 4)
+                    _edges.Length != loop.TrimCount + 3 * (count - 1) || _vertices.Length != loop.TrimCount + 2 * (count - 1))
                     throw new NotSupportedException("The two strips must attach to a single planar outline.");
                 foreach (var use in loop.Edges)
                 {
@@ -75,10 +81,10 @@ public sealed partial class Brep
                 }
                 continue;
             }
-            if (loop.TrimCount != 4 || loop.Edges.Length != 4)
-                throw new NotSupportedException("Each selected strip must be rectangular.");
-            var ring = panels[i] = new PlanarTrimUse[4];
-            for (var j = 0; j < 4; j++)
+            if (loop.TrimCount < 4 || loop.TrimCount > count + 1 || loop.Edges.Length != loop.TrimCount)
+                throw new NotSupportedException("A strip may have one split at a previous meeting.");
+            var ring = panels[i] = new PlanarTrimUse[loop.TrimCount];
+            for (var j = 0; j < ring.Length; j++)
             {
                 var use = loop.Edges[j];
                 var edge = GetEdge(use.Edge);
@@ -86,13 +92,10 @@ public sealed partial class Brep
                     throw new NotSupportedException("The corner needs straight sides with endpoint vertices.");
                 ring[j] = new(use.Edge, edge, use.IsReversed, use.ParameterCurve);
             }
-            for (var j = 0; j < 4; j++)
+            for (var j = 0; j < ring.Length; j++)
             {
-                var direction = ring[j].Direction(false);
-                var next = ring[(j + 1) % 4].Direction(false);
-                if (Math.Abs(direction.Dot(next)) > 1e-9 ||
-                    ring[j].Point(true).OffsetFrom(ring[j].Point(false)).Length <= 10 * Tolerance)
-                    throw new NotSupportedException("The four sides must form a nondegenerate rectangle.");
+                if (ring[j].Point(true).OffsetFrom(ring[j].Point(false)).Length <= 10 * Tolerance)
+                    throw new NotSupportedException("A strip has a collapsed side.");
             }
         }
 
@@ -101,6 +104,8 @@ public sealed partial class Brep
         if (Math.Abs(x.Grow.Dot(y.Grow)) > 1e-9)
             throw new NotSupportedException("The two base sides must meet at a right angle.");
         var origin = GetVertex(corner).Point;
+        if (count == 4)
+            CheckThirdStrip(x, y);
         RequireFreeRun(x, y);
         RequireFreeRun(y, x);
 
@@ -129,15 +134,17 @@ public sealed partial class Brep
         Grow(x, close ? joint : origin.Along(line, tx), !close && tx > ty);
         Grow(y, close ? joint : origin.Along(line, ty), !close && ty > tx);
 
-        var parts = new List<SheetSideContinuationPart>(3);
-        for (var i = 0; i < 3; i++)
+        var parts = new List<SheetSideContinuationPart>(count);
+        for (var i = 0; i < count; i++)
         {
-            if (i == floor.Index)
+            if (i != x.Face.Index && i != y.Face.Index)
             {
-                // Keep the original support, edge curves and pcurves. Growing
-                // a new plane rectangle here would change the base chart.
-                var kept = RemoveFacesWithMaps([x.Face, y.Face], out var map, out _, out _, cancellationToken);
-                parts.Add(new(floor, kept, map));
+                // Keep the original charts. Each part represents one face so
+                // sewing can track its edge IDs, including the previous joint.
+                var keep = new bool[count];
+                keep[i] = true;
+                var kept = BrepStitcher.KeepFaces(this, keep, out var map, out _, keepWires: false);
+                parts.Add(new(new(i), kept, map));
                 continue;
             }
             var face = BuildPlanarTrimExtension(_faces[i], planes[i], Math.Max(dx, dy), [panels[i]], cancellationToken);
@@ -162,16 +169,80 @@ public sealed partial class Brep
             var ring = panels[face.Index];
             var j = Array.FindIndex(ring, use => use.Source == picked);
             var reverse = ring[j].Vertex(true) == corner;
-            var seam = ring[(j + (reverse ? 1 : 3)) % 4];
-            var top = ring[(j + (reverse ? 3 : 1)) % 4];
+            var seam = ring[(j + (reverse ? 1 : ring.Length - 1)) % ring.Length];
+            var top = ring[(j + (reverse ? ring.Length - 1 : 1)) % ring.Length];
             if (seam.Source is not { } join || !ReadIncidentSheetFaces(join).Contains(floor) ||
-                top.Source is not { } far || !IsLaminaEdge(far) || !IsLaminaEdge(ring[(j + 2) % 4].Source!.Value))
-                throw new NotSupportedException("Each strip must share its base side alone and have a free far edge.");
+                top.Source is not { } far || !IsLaminaEdge(far) ||
+                Math.Abs(ring[j].Direction(false).Dot(seam.Direction(false))) > 1e-9 ||
+                seam.Direction(false).Dot(top.Direction(false)) > -1 + 1e-12)
+                throw new NotSupportedException("A free end must join parallel base and top rails at right angles.");
+            if (count == 3 && (!IsLaminaEdge(ring[(j + 2) % 4].Source!.Value) ||
+                Math.Abs(ring[j].Direction(false).Dot(ring[(j + 2) % 4].Direction(false))) < 1 - 1e-12))
+                throw new NotSupportedException("The opposite end must be free.");
             var across = ring[j].Point(!reverse).OffsetFrom(ring[j].Point(reverse));
             var grow = seam.Point(!reverse).OffsetFrom(seam.Point(reverse));
             var normal = planes[face.Index].AxisU.Cross(planes[face.Index].AxisV);
             return new(face, j, reverse, PlanarTrimDirection(across), PlanarTrimDirection(grow),
                 PlanarTrimDirection(normal), across.Length);
+        }
+
+        // The continuation at a_strip_meets_two_others_at_both_its_corners
+        // starts with a free end even when the far end has already been cut.
+        // In the latter case the common strip can carry one extra free segment.
+        void CheckThirdStrip(SheetCornerStrip a, SheetCornerStrip b)
+        {
+            var third = new BrepFaceId(6 - floor.Index - a.Face.Index - b.Face.Index);
+            var rim = panels[third.Index];
+            var ties = GetFaceEdgeIds(third).Intersect(GetFaceEdgeIds(floor)).ToArray();
+            if (ties.Length != 1 || rim.Length != 4)
+                throw new NotSupportedException("The third strip must share a single base edge.");
+            var tie = GetEdge(ties[0]);
+            var opposite = tie.StartVertex == Opposite(a) || tie.EndVertex == Opposite(a) ? a : b;
+            var across = opposite == a ? b : a;
+            var anchor = Opposite(opposite);
+            if (tie.StartVertex != anchor && tie.EndVertex != anchor ||
+                GetFaceEdgeIds(across.Face).Intersect(GetFaceEdgeIds(third)).Any())
+                throw new NotSupportedException("The third strip must begin at the unused corner.");
+            var oldJoint = GetFaceEdgeIds(third).Intersect(GetFaceEdgeIds(opposite.Face)).ToArray();
+            var sharedRing = panels[opposite.Face.Index];
+            if (oldJoint.Length > 1 || sharedRing.Length == 5 && oldJoint.Length != 1 ||
+                panels[across.Face.Index].Length != 4 ||
+                oldJoint.Length == 1 && GetEdge(oldJoint[0]).StartVertex != anchor && GetEdge(oldJoint[0]).EndVertex != anchor)
+                throw new NotSupportedException("A previous meeting must use one joint from the opposite corner.");
+
+            // The new triangles lie on or ahead of the picked end. Strict
+            // separation along its run excludes contact with the third strip,
+            // including the remaining length of the previous cutting trace.
+            foreach (var use in rim)
+                if (!(use.Point(false).OffsetFrom(origin).Dot(opposite.Grow) < -10 * Tolerance))
+                    throw new NotSupportedException("The third strip reaches the selected corner.");
+            foreach (var panel in new[] { opposite, across })
+            {
+                var ring = panels[panel.Face.Index];
+                for (var i = 0; i < ring.Length; i++)
+                {
+                    var use = ring[i];
+                    if (i != panel.End && use.Point(false).OffsetFrom(origin).Dot(panel.Grow) > 10 * Tolerance)
+                        throw new NotSupportedException("A previous cut enters the new run.");
+                    if (oldJoint.Contains(use.Source!.Value))
+                        continue;
+                    if (use.Source != ties[0] && !IsLaminaEdge(use.Source.Value) &&
+                        !ReadIncidentSheetFaces(use.Source.Value).Contains(floor))
+                        throw new NotSupportedException("A strip has an additional neighbor.");
+                    if (oldJoint.Length == 0 || panel == across)
+                    {
+                        if (Math.Abs(use.Direction(false).Dot(ring[(i + 1) % ring.Length].Direction(false))) > 1e-9)
+                            throw new NotSupportedException("An uncut strip must be rectangular.");
+                    }
+                }
+            }
+
+            BrepVertexId Opposite(SheetCornerStrip strip)
+            {
+                var ring = panels[strip.Face.Index];
+                var seam = ring[(strip.End + (strip.Reverse ? 1 : ring.Length - 1)) % ring.Length];
+                return seam.Vertex(strip.Reverse)!.Value;
+            }
         }
 
         // edge_turn.rs::past_corner for rectangular corners. The only incident
@@ -216,10 +287,10 @@ public sealed partial class Brep
         void Grow(SheetCornerStrip strip, Point3d top, bool taller)
         {
             var ring = panels[strip.Face.Index];
-            var updated = new List<PlanarTrimUse>(5);
+            var updated = new List<PlanarTrimUse>(ring.Length + 1);
             var seam = ring[strip.End];
-            var far = ring[(strip.End + (strip.Reverse ? 3 : 1)) % 4];
-            for (var i = 0; i < 4; i++)
+            var far = ring[(strip.End + (strip.Reverse ? ring.Length - 1 : 1)) % ring.Length];
+            for (var i = 0; i < ring.Length; i++)
             {
                 if (i == strip.End)
                 {
@@ -238,6 +309,93 @@ public sealed partial class Brep
             }
             panels[strip.Face.Index] = updated.ToArray();
         }
+    }
+
+    private BrepFaceId FindCornerBase(BrepFaceId a, BrepFaceId b, BrepVertexId corner)
+    {
+        foreach (var edge in GetFaceEdgeIds(a))
+        {
+            var curve = GetEdge(edge);
+            if (curve.StartVertex != corner && curve.EndVertex != corner)
+                continue;
+            foreach (var neighbor in ReadIncidentSheetFaces(edge))
+                if (neighbor != a && GetFaceEdgeIds(neighbor).Intersect(GetFaceEdgeIds(b)).Any())
+                    return neighbor;
+        }
+        throw new NotSupportedException("The selected strips must share a base.");
+    }
+
+    // surface_extend.rs::sewn_at_corner sews only the edge-connected part of
+    // the selection. A remote component must not set the trial reach or supply a split.
+    private Brep ExtendSeparateSheetCorner(ReadOnlySpan<BrepEdgeId> ends, BrepFaceId first, BrepFaceId second,
+        CertifiedSurfaceContinuation continuation, CancellationToken token)
+    {
+        if (_regions is not [{ IsExterior: true }] || _shells.Any(s => s.Vertex is not null || !s.WireEdges.IsEmpty))
+            throw new NotSupportedException("The corner needs sheet components without wires.");
+
+        // Each selected panel shares just its base edge. Traversing that base
+        // also detects any unselected wall in the same connected component.
+        var selected = new HashSet<BrepFaceId> { first };
+        var stack = new Stack<BrepFaceId>();
+        stack.Push(first);
+        while (stack.TryPop(out var id))
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var edge in ReadAllSheetEdges(GetFace(id)))
+            {
+                foreach (var use in GetRadialEdgeUses(edge))
+                {
+                    if (!selected.Add(use.Face))
+                        continue;
+                    if (selected.Count > 3)
+                        throw new NotSupportedException("The selected component requires two strips on one base.");
+                    stack.Push(use.Face);
+                }
+            }
+        }
+        if (selected.Count != 3 || !selected.Contains(second))
+            throw new NotSupportedException("Both strips must belong to the same three-face component.");
+
+        var active = selected.OrderBy(id => id.Index).ToArray();
+        var included = new bool[_faces.Length];
+        foreach (var id in active)
+            included[id.Index] = true;
+        var corner = BrepStitcher.KeepFaces(this, included, out var edgeIds, out _, keepRadialOrder: true);
+        token.ThrowIfCancellationRequested();
+        // Keep the other shells and their authored face-side prefixes verbatim.
+        var spare = Array.ConvertAll(included, keep => !keep);
+        var remainder = BrepStitcher.KeepFaces(this, spare, out var keptEdges, out var keptVertices, keepRadialOrder: true);
+        if (corner.Faces.Length != 3 || corner.Edges.Length + keptEdges.Count != _edges.Length ||
+            corner.Vertices.Length + keptVertices.Count != _vertices.Length)
+            throw new NotSupportedException("The selected panels must be topologically separate from the other sheets.");
+
+        var grown = corner.ExtendSheetCorner([edgeIds[ends[0]], edgeIds[ends[1]]], continuation, token);
+        var joined = BrepStitcher.Compose([grown, remainder], preserveRadialOrder: true);
+
+        // Compose appends the other components without a geometric stitch. Restore
+        // the public face IDs in both shell uses and any authored edge rings.
+        var ids = active.Concat(Enumerable.Range(0, spare.Length).Where(i => spare[i]).Select(i => new BrepFaceId(i))).ToArray();
+        var faces = new BrepFace[ids.Length];
+        for (var i = 0; i < ids.Length; i++)
+            faces[ids[i].Index] = joined._faces[i];
+        var shells = new BrepShell[joined._shells.Length];
+        for (var i = 0; i < shells.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var shell = joined._shells[i];
+            var uses = shell.Faces.ToArray();
+            for (var j = 0; j < uses.Length; j++)
+                uses[j] = uses[j] with { Face = ids[uses[j].Face.Index] };
+            shells[i] = new(shell.Region, uses, [], null, shell.AuthoredFaces.Length);
+        }
+        var radial = new BrepEdgeUseReference[]?[joined._edges.Length];
+        for (var i = 0; i < radial.Length; i++)
+            if (joined.GetAuthoredRadialUses(i) is { } uses)
+                radial[i] = Array.ConvertAll(uses, use => use with { Face = ids[use.Face.Index] });
+        var result = new Brep(joined._vertices, joined._edges, joined._loops, faces, shells, joined._regions, radial, tolerance: Tolerance);
+        if (result.CheckTopology(token).Length != 0)
+            throw new NotSupportedException("The corner did not retain the disconnected sheet topology.");
+        return result;
     }
 
     private readonly record struct SheetCornerStrip(BrepFaceId Face, int End, bool Reverse, Vector3d Across,

@@ -76,6 +76,22 @@ public static partial class BrepOperations
         return new(SaveSheetExtension(growth.Result), growth.MiddleOnly);
     }
 
+    /// <summary>Extends a pair of rectangular sheet ends to form a shared edge.</summary>
+    /// <param name="record">A sheet record. Components separate from the chosen corner retain their own topology.</param>
+    /// <param name="ends">Two different boundary edge IDs from the source record.</param>
+    /// <param name="continuation">The planar continuation used for both strips.</param>
+    /// <param name="cancellationToken">Cancels selection and sewing.</param>
+    /// <returns>A record with radial edge uses and the same face order.</returns>
+    /// <remarks>Only the connected component containing the selected pair participates in the reach search.
+    /// The support and topology restrictions of <see cref="Brep.ExtendSheetCorner"/> apply.</remarks>
+    public static BrepRecord ExtendSheetCorner(BrepRecord record, ReadOnlySpan<BrepEdgeId> ends,
+        CertifiedSurfaceContinuation continuation = CertifiedSurfaceContinuation.Natural, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = BrepConverter.ToKernel(record);
+        return BrepConverter.ToRecordWithRadialUses(source.ExtendSheetCorner(ends, continuation, cancellationToken));
+    }
+
     private static BrepSheetExtensionRecord SaveSheetExtension(BrepSheetExtension result)
     {
         var output = result.Body is { } body ? BrepConverter.ToRecordWithRadialUses(body) : null;

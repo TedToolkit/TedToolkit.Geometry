@@ -71,6 +71,10 @@ public sealed partial class Brep
                 support = support.SwapUV();
                 continued = continued.SwapUV();
             }
+            if (continuation == CertifiedSurfaceContinuation.Ruled &&
+                HasSeparatedRationalRunout(support, continued,
+                    selected.Side is SurfaceBoundarySides.MinimumU or SurfaceBoundarySides.MinimumV, cancellationToken))
+                return SheetExtensionReturnStatus.Clear;
             if (selected.Side is SurfaceBoundarySides.MinimumU or SurfaceBoundarySides.MinimumV)
                 return open;
             if (!IsAxialStripContinuation(support, continued))

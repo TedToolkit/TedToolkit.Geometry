@@ -1634,6 +1634,7 @@ public static partial class BrepOperations
         var firstRoundFace = (rounds.Length, body.Faces.Length, body.Edges.Length, body.Vertices.Length) switch
         {
             (5, 12, 30, 20) => 12,
+            (7, 11, 24, 16) => 11,
             (8, 15, 36, 24) => 15,
             _ => -1,
         };
@@ -1642,7 +1643,8 @@ public static partial class BrepOperations
 
         const double tolerance = 1e-8;
         var source = BrepConverter.ToKernel(body, validateTopology: true);
-        var result = rounds.Length == 5 ? source.TryRoundTightConcavePocket(rounds, tolerance, cancellationToken) :
+        var result = rounds.Length == 7 ? source.TryRoundTray(rounds, tolerance, cancellationToken) :
+            rounds.Length == 5 ? source.TryRoundTightConcavePocket(rounds, tolerance, cancellationToken) :
             source.TryRoundTightClosedPocket(rounds, tolerance, cancellationToken);
         if (result is null)
             return null;

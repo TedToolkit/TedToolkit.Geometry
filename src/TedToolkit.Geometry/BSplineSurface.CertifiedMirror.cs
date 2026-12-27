@@ -144,7 +144,12 @@ public sealed partial class BSplineSurface
         var leg = SubtractMirrorControl(end, previous);
         var direction = MirrorNumerator(end) * previous.Weight - MirrorNumerator(previous) * end.Weight;
         var squared = direction.LengthSquared();
-        var pointReflection = direction.X == default && direction.Y == default && direction.Z == default;
+        // surface/extend.rs::mirror uses a point reflection when the computed
+        // squared leg vanishes. Check the largest enclosed coordinate before
+        // outward rounding adds a subnormal to each square. A lower bound of
+        // zero alone cannot distinguish underflow from an unresolved direction.
+        var largest = Math.Max(direction.X.Magnitude, Math.Max(direction.Y.Magnitude, direction.Z.Magnitude));
+        var pointReflection = largest * largest == 0;
         // A one-span quadratic curvature piece needs only the direct tangent
         // control and the C2 solve. Require a resolved normal only for controls
         // that actually divide by the squared leg in the reflection below.
