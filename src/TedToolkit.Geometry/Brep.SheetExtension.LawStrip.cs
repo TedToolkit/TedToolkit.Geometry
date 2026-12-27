@@ -28,6 +28,17 @@ public sealed partial class Brep
         bool translatedOnly, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var (surface, side, size) = ReadSheetStripInput(edge);
+        var reversed = _faces[0].FirstSideIsReversed;
+        var angle = reversed ? -radians : radians;
+        var strip = translatedOnly
+            ? surface.CreateTranslatedExtensionStrip(side.Side, distance, angle, size)
+            : surface.CreateExtensionStrip(side.Side, distance, angle, size, cancellationToken);
+        return SewSheetStrip(edge, side, strip, !translatedOnly, cancellationToken);
+    }
+
+    private (BSplineSurface Surface, SplineSheetSide Side, double Size) ReadSheetStripInput(BrepEdgeId edge)
+    {
         RequireEdgeForQuery(edge);
         if (!IsOrientedSheet || !IsLaminaEdge(edge) || _edges.Length != 4 || _vertices.Length != 4 || Tolerance <= 0)
             throw new NotSupportedException("The strip requires a free side on an open rectangular sheet with positive tolerance.");
@@ -40,12 +51,13 @@ public sealed partial class Brep
         var bounds = Bounds3d.Empty;
         foreach (var vertex in _vertices)
             bounds = bounds.Include(vertex.Point);
+        return (surface, side, bounds.Size.Length);
+    }
 
+    private BrepSheetStripExtension SewSheetStrip(BrepEdgeId edge, SplineSheetSide side, BSplineSurface strip,
+        bool usePiecewiseSplineProof, CancellationToken cancellationToken)
+    {
         var reversed = _faces[0].FirstSideIsReversed;
-        var angle = reversed ? -radians : radians;
-        var strip = translatedOnly
-            ? surface.CreateTranslatedExtensionStrip(side.Side, distance, angle, bounds.Size.Length)
-            : surface.CreateExtensionStrip(side.Side, distance, angle, bounds.Size.Length, cancellationToken);
         // The strip's minimum-V trim advances in U. Give its primary side the
         // opposite traversal to the source trim, including a reversed source.
         var backward = side.FixedU ? side.TraversalStart.Y > side.TraversalEnd.Y :
@@ -62,7 +74,7 @@ public sealed partial class Brep
             origins[edge.Index] is not [var kept, var added] || kept != edge.Index || added != _edges.Length + baseEdge.Index ||
             !body.IsOrientedSheet || body.GetRadialEdgeUses(edge).Length != 2 ||
             body.CheckTopology(cancellationToken).Length != 0 ||
-            !body.TryBoundEdgeTrimGap(edge, Tolerance, out _, cancellationToken, usePiecewiseSplineProof: !translatedOnly))
+            !body.TryBoundEdgeTrimGap(edge, Tolerance, out _, cancellationToken, usePiecewiseSplineProof))
             throw new NotSupportedException("The strip did not sew to exactly the selected edge within tolerance.");
         return new(body, new(0), new(1), edge);
     }

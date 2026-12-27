@@ -42,8 +42,6 @@ public static partial class SurfaceIntersections
         var chartProbes = 0;
         var pieceCount = CountPieces(first, cancellationToken) + CountPieces(second, cancellationToken);
         var canProbe = useRawWitness && CanProbe(first) && CanProbe(second);
-        var checkDenseMap = useRawWitness && ((long)first.KnotsU.Length + first.KnotsV.Length > 256 ||
-            (long)second.KnotsU.Length + second.KnotsV.Length > 256);
         if (!SupportsExactGrid(first) || !SupportsExactGrid(second) || !canProbe && pieceCount > workLimit)
             return Result(null);
 
@@ -69,7 +67,9 @@ public static partial class SurfaceIntersections
                         continue;
                     }
 
-                    if (checkDenseMap && ChartPointMismatch(a, b, cancellationToken))
+                    // The raw witness skips interior knots. P8 can still disprove a
+                    // complete chart at a continuous knot, even on a small net.
+                    if (useRawWitness && ChartPointMismatch(a, b, cancellationToken))
                     {
                         chartProbes++;
                         continue;

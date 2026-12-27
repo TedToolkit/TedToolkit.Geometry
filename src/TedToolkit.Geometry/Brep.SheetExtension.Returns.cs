@@ -27,7 +27,7 @@ public sealed partial class Brep
     /// <param name="continuation">The continuation requested by the caller.</param>
     /// <param name="cancellationToken">Cancels the profile subdivision or intersection search.</param>
     /// <returns>A separation proof, a transverse crossing, or an explicit unresolved result.</returns>
-    /// <remarks>For a rectangular polynomial extrusion along Z, the full-height meeting test reduces
+    /// <remarks>For a right prism in any spatial orientation, the full-height meeting test reduces
     /// to the two planar profiles at one end. Separating control hulls and a monotone join certify
     /// clearance. Straight profile pieces admit an exact cut into strips. Other unresolved contacts
     /// require a face split and retain the proposed sheet with the unchecked outcome.</remarks>
@@ -71,18 +71,24 @@ public sealed partial class Brep
                 support = support.SwapUV();
                 continued = continued.SwapUV();
             }
+            var atStart = selected.Side is SurfaceBoundarySides.MinimumU or SurfaceBoundarySides.MinimumV;
             if (continuation == CertifiedSurfaceContinuation.Ruled &&
-                HasSeparatedRationalRunout(support, continued,
-                    selected.Side is SurfaceBoundarySides.MinimumU or SurfaceBoundarySides.MinimumV, cancellationToken))
+                HasSeparatedRationalRunout(support, continued, atStart, cancellationToken))
                 return SheetExtensionReturnStatus.Clear;
-            if (selected.Side is SurfaceBoundarySides.MinimumU or SurfaceBoundarySides.MinimumV)
-                return open;
-            if (!IsAxialStripContinuation(support, continued))
+            if (!IsPrismaticContinuation(support, continued, atStart, cancellationToken))
                 return open;
 
             var section = support.CreateIsoCurveAtV(support.DomainV.Start);
-            var joint = section.DomainEnd;
-            var strip = continued.CreateIsoCurveAtV(continued.DomainV.Start, new(joint, continued.DomainU.End));
+            var added = atStart ? new ParameterInterval(continued.DomainU.Start, section.DomainStart)
+                : new ParameterInterval(section.DomainEnd, continued.DomainU.End);
+            var strip = continued.CreateIsoCurveAtV(continued.DomainV.Start, added);
+            if (atStart)
+            {
+                // Normalize only the two section curves. Reversing the source
+                // and extended charts about different sums would move the seam.
+                section = section.Reverse();
+                strip = strip.Reverse();
+            }
             var tol = Math.Max(10 * Math.Max(Tolerance, grown.Tolerance), 1e-7 * grown.GetBounds().Size.Length);
             if (IsStripSeparate(section, strip, tol, cancellationToken))
                 return SheetExtensionReturnStatus.Clear;
@@ -99,27 +105,42 @@ public sealed partial class Brep
         return open;
     }
 
-    private static bool IsAxialStripContinuation(BSplineSurface source, BSplineSurface grown)
+    // The grown chart must keep every original knot except the end clamp
+    // copy consumed at the joint, together with all original control rows.
+    private static bool IsPrismaticContinuation(BSplineSurface source, BSplineSurface grown, bool atStart,
+        CancellationToken token)
     {
-        var knotCount = source.KnotsU.Length - 1;
         if (source.DegreeU != grown.DegreeU || source.KnotsU[0] != source.DomainU.Start ||
             source.KnotsU[^1] != source.DomainU.End || grown.KnotsU[^1] != grown.DomainU.End ||
+            grown.KnotsU[0] != grown.DomainU.Start ||
             source.KnotsV[0] != source.DomainV.Start || source.KnotsV[^1] != source.DomainV.End ||
             grown.ControlPointCountU != source.ControlPointCountU + source.DegreeU ||
             !source.Weights.IsEmpty || !grown.Weights.IsEmpty || source.DegreeV != 1 || grown.DegreeV != 1 ||
-            source.ControlPointCountV != 2 || grown.ControlPointCountV != 2 || !source.KnotsV.SequenceEqual(grown.KnotsV) ||
-            !source.KnotsU[..knotCount].SequenceEqual(grown.KnotsU[..knotCount]) ||
-            !source.ControlPoints.SequenceEqual(grown.ControlPoints[..source.ControlPoints.Length]) ||
-            !(grown.DomainU.End > source.DomainU.End))
+            source.ControlPointCountV != 2 || grown.ControlPointCountV != 2 || !source.KnotsV.SequenceEqual(grown.KnotsV))
             return false;
 
-        var net = grown.ControlPoints;
-        if (net[0].Z == net[1].Z)
+        var count = source.ControlPoints.Length;
+        var offset = atStart ? 2 * source.DegreeU : 0;
+        var active = atStart ? grown.KnotsU[(source.DegreeU + 1)..] : grown.KnotsU[..^(source.DegreeU + 1)];
+        var old = atStart ? source.KnotsU[1..] : source.KnotsU[..^1];
+        if (!old.SequenceEqual(active) || !source.ControlPoints.SequenceEqual(grown.ControlPoints.Slice(offset, count)) ||
+            !(atStart ? grown.DomainU.Start < source.DomainU.Start : grown.DomainU.End > source.DomainU.End))
             return false;
-        for (var i = 0; i < net.Length; i += 2)
-            if (net[i].Z != net[0].Z || net[i + 1].Z != net[1].Z ||
-                net[i].X != net[i + 1].X || net[i].Y != net[i + 1].Y)
+
+        // A section crossing supplies a whole transverse cut only when
+        // every ruling translates the same planar profile by the same vector.
+        // Use the exact pole coordinates to rule out tiny shears.
+        var net = grown.ControlPoints;
+        var height = RunoutVector(net[1], net[0]);
+        if (height.X.IsZero && height.Y.IsZero && height.Z.IsZero)
+            return false;
+        for (var i = 2; i < net.Length; i += 2)
+        {
+            if ((i & 255) == 0)
+                token.ThrowIfCancellationRequested();
+            if (RunoutVector(net[i + 1], net[i]) != height || !RunoutProduct(height, RunoutVector(net[i], net[0])).IsZero)
                 return false;
+        }
         return true;
     }
 
@@ -148,12 +169,14 @@ public sealed partial class Brep
             if (--budget < 0 || !original.TryGetCertifiedPieceBounds(range, out var box))
                 return false;
             if (box.Max.X + tolerance < far.Min.X || box.Min.X - tolerance > far.Max.X ||
-                box.Max.Y + tolerance < far.Min.Y || box.Min.Y - tolerance > far.Max.Y)
+                box.Max.Y + tolerance < far.Min.Y || box.Min.Y - tolerance > far.Max.Y ||
+                box.Max.Z + tolerance < far.Min.Z || box.Min.Z - tolerance > far.Max.Z)
                 return true;
             if (range.Max == original.DomainEnd &&
                 original.TryGetSpanDerivativeEnclosure(span, range, 1, out var slope, out _) &&
                 (slope.Min.X > 0 && drift.Min.X > 0 || slope.Max.X < 0 && drift.Max.X < 0 ||
-                 slope.Min.Y > 0 && drift.Min.Y > 0 || slope.Max.Y < 0 && drift.Max.Y < 0))
+                 slope.Min.Y > 0 && drift.Min.Y > 0 || slope.Max.Y < 0 && drift.Max.Y < 0 ||
+                 slope.Min.Z > 0 && drift.Min.Z > 0 || slope.Max.Z < 0 && drift.Max.Z < 0))
                 return true;
             var mid = range.Midpoint;
             return depth < 24 && range.Min < mid && mid < range.Max &&
@@ -169,7 +192,7 @@ public sealed partial class Brep
         const double crossingCosine = .999847695156391;
         var box = GetFaceBounds(new(0)).Size;
         var clear = Math.Max(100 * tolerance, .001 * Math.Min(box.X, Math.Min(box.Y, box.Z)));
-        var z = double.Lerp(source.ControlPoints[0].Z, source.ControlPoints[1].Z, .5);
+        var height = source.ControlPoints[1].OffsetFrom(source.ControlPoints[0]);
         var stripEnd = strip.ControlPoints[^1];
         if (!stripEnd.OffsetFrom(strip.ControlPoints[0]).TryNormalizeDirection(out var stripDirection))
             return false;
@@ -188,7 +211,7 @@ public sealed partial class Brep
             if (!leg.TryNormalizeDirection(out var unit) || !(Math.Abs(unit.Dot(stripDirection)) < crossingCosine))
                 continue;
 
-            var on = new Point3d(point.FirstPoint.X, point.FirstPoint.Y, z);
+            var on = point.FirstPoint.Along(height, .5);
             var interior = true;
             for (var i = 0; i < _edges.Length; i++)
             {

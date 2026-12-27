@@ -178,7 +178,11 @@ public sealed partial class BSplineSurface
             {
                 var offset = MirrorNumerator(point) * end.Weight - h * point.Weight;
                 var dot = direction.X * offset.X + direction.Y * offset.Y + direction.Z * offset.Z;
-                row.Add(SubtractMirrorControl(point, ScaleMirrorControl(leg, 2 * dot / squared)));
+                // The projection can be finite even when the squared leg is a
+                // positive subnormal whose reciprocal overflows. Divide the
+                // interval endpoints directly after the positive lower check.
+                var factor = (2 * dot).TightDivide(squared);
+                row.Add(SubtractMirrorControl(point, ScaleMirrorControl(leg, factor)));
             }
         }
         return true;

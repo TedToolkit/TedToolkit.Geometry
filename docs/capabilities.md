@@ -700,6 +700,23 @@ The fit checks the final rows and reports every patch's bound in input order.
 The caller supplies the edge correspondence and installs the new charts
 into the body after checking the result.
 
+### Lay out a joint plate
+
+Call `JointPlateLayout.GetJointFrame` with the support frame and two to
+six member lines. For each line, call `GetMemberAxes` and measure the
+member body in the returned `ToLocal` coordinates. Pass those bounds,
+the section dimensions, the outer corner radius and the reach to
+`MeasureMember`. Keep the members in input order. The earliest member
+owns shared edge length and wins a tie between equal packer gaps.
+
+For a specified hole count, call `FitReaches` and apply each returned
+reach to the corresponding member. Check `Short` for members that could
+not accommodate the count. Call `CreateOutline` on the fitted members,
+then pass the members, its `Boundary` and the pattern to `PlaceHoles`.
+Pass the boundary, returned holes and diameter to `CreatePlateRegion`.
+The region builder checks each bore against the perimeter and every other
+bore. Keep the hole centres and the outer loop in the same joint frame.
+
 ### Measure a sheet extension
 
 On a single curved spline face, the midpoint and the rest of a side can
@@ -755,6 +772,13 @@ edge of a single clamped spline rectangle. Read `Seam` on the result
 to recover the input edge ID. The new face can use extra knots as
 the fit refines. Both trims must agree with the seam over its full
 parameter range.
+
+To stop the strip on a plane, call
+`sheet.ExtendSheetByLawStripToPlane(edge, radians, target)`. The entire
+far edge must reach the plane. Parallel rulings can have different lengths
+along a skew cut. When the rulings turn, the fitted strip must reach the
+plane at a common parameter. The result keeps the original face, even
+when the plane crosses it.
 
 ### Choose the tangent law and inspect the extended strip
 

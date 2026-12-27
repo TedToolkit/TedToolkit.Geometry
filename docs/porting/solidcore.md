@@ -9,6 +9,11 @@ at `d8b62e4f`. Current source inventory follows the pinned Cargo workspace.
 
 ## Current-pin foundation evidence (0c742e1d)
 
+[Waves 2E78 and 2E79](solidcore-0c742e1.md#waves-2e78-and-2e79--sheet-extension-spline-contact-and-joint-plates)
+cover plane stops, successive sheet corners and joint plate profiles.
+The 2E77 Geometry suite passed 19,431/19,431. The two later targeted runs
+passed 195/195 and 264/264 respectively.
+
 The [wave 1A receipt summary](solidcore-0c742e1.md#wave-1a--foundation-comparisons)
 records the first frozen candidate. [Wave 1B](solidcore-0c742e1.md#wave-1b--spline-and-exchange-foundations), [wave 1C](solidcore-0c742e1.md#wave-1c--curve-bounds-surface-checks-and-presentation-styles), [wave 1D](solidcore-0c742e1.md#wave-1d--solver-setup-cone-recognition-and-datum-plane-measurement), [wave 1E](solidcore-0c742e1.md#wave-1e--corner-foot-rounding-dense-spline-nets-and-inactive-carriers), [wave 1F](solidcore-0c742e1.md#wave-1f--cubic-profile-restriction-planar-edge-tolerance-and-bore-extent), [wave 1G](solidcore-0c742e1.md#wave-1g--exact-face-measurements-and-mesh-coverage), [wave 2A](solidcore-0c742e1.md#wave-2a--bounded-plane-trims-translated-proofs-and-placement-geometry) and [waves 2B–C1](solidcore-0c742e1.md#waves-2bc1--closed-loop-planes-drawing-geometry-and-history) record the subsequent Release outcomes. The [paused waves 1H and 2B–D4 checkpoint](solidcore-0c742e1.md#waves-1h-and-2bd4--paused-migration-checkpoint) records the full-size offset and STEP roundtrip evidence and the three targeted failures at that checkpoint. [Wave 2D5](solidcore-0c742e1.md#wave-2d5--ray-crossings-source-bounds-and-torus-projection) records their resolution and the cubic CI recheck. [Waves 2D6 through 2D9](solidcore-0c742e1.md#wave-2d6--thin-shells-crease-ownership-and-source-controls) track the subsequent contact, shell, projection and pattern regressions. [Wave 2D10](solidcore-0c742e1.md#wave-2d10--living-hinges-and-cylindrical-step-seams) adds plate readback and the STEP clevis recheck.
 

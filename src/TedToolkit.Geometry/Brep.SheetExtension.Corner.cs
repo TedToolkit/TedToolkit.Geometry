@@ -333,8 +333,8 @@ public sealed partial class Brep
         if (_regions is not [{ IsExterior: true }] || _shells.Any(s => s.Vertex is not null || !s.WireEdges.IsEmpty))
             throw new NotSupportedException("The corner needs sheet components without wires.");
 
-        // Each selected panel shares just its base edge. Traversing that base
-        // also detects any unselected wall in the same connected component.
+        // Include the entire edge-connected component. The ordinary corner
+        // checks below must also see a third strip and any earlier joint.
         var selected = new HashSet<BrepFaceId> { first };
         var stack = new Stack<BrepFaceId>();
         stack.Push(first);
@@ -347,14 +347,14 @@ public sealed partial class Brep
                 {
                     if (!selected.Add(use.Face))
                         continue;
-                    if (selected.Count > 3)
-                        throw new NotSupportedException("The selected component requires two strips on one base.");
+                    if (selected.Count > 4)
+                        throw new NotSupportedException("The selected component supports at most three strips on one base.");
                     stack.Push(use.Face);
                 }
             }
         }
-        if (selected.Count != 3 || !selected.Contains(second))
-            throw new NotSupportedException("Both strips must belong to the same three-face component.");
+        if (selected.Count < 3 || !selected.Contains(second))
+            throw new NotSupportedException("Both strips must belong to the same component with a shared base.");
 
         var active = selected.OrderBy(id => id.Index).ToArray();
         var included = new bool[_faces.Length];
@@ -365,7 +365,7 @@ public sealed partial class Brep
         // Keep the other shells and their authored face-side prefixes verbatim.
         var spare = Array.ConvertAll(included, keep => !keep);
         var remainder = BrepStitcher.KeepFaces(this, spare, out var keptEdges, out var keptVertices, keepRadialOrder: true);
-        if (corner.Faces.Length != 3 || corner.Edges.Length + keptEdges.Count != _edges.Length ||
+        if (!corner.IsSheet || corner.Faces.Length != selected.Count || corner.Edges.Length + keptEdges.Count != _edges.Length ||
             corner.Vertices.Length + keptVertices.Count != _vertices.Length)
             throw new NotSupportedException("The selected panels must be topologically separate from the other sheets.");
 

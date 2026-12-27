@@ -66,10 +66,10 @@ public sealed partial class Brep
         // chord. A single plane then has to contain every seam pole and
         // strictly separate all the others. A zero projection proves nothing.
         var start = source.ControlPoints[joint];
-        var chord = Difference(source.ControlPoints[joint + width - 1], start);
-        var run = Difference(grown.ControlPoints[extra], start);
-        var size = Dot(chord, chord);
-        var skew = Dot(run, chord);
+        var chord = RunoutVector(source.ControlPoints[joint + width - 1], start);
+        var run = RunoutVector(grown.ControlPoints[extra], start);
+        var size = RunoutProduct(chord, chord);
+        var skew = RunoutProduct(run, chord);
         var normal = (X: size * run.X - skew * chord.X, Y: size * run.Y - skew * chord.Y,
             Z: size * run.Z - skew * chord.Z);
         if (normal.X.IsZero && normal.Y.IsZero && normal.Z.IsZero)
@@ -78,7 +78,7 @@ public sealed partial class Brep
         {
             if ((i & 255) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
-            var sign = Dot(normal, Difference(source.ControlPoints[i], start)).CompareTo(default);
+            var sign = RunoutProduct(normal, RunoutVector(source.ControlPoints[i], start)).CompareTo(default);
             if (i >= joint && i < joint + width ? sign != 0 : sign >= 0)
                 return false;
         }
@@ -86,19 +86,10 @@ public sealed partial class Brep
         {
             if ((i & 255) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
-            if (!(grown.Weights[i] > 0) || Dot(normal, Difference(grown.ControlPoints[i], start)) <= default(Exact))
+            if (!(grown.Weights[i] > 0) || RunoutProduct(normal, RunoutVector(grown.ControlPoints[i], start)) <= default(Exact))
                 return false;
         }
         return true;
-
-        // Compare the exact binary coordinates. Rounding a small negative
-        // distance to zero would silently move the seam onto another plane.
-        static (Exact X, Exact Y, Exact Z) Difference(Point3d p, Point3d q) =>
-            (Exact.FromDouble(p.X) - Exact.FromDouble(q.X), Exact.FromDouble(p.Y) - Exact.FromDouble(q.Y),
-                Exact.FromDouble(p.Z) - Exact.FromDouble(q.Z));
-
-        static Exact Dot((Exact X, Exact Y, Exact Z) a, (Exact X, Exact Y, Exact Z) b) =>
-            a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
         bool Separate(int axis, double level, bool above)
         {
@@ -128,4 +119,12 @@ public sealed partial class Brep
 
         static double Coordinate(Point3d p, int axis) => axis switch { 0 => p.X, 1 => p.Y, _ => p.Z };
     }
+    // Compare the exact binary coordinates. Rounding a small negative
+    // distance to zero would silently move the seam onto another plane.
+    private static (Exact X, Exact Y, Exact Z) RunoutVector(Point3d p, Point3d q) =>
+        (Exact.FromDouble(p.X) - Exact.FromDouble(q.X), Exact.FromDouble(p.Y) - Exact.FromDouble(q.Y),
+            Exact.FromDouble(p.Z) - Exact.FromDouble(q.Z));
+
+    private static Exact RunoutProduct((Exact X, Exact Y, Exact Z) a, (Exact X, Exact Y, Exact Z) b) =>
+        a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 }
