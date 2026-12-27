@@ -88,6 +88,20 @@ public static partial class FormTargetPull
         if (!FormCircularSymmetry3d.TryCreate(cage, symmetry.Point, symmetry.Direction, symmetry.Sectors,
             symmetry.Partners, out _))
             throw new ArgumentException("The circular partners must belong to the given cage.", nameof(symmetry));
+        var success = PlanControls(body, cage, symmetry, options, out var moves, cancellationToken);
+        FormControlMove[] targets = [];
+        if (success && !symmetry.TryConstrain(moves.Landings.AsSpan(), out targets))
+            throw new ArithmeticException("A circular partner could not be placed at its new position.");
+        cancellationToken.ThrowIfCancellationRequested();
+        plan = new([.. moves.Landings.Select(move => move.Index)], [.. targets], moves.Skipped);
+        return success;
+    }
+
+    private static bool PlanControls(Brep body, FormControlCage3d cage, FormCircularSymmetry3d? symmetry,
+        FormCircularPullOptions options, out FormControlPullPlan plan, CancellationToken cancellationToken,
+        FormControlCage3d? normalCage = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (options.Direction is { } vector && (options.AlongNormals || !vector.TryGetLengthAndDirection(out _, out _)))
             throw new ArgumentException("Choose either a nonzero finite direction or cage normals.", nameof(options));
         if (options.MaxDistance is { } limit && !(double.IsFinite(limit) && limit > 0))
@@ -102,7 +116,7 @@ public static partial class FormTargetPull
         var pins = new FormCircularPullSkip?[count];
         SetPins(options.Frozen, FormCircularPullSkip.Frozen);
         SetPins(options.Locked, FormCircularPullSkip.Locked);
-        var lines = options.AlongNormals ? ControlLines(cage) : null;
+        var lines = options.AlongNormals ? ControlLines(normalCage ?? cage) : null;
         var meetings = new FormBodyPullTarget.Meeting[ids.Length];
         var nearest = new Dictionary<int, (int Slot, double Distance)>();
         for (var i = 0; i < ids.Length; i++)
@@ -116,7 +130,7 @@ public static partial class FormTargetPull
             meetings[i] = meeting;
             if (pins[id].HasValue)
                 continue;
-            var group = symmetry.GetOrbit(id).Min();
+            var group = symmetry is null ? id : symmetry.GetOrbit(id).Min();
             var distance = meeting.Hit?.Distance ?? double.PositiveInfinity;
             if (!nearest.TryGetValue(group, out var previous) || distance < previous.Distance)
                 nearest[group] = (i, distance);
@@ -131,8 +145,8 @@ public static partial class FormTargetPull
         for (var i = 0; i < ids.Length; i++)
         {
             var id = ids[i];
-            if (pins[id] is { } reason)
-                skipped.Add(new(id, reason));
+            if (pins[id] is { } why)
+                skipped.Add(new(id, why));
             else if (kept.Contains(i))
             {
                 if (meetings[i].Hit is not { } hit)
@@ -178,16 +192,17 @@ public static partial class FormTargetPull
                 skipped.Add(new(id, FormCircularPullSkip.OutOfReach));
             else if (offset != 0 && target.Crosses(target.IsSheet ? source : from, point))
                 skipped.Add(new(id, target.IsSheet ? FormCircularPullSkip.AcrossSheet : FormCircularPullSkip.OffsetUnreachable));
-            else if (symmetry.Partners[id] == id && Held(symmetry, id, source, point, tolerance))
+            else if (symmetry is not null && symmetry.Partners[id] == id && Held(symmetry, id, source, point, tolerance))
                 skipped.Add(new(id, FormCircularPullSkip.HeldOnAxis));
             else
                 landed.Add(new(id, point));
         }
 
-        if (!symmetry.TryConstrain(landed.ToArray(), out var targets))
-            throw new ArithmeticException("A circular partner could not be placed at its new position.");
         cancellationToken.ThrowIfCancellationRequested();
-        plan = new([.. landed.Select(move => move.Index)], [.. targets], skipped.ToImmutable());
+        var diagnostics = skipped.ToImmutable();
+        var refusal = landed.Count == 0 ? NoGuideLanded(diagnostics, lines is not null || options.Direction is not null,
+            candidates.Count != 0) : FormPullRefusal.None;
+        plan = new([.. landed], [.. landed.Select(move => lines is null ? options.Direction : lines[move.Index])], diagnostics, refusal);
         return landed.Count > 0;
 
         void SetPins(ImmutableArray<int> indices, FormCircularPullSkip reason)
@@ -196,8 +211,11 @@ public static partial class FormTargetPull
             {
                 if ((uint)index >= (uint)count)
                     throw new ArgumentException("A pinned control index is invalid.", nameof(options));
-                foreach (var copy in symmetry.GetOrbit(index))
-                    pins[copy] = reason;
+                if (symmetry is null)
+                    pins[index] = reason;
+                else
+                    foreach (var copy in symmetry.GetOrbit(index))
+                        pins[copy] = reason;
             }
         }
 

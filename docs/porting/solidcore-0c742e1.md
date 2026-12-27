@@ -1539,6 +1539,63 @@ Sketch report SHA-256 `4AEA7B4C1A14880AFBE2C6F5EE9A32D7DE38E1A2E8A686C3A18D0E015
 The 2E40 full suite passed 19058/19058 with zero skips.
 Its report SHA-256 is `6E7E845BF558224147445F54C527C1223B7B111F42C284BD185132F63D706993`.
 
+### Wave 2E49–2E55 — refined controls, circular face edits and pull verification
+
+The hierarchy records local face IDs separately from the uniformly
+subdivided mesh. A visible logical edge can span several evaluator edges.
+Retiring a face keeps its ID reserved. A hidden control can influence the
+limit surface without becoming selectable.
+
+| Behavior | Pinned source and managed witness | Remaining scope |
+| --- | --- | --- |
+| N5 #32327 | `feature-forms/src/hierarchy.rs::{subdivide,raw_layout,with_evaluator}` and `engine/src/forms_prototype/symmetry.rs::refine_symmetric`. `FormLevelLayoutParityTests` checks ownership below T-junctions and holes. `FormCircularReplayParityTests` applies two quarter-turn plans to a 2×2 sheet, preserving face slots, authored details and a frozen center as the evaluator grows from 9 to 25 to 289 controls. `FormRefinedRebindParityTests` checks rotated faces, levels and sharpness after renumbering. | The ordinary hierarchy supports quad splits and deleted leaf slots. A split appends children in count and face order. The caller retains the root cage and split history for subsequent edits. |
+| N5 #32327 | `engine/src/cmd/forms_prototype.rs::{make_circular_reads_axes_of_a_moved_component_where_they_are_shown,circular_symmetry_drives_creases_extrusion_and_refinement_around_the_axis}`. `FormPlacedRepeatParityTests` restores six moved stations after rotating the tube and translating it by (80, 20, 5). `FormCircularExtrusionParityTests` checks a 3 mm drag, 16 new controls, 16 walls, sharpness decay and the next four logical splits. | The caller resolves the line in model coordinates. The extrusion starts from a base quad net. Extrusion above a previous split and whole-cage scale still need replay. |
+| N5 #32327 and #33964 | `engine/src/forms_prototype/freeze.rs::{freeze_points,check_frozen,held_response,kept_frozen}` and `feature-forms/src/hierarchy.rs::apply_sharpness`. `FormRefinedHoldParityTests` compares positions at the shallower common depth and follows explicit renumbering at evaluator depth. `FormRefinedCreaseParityTests` checks both stations of a mirrored crease, its four segments, inherited values and removal. | The caller supplies the matching control map for a replacement cage and any validated mirror correspondence. |
+| N5 #33964 | `feature-forms/src/smooth.rs::smooth_points` and `engine/src/forms_prototype.rs::set_hierarchical`. `FormSmoothFitParityTests`, `FormLevelSmoothFitParityTests` and `FormRefinedResponseParityTests` check profile rims, a mirrored pair with unequal weights, limit-space selection and stationary coupled controls. The solve keeps coarse and fine edits on separate rows. | Mirror projection and frozen constraints have numerical witnesses. Circularly coupled and matched surface edits need further checks. |
+| N5 #32523 | `engine/src/cmd/forms_prototype/pull.rs::{pull,place}`. `FormApplyPullParityTests` follows the original control normal from a displayed station. `FormProfilePullParityTests` locks the outside of a guide grid. `FormLevelPullParityTests` compares a free child with a frozen one. The latter receives a −10/3 displacement against the parent's contribution of 10/3. | The clearance result for profiles and hierarchical forms is `NotMeasured` with reason `FormKind`. A successful control edit alone cannot establish the requested offset. |
+| N5 #32523 | `solidcore-forms/src/form_clearance/target.rs::{clip,clipped_gap,separated}` and `engine/src/cmd/forms_prototype/pull.rs::place`. `FormContourPullParityTests` checks disks, linear outlines and a diagonal cut. `FormPullFitParityTests` replays the final candidate, accounts for unchanged faces and rejects a crossing on a folded sheet. | The planar proof uses a verified disk or the outer hull of a linear rim on an affine chart. Holes and unsupported trim representations can still leave clearance undecided. |
+
+The first layout incorrectly used two opposite corners to locate the
+lower-left cell. A child whose chart turns by 90° or 270° has that cell
+on the other diagonal. The replay takes the minimum of all four grid
+addresses, matching the pinned layout. Two assertions also assumed the
+wrong number of selectable stations and a skin edge spanning a split.
+The fixtures now name all 17 exposed and eight hidden stations and check
+the two directed skin segments against the coarse path.
+
+The 2E53 surface-pick witness counted only two of four incident quads in
+the axial sum. Their area vectors give a transverse ratio of 120/800.
+The 5 − 2/3 rise therefore adds 0.65 to X. A separate plate witness
+detected a one-ULP change on a frozen child. The projection now clamps
+coordinates on a complete axis-aligned rectangular chart with verified
+opposite sides. The regression retains exact equality for the frozen point.
+Trimmed charts still require the face query.
+
+| Candidate | Incremental Release build | Targeted execution | Passed | TUnit report SHA-256 |
+| --- | --- | --- | --- | --- |
+| 2E49 | 00:01:49.5722004 | 00:00:32.1878017 | 439/444 | `18B612445FFCF3938C971870B9C8E737D27F7191216DFE32E4DAAD1501FFBC5E` |
+| 2E53 | 00:01:01.8248187 | 00:00:25.5942434 | 495/499 | `F6F9D44FB4A7F1B48AA725270BDD01946BDCCE661D302C05C6FDE9F8CC65279A` |
+| 2E54 | 00:00:56.7160319 | 00:00:25.3447922 | 504/504 | `327E6789F4EF3277D436A7A60ADEFC736448FD01118E0D05FD8343E5635A0DE7` |
+| 2E55 | 00:02:18.5325596 | 00:00:55.0548982 | 510/510 | `20E351783127B4BEE01E75ABF0530275932E72D84E10504FAC3B7805B5C90A6E` |
+
+The three builds between 2E49 and 2E53 stopped before execution.
+2E50 lacked the level landing test adapter. 2E51 needed the hold layout
+reader. In 2E52 the circular picker passed the request before the symmetry
+argument. 2E53 compiled the complete group and ran the original cases.
+
+2E53 replayed the five 2E49 failures. Three passed and two remained.
+2E54 replayed all seven distinct failed cases across 2E49 and 2E53.
+All seven passed again in 2E55 with the same ID, method and display name.
+The 2E55 targeted receipt lists zero pending rechecks and zero skips.
+
+The frozen 2E55 assembly SHA-256 is `7414868A500E2B244951C4AAC0DA8D0519A2D5B9AA1AC2DD92E1B8B6B204EC94`.
+The 2K5p unfiltered Sketch suite passed **304/304** with zero skips.
+Both suites loaded Geometry `266331A3219F13C0642D01EB9A9C4D2A8343963389B2DDC30F4FE4B84F2A5C48`.
+Sketch report SHA-256 `284679F43AB789D757B50C2DD30FCEF3E7678C2370B3F7DCE51206A47C731FB3`.
+
+The 2E45 full suite passed 19129/19129 with zero skips.
+Its report SHA-256 is `5ED2F061A5FB5D32247AE7778682C6FF83CFCEAE2C8A315FB30AB61874976093`.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -1624,9 +1681,9 @@ classification is subject to correction from the actual managed comparison.
 | [`f2beb01`](https://github.com/tangency-labs/solidcore/commit/f2beb019394ab8b2ab0343427bd9567fe0123afd) #33136 Kernel: a cone that ends near its apex keeps its frame and its angles when it is read far from the origin | Behavior | N1 | `crates/solidcore-kernel/src/surface/cone/p2.rs` (+1) | Verified — wave 1D |
 | [`df66a8a`](https://github.com/tangency-labs/solidcore/commit/df66a8a326f4382ea607a29caa80511781948c04) #33630 solidcore: deforming a spline's end keeps its side when the tangent asked is the one it has, and reads a rational end's tangent from its points (#33565) | Behavior | N1 | `crates/solidcore-kernel/src/nurbs/b_spline_curve_n_lib.rs` | Verified — waves 1A–1B (documented managed input limits) |
 | [`9c12c09`](https://github.com/tangency-labs/solidcore/commit/9c12c091c6b370a711045f18808eefc6be3707d9) #33017 Surface Extend: meet the distance all along the edge, not only at its middle | Behavior | N3 | `crates/solidcore-kernel/src/surface/extend.rs` (+7) | Partial — wave 2E32 Certified row uniformity, analytical charts and geodesic distance on rectangular splines. General trim growth, curved neighbors and shorter uniform reach remain open |
-| [`42493ff`](https://github.com/tangency-labs/solidcore/commit/42493ff238f04509967cf967bd63b8061a2d602f) #33964 Forms: Smooth and Even out take bumps and uneven spacing out of the selected points | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+3) | Partial — wave 2E48 Selection, refined neighbourhoods, crease decay and the base-surface solve. Hierarchies and frozen controls require further checks |
+| [`42493ff`](https://github.com/tangency-labs/solidcore/commit/42493ff238f04509967cf967bd63b8061a2d602f) #33964 Forms: Smooth and Even out take bumps and uneven spacing out of the selected points | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+3) | Partial — wave 2E55 Base and hierarchical smoothing, frozen response, mirror projection and profile rims. Circular projection and matched boundaries need checks |
 | [`65bc149`](https://github.com/tangency-labs/solidcore/commit/65bc1492204adb5a118b23717c5a4b872008608d) #33475 Kernel: thicken and offset a big spline net several times faster (its patches worked beside each other) | Audit | — | `crates/solidcore-kernel/src/offset/construction/sheets.rs` (+2) | Reviewed — wave 2D4 deterministic parallel offset work and native full-size fuselage witness |
-| [`05e347b`](https://github.com/tangency-labs/solidcore/commit/05e347bcedefc8ea59ebdd924f9ca115210922ca) #32523 Forms: Pull moves the points of a Form onto a CAD body and proves the offset over the whole surface (#29425) | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+22) | Partial — wave 2E48 Body projection, circular partners, round and rectangular targets and corrective raises. Trim handling and final acceptance remain open |
+| [`05e347b`](https://github.com/tangency-labs/solidcore/commit/05e347bcedefc8ea59ebdd924f9ca115210922ca) #32523 Forms: Pull moves the points of a Form onto a CAD body and proves the offset over the whole surface (#29425) | Behavior | N5 | `crates/solidcore-forms/src/form_cage.rs` (+22) | Partial — wave 2E55 Ordinary placement, disk and polygon targets, refined controls and clearance checks. General clipped targets and derived cage workflows remain open |
 | [`27eb568`](https://github.com/tangency-labs/solidcore/commit/27eb56887011b4b50f3802086e03a2b49b10d56d) #35041 solidcore-nurbs: geom's spline types move in (spline, Grid) | Audit | — | `crates/solidcore-nurbs/src/grid.rs` (+7) | Reviewed — native spline/grid relocation with original re-exports |
 | [`5a53eca`](https://github.com/tangency-labs/solidcore/commit/5a53eca6952434ec10a2545c2ad360b696b4cbaf) #33811 solidcore: joining two surface pieces keeps both when their knots across the joint differ | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/srf_tool/p3.rs` | Verified — wave 2E22 both split directions, unequal transverse knots and homogeneous seam budget with partial row retention |
 | [`cca95ef`](https://github.com/tangency-labs/solidcore/commit/cca95eff206aa0dce15396e09ba3a3ffbb919dea) #31971 Extend: Tangent runs off flat, and a strip can stand perpendicular to the surface | Behavior | N3 | `crates/solidcore-kernel/src/eval/surface.rs` (+4) | Partial — wave 2E32 Signed right angles, straight rulings and translated strip assembly on an authored spline rectangle. Varying ruling fields and strip chains remain open |
@@ -1634,7 +1691,7 @@ classification is subject to correction from the actual managed comparison.
 | [`27c9b59`](https://github.com/tangency-labs/solidcore/commit/27c9b59e53c8b038224416c98ae93ae06eb17c93) #34169 solidcore: the degenerate row check measures a row's size, and calls a collapsed row degenerate only where an iso line collapses (#34157) | Behavior | N1 | `crates/solidcore-kernel/src/surface/surface/assert_valid.rs` | Verified — wave 1C |
 | [`69f9f0c`](https://github.com/tangency-labs/solidcore/commit/69f9f0c0e13da0ea77ac3f5fc73ae1763554654a) #33312 Stop corner foot-on-surface Newton at the 3D coordinate rounding floor | Behavior | N1 | `crates/solidcore-kernel/src/blend/blend_corner/patch.rs` (+1) | Verified — wave 1E |
 | [`7229f97`](https://github.com/tangency-labs/solidcore/commit/7229f97e6c5e85fb56ea874c3dc84db788769e3d) #34728 Surface Extend: refuse an extension that curls back through the face it extends | Behavior | N3 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Partial — wave 2E32 Single-face return verdict for regular axial strips and fold certificates for selected analytic charts. Generic surface imprint and arbitrary sheet splitting remain open |
-| [`5756059`](https://github.com/tangency-labs/solidcore/commit/5756059031507129b8e24733fb753d135919322a) #32327 Forms: make a Form circular about an axis, and keep it circular while you edit | Behavior | N5 | `crates/cad-geom/src/cage_symmetry.rs` (+5) | Partial — wave 2E48 Circular constraints, creases and logical split planning through retired slots. Applying the plan to a live evaluator remains open |
+| [`5756059`](https://github.com/tangency-labs/solidcore/commit/5756059031507129b8e24733fb753d135919322a) #32327 Forms: make a Form circular about an axis, and keep it circular while you edit | Behavior | N5 | `crates/cad-geom/src/cage_symmetry.rs` (+5) | Partial — wave 2E55 Placed axes, rotated extrusion and split replay. Crease selection during initial projection and whole-cage transforms remain open |
 | [`6f07890`](https://github.com/tangency-labs/solidcore/commit/6f07890c2b4ec1393ec6c9c5e26b43d8bef3daad) #33292 Keep dropped UV trims within tolerance on spherical and analytic NURBS faces | Behavior | N2 | `crates/solidcore-kernel/src/intersect/surface_drop_lib/boundary_moves.rs` (+1) | Verified — waves 2A, 2C1 and 2D4 (four analytic forms and full native Shell/STEP roundtrip) |
 | [`bc5d368`](https://github.com/tangency-labs/solidcore/commit/bc5d3685e4e32cc8a67cec75be0ceb2818f14104) #35146 Edit Face: any plane, cylinder, cone, sphere or torus face, through Convert to freeform, on its exact NURBS form | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/offset_field.rs` (+4) | Partial — wave 2E37 Explicit net read with point quota, rational fields, seams and pole ties. Literal input curve types at the portable boundary and general trim conversion need more evidence |
 | [`6ac5bec`](https://github.com/tangency-labs/solidcore/commit/6ac5beca6404dc03265e7be3689b5df874fc36c1) #32745 Surfaces: a freeform surface shaped by a grid of control points whose squares split in four and merge | Behavior | N5 | `crates/cad-geom/src/vec_geom.rs` (+3) | Verified — waves 2E40–2E48 Local cuts, rational edits, authored weights, placed picks, occurrence net, definition replay and sheet construction. The caller owns command history |

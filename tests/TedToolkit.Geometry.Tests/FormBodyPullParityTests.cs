@@ -10,6 +10,19 @@ internal sealed class FormBodyPullParityTests
     private static readonly BrepFaceId Top = new(1);
 
     [Test]
+    public async Task Should_keep_interior_plate_coordinates_exact_and_stop_at_real_edges_and_corners()
+    {
+        var box = BrepPrimitives.CreateBox(Frame3d.Identity.Translate(new(-20, -20, 5)), 40, 40, 2);
+        var target = FormTargetPull.PrepareBody(box);
+        var below = target.Start(new(-5, -2.5, 0), 0);
+        await Assert.That(below.Foot == new Point3d(-5, -2.5, 5)).IsTrue();
+        var picks = FormTargetPull.PrepareBody(box, [Top]);
+        await Assert.That(target.Measure([new(-5, -2.5, 0)])[0]?.Foot == below.Foot).IsTrue();
+        await Assert.That(picks.Start(new(-24, 3, 10), 0).Foot == new Point3d(-20, 3, 7)).IsTrue();
+        await Assert.That(picks.Start(new(21, -24, 10), 0).Foot == new Point3d(20, -20, 7)).IsTrue();
+    }
+
+    [Test]
     public async Task Should_classify_the_three_sides_of_a_ball_and_follow_its_outward_normal()
     {
         var target = FormTargetPull.PrepareBody(BrepPrimitives.CreateSphere(Frame3d.Identity, 5));
@@ -126,6 +139,53 @@ internal sealed class FormBodyPullParityTests
         await Assert.That(refusal.Start).IsNull();
         await Assert.That(target.Start(default, 1, default(Vector3d)).Status).IsEqualTo(FormBodyPullStatus.NoDirection);
         await Assert.That(() => target.Start(default, 0, cancellationToken: new(true))).Throws<OperationCanceledException>();
+    }
+
+    [Test]
+    public async Task Should_find_the_full_sphere_station_next_to_the_pole_for_measurement_and_a_nearest_walk()
+    {
+        // Frozen wave 2E47 round-witness/probe.log. The UV solve for
+        // (.05,.05,15) can exhaust its subdivision budget near the pole.
+        var target = FormTargetPull.PrepareBody(BrepPrimitives.CreateSphere(Frame3d.Identity, 20));
+        var at = new Point3d(.05, .05, 15);
+        var ray = at.OffsetFrom(default);
+        var foot = default(Point3d).Along(ray, 20 / ray.Length);
+        var station = target.Measure([at])[0] ?? throw new InvalidOperationException("Missing interior probe.");
+        await Assert.That(station.Side).IsEqualTo(FormTargetSide.Inside);
+        await Assert.That(station.Foot.OffsetFrom(foot).Length).IsLessThan(1e-9);
+        var signed = FormTargetPull.SignedDistance(at, station) ?? throw new InvalidOperationException("Expected signed clearance.");
+        await Assert.That(signed.Value).IsEqualTo(ray.Length - 20).Within(1e-9);
+        var started = target.Start(at, -1);
+        await Assert.That(started.Status).IsEqualTo(FormBodyPullStatus.Ready);
+        await Assert.That(started.Face == new BrepFaceId(0)).IsTrue();
+        await Assert.That(started.Foot?.OffsetFrom(foot).Length ?? double.PositiveInfinity).IsLessThan(1e-9);
+        await Assert.That(Land(target, started, -1).OffsetFrom(default).Length).IsEqualTo(19d).Within(2e-5);
+    }
+
+    [Test]
+    public async Task Should_measure_the_cap_before_the_omitted_part_of_a_labeled_spherical_band()
+    {
+        var band = BrepPrimitives.CreateSphericalBandCell(Frame3d.Identity, 20, -4, 4, Brep.DefaultTolerance);
+        var target = FormTargetPull.PrepareBody(band);
+        // At (10,10,10) the full supporting sphere is closer than the
+        // upper plane, but its radial point is above the band's chart.
+        var probe = target.Measure([new(10, 10, 10)])[0] ?? throw new InvalidOperationException("Expected a cap station.");
+        await Assert.That(probe.Side).IsEqualTo(FormTargetSide.Outside);
+        await Assert.That(probe.Foot.OffsetFrom(new(10, 10, 4)).Length).IsLessThan(1e-6);
+    }
+
+    [Test]
+    public async Task Should_not_invent_a_starting_normal_or_foot_for_a_picked_center()
+    {
+        var frame = Frame3d.Identity.Translate(new(7, -3, 5));
+        var target = FormTargetPull.PrepareBody(BrepPrimitives.CreateSphere(frame, 20), [new(0)]);
+        var begin = target.Start(frame.Origin, -1);
+        await Assert.That(begin.Status).IsEqualTo(FormBodyPullStatus.Unmeasured);
+        await Assert.That(begin.Foot).IsNull();
+        var pair = target.Measure([frame.Origin, new(7, -3, 30)]);
+        await Assert.That(pair[0]).IsNull();
+        var pole = pair[1] ?? throw new InvalidOperationException("Expected a pole station.");
+        await Assert.That(pole.Foot.OffsetFrom(new(7, -3, 25)).Length).IsLessThan(1e-9);
     }
 
     private static Brep Box() => BrepPrimitives.CreateBox(Frame3d.Identity, 10, 10, 10);

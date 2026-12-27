@@ -42,6 +42,66 @@ public static partial class FormTargetPull
     /// <returns>A reusable target for starting, measuring and checking walks.</returns>
     /// <exception cref="ArgumentException">The target has no faces or the selection is empty, repeated or out of range.</exception>
     public static FormBodyPullTarget PrepareBody(Brep body, IEnumerable<BrepFaceId>? faces = null) => new(body, faces);
+
+    // query/api_queries.rs::closest_to_points dispatches to topology_solver/p1.rs::solve_point_face.
+    // A complete sphere can use the minimizing meridian station of
+    // surface/p4.rs::global_point_solve_in and surf_of_revolution/p3.rs::drop_point_fast_using.
+    // A spherical label on a cap or a clipped chart is insufficient.
+    internal static SphereFaceLabel? ReadFullPullSphere(Brep body, BrepFaceId id)
+    {
+        var face = body.GetFace(id);
+        if (face.SurfaceLabel is not SphereFaceLabel sphere || face.Loops.Length != 1 ||
+            !ClearanceTarget.Walked(body.GetLoop(face.Loops[0]), face.Surface.ActiveSurfaceBounds, poles: true))
+            return null;
+        var size = 0d;
+        try
+        {
+            return ClearanceRound.TryRead(face, sphere.Frame.Origin, ref size, out _, out _) ? sphere : null;
+        }
+        catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // Parameter evaluation of a large planar patch can introduce a lateral
+    // displacement at an exactly representable foot. This is observable when
+    // the parent move is propagated to frozen children. For a full Cartesian
+    // rectangle the minimizer is the product of its three closed intervals.
+    internal static Bounds3d? ReadPullRectangle(Brep body, BrepFaceId id)
+    {
+        var face = body.GetFace(id);
+        var patch = face.Surface;
+        if (face.Loops.Length != 1 || patch.DegreeU != 1 || patch.DegreeV != 1 ||
+            patch.ControlPoints.Length != 4 || !patch.Weights.IsEmpty ||
+            !ClearanceTarget.Walked(body.GetLoop(face.Loops[0]), patch.ActiveSurfaceBounds, poles: false))
+            return null;
+        var corners = patch.ControlPoints;
+        var u = corners[2].OffsetFrom(corners[0]);
+        var v = corners[1].OffsetFrom(corners[0]);
+        if (!AxisEdge(u) || !AxisEdge(v) || u.X != 0 && v.X != 0 || u.Y != 0 && v.Y != 0 || u.Z != 0 && v.Z != 0 ||
+            corners[3].OffsetFrom(corners[1]) != u || corners[3].OffsetFrom(corners[2]) != v)
+            return null;
+        return new Bounds3d(corners[0], corners[3]);
+
+        static bool AxisEdge(Vector3d edge) =>
+            edge.IsFinite && (edge.X != 0 ? 1 : 0) + (edge.Y != 0 ? 1 : 0) + (edge.Z != 0 ? 1 : 0) == 1;
+    }
+
+    // Both consumers have already checked the exact full chart. The radial
+    // minimizer lies on the face even at the seam. A point at its center
+    // does not define a unique radial station.
+    internal static BrepClosestPoint? FullSphereFoot(SphereFaceLabel sphere, BrepFaceId face, Point3d point)
+    {
+        var center = sphere.Frame.Origin;
+        if (!TryClearanceDirection(point.OffsetFrom(center), out var radial))
+            return null;
+        var station = center.Along(radial, sphere.Radius);
+        var distance = point.OffsetFrom(station).Length;
+        if (!station.IsFinite || !double.IsFinite(distance))
+            return null;
+        return new BrepClosestPoint(station, distance, face: face);
+    }
 }
 
 /// <summary>Prepared exact-body queries for a Form pull.</summary>
@@ -50,6 +110,8 @@ public static partial class FormTargetPull
 public sealed class FormBodyPullTarget
 {
     private readonly Brep _body;
+    private readonly Dictionary<BrepFaceId, SphereFaceLabel> _fullSpheres = [];
+    private readonly Dictionary<BrepFaceId, Bounds3d> _rectangles = [];
     private readonly BrepFaceId[] _faces;
     private readonly bool[] _picked;
     private readonly bool?[] _outward;
@@ -81,6 +143,14 @@ public sealed class FormBodyPullTarget
         TargetTolerance = Math.Max(body.Tolerance, 1e-9);
         _outward = body.ReadOutwardSides();
         _rays = body.PrepareRayQueries();
+        for (var i = 0; i < body.Faces.Length; i++)
+        {
+            var id = new BrepFaceId(i);
+            if (FormTargetPull.ReadFullPullSphere(body, id) is { } sphere)
+                _fullSpheres.Add(id, sphere);
+            else if (FormTargetPull.ReadPullRectangle(body, id) is { } box)
+                _rectangles.Add(id, box);
+        }
     }
 
     /// <summary>Whether this target has a free edge or no material region.</summary>
@@ -252,7 +322,23 @@ public sealed class FormBodyPullTarget
         {
             token.ThrowIfCancellationRequested();
             var face = selectedOnly ? _faces[i] : new BrepFaceId(i);
-            if (_body.ClosestPointOnFace(face, point, TargetTolerance) is not { } found)
+            // Trimmed charts retain their topology solve. An unresolved
+            // candidate cannot be skipped in favor of another face.
+            BrepClosestPoint? closest;
+            if (_rectangles.TryGetValue(face, out var box))
+            {
+                var foot = new Point3d(Math.Clamp(point.X, box.Min.X, box.Max.X),
+                    Math.Clamp(point.Y, box.Min.Y, box.Max.Y), Math.Clamp(point.Z, box.Min.Z, box.Max.Z));
+                var gap = point.OffsetFrom(foot).Length;
+                if (!double.IsFinite(gap))
+                    return null;
+                closest = new BrepClosestPoint(foot, gap, face: face);
+            }
+            else
+                closest = _fullSpheres.TryGetValue(face, out var sphere)
+                    ? FormTargetPull.FullSphereFoot(sphere, face, point)
+                    : _body.ClosestPointOnFace(face, point, TargetTolerance);
+            if (closest is not { } found)
                 return null;
             if (best is null || found.Distance < best.Value.Distance)
                 best = new(face, found.Point, found.Distance);
