@@ -99,7 +99,7 @@ public static partial class FormTargetPull
 
     private static bool PlanControls(Brep body, FormControlCage3d cage, FormCircularSymmetry3d? symmetry,
         FormCircularPullOptions options, out FormControlPullPlan plan, CancellationToken cancellationToken,
-        FormControlCage3d? normalCage = null)
+        FormControlCage3d? normalCage = null, Vector3d?[]? logicalNormals = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (options.Direction is { } vector && (options.AlongNormals || !vector.TryGetLengthAndDirection(out _, out _)))
@@ -116,7 +116,7 @@ public static partial class FormTargetPull
         var pins = new FormCircularPullSkip?[count];
         SetPins(options.Frozen, FormCircularPullSkip.Frozen);
         SetPins(options.Locked, FormCircularPullSkip.Locked);
-        var lines = options.AlongNormals ? ControlLines(normalCage ?? cage) : null;
+        var lines = options.AlongNormals ? logicalNormals ?? ControlLines(normalCage ?? cage) : null;
         var meetings = new FormBodyPullTarget.Meeting[ids.Length];
         var nearest = new Dictionary<int, (int Slot, double Distance)>();
         for (var i = 0; i < ids.Length; i++)

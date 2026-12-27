@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts engine/src/cmd/forms_prototype/pull.rs::{pull,place}, forms_prototype.rs::surface_solve_cost,
+// Adapts engine/src/cmd/forms_prototype/pull.rs::{pull,partners,moved_points,place}, forms_prototype.rs::surface_solve_cost,
 // feature-forms/src/matching.rs::evaluated_vertices and solidcore-forms/src/form_cage/pull.rs::largest_move.
 
 namespace TedToolkit.Geometry;
@@ -14,7 +14,7 @@ public enum FormPullApplyStatus
     NoLanding,
     /// <summary>The requested source surface could not be evaluated.</summary>
     PreviewUnavailable,
-    /// <summary>More than 256 points completed the walk for a surface edit.</summary>
+    /// <summary>More than 256 points, including partners, would enter a surface fit.</summary>
     SurfacePointLimit,
     /// <summary>The surface fit exceeds the preview face or point-triangle response budget.</summary>
     ResponseBudget,
@@ -22,12 +22,12 @@ public enum FormPullApplyStatus
     EditRefused,
 }
 
-/// <summary>The complete result of an independent base-cage pull, including the proof over the edited surface.</summary>
+/// <summary>The complete result of a base-cage pull, including the proof over the edited surface.</summary>
 /// <param name="Status">The placement decision, independent of whether the limit surface kept the offset.</param>
 /// <param name="Cage">The new base cage, or the original input on refusal.</param>
-/// <param name="Plan">Initial landings and skipped controls. Null if the source preview was unavailable.</param>
+/// <param name="Plan">Initial leader landings before constraints and skipped picks. Null if the source preview was unavailable.</param>
 /// <param name="Fit">Read-back positions and affected and remaining clearance results. Null on refusal.</param>
-/// <param name="LargestMove">Largest displacement of an installed station from its picked position, zero on refusal.</param>
+/// <param name="LargestMove">Largest final leader displacement from its picked position, zero on refusal.</param>
 /// <param name="Distance">Range of signed distances at the installed stations. Null on refusal or incomplete measurement.</param>
 public sealed record FormAppliedPull(FormPullApplyStatus Status, FormControlCage3d Cage, FormControlPullPlan? Plan,
     FormPullFit? Fit, double LargestMove, (double Minimum, double Maximum)? Distance);
@@ -57,12 +57,51 @@ public static partial class FormTargetPull
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public static bool TryApplyPull(Brep body, FormControlCage3d cage, FormCircularPullOptions options, int? surfaceLevels,
         out FormAppliedPull result, bool correct = true, ReadOnlySpan<SubdivisionCrease> creases = default,
-        ReadOnlySpan<double> cornerSharpness = default, CancellationToken cancellationToken = default)
+        ReadOnlySpan<double> cornerSharpness = default, CancellationToken cancellationToken = default) =>
+        TryApplyBasePull(body, cage, null, options, surfaceLevels, out result, correct, creases, cornerSharpness,
+            cancellationToken);
+
+    /// <summary>Pulls one leader per picked circular orbit, installs its copies and checks the edited surface.</summary>
+    /// <param name="body">Exact solid or sheet in the same model frame as the cage.</param>
+    /// <param name="cage">Original base quad cage.</param>
+    /// <param name="symmetry">Current circular partner IDs and rotation on the control cage.</param>
+    /// <param name="options">Picks in request order, projection settings and initial reach. Holds cover whole orbits.</param>
+    /// <param name="surfaceLevels">Null picks controls. Zero through four picks evaluated limit stations and
+    /// specifies preview subdivisions before their inverse fit.</param>
+    /// <param name="result">The complete edit and measurements, or the original cage and refusal stage.</param>
+    /// <param name="correct">Allow clearance corrections through the same constrained fit.</param>
+    /// <param name="creases">Authored subdivision creases in base cage indices.</param>
+    /// <param name="cornerSharpness">One authored sharpness per control, or empty.</param>
+    /// <param name="cancellationToken">Cancels before publishing an edit.</param>
+    /// <returns>True for a completed placement, including one whose surface clearance was broken or unproven.</returns>
+    /// <remarks>The nearest eligible picked member leads its group. Ties keep pick order. Its initial
+    /// station and any retained correction drive the entire orbit. Surface budgets and proof regions include
+    /// every partner. Positions, distance range and travel report only installed leaders, in pick order.
+    /// The stored binding is checked against the original controls even for an asymmetric preview.</remarks>
+    /// <exception cref="ArgumentException">The binding, picks, projection or target is invalid.</exception>
+    /// <exception cref="ArithmeticException">An intervening target crossing could not be resolved.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
+    public static bool TryApplyCircularPull(Brep body, FormControlCage3d cage, FormCircularSymmetry3d symmetry,
+        FormCircularPullOptions options, int? surfaceLevels, out FormAppliedPull result, bool correct = true,
+        ReadOnlySpan<SubdivisionCrease> creases = default, ReadOnlySpan<double> cornerSharpness = default,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(symmetry);
+        return TryApplyBasePull(body, cage, symmetry, options, surfaceLevels, out result, correct, creases,
+            cornerSharpness, cancellationToken);
+    }
+
+    private static bool TryApplyBasePull(Brep body, FormControlCage3d cage, FormCircularSymmetry3d? symmetry,
+        FormCircularPullOptions options, int? surfaceLevels, out FormAppliedPull result, bool correct,
+        ReadOnlySpan<SubdivisionCrease> creases, ReadOnlySpan<double> cornerSharpness, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(cage);
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
+        if (symmetry is not null && !FormCircularSymmetry3d.TryCreate(cage, symmetry.Point, symmetry.Direction,
+            symmetry.Sectors, symmetry.Partners, out _))
+            throw new ArgumentException("The circular partners must belong to the given cage.", nameof(symmetry));
         if (surfaceLevels is < 0 or > 4)
             throw new ArgumentOutOfRangeException(nameof(surfaceLevels));
 
@@ -79,14 +118,21 @@ public static partial class FormTargetPull
 
         // The ray's origin can be a displayed limit point while its normal
         // remains the authored control normal (pull.rs, before meetings).
-        if (!PlanControls(body, starts, null, options, out var plan, cancellationToken, cage))
+        if (!PlanControls(body, starts, symmetry, options, out var plan, cancellationToken, cage))
         {
             result = new(FormPullApplyStatus.NoLanding, cage, plan, null, 0, null);
             return false;
         }
         if (surfaceLevels is { } levels)
         {
+            // pull.rs::moved_points includes every copy, even if its
+            // constrained station will happen to stay where it already is.
+            // Planning has retained exactly one leader per disjoint orbit.
             var count = plan.Landings.Length;
+            if (symmetry is not null)
+                foreach (var leader in plan.Landings)
+                    if (symmetry.Partners[leader.Index] != leader.Index)
+                        count += symmetry.Sectors - 1;
             if (count > 256)
             {
                 result = new(FormPullApplyStatus.SurfacePointLimit, cage, plan, null, 0, null);
@@ -103,7 +149,7 @@ public static partial class FormTargetPull
         // place checks only after a real edit and always refits trials from
         // the original cage. A refused trial has already been rolled back.
         if (!TryFitLandings(body, cage, plan.Landings.AsSpan(), options.Offset, surfaceLevels, out var fit,
-                plan.Directions.AsSpan(), correct, creases: creases, cornerSharpness: cornerSharpness,
+                plan.Directions.AsSpan(), correct, symmetry: symmetry, creases: creases, cornerSharpness: cornerSharpness,
                 cancellationToken: cancellationToken))
         {
             result = new(FormPullApplyStatus.EditRefused, cage, plan, null, 0, null);

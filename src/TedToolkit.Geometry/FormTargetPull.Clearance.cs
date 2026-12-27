@@ -62,9 +62,10 @@ public static partial class FormTargetPull
     /// <param name="controlError">Nonnegative error per coordinate of each supplied control.</param>
     /// <param name="cancellationToken">Cancels the proof, including the reconstruction of the measured witnesses.</param>
     /// <returns>The verdict for the whole selection and the least favorable measured point, when available.</returns>
-    /// <remarks>Supports complete affine and positive-weight rectangular spline charts, and full spherical or ring toroidal
-    /// charts with the canonical rational net and analytic label. A planar disk and a declared
-    /// plane with one closed straight-edged outline can also use their trim support bounds.
+    /// <remarks>Supports complete affine and positive-weight rectangular spline charts, and full spherical, ring toroidal,
+    /// cylindrical and positive-radius frustum charts with the canonical rational net and analytic
+    /// label. Planar disks and declared planes with one closed straight-edged outline can also
+    /// use their trim support bounds.
     /// Other supports and trims return <see cref="FormClearanceReason.TargetSurface"/>. A whole-cell
     /// separation bound and a material-side decision are both required on solids.</remarks>
     /// <exception cref="ArgumentException">A distance, face index, crease, cage or target is invalid.</exception>
@@ -429,7 +430,15 @@ public static partial class FormTargetPull
                 var loop = target.GetLoop(face.Loops[0]);
                 if (!Walked(loop, support.ActiveSurfaceBounds, face.SurfaceLabel is SphereFaceLabel))
                 {
-                    if (!TryReadContour(target, face, loop, new(i), origin, solid ? outward[i] : null, ref size, out pieces[i]))
+                    if (!TryReadRoundCap(target, face, loop, new(i), origin, solid ? outward[i] : null, ref size, out pieces[i]) &&
+                        !TryReadContour(target, face, loop, new(i), origin, solid ? outward[i] : null, ref size, out pieces[i]))
+                        return false;
+                    continue;
+                }
+                if (face.SurfaceLabel is CylinderFaceLabel or ConeFaceLabel)
+                {
+                    if (!TryReadProofWall(face, new(i), origin, solid ? outward[i] : null, budget, token,
+                            ref size, out pieces[i]))
                         return false;
                     continue;
                 }
@@ -560,6 +569,8 @@ public static partial class FormTargetPull
                 var normal = piece.Normal;
                 if (piece.Round is { } round && !round.TryNormal(hit.Point, out normal))
                     return null;
+                if (piece.Frustum is { } wall && !wall.TryNormal(hit.Point, out normal))
+                    return null;
                 if (piece.Spans is not null && hit.SurfaceParameters is { } uv)
                     body.GetFace(piece.Face).Surface.TryEvaluateNormal(uv.X, uv.Y, out normal);
                 if (piece.Reversed is { } reversed && normal != default)
@@ -602,6 +613,10 @@ public static partial class FormTargetPull
                 if (pieces[face.Index].Round is { Major: 0 } &&
                     body.GetFace(face).SurfaceLabel is SphereFaceLabel sphere)
                     return FullSphereFoot(sphere, face, point);
+                if (pieces[face.Index].Frustum is { } wall)
+                    return wall.Foot(point, face);
+                if (pieces[face.Index].Cap is { } cap)
+                    return cap.Foot(point, face);
                 return body.ClosestPointOnFace(face, point, body.Tolerance);
             }
             catch (Exception error) when (error is ArithmeticException or NotSupportedException)
@@ -671,6 +686,8 @@ public static partial class FormTargetPull
                     if (round.TryDirection(middle, out var proposal) && Enough(proposal))
                         continue;
                 }
+                if (piece.Frustum is { } wall && Enough(wall.Propose(points)))
+                    continue;
                 if (piece.Disk is { } disk && Enough(disk.Propose(points)))
                     continue;
                 var direction = Between(points, hull, want + 1.8 * by, hint);
@@ -695,6 +712,8 @@ public static partial class FormTargetPull
                     var gap = low + Minimum(hull, axis.Scale(-1)).Projection;
                     if (piece.Round is { } support)
                         gap = Math.Max(gap, low - support.Reach(axis));
+                    if (piece.Frustum is { } frustum)
+                        gap = Math.Max(gap, low - frustum.Reach(axis));
                     if (piece.Disk is { } boundary)
                         gap = Math.Max(gap, low - boundary.Reach(axis));
                     var slack = (Math.Abs(axis.X) + Math.Abs(axis.Y) + Math.Abs(axis.Z)) * by;
@@ -821,5 +840,6 @@ public static partial class FormTargetPull
     }
 
     private sealed record ClearancePiece(BrepFaceId Face, Vector3d[] Hull, double Widening, bool? Reversed, Vector3d Normal,
-        ClearanceRound? Round = null, ClearancePatch[]? Spans = null, ClearanceDisk? Disk = null);
+        ClearanceRound? Round = null, ClearancePatch[]? Spans = null, ClearanceDisk? Disk = null,
+        ClearanceFrustum? Frustum = null, ClearanceCap? Cap = null);
 }

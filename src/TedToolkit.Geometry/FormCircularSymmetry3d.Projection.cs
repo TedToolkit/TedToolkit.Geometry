@@ -53,7 +53,7 @@ public readonly record struct FormCircularRefusal(int UnplacedGroups = 0, Immuta
 /// <param name="Symmetry">The verified sector map, including the fixed controls.</param>
 /// <param name="Kept">Which inputs supplied the result. All are kept for an average.</param>
 /// <param name="Report">Counts and extrema measured against the source cage.</param>
-public sealed record FormCircularProjection3d(FormControlCage3d Cage, FormCircularSymmetry3d Symmetry,
+public sealed partial record FormCircularProjection3d(FormControlCage3d Cage, FormCircularSymmetry3d Symmetry,
     ImmutableArray<bool> Kept, FormCircularReport Report);
 
 public sealed partial class FormCircularSymmetry3d

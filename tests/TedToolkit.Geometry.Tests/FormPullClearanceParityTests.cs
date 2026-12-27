@@ -146,7 +146,35 @@ internal sealed class FormPullClearanceParityTests
         var looks = 100;
         var coarse = FormTargetPull.CheckClearance(body.WithTolerance(.3), cage, All, .5, T, ref looks);
         await Assert.That(coarse.Reason == FormClearanceReason.TargetTolerance).IsTrue();
-        var unsupported = BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100);
+        var whole = BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100);
+        var available = 100;
+        // Work::new reserves half the looks. The coarse walk checks 25
+        // cells and its 12 remaining probes cannot finish a lower() round.
+        // The full pass has 13 looks. The nearest root centres are still
+        // outside the wall at (±25, ±25, 1). This sample cannot prove a fit.
+        var partial = FormTargetPull.CheckClearance(whole, cage, All, .5, T, ref available);
+        await Assert.That(partial.Answer).IsEqualTo(FormClearanceAnswer.Unproven);
+        await Assert.That(partial.Reason == FormClearanceReason.WorkLimit).IsTrue();
+        await Assert.That(available).IsEqualTo(50);
+        await Assert.That(partial.Cells).IsEqualTo(38);
+        var side = partial.Least ?? throw new InvalidOperationException("Expected a measured side station.");
+        await Assert.That(Math.Abs(side.Point.X)).IsEqualTo(25d).Within(1e-9);
+        await Assert.That(Math.Abs(side.Point.Y)).IsEqualTo(25d).Within(1e-9);
+        await Assert.That(side.Point.Z).IsEqualTo(1d).Within(1e-9);
+        await Assert.That(side.Distance).IsEqualTo(25 * (Math.Sqrt(2) - 1)).Within(1e-8);
+
+        // Keep the same body, cage, order and tolerance. Deeper stations
+        // reach the disk's interior, one millimetre inside the material.
+        var enough = 1000;
+        var inside = FormTargetPull.CheckClearance(whole, cage, All, .5, T, ref enough);
+        await Assert.That(inside.Answer).IsEqualTo(FormClearanceAnswer.Broken);
+        var at = inside.Least ?? throw new InvalidOperationException("The panel crosses the base disk's interior.");
+        await Assert.That(at.Point.Z).IsEqualTo(1d).Within(1e-9);
+        await Assert.That(at.Distance).IsEqualTo(-1d).Within(1e-8);
+        await Assert.That(double.Hypot(at.Point.X, at.Point.Y)).IsLessThan(24d);
+        await Assert.That(inside.Cells).IsEqualTo(112);
+        await Assert.That(enough).IsEqualTo(792);
+        var unsupported = BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100, 0, 120);
         var missing = FormTargetPull.CheckClearance(unsupported, cage, All, .5, T, ref looks);
         await Assert.That(missing.Answer).IsEqualTo(FormClearanceAnswer.Unproven);
         await Assert.That(missing.Reason == FormClearanceReason.TargetSurface).IsTrue();

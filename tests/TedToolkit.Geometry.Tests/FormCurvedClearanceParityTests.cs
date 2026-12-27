@@ -87,11 +87,20 @@ internal sealed class FormCurvedClearanceParityTests
     public async Task Should_preserve_the_budget_when_a_target_lacks_a_complete_supported_round_chart()
     {
         var panel = Panel(0, 21, 6);
+        var complete = BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100);
+        var looks = 3000;
+        var inside = FormTargetPull.CheckClearance(complete, panel, [5], 1, T, ref looks);
+        await Assert.That(inside.Answer).IsEqualTo(FormClearanceAnswer.Broken);
+        var at = inside.Least ?? throw new InvalidOperationException("Expected the full lower end disk.");
+        await Assert.That(at.Point.Z).IsEqualTo(21d).Within(1e-9);
+        await Assert.That(at.Distance).IsEqualTo(-21d).Within(1e-8);
+        await Assert.That(looks < 3000).IsTrue();
+
         foreach (var body in new[]
         {
             BrepPrimitives.CreateSphere(Frame3d.Identity, 20, 0, 120),
             BrepPrimitives.CreateTorus(Frame3d.Identity, 6, 1, 0, 90),
-            BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100)
+            BrepPrimitives.CreateCylinder(Frame3d.Identity, 25, 100, 0, 120)
         })
         {
             var left = 3000;
