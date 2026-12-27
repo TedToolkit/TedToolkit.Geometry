@@ -33,6 +33,7 @@ The intersection is a 5 × 10 × 10 rectangular solid. Modeling inputs must sati
 | What you can do | How to start |
 | --- | --- |
 | Run Boolean operations and edit topology | `BrepOperations` union, intersection, difference, split, sew and healing. [Solid operations](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#solids-and-topology) |
+| Refit a group of spline faces | Supply face IDs from the input record to `BrepOperations.RefitSplineFaces`. Read the certified bounds in request order. On acceptance the report lists every affected edge once, with its movement bound and any measured angle. |
 | Build and modify solids or sheets | Extrusions, revolutions, sweeps, lofts, rounds, chamfers, shell, thickening, draft and offsets. |
 | Edit a portable T-spline | Use `SurfaceOperations.SplitTSplineCells`, `MoveTSplineControls` and `MergeTSplineCells` to keep local edits. Call `ToSplineSurface` when you need a complete tensor grid. |
 | Extend a sheet edge | `BrepOperations.ExtendSheetFeature` returns the new record and any midpoint fallback. For a curved face, inspect `Result.ReturnCheck` for unresolved contact with the source. [Sheet extension](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md#measure-a-sheet-extension) |

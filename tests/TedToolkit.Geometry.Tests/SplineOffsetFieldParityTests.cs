@@ -48,6 +48,12 @@ internal sealed class SplineOffsetFieldParityTests
         var changed = wing.CreateOffsetField([new(new(4, 3), new(0, 0, 9))]).Apply(wing).Reparameterize(new(2, -1, 7, 3));
         var sum = field.Apply(changed);
         await Assert.That(field.IsOnNet(changed)).IsTrue();
+        // offset_field_tests.rs::a_field_follows_the_surface_after_its_net_changes_upstream
+        // evaluates the authored displacement independently on the unit box.
+        // Construct its polynomial net directly so errors shared by the applications cannot cancel.
+        var controls = field.Vectors.ToArray().Select(d => new Point3d(d.X, d.Y, d.Z)).ToArray();
+        var fieldOnly = new BSplineSurface(field.DegreeU, field.DegreeV, controls, field.KnotsU, field.KnotsV);
+        var oracleGap = 0d;
         var worst = 0d;
         for (var i = 0; i <= 10; i++)
             for (var j = 0; j <= 10; j++)
@@ -60,8 +66,42 @@ internal sealed class SplineOffsetFieldParityTests
                 var expected = changed.Evaluate(a, b).Along(displacement, 1);
                 worst = Math.Max(worst, sum.Evaluate(a, b).OffsetFrom(expected).Length);
                 worst = Math.Max(worst, replay.Evaluate(u, v).OffsetFrom(edited.Evaluate(u, v)).Length);
+
+                var vector = fieldOnly.Evaluate(u, v).OffsetFrom(default);
+                var lifted = changed.Evaluate(a, b).Along(vector, 1);
+                oracleGap = Math.Max(oracleGap, sum.Evaluate(a, b).OffsetFrom(lifted).Length);
+                oracleGap = Math.Max(oracleGap, replay.Evaluate(u, v).OffsetFrom(upstream.Evaluate(u, v).Along(vector, 1)).Length);
             }
         await Assert.That(worst).IsLessThan(1e-9);
+        await Assert.That(oracleGap).IsLessThan(1e-9);
+    }
+
+    [Test]
+    public async Task Should_compare_the_single_moving_side_at_the_midspan_of_a_repeated_knot_in_the_new_chart()
+    {
+        // offset_field.rs::stations and moved_sides use degree+1 stations
+        // on each nonempty span. Keep every coordinate within the unit scale.
+        var points = new Point3d[10];
+        for (var i = 0; i < points.Length; i++)
+            points[i] = new(i / 5, (i % 5) / 4d, 0);
+        var source = new BSplineSurface(1, 2, points, [0, 0, 1, 1], [0, 0, 0, .25, .25, 1, 1, 1]);
+        var target = source.Reparameterize(new(2, -1, 7, 3));
+        var atLimit = source.CreateOffsetField([new(new(0, 1), new(0, 0, 2e-12))]);
+        var above = source.CreateOffsetField([new(new(0, 1), new(0, 0, double.BitIncrement(2e-12)))]);
+        var quiet = atLimit.Apply(target);
+        var moved = above.Apply(target);
+        await Assert.That(atLimit.IsZero).IsFalse();
+        await Assert.That(above.IsOnNet(target)).IsTrue();
+        await Assert.That(moved.KnotsV.ToArray().Count(k => k == 0)).IsEqualTo(2);
+
+        // The only displaced boundary control has basis 2s(1-s) on
+        // normalized V in [0,.25]. Its peak at .125 maps to V=-.5.
+        await Assert.That(quiet.Evaluate(2, -.5).Z).IsEqualTo(1e-12);
+        await Assert.That(moved.Evaluate(2, -.5).Z).IsEqualTo(double.BitIncrement(1e-12));
+        foreach (var v in new[] { -1d, 0, 1.5, 3 })
+            await Assert.That(moved.Evaluate(2, v).Z).IsEqualTo(0d);
+        await Assert.That(target.GetMovedSides(quiet)).IsEqualTo(SurfaceBoundarySides.None);
+        await Assert.That(target.GetMovedSides(moved)).IsEqualTo(SurfaceBoundarySides.MinimumU);
     }
 
     [Test]

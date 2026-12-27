@@ -30,7 +30,8 @@ public sealed partial class Brep
     }
 
     private void RebuildPlanarControlNeighbors(BrepFace[] faces, BrepEdge[] edges, BrepVertex[] vertices, BrepLoop[] loops,
-        ICollection<int> edited, Dictionary<BrepEdgeId, int> edgeUses, HashSet<BrepVertexId> movedVertices)
+        ICollection<int> edited, Dictionary<BrepEdgeId, int> edgeUses, HashSet<BrepVertexId> movedVertices,
+        bool allowAffineSupport = false)
     {
         var planes = new Dictionary<int, PlanarSurface3d>();
         for (var i = 0; i < edges.Length; i++)
@@ -114,6 +115,41 @@ public sealed partial class Brep
             return true;
         }
 
+        bool IsConicEnd(int index)
+        {
+            var cap = faces[index];
+            if (cap.Loops.Length != 1 || cap.Surface is not { DegreeU: 1, DegreeV: 1,
+                    ControlPointCountU: 2, ControlPointCountV: 2, Weights.IsEmpty: true })
+                return false;
+
+            foreach (var use in GetLoop(cap.Loops[0]).Edges)
+            {
+                if (!edgeUses.ContainsKey(use.Edge))
+                    continue;
+                foreach (var adjacent in GetRadialEdgeUses(use.Edge))
+                {
+                    if (!edited.Contains(adjacent.Face.Index))
+                        continue;
+                    var axis = _faces[adjacent.Face.Index].SurfaceLabel switch
+                    {
+                        CylinderFaceLabel cylinder => cylinder.Frame.ZAxis,
+                        ConeFaceLabel cone => cone.Frame.ZAxis,
+                        _ => default,
+                    };
+                    if (axis == default)
+                        continue;
+                    // A planar contact running along the generator is a wall, not a cap.
+                    var chart = cap.Surface;
+                    var o = chart.ControlPoints[0];
+                    var endU = chart.ControlPoints[2].OffsetFrom(o);
+                    var endV = chart.ControlPoints[1].OffsetFrom(o);
+                    if (Math.Abs(endU.Dot(axis)) <= Tolerance && Math.Abs(endV.Dot(axis)) <= Tolerance)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         bool ReadPlane(int index)
         {
             if (planes.ContainsKey(index))
@@ -121,7 +157,14 @@ public sealed partial class Brep
             var face = faces[index];
             if (face.SurfaceLabel is not null || face.ProceduralBlend is not null || face.ProceduralSweep is not null)
                 return false;
-            var found = face.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(face.Surface, relativeTolerance: 0);
+            // surface_cvs.rs::planar checks the authored support. An affine spline
+            // can follow through its control row, but a cropped one has no such row.
+            var found = face.Plane;
+            // The conic primitives and the parallel round builder store their end
+            // planes as affine patches. Recover that role from the original wall
+            // and the shared rim, before the edited wall loses its analytic label.
+            if (found is null && (allowAffineSupport || IsConicEnd(index)))
+                found = SurfaceParameterCurves.TryReadAffinePatch(face.Surface, relativeTolerance: 0);
             if (found is null)
                 return false;
             planes.Add(index, found);

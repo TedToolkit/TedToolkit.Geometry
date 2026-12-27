@@ -19,31 +19,65 @@ public sealed partial class Brep
         BrepLoop[] loops, CancellationToken token)
     {
         var neighbor = GetFace(use.Face);
-        var plane = ReadBooleanTrimPlane(neighbor);
-        if (plane is null || SurfaceParameterCurves.OnPlane(plane, candidate.Curve, candidate.Interval) is not BSplineCurve2d trim)
-            throw CannotFollowRefitSide(edge, use.Face);
-
-        // The projection is affine in the intrinsic edge clock. The control
-        // hull keeps every station inside the retained support rectangle.
-        var domain = neighbor.Surface.ActiveSurfaceBounds;
-        foreach (var point in trim.ControlPoints)
-            if (!domain.Contains(point))
-                throw CannotFollowRefitSide(edge, use.Face);
-        if (!candidate.Curve.TryBoundLiftGap(trim, neighbor.Surface, out var gap, candidate.Interval,
-                resolution: Tolerance, sufficientBound: Tolerance, cancellationToken: token) || gap > Tolerance)
-            throw CannotFollowRefitSide(edge, use.Face);
-
-        // Trim reversal belongs to the loop walk. The edge and UV curve both
-        // keep the spatial edge's intrinsic parameter and direction.
-        var loop = neighbor.Loops[use.LoopIndex];
-        var previous = loops[loop.Index];
-        var trims = new BrepTrim[previous.TrimCount];
+        var id = neighbor.Loops[use.LoopIndex];
+        var loop = loops[id.Index];
+        var trims = new BrepTrim[loop.TrimCount];
         for (var i = 0; i < trims.Length; i++)
-            trims[i] = previous.GetTrim(i);
-        trims[use.TrimIndex] = trims[use.TrimIndex] with { ParameterCurve = trim };
-        loops[loop.Index] = new(trims);
+            trims[i] = loop.GetTrim(i);
+
+        var plane = ReadBooleanTrimPlane(neighbor);
+        var parameters = plane is null ? RecoverFollowerTrim() : ProjectPlanarTrim(plane);
+
+        // The edge and UV curve share the intrinsic clock even on a reversed use.
+        trims[use.TrimIndex] = trims[use.TrimIndex] with { ParameterCurve = parameters };
+        loops[id.Index] = new(trims);
+
+        ICurve3d ProjectPlanarTrim(PlanarSurface3d support)
+        {
+            if (!SurfaceParameterCurves.TryRecoverExact(support, new(candidate.Curve, candidate.Interval), out var projected, Tolerance) ||
+                projected is not BSplineCurve2d trim)
+                throw CannotFollowRefitSide(edge, use.Face);
+            var domain = neighbor.Surface.ActiveSurfaceBounds;
+            foreach (var point in trim.ControlPoints)
+                if (!domain.Contains(point))
+                    throw CannotFollowRefitSide(edge, use.Face);
+            return trim;
+        }
+
+        ICurve3d RecoverFollowerTrim()
+        {
+            // edit.rs::follows gives the other uses their authored UV clocks. Rebuild only
+            // the moving occurrence and align it with the loop before the whole-edge proof.
+            var boundary = new SurfaceParameterEdgeUse[trims.Length];
+            for (var j = 0; j < trims.Length; j++)
+            {
+                token.ThrowIfCancellationRequested();
+                var trim = trims[j];
+                if (trim.Edge is not { } key)
+                    throw CannotFollowRefitSide(edge, use.Face);
+                if (j == use.TrimIndex)
+                {
+                    boundary[j] = new(new(candidate.Curve, candidate.Interval, trim.IsReversed));
+                    continue;
+                }
+
+                var other = GetEdge(key);
+                var authored = trim.ParameterCurve is { } uv ? FaceUvRegion.ReadAuthoredGuide(uv) : null;
+                if (authored is null || authored.DomainStart != other.Interval.Min || authored.DomainEnd != other.Interval.Max)
+                    throw CannotFollowRefitSide(edge, use.Face);
+                boundary[j] = new(new(other.Curve, other.Interval, trim.IsReversed), authored, other.Tolerance);
+            }
+
+            if (!SurfaceParameterCurves.TryRecoverFittedLoop(neighbor.Surface, boundary, out var fitted,
+                    Tolerance, neighbor.Surface.ActiveSurfaceBounds) || fitted[use.TrimIndex] is not ICurve3d replacement)
+                throw CannotFollowRefitSide(edge, use.Face);
+            for (var j = 0; j < boundary.Length; j++)
+                if (j != use.TrimIndex && !ReferenceEquals(boundary[j].AuthoredCurve, fitted[j]))
+                    throw CannotFollowRefitSide(edge, use.Face);
+            return replacement;
+        }
     }
 
     private static NotSupportedException CannotFollowRefitSide(BrepEdgeId edge, BrepFaceId face) =>
-        new($"Face {face.Index} cannot follow edge {edge.Index} within body tolerance.");
+        new($"The space cannot hold edge {edge.Index} and face {face.Index} cannot follow it within body tolerance.");
 }

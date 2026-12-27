@@ -123,29 +123,6 @@ internal sealed partial class FaceUvRegion
             return recovered;
         }
 
-        static ICurve2d? ReadAuthoredGuide(ICurve3d curve)
-        {
-            if (curve is BSplineCurve2d or HomogeneousBSplineCurve2d)
-                return (ICurve2d)curve;
-            if (curve is LineSegment3d line)
-                curve = line.ToBSplineCurve();
-            if (curve is not BSplineCurve spline)
-                return null;
-            if (spline.Weights.IsEmpty)
-                return BSplineCurve2d.FromPolynomialFit(spline);
-            var controls = new HomogeneousPoint2d[spline.ControlPoints.Length];
-            for (var j = 0; j < controls.Length; j++)
-            {
-                var point = spline.ControlPoints[j];
-                var weight = spline.Weights[j];
-                var numerator = new Vector2d(point.X * weight, point.Y * weight);
-                if (!double.IsFinite(numerator.X) || !double.IsFinite(numerator.Y))
-                    return null;
-                controls[j] = new(numerator, weight);
-            }
-            return new HomogeneousBSplineCurve2d(spline.Degree, controls, spline.Knots);
-        }
-
         // A fitted or rounded trim can slightly underestimate an active boundary.
         var liftedU = liftedAxis == SurfaceParameterAxis.U || (liftedDirections & SurfaceSeamDirections.U) != 0;
         var liftedV = liftedAxis == SurfaceParameterAxis.V || (liftedDirections & SurfaceSeamDirections.V) != 0;
@@ -156,6 +133,29 @@ internal sealed partial class FaceUvRegion
         if (!(min.X < max.X && min.Y < max.Y))
             throw new ArithmeticException("The trim boundary does not enclose a positive UV search rectangle.");
         Domain = new(min.X, min.Y, max.X, max.Y);
+    }
+
+    internal static ICurve2d? ReadAuthoredGuide(ICurve3d curve)
+    {
+        if (curve is BSplineCurve2d or HomogeneousBSplineCurve2d)
+            return (ICurve2d)curve;
+        if (curve is LineSegment3d line)
+            curve = line.ToBSplineCurve();
+        if (curve is not BSplineCurve spline)
+            return null;
+        if (spline.Weights.IsEmpty)
+            return BSplineCurve2d.FromPolynomialFit(spline);
+        var controls = new HomogeneousPoint2d[spline.ControlPoints.Length];
+        for (var j = 0; j < controls.Length; j++)
+        {
+            var point = spline.ControlPoints[j];
+            var weight = spline.Weights[j];
+            var numerator = new Vector2d(point.X * weight, point.Y * weight);
+            if (!double.IsFinite(numerator.X) || !double.IsFinite(numerator.Y))
+                return null;
+            controls[j] = new(numerator, weight);
+        }
+        return new HomogeneousBSplineCurve2d(spline.Degree, controls, spline.Knots);
     }
 
     internal static double ReadResolution(Bounds2d active) => Math.Max(

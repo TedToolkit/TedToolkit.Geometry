@@ -12,10 +12,11 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels selection, fitting, certification and assembly.</param>
     /// <returns>The edited body and certified deviation bounds in request order. A bound over the limit
     /// returns a null body and all proposed bounds.</returns>
-    /// <remarks>Only authored clamped polynomial charts with one regular edge per side are supported.
+    /// <remarks>Only authored clamped polynomial charts with regular boundary edges are supported.
+    /// A split side must stay fixed as a whole and may only meet unselected neighbors.
     /// Open sides are free. A side against an unselected face retains its exact row when possible.
-    /// Otherwise an affine planar neighbor can follow the new edge on its unchanged support
-    /// when the projected trim fits its rectangle and the full lift is certified at body tolerance. Selected
+    /// Otherwise the neighbor can follow the edge on its original support when its recovered
+    /// parameter curve lifts to the new boundary within body tolerance along the whole edge. Selected
     /// neighbors share a row led by the smaller face ID. Opposite sides can form a seam. The result
     /// preserves topology IDs and verifies the shared positions without imposing tangent continuity.
     /// The sample and certificate budgets of <see cref="BSplineSurface.RefitSharedPatches"/> apply.</remarks>
@@ -25,7 +26,11 @@ public sealed partial class Brep
     /// <exception cref="InvalidOperationException">The body lost its topology or outward solid certificate.</exception>
     /// <exception cref="OperationCanceledException">The token requested cancellation.</exception>
     public (Brep? Body, double[] DeviationBounds) RefitSplineFaces(ReadOnlySpan<BrepFaceRefitPlan> requests,
-        double maximumDeviation, CancellationToken cancellationToken = default)
+        double maximumDeviation, CancellationToken cancellationToken = default) =>
+        RefitSplineFacesCore(requests, maximumDeviation, cancellationToken, out _);
+
+    private (Brep? Body, double[] DeviationBounds) RefitSplineFacesCore(ReadOnlySpan<BrepFaceRefitPlan> requests,
+        double maximumDeviation, CancellationToken cancellationToken, out HashSet<BrepEdgeId> held)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (requests.IsEmpty || requests.Length > _faces.Length)
@@ -46,7 +51,7 @@ public sealed partial class Brep
             var face = RequireFaceForQuery(id);
             if (!selected.TryAdd(id, i))
                 throw new ArgumentException($"Face {id.Index} occurs twice.", nameof(requests));
-            sides[i] = ReadSplineFaceSides(face);
+            sides[i] = ReadSplineFaceSides(face, allowSplit: true);
             var surface = face.NurbsForm;
             if (face.DraftedSurface is not null || face.ScrewSweepDefinition is not null || !surface.Weights.IsEmpty ||
                 surface.ControlPoints.Length > 1_048_576)
@@ -55,18 +60,39 @@ public sealed partial class Brep
             foreach (var side in sides[i])
             {
                 if (side.Trim.Edge is not { } edge || GetEdge(edge).StartVertex is null || GetEdge(edge).EndVertex is null)
-                    throw new NotSupportedException($"Face {id.Index} requires four regular sides with endpoint vertices.");
+                    throw new NotSupportedException($"Face {id.Index} requires regular boundary edges with endpoint vertices.");
                 boundaries.Add(edge.Index);
             }
         }
 
         var joins = new List<SplinePatchRefitJoin>();
-        var held = new HashSet<BrepEdgeId>();
+        held = [];
         var followers = new Dictionary<BrepEdgeId, BrepEdgeUseReference>();
+        // solidcore-ops surface_cvs/edit.rs::edit_faces holds a split row as one unit.
+        // Free segments also stay fixed because no single segment owns the whole row.
+        for (var i = 0; i < sides.Length; i++)
+        {
+            foreach (var group in sides[i].GroupBy(s => s.Side).Where(g => g.Count() > 1))
+            {
+                foreach (var piece in group)
+                {
+                    var edge = piece.Trim.Edge!.Value;
+                    var uses = GetRadialEdgeUses(edge);
+                    if (uses.Length is not (1 or 2) || uses.Length == 2 && selected.ContainsKey(uses[0].Face) && selected.ContainsKey(uses[1].Face))
+                        throw new NotSupportedException($"The split side of face {sorted[i].Face.Index} cannot share a fitted row at edge {edge.Index}.");
+                    held.Add(edge);
+                }
+                if (!CanHoldRefitSide(patches[i], group.Key))
+                    throw new NotSupportedException($"The requested space cannot hold the split side of face {sorted[i].Face.Index} at edge {group.First().Trim.Edge!.Value.Index}.");
+                patches[i] = patches[i] with { Held = patches[i].Held | group.Key };
+            }
+        }
         foreach (var index in boundaries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var edge = new BrepEdgeId(index);
+            if (held.Contains(edge))
+                continue;
             var uses = GetRadialEdgeUses(edge);
             if (uses.Length == 1)
                 continue;
@@ -97,8 +123,6 @@ public sealed partial class Brep
                 else
                 {
                     var use = a ? second : first;
-                    if (ReadBooleanTrimPlane(GetFace(use.Face)) is null)
-                        throw new NotSupportedException($"The space cannot hold edge {index} and face {use.Face.Index} cannot follow it.");
                     followers.Add(edge, use);
                 }
             }
@@ -118,15 +142,22 @@ public sealed partial class Brep
         var updated = SpliceRefitFaces(sorted, sides, surfaces, held, followers, cancellationToken);
         if (screen && bounds.Any(value => value > maximumDeviation))
             return (null, deviations);
+        // edit_faces::unproved runs on the accepted splice, after the screen and the fit budget.
+        foreach (var (edge, use) in followers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!updated.TryBoundEdgeTrimGap(edge, Tolerance, out _, cancellationToken, usePiecewiseSplineProof: true))
+                throw CannotFollowRefitSide(edge, use.Face);
+        }
         if (updated.CheckTopology(cancellationToken).Length != 0)
             throw new InvalidOperationException("The refit produced invalid boundary topology.");
         if (IsManifoldSolid && CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward &&
             !updated.CheckOutwardSolid(cancellationToken: cancellationToken).IsOutward)
             throw new InvalidOperationException("The refit lost the outward solid certificate.");
         return (updated, deviations);
-
-        static bool Rises(SplineSheetSide side) => side.FixedU ? side.End.Y > side.Start.Y : side.End.X > side.Start.X;
     }
+
+    private static bool Rises(SplineSheetSide side) => side.FixedU ? side.End.Y > side.Start.Y : side.End.X > side.Start.X;
 
     private Brep SpliceRefitFaces(BrepFaceRefitPlan[] sorted, SplineSheetSide[][] sides, BSplineSurface[] surfaces,
         HashSet<BrepEdgeId> held, Dictionary<BrepEdgeId, BrepEdgeUseReference> followers, CancellationToken token)
@@ -150,15 +181,25 @@ public sealed partial class Brep
             var id = sorted[i].Face;
             var face = _faces[id.Index];
             var surface = surfaces[i];
-            var isolated = UntrimFace(id, cancellationToken: token).WithSplineSheetControlSurface(surface);
+            var split = sides[i].Length > 4;
+            var isolated = split ? BrepPrimitives.CreateRectangularSplineSheet(surface, null) :
+                UntrimFace(id, cancellationToken: token).WithSplineSheetControlSurface(surface);
             var boundary = isolated._loops[0];
+            var templates = split ? isolated.ReadSplineFaceSides(isolated._faces[0]) : [];
             var loop = face.Loops[0];
-            var trims = new BrepTrim[4];
+            var trims = new BrepTrim[sides[i].Length];
             for (var j = 0; j < trims.Length; j++)
             {
                 var original = sides[i][j].Trim;
                 var edge = original.Edge!.Value;
-                var replacement = boundary.GetTrim(j);
+                if (held.Contains(edge))
+                {
+                    // Preserve the original clock of each held segment and its pcurve.
+                    trims[j] = original;
+                    continue;
+                }
+                var template = split ? templates.Single(s => s.Side == sides[i][j].Side) : default;
+                var replacement = split ? template.Trim : boundary.GetTrim(j);
                 if (replacement.Edge is not { } local)
                     throw new NotSupportedException($"Refitting face {id.Index} collapsed edge {edge.Index}.");
 
@@ -166,18 +207,15 @@ public sealed partial class Brep
                 if (candidate.Curve is not BSplineCurve section || section.ControlPoints.IndexOfAnyExcept(section.ControlPoints[0]) < 0)
                     throw new NotSupportedException($"Refitting face {id.Index} collapsed edge {edge.Index}.");
                 var uv = (BSplineCurve)replacement.ParameterCurve;
-                if (original.IsReversed != replacement.IsReversed)
+                var reverse = split
+                    ? Rises(sides[i][j]) != Rises(template)
+                    : original.IsReversed != replacement.IsReversed;
+                if (reverse)
                 {
                     candidate = candidate with { Curve = section.Reverse() };
                     uv = uv.Reverse();
                 }
                 var previous = _edges[edge.Index];
-                if (held.Contains(edge))
-                {
-                    // Holding preserves the original parameterization, including any non-affine edge clock.
-                    trims[j] = original;
-                    continue;
-                }
 
                 if (changed.Add(edge))
                 {
@@ -216,14 +254,7 @@ public sealed partial class Brep
             CheckEndpoint(edge.StartVertex, edge.Interval.Min, edge, i);
             CheckEndpoint(edge.EndVertex, edge.Interval.Max, edge, i);
         }
-        var result = new Brep(vertices, edges, loops, faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
-        foreach (var (edge, use) in followers)
-        {
-            token.ThrowIfCancellationRequested();
-            if (!result.TryBoundEdgeTrimGap(edge, Tolerance, out _, token, usePiecewiseSplineProof: true))
-                throw CannotFollowRefitSide(edge, use.Face);
-        }
-        return result;
+        return new Brep(vertices, edges, loops, faces, _shells, _regions, _authoredRadialUses, tolerance: Tolerance);
 
         void Assign(BrepVertexId id, Point3d point)
         {

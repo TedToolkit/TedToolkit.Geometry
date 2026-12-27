@@ -20,7 +20,7 @@ public sealed partial class Brep
         var source = RequireFaceForQuery(face);
         if (source.Loops.Length != 1)
             throw new NotSupportedException("An editable face requires one outer loop.");
-        if (ReadEditablePlane(source) is { } plane)
+        if (source.Plane is { } plane)
             return CreatePlanarControlSheet(source, plane);
         if (source.ProceduralBlend is not null || source.ProceduralSweep is not null ||
             (source.SurfaceLabel is not null && !HasEditableAnalyticForm(source)))
@@ -35,41 +35,57 @@ public sealed partial class Brep
 
         // The single-loop check above makes the existing face isolation copy the whole boundary.
         var isolated = UntrimFace(face);
-        var spline = new BrepFace(source.NurbsForm, [new(0)], source.FirstSideIsReversed, modeledDomain: source.ModeledDomain);
+        var spline = new BrepFace(source.NurbsForm, [new(0)], source.FirstSideIsReversed, modeledDomain: source.ModeledDomain,
+            surfaceLabel: source.SurfaceLabel);
         var input = new Brep(isolated._vertices, isolated._edges, isolated._loops, [spline], isolated._shells, isolated._regions, Tolerance);
-        return input.WithSplineSheetControlSurface(spline.NurbsForm);
-    }
-
-    // Profile prisms can store caps on an affine spline. Keep full spline rectangles in
-    // their authored chart, but build a trimmed planar cap from the actual loop edges.
-    private PlanarSurface3d? ReadEditablePlane(BrepFace face)
-    {
-        if (face.Plane is { } plane)
-            return plane;
-        if (face.Loops.Length != 1 || face.SurfaceLabel is not null || face.ProceduralBlend is not null ||
-            face.ProceduralSweep is not null || face.DraftedSurface is not null)
-            return null;
-
-        var loop = GetLoop(face.Loops[0]);
-        if (loop.TrimCount is < 3 or > 4 || loop.Edges.Length != loop.TrimCount ||
-            SurfaceParameterCurves.TryReadAffinePatch(face.Surface, relativeTolerance: 0) is not { } affine)
-            return null;
-        if (loop.TrimCount == 3)
-            return affine;
-
-        var box = face.Surface.ActiveSurfaceBounds;
-        foreach (var edge in loop.Edges)
-        {
-            var trim = edge.ParameterCurve;
-            var start = trim.Evaluate(trim.DomainStart);
-            if ((start.X != box.Min.X && start.X != box.Max.X) || (start.Y != box.Min.Y && start.Y != box.Max.Y))
-                return affine;
-        }
-        return null;
+        // Keep the analytic kind through the natural-box check. Only the replacement
+        // sheet becomes an authored spline; the input retains its literal trims.
+        return input.ReplaceSplineSheetSurface(spline.NurbsForm, normalizeChart: false, allowAnalyticForm: true);
     }
 
     private static bool HasEditableAnalyticForm(BrepFace face) =>
         face.SurfaceLabel is CylinderFaceLabel or ConeFaceLabel or SphereFaceLabel or TorusFaceLabel or RevolutionFaceLabel;
+
+    // Whole-box conversion makes fresh isocurves on a copy (sheet.rs::exact_form_sheet).
+    // The UV image alone cannot tell whether a shared edge has been re-timed.
+    // Compare the authored lift over the complete carrier clock before conversion.
+    private void RequireControlSheetClocks(SplineSheetSide[] sides, BSplineSurface surface)
+    {
+        foreach (var side in sides)
+        {
+            // A single retimed edge changes both uses of a seam, even if
+            // the opposite trim is still an ordinary polynomial line.
+            if (side.Trim.Edge is not { } id || !sides.Any(other =>
+                other.Trim.Edge == id && RequiresProof(other.Trim.ParameterCurve)))
+                continue;
+
+            var edge = GetEdge(id);
+            var interval = edge.Interval;
+            var trim = side.Trim.ParameterCurve;
+            if (!interval.HasSameBounds(trim.DomainStart, trim.DomainEnd) || !(Tolerance > 0))
+                throw new NotSupportedException("The UV trim must use the full carrier interval.");
+
+            var spatial = BrepCurveGeometry.ReadExactAffineSpline(edge.Curve, interval);
+            var guide = Source(trim) is HomogeneousBSplineCurve2d rational
+                ? (ICurve3d)rational.EmbeddedCurve
+                : BrepCurveGeometry.ReadExactAffineSpline(trim, interval);
+            // Exact endpoint ranges follow from the full, monotone side proof.
+            // A divided interval hull can round a point past the active chart.
+            // Compose before division on the original support and edge interval.
+            var u = new RoundedInterval(Math.Min(side.Start.X, side.End.X), Math.Max(side.Start.X, side.End.X));
+            var v = new RoundedInterval(Math.Min(side.Start.Y, side.End.Y), Math.Max(side.Start.Y, side.End.Y));
+            if (spatial is null || guide is null || !interval.HasSameBounds(spatial.DomainStart, spatial.DomainEnd) ||
+                !TrimPiecePolynomialBound.TryBound(spatial, interval, guide, interval, surface, u, v, out var gap) ||
+                !(gap <= Tolerance))
+                throw new NotSupportedException("The rational UV lift must follow the edge throughout its clock.");
+        }
+
+        static ICurve3d Source(ICurve3d curve) => curve is BoundedUvCurve bounded ? bounded.Source : curve;
+
+        static bool RequiresProof(ICurve3d curve) => Source(curve) is HomogeneousBSplineCurve2d rational &&
+            (rational.Degree != 1 || rational.ControlPoints.Length != 2 ||
+             rational.ControlPoints[0].Weight != rational.ControlPoints[1].Weight);
+    }
 
     private Brep CreatePlanarControlSheet(BrepFace face, PlanarSurface3d plane)
     {

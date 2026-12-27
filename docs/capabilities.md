@@ -823,6 +823,56 @@ edge gap on the entire trim. If a valid fit exceeds the distance budget,
 `Body` is null and `DeviationBounds` gives the proposed bounds in input
 order. An incompatible edge raises `NotSupportedException`.
 
+### Preserve seam continuity when refitting a face
+
+Use `Brep.RefitSplineFacesWithReport` to inspect the new degrees, control counts
+and certified bounds for each selected face. Each boundary appears once,
+in edge ID order. A held boundary has zero movement. A free boundary has
+no angle because it has only one use. Shared edges and closed seams report
+the largest normal angle in degrees when a measurement is available.
+
+```csharp
+var limits = new BrepRefitContinuityLimits(0.001, Math.PI / 180, 0.01);
+var fit = body.RefitSplineFacesWithReport([plan], 0.1, limits);
+if (fit.Loss is { } loss)
+    Console.WriteLine($"Edge {loss.Edge.Index} opened to {loss.AngleAfterDegrees:G5} degrees.");
+else if (fit.Body is null)
+    Console.WriteLine($"Certified distance bound {fit.DeviationBounds.Max():G6}");
+```
+
+The limits use model units for distance, radians for normal angle and
+inverse model units for curvature. Both snapshots use the same limits
+at 33 requested stations per edge. The check preserves each measured
+order through G2 and omits unresolved stations. Omit the limits to read
+the resulting angles without requiring the starting order.
+
+A side split into several edges keeps its whole boundary row, including
+the original knots. Every segment must be free or meet an unselected
+face. A split along a seam or between selected faces cannot share a fitted
+row. A moving edge on an unselected neighbor needs a replacement UV curve
+and a bound along its entire length.
+
+A distance miss returns the deviation bounds in request order. A
+continuity loss also identifies the first edge whose sampled order
+declined. Accept the resulting body only when `fit.Body` has a value.
+For a portable body, call `BrepOperations.RefitSplineFaces` with the same
+plan and limits. Keep the face IDs from the input record.
+
+### Choose the control net for an offset field
+
+Read `ReadFaceControlNet` with the point limit first. On an authored
+spline, check `EditRefusal` even if the read returned a net. The points
+describe the whole support. A cropped support can expose control points
+outside the visible face. A trimmed triangle on a spline plane therefore
+reports `Trimmed`. A face stored as a plane can use its original three or
+four edges to construct a Coons patch.
+
+An edit on a complete net can move its neighbor through a matching row.
+An unselected planar cap can follow the new spatial boundary with a new
+UV trim. A field with a stationary boundary can change the number of
+controls after refinement. A moving boundary requires the original row
+dimensions so the seam controls still have partners.
+
 ### Split one cell of a T-spline
 
 The visible spans of a newly created cage each occupy one unit of its

@@ -76,7 +76,9 @@ public sealed partial class Brep
     private ControlNetFace ReadSelectedControlFace(BrepFaceId id, bool softSelection = false)
     {
         var face = RequireFaceForQuery(id);
-        if (ReadEditablePlane(face) is not { } plane)
+        // surface_cvs.rs::face_sheet keeps a spline record on its authored chart,
+        // even when its trimmed support happens to lie in a plane.
+        if (face.Plane is not { } plane)
         {
             var sides = ReadSplineFaceSides(face, allowAnalyticForm: true);
             CheckSelectionSize(face.NurbsForm);

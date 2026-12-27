@@ -47,10 +47,10 @@ public sealed partial class Brep
         return (bound <= maximumDeviation ? editable.ReplaceSplineSheetSurface(surface, normalizeChart: true) : null, bound);
     }
 
-    private Brep ReplaceSplineSheetSurface(BSplineSurface surface, bool normalizeChart)
+    private Brep ReplaceSplineSheetSurface(BSplineSurface surface, bool normalizeChart, bool allowAnalyticForm = false)
     {
         ArgumentNullException.ThrowIfNull(surface);
-        var (original, sides) = ReadSplineSheetSides();
+        var (original, sides) = ReadSplineSheetSides(allowAnalyticForm);
         var sourceDomain = original.ActiveSurfaceBounds;
         if (!normalizeChart && surface.ActiveSurfaceBounds != sourceDomain)
             throw new ArgumentException("The replacement must use the original parameter rectangle.", nameof(surface));
@@ -139,11 +139,11 @@ public sealed partial class Brep
             new(point.X == sourceDomain.Min.X ? 0 : 1, point.Y == sourceDomain.Min.Y ? 0 : 1, 0);
     }
 
-    private (BSplineSurface Surface, SplineSheetSide[] Sides) ReadSplineSheetSides()
+    private (BSplineSurface Surface, SplineSheetSide[] Sides) ReadSplineSheetSides(bool allowAnalyticForm = false)
     {
         if (_faces is not [var face] || _loops.Length != 1)
             throw new NotSupportedException("An editable B-rep requires one face with a single boundary.");
-        var sides = ReadSplineFaceSides(face);
+        var sides = ReadSplineFaceSides(face, allowAnalyticForm);
         var usedEdges = new HashSet<BrepEdgeId>();
         var usedVertices = new HashSet<BrepVertexId>();
         foreach (var side in sides)
@@ -169,7 +169,7 @@ public sealed partial class Brep
         return (face.NurbsForm, sides);
     }
 
-    private SplineSheetSide[] ReadSplineFaceSides(BrepFace face, bool allowAnalyticForm = false)
+    private SplineSheetSide[] ReadSplineFaceSides(BrepFace face, bool allowAnalyticForm = false, bool allowSplit = false)
     {
         if (face.Loops.Length != 1 || face.Plane is not null ||
             face.ProceduralBlend is not null || face.ProceduralSweep is not null ||
@@ -178,37 +178,63 @@ public sealed partial class Brep
         var surface = face.NurbsForm;
         var domain = surface.ActiveSurfaceBounds;
         var loop = GetLoop(face.Loops[0]);
-        if (face.Surface.ActiveSurfaceBounds != domain || loop.TrimCount != 4)
+        if (face.Surface.ActiveSurfaceBounds != domain || (loop.TrimCount < 4 || !allowSplit && loop.TrimCount != 4))
             throw new NotSupportedException("The face must use all four sides of its full spline rectangle.");
 
-        var sides = new SplineSheetSide[4];
+        var sides = new SplineSheetSide[loop.TrimCount];
         var mask = SurfaceBoundarySides.None;
         for (var i = 0; i < sides.Length; i++)
         {
             var trim = loop.GetTrim(i);
-            var side = ReadSplineSheetSide(trim, domain);
-            if ((mask & side.Side) != 0)
+            var side = ReadSplineSheetSide(trim, domain, allowSplit, face.SurfaceLabel is not null);
+            if (!allowSplit && (mask & side.Side) != 0)
                 throw new NotSupportedException("Each side of the full spline rectangle must have one trim.");
             mask |= side.Side;
             sides[i] = side;
         }
+        if (face.SurfaceLabel is not null)
+            RequireControlSheetClocks(sides, surface);
         for (var i = 0; i < sides.Length; i++)
             if (sides[i].TraversalEnd != sides[(i + 1) % sides.Length].TraversalStart)
                 throw new NotSupportedException("The full spline boundary must be a connected UV loop.");
+        if (allowSplit)
+        {
+            if (mask != SurfaceBoundarySides.All)
+                throw new NotSupportedException("The full spline rectangle requires four covered sides.");
+            foreach (var group in sides.GroupBy(s => s.Side))
+            {
+                var fixedU = group.First().FixedU;
+                var low = fixedU ? domain.Min.Y : domain.Min.X;
+                var high = fixedU ? domain.Max.Y : domain.Max.X;
+                // A loop may start in the middle of a split side. Check coverage in UV order
+                // while retaining the original trim indices for radial uses and splicing.
+                foreach (var piece in group.OrderBy(p => Math.Min(Along(p.Start), Along(p.End))))
+                {
+                    if (Math.Min(Along(piece.Start), Along(piece.End)) != low)
+                        throw new NotSupportedException("The split spline boundary has a gap or overlap.");
+                    low = Math.Max(Along(piece.Start), Along(piece.End));
+                }
+                if (low != high)
+                    throw new NotSupportedException("The split spline boundary is incomplete.");
+
+                double Along(Point3d p) => fixedU ? p.Y : p.X;
+            }
+        }
         return sides;
     }
 
-    private static SplineSheetSide ReadSplineSheetSide(BrepTrim trim, Bounds2d domain)
+    private static SplineSheetSide ReadSplineSheetSide(BrepTrim trim, Bounds2d domain, bool allowSplit, bool analytic)
     {
         if (trim.ParameterCurve is not { } curve)
             throw new NotSupportedException("The spline sheet requires authored polynomial UV trims.");
-        var uv = ReadPolynomialSplineSheetTrim(curve, new(curve.DomainStart, curve.DomainEnd));
+        var uv = analytic ? ReadAnalyticNetTrim(curve) :
+            ReadPolynomialSplineSheetTrim(curve, new(curve.DomainStart, curve.DomainEnd));
         var start = uv.Evaluate(uv.DomainStart);
         var end = uv.Evaluate(uv.DomainEnd);
         var fixedU = start.X == end.X && (start.X == domain.Min.X || start.X == domain.Max.X) &&
-            Math.Min(start.Y, end.Y) == domain.Min.Y && Math.Max(start.Y, end.Y) == domain.Max.Y;
+            (allowSplit ? start.Y != end.Y : Math.Min(start.Y, end.Y) == domain.Min.Y && Math.Max(start.Y, end.Y) == domain.Max.Y);
         var fixedV = start.Y == end.Y && (start.Y == domain.Min.Y || start.Y == domain.Max.Y) &&
-            Math.Min(start.X, end.X) == domain.Min.X && Math.Max(start.X, end.X) == domain.Max.X;
+            (allowSplit ? start.X != end.X : Math.Min(start.X, end.X) == domain.Min.X && Math.Max(start.X, end.X) == domain.Max.X);
         if (!fixedU && !fixedV)
             throw new NotSupportedException("Each trim must span one full side of the spline rectangle.");
         foreach (var point in uv.ControlPoints)
@@ -217,6 +243,78 @@ public sealed partial class Brep
         var side = fixedU ? (start.X == domain.Min.X ? SurfaceBoundarySides.MinimumU : SurfaceBoundarySides.MaximumU) :
             (start.Y == domain.Min.Y ? SurfaceBoundarySides.MinimumV : SurfaceBoundarySides.MaximumV);
         return new(trim, start, end, side);
+    }
+
+    // solidcore/topology/face/p1.rs::trim_boundary_rectangle tests the four
+    // UV boxes. Certify a single traversal of an iso side, keeping the original
+    // pcurve for edge-clock checks. Only the replacement sheet gets a new chart.
+    private static BSplineCurve ReadAnalyticNetTrim(ICurve3d curve)
+    {
+        var source = curve is BoundedUvCurve bounded ? bounded.Source : curve;
+        var interval = new ParameterInterval(curve.DomainStart, curve.DomainEnd);
+        if (source is not HomogeneousBSplineCurve2d rational)
+            return ReadPolynomialSplineSheetTrim(curve, interval);
+
+        foreach (var control in rational.ControlPoints)
+            if (!(control.Weight > 0))
+                throw new NotSupportedException("The natural-box test requires positive UV weights.");
+
+        var span = rational.EmbeddedCurve.Extract(interval);
+        var controls = span.ControlPoints;
+        var knots = span.Knots;
+        var degree = span.Degree;
+        if (degree == 0)
+            throw new NotSupportedException("A constant UV trim cannot cover a side.");
+        foreach (var point in controls)
+            if (!(point.Weight > 0))
+                throw new NotSupportedException("The active span must retain positive UV weights.");
+        for (var i = degree + 1; i < controls.Length; i++)
+            if (knots[i] == knots[i - degree])
+                throw new NotSupportedException("A UV trim with a full interior break cannot certify a connected side.");
+
+        var start = Lift(controls[0]);
+        var end = Lift(controls[^1]);
+        var fixedU = start.X == end.X;
+        var previous = fixedU ? start.Y : start.X;
+        var increasing = (fixedU ? end.Y : end.X) > previous;
+        // A positive rational B-spline inherits the order of a monotone
+        // projected control polygon. Check the constant coordinate exactly.
+        // Strictly ordered rounded quotients imply the same exact order.
+        for (var i = 1; i < controls.Length; i++)
+        {
+            var point = controls[i];
+            var fixedAxis = fixedU ? point.Numerator.X : point.Numerator.Y;
+            var along = (fixedU ? point.Numerator.Y : point.Numerator.X) / point.Weight;
+            if (Project(fixedAxis, point.Weight) != (fixedU ? start.X : start.Y) ||
+                !double.IsFinite(along) || !(increasing ? along > previous : along < previous))
+                throw new NotSupportedException("The rational trim must traverse one UV side in order.");
+            previous = along;
+        }
+
+        // This line witnesses the UV box only. Check the actual clocks of
+        // both seam uses together once the remaining sides are known.
+        return new(1, [start, end], [interval.Min, interval.Min, interval.Max, interval.Max]);
+
+        static Point3d Lift(HomogeneousPoint3d point) =>
+            new(Project(point.Numerator.X, point.Weight), Project(point.Numerator.Y, point.Weight), 0);
+
+        static double Project(double numerator, double weight)
+        {
+            if (numerator == 0)
+                return 0;
+            var value = numerator / weight;
+            if (value != 0 && double.IsFinite(value))
+            {
+                // Form a residual at unit scale. A zero there certifies exact
+                // division even for a subnormal authored numerator or weight.
+                var x = Math.ILogB(value);
+                var w = Math.ILogB(weight);
+                if (Math.FusedMultiplyAdd(Math.ScaleB(value, -x), Math.ScaleB(weight, -w),
+                    -Math.ScaleB(numerator, -(x + w))) == 0)
+                    return value;
+            }
+            throw new NotSupportedException("The UV control cannot be projected exactly into the chart.");
+        }
     }
 
     private static BSplineCurve ReadPolynomialSplineSheetTrim(ICurve3d curve, ParameterInterval interval)

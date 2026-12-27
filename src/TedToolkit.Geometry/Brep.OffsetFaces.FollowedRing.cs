@@ -133,7 +133,7 @@ public sealed partial class Brep
         faces[wall.Index] = new(face.NurbsForm.Transform(transform), face.Loops.ToArray(), face.FirstSideIsReversed,
             face.MassAttribute, face.ModeledDomain, new CylinderFaceLabel(cylinder.Frame, radius));
         // The radial map fixes both cap planes. Only their trim curves have to be recharted.
-        RebuildPlanarControlNeighbors(faces, edges, vertices, loops, [wall.Index], changed, movedVertices);
+        RebuildPlanarControlNeighbors(faces, edges, vertices, loops, [wall.Index], changed, movedVertices, allowAffineSupport: true);
         for (var i = 0; i < faces.Length; i++)
             if (!ReferenceEquals(faces[i], _faces[i]) && _faces[i].MassAttribute is { } attribute)
                 faces[i] = faces[i].WithMassAttribute(attribute);
