@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Managed boundary representation operations for TedToolkit.Geometry.</Description>
-    <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
@@ -10,7 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
     <None Include="../../NOTICE" Pack="true" PackagePath="/" />
   </ItemGroup>
