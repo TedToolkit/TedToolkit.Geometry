@@ -10,6 +10,12 @@ public sealed partial class BSplineCurve
     {
         private readonly double _scale = Math.Max(first.Hull.Bounds.MaximumLength, second.Hull.Bounds.MaximumLength);
 
+        private PairJetEvaluator? _firstJet;
+        private PairJetEvaluator? _secondJet;
+
+        private PairJetEvaluator FirstJet => _firstJet ??= new(first.Hull.Curve);
+        private PairJetEvaluator SecondJet => _secondJet ??= new(second.Hull.Curve);
+
         public double LastDistance { get; private set; }
 
         public void SolveAgainstLine(bool firstLinear)
@@ -42,7 +48,7 @@ public sealed partial class BSplineCurve
             }
             bool EvaluateLineGap(double parameter, bool signalErrors, out LocalFunctionSample sample)
             {
-                var jet = ReadPairJet(curved.Curve, parameter);
+                var jet = (firstLinear ? SecondJet : FirstJet).Evaluate(parameter);
                 var offset = Perpendicular(jet.Position.OffsetFrom(line.Start).Divide(_scale));
                 var velocity = Perpendicular(jet.FirstDerivative.Divide(_scale));
                 var acceleration = Perpendicular(jet.SecondDerivative.Divide(_scale));
@@ -87,8 +93,8 @@ public sealed partial class BSplineCurve
             out LocalSystemEvaluation evaluation)
         {
             evaluation = default;
-            var a = ReadPairJet(first.Hull.Curve, Math.Clamp(parameters[0], 0, 1));
-            var b = ReadPairJet(second.Hull.Curve, Math.Clamp(parameters[1], 0, 1));
+            var a = FirstJet.Evaluate(Math.Clamp(parameters[0], 0, 1));
+            var b = SecondJet.Evaluate(Math.Clamp(parameters[1], 0, 1));
             var gap = a.Position.OffsetFrom(b.Position).Divide(_scale);
             var da = a.FirstDerivative.Divide(_scale);
             var db = b.FirstDerivative.Divide(_scale);
@@ -116,8 +122,8 @@ public sealed partial class BSplineCurve
                 v = s == second.Domain.Min ? 0 : s == second.Domain.Max ? 1 : v;
             var firstSide = first.Side(u);
             var secondSide = second.Side(v);
-            var a = ReadPairJet(first.Hull.Curve, u) with { Position = first.Source.Evaluate(t, firstSide) };
-            var b = ReadPairJet(second.Hull.Curve, v) with { Position = second.Source.Evaluate(s, secondSide) };
+            var a = FirstJet.Evaluate(u) with { Position = first.Source.Evaluate(t, firstSide) };
+            var b = SecondJet.Evaluate(v) with { Position = second.Source.Evaluate(s, secondSide) };
             var gap = a.Position.OffsetFrom(b.Position);
             var distance = gap.Length;
             if (distance > limit)

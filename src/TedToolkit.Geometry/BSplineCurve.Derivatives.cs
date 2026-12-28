@@ -57,6 +57,13 @@ public sealed partial class BSplineCurve
             : new HomogeneousControl[polynomialOrder + 1];
         EvaluateHomogeneousTaylor(parameter, span, widthPower, points, weights, scale, homogeneous);
 
+        RestoreDerivatives(homogeneous, derivatives, order, widthPower, scale, rational, extrapolate);
+        return point;
+    }
+
+    private static void RestoreDerivatives(ReadOnlySpan<HomogeneousControl> homogeneous, Span<Vector3d> derivatives,
+        int order, int widthPower, ControlNetScale scale, bool rational, bool extrapolate)
+    {
         Span<Vector3d> coefficients = order <= 64 ? stackalloc Vector3d[order + 1] : new Vector3d[checked(order + 1)];
         if (rational)
             RationalTaylorCoefficients(homogeneous, coefficients, extrapolate);
@@ -86,7 +93,6 @@ public sealed partial class BSplineCurve
         }
         coefficients[1..].CopyTo(derivatives);
         derivatives[order..].Clear();
-        return point;
     }
 
     internal (int U, int V) ResolveStationaryUvApproach(double parameter, SplineKnotSide side, bool findU, bool findV)
@@ -141,41 +147,54 @@ public sealed partial class BSplineCurve
         Span<HomogeneousControl> controls = count <= 64
             ? stackalloc HomogeneousControl[count]
             : new HomogeneousControl[count];
+        InitializeControls(points, weights, scale, controls);
+        for (var k = 0; k <= order; k++)
+        {
+            if (k > 0)
+                DifferentiateControls(span - Degree, widthPower, k, controls);
+            coefficients[k] = SumRow(rows.Slice(k * count, count - k), controls);
+        }
+    }
+
+    private static void InitializeControls(ReadOnlySpan<Point3d> points, ReadOnlySpan<double> weights,
+        ControlNetScale scale, Span<HomogeneousControl> controls)
+    {
         var origin = NormalizeCoordinates(points[0], scale);
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < points.Length; i++)
         {
             var weight = weights.IsEmpty ? 1 : Math.ScaleB(weights[i], -scale.Weight);
             var offset = NormalizeCoordinates(points[i], scale).Subtract(origin);
             controls[i] = new(offset.Scale(weight), weight);
         }
+    }
 
-        var first = span - Degree;
-        for (var k = 0; k <= order; k++)
+    private void DifferentiateControls(int first, int widthPower, int k, Span<HomogeneousControl> controls)
+    {
+        var count = controls.Length;
+        var degreeFactor = (count - k) / (double)k;
+        for (var i = 0; i < count - k; i++)
         {
-            if (k > 0)
-            {
-                var degreeFactor = (count - k) / (double)k;
-                for (var i = 0; i < count - k; i++)
-                {
-                    var width = _knots[first + i + Degree + 1] - _knots[first + i + k];
-                    var inverseWidth = degreeFactor / Math.ScaleB(width, -widthPower);
-                    controls[i] = new(
-                        controls[i + 1].Numerator.Subtract(controls[i].Numerator).Scale(inverseWidth),
-                        (controls[i + 1].Weight - controls[i].Weight) * inverseWidth);
-                }
-            }
-            var value = default(Vector3d);
-            var denominator = 0.0;
-            for (var i = 0; i < count - k; i++)
-            {
-                var basis = rows[k * count + i];
-                if (basis == 0)
-                    continue;
-                value = value.Add(controls[i].Numerator.Scale(basis));
-                denominator += basis * controls[i].Weight;
-            }
-            coefficients[k] = new(value, denominator);
+            var width = _knots[first + i + Degree + 1] - _knots[first + i + k];
+            var inverseWidth = degreeFactor / Math.ScaleB(width, -widthPower);
+            controls[i] = new(
+                controls[i + 1].Numerator.Subtract(controls[i].Numerator).Scale(inverseWidth),
+                (controls[i + 1].Weight - controls[i].Weight) * inverseWidth);
         }
+    }
+
+    private static HomogeneousControl SumRow(ReadOnlySpan<double> row, ReadOnlySpan<HomogeneousControl> controls)
+    {
+        var value = default(Vector3d);
+        var denominator = 0.0;
+        for (var i = 0; i < row.Length; i++)
+        {
+            var basis = row[i];
+            if (basis == 0)
+                continue;
+            value = value.Add(controls[i].Numerator.Scale(basis));
+            denominator += basis * controls[i].Weight;
+        }
+        return new(value, denominator);
     }
 
     private static void RationalTaylorCoefficients(ReadOnlySpan<HomogeneousControl> homogeneous, Span<Vector3d> coefficients,
@@ -200,6 +219,10 @@ public sealed partial class BSplineCurve
     {
         if (value == 0 || !double.IsFinite(value))
             return value;
+        // First and second derivatives have a unit factorial mantissa. The
+        // power-of-two scaling needs only one rounding, including subnormals.
+        if (factorial == 1)
+            return Math.ScaleB(value, (int)Math.Clamp(power, int.MinValue, int.MaxValue));
         var valuePower = Math.ILogB(value);
         var unscaled = Math.ScaleB(value, -valuePower) * factorial;
         return Math.ScaleB(unscaled, (int)Math.Clamp(power + valuePower, int.MinValue, int.MaxValue));

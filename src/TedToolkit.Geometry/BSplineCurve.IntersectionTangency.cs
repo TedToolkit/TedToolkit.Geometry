@@ -11,8 +11,8 @@ public sealed partial class BSplineCurve
         {
             var u = boxFirst.Domain.Evaluate(.5);
             var v = boxSecond.Domain.Evaluate(.5);
-            var a = ReadPairJet(first.Hull.Curve, u);
-            var b = ReadPairJet(second.Hull.Curve, v);
+            var a = FirstJet.Evaluate(u);
+            var b = SecondJet.Evaluate(v);
             if (!TryParallelDirections(a.FirstDerivative, b.FirstDerivative, out var axis, out _))
                 return;
             var curvature = RelativeCurvature(a, b, axis);
@@ -29,8 +29,8 @@ public sealed partial class BSplineCurve
                 return;
             u = boxFirst.Domain.Clamp(parameters[0]);
             v = boxSecond.Domain.Clamp(parameters[1]);
-            a = ReadPairJet(first.Hull.Curve, u);
-            b = ReadPairJet(second.Hull.Curve, v);
+            a = FirstJet.Evaluate(u);
+            b = SecondJet.Evaluate(v);
             var gap = a.Position.OffsetFrom(b.Position);
             if (gap.Length <= worldRoundoff && TryParallelDirections(a.FirstDerivative, b.FirstDerivative, out var tangentA, out var tangentB) &&
                 tangentA.Cross(tangentB).Length <= 1e-8)
@@ -64,8 +64,8 @@ public sealed partial class BSplineCurve
                 ParameterDomain? domain, out LocalSystemEvaluation evaluation)
             {
                 evaluation = default;
-                var left = ReadPairJet(first.Hull.Curve, Math.Clamp(position[0], 0, 1));
-                var right = ReadPairJet(second.Hull.Curve, Math.Clamp(position[1], 0, 1));
+                var left = FirstJet.Evaluate(Math.Clamp(position[0], 0, 1));
+                var right = SecondJet.Evaluate(Math.Clamp(position[1], 0, 1));
                 var d1 = left.FirstDerivative.Divide(_scale);
                 var d2 = right.FirstDerivative.Divide(_scale);
                 var p1 = d1.Dot(axis);
