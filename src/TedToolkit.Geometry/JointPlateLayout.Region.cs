@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts feature-frames/src/joint_plate.rs::outline, edge_runs, overhang_runs,
 // contact_area, packer_region, trim_packer, hole_loops and plate_region.
+// Shares cad-geom/src/plate_layout.rs::any_pair_within and circle_loops with both callers.
 
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace TedToolkit.Geometry;
 
@@ -166,22 +168,62 @@ public static partial class JointPlateLayout
         return ClipHalfPlane(boundary, origin, normal);
     }
 
+    /// <summary>Tests whether any two distinct input positions lie within the given distance.</summary>
+    /// <param name="points">The positions in plate coordinates, in any order.</param>
+    /// <param name="distance">Inclusive distance threshold in the same units as the coordinates.</param>
+    /// <returns>True for any qualifying pair, including two coincident entries at distance zero.
+    /// A negative or NaN threshold, or fewer than two positions, gives false.</returns>
+    internal static bool AnyPairWithin(ReadOnlySpan<Point2d> points, double distance) =>
+        AnyPairWithin(points, distance, static p => p);
+
+    /// <summary>Creates one clockwise circle from angle zero per supplied centre, in input order.</summary>
+    /// <param name="centers">The authored centres. No spacing or plate bounds are imposed.</param>
+    /// <param name="radius">Radius of all the circles, in the units of the centres.</param>
+    /// <returns>One full circular arc per loop, or no loops if the radius is nonpositive or nonfinite.</returns>
+    internal static PlanarProfileLoop[] CreateCircleLoops(ReadOnlySpan<Point2d> centers, double radius) =>
+        CreateCircleLoops(centers, radius, static p => p);
+
+    // Both point and hole spans are read in place. The row cap limits
+    // typical inputs. Stop at the first hit without allocating a spatial index.
+    private static bool AnyPairWithin<T>(ReadOnlySpan<T> items, double distance, Func<T, Point2d> position)
+    {
+        if (!(distance >= 0))
+            return false;
+        for (var i = 0; i < items.Length - 1; i++)
+        {
+            var a = position(items[i]);
+            foreach (var later in items[(i + 1)..])
+                if (a.DistanceTo(position(later)) <= distance)
+                    return true;
+        }
+        return false;
+    }
+
+    private static PlanarProfileLoop[] CreateCircleLoops<T>(ReadOnlySpan<T> items, double radius, Func<T, Point2d> position)
+    {
+        if (!(radius > 0 && double.IsFinite(radius)))
+            return [];
+        var loops = new PlanarProfileLoop[items.Length];
+        for (var i = 0; i < items.Length; i++)
+            loops[i] = new([new ProfileArc(position(items[i]), radius, 0, -Math.Tau)]);
+        return loops;
+    }
 
     /// <summary>Draws one clockwise circle per hole, preserving input order. Diameter is in millimetres.</summary>
     /// <exception cref="ArgumentException">The diameter or a centre is outside the finite plate coordinate range.</exception>
     public static PlanarProfileLoop[] CreateHoleLoops(ReadOnlySpan<JointPlateHole> holes, double diameter)
     {
+        ValidateHoleCircles(holes, diameter);
+        return CreateCircleLoops(holes, .5 * diameter, static h => h.Center);
+    }
+
+    private static void ValidateHoleCircles(ReadOnlySpan<JointPlateHole> holes, double diameter)
+    {
         if (!(diameter is >= MinimumHole and <= MaximumCoordinate))
             throw new ArgumentOutOfRangeException(nameof(diameter));
-        var loops = new PlanarProfileLoop[holes.Length];
-        for (var i = 0; i < holes.Length; i++)
-        {
-            var center = holes[i].Center;
-            if (!(Math.Abs(center.X) <= MaximumCoordinate && Math.Abs(center.Y) <= MaximumCoordinate))
+        foreach (var hole in holes)
+            if (!(Math.Abs(hole.Center.X) <= MaximumCoordinate && Math.Abs(hole.Center.Y) <= MaximumCoordinate))
                 throw new ArgumentException("The hole centre lies outside the finite plate range.", nameof(holes));
-            loops[i] = new([new ProfileArc(center, .5 * diameter, 0, -Math.Tau)]);
-        }
-        return loops;
     }
 
     /// <summary>Builds a plate with clockwise bores strictly clear of its counterclockwise outline and each other.</summary>
@@ -193,7 +235,7 @@ public static partial class JointPlateLayout
         ValidateBoundary(boundary);
         if (!(PlateSignedArea(boundary) > 0))
             throw new ArgumentException("The plate outline must run counterclockwise.", nameof(boundary));
-        var loops = CreateHoleLoops(holes, diameter);
+        ValidateHoleCircles(holes, diameter);
         foreach (var hole in holes)
         {
             if (!InsidePlate(boundary, hole.Center))
@@ -203,11 +245,13 @@ public static partial class JointPlateLayout
                     throw new ArgumentException("A hole touches the plate edge.", nameof(holes));
         }
 
-        for (var i = 0; i < holes.Length; i++)
-            foreach (var later in holes[(i + 1)..])
-                if (holes[i].Center.DistanceTo(later.Center) <= diameter + SimpleTolerance)
-                    throw new ArgumentException("Two holes touch or overlap.", nameof(holes));
-        return new(boundary, [.. loops]);
+        if (AnyPairWithin(holes, diameter + SimpleTolerance, static h => h.Center))
+            throw new ArgumentException("Two holes touch or overlap.", nameof(holes));
+
+        // Construct the loop array only after all clearances pass. Ownership
+        // transfers here; the mutable array is never returned to the caller.
+        var loops = CreateCircleLoops(holes, .5 * diameter, static h => h.Center);
+        return new(boundary, ImmutableCollectionsMarshal.AsImmutableArray(loops));
     }
 
     private static JointPlateStrip[] GetStrips(ReadOnlySpan<JointPlateMember> members)

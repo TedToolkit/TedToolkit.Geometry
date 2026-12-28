@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics;
+
 namespace TedToolkit.Geometry;
 
 public sealed partial class BSplineCurve
@@ -228,10 +230,25 @@ public sealed partial class BSplineCurve
     internal static double EvaluateBernstein(ReadOnlySpan<double> coefficients, double parameter, Span<double> work)
     {
         coefficients.CopyTo(work);
+        var complement = 1 - parameter;
+        var t = Vector256.Create(parameter);
+        var u = Vector256.Create(complement);
         for (var order = coefficients.Length - 1; order > 0; order--)
         {
-            for (var i = 0; i < order; i++)
-                work[i] = Math.FusedMultiplyAdd(parameter, work[i + 1], (1 - parameter) * work[i]);
+            var i = 0;
+            if (Vector256.IsHardwareAccelerated)
+            {
+                // Read both adjacent blocks before overwriting the lower one. Each lane
+                // retains the scalar multiply followed by the same fused multiply-add.
+                for (; i <= order - Vector256<double>.Count; i += Vector256<double>.Count)
+                {
+                    var left = Vector256.LoadUnsafe(ref work[i]);
+                    var right = Vector256.LoadUnsafe(ref work[i + 1]);
+                    Vector256.FusedMultiplyAdd(t, right, u * left).StoreUnsafe(ref work[i]);
+                }
+            }
+            for (; i < order; i++)
+                work[i] = Math.FusedMultiplyAdd(parameter, work[i + 1], complement * work[i]);
         }
         return work[0];
     }

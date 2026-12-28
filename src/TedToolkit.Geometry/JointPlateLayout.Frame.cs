@@ -1,11 +1,26 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-FileCopyrightText: Copyright (c) 2026 SolidCraft contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts cad-geom/src/plate_layout.rs::line_in_plane, meets_mean, lines_pass_near,
-// line_at_origin and member_frame, and feature-frames/src/joint_plate.rs::joint_frame,
-// axes, laid, lifted, levels and thin_gaps.
+// Adapts cad-geom/src/plate_layout.rs::plane_point through lines_pass_near
+// and feature-frames/src/joint_plate.rs::joint_frame, axes, laid, lifted,
+// levels and thin_gaps.
 
 namespace TedToolkit.Geometry;
+
+/// <summary>A projected member segment, with both ends relative to the plate origin in millimetres.</summary>
+/// <param name="Start">The first end in the plate plane.</param>
+/// <param name="End">The second end in the plate plane.</param>
+/// <param name="Direction">The in-plane direction from Start to End, normalized after projection.</param>
+public readonly record struct JointPlateProjection(Vector2d Start, Vector2d End, Vector2d Direction);
+
+/// <summary>Why a spatial line cannot be used in the plate plane.</summary>
+public enum JointPlateProjectionRefusal
+{
+    /// <summary>The length is zero or nonfinite.</summary>
+    NoLength,
+    /// <summary>The absolute normal component of the unit direction exceeds the requested limit.</summary>
+    NotParallel,
+}
 
 /// <summary>A member's direction in the joint plane and its world-to-section transform.</summary>
 /// <param name="Direction">The projected unit direction away from the joint, or along a through member.</param>
@@ -48,31 +63,14 @@ public static partial class JointPlateLayout
         ValidatePlateFrame(face);
         if (members.Length is < 2 or > 6)
             throw new ArgumentOutOfRangeException(nameof(members), "A plate joins two to six members.");
-        Span<ProjectedMember> lines = stackalloc ProjectedMember[members.Length];
+        Span<JointPlateProjection> lines = stackalloc JointPlateProjection[members.Length];
         for (var i = 0; i < members.Length; i++)
             lines[i] = ProjectMember(face, members[i]);
 
-        var sum = new Vector2d();
-        var count = 0;
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var a = lines[i];
-            foreach (var b in lines[(i + 1)..])
-            {
-                var denominator = a.Direction.Cross(b.Direction);
-                if (!(Math.Abs(denominator) >= ParallelTolerance))
-                    continue;
-                var distance = (b.Start - a.Start).Cross(b.Direction) / denominator;
-                sum += a.Start + a.Direction * distance;
-                count++;
-            }
-        }
-        if (count == 0)
+        if (!TryMeanIntersection(lines, out var joint))
             throw new ArgumentException("All projected members are parallel.", nameof(members));
-        var joint = sum * (1d / count);
-        foreach (var line in lines)
-            if (!(Math.Abs((joint - line.Start).Cross(line.Direction)) <= MeetingTolerance))
-                throw new ArgumentException("The member lines miss a common joint.", nameof(members));
+        if (!AllLinesPassNear(lines, joint, MeetingTolerance))
+            throw new ArgumentException("The member lines miss a common joint.", nameof(members));
         return MovePlateOrigin(face, new(joint.X, joint.Y), 0);
     }
 
@@ -81,23 +79,24 @@ public static partial class JointPlateLayout
     public static JointPlateAxes GetMemberAxes(Frame3d joint, LineSegment3d member)
     {
         ValidatePlateFrame(joint);
-        var (a, b, direction) = ProjectMember(joint, member);
-        var through = Math.Abs(a.Cross(direction)) <= MeetingTolerance &&
-            a.Dot(direction) < -MeetingTolerance && b.Dot(direction) > MeetingTolerance;
-        if (!through && a.Length > MeetingTolerance)
-        {
-            if (b.Length > MeetingTolerance)
-                throw new ArgumentException("The member neither crosses nor ends at the joint.", nameof(member));
-            direction = -direction;
-        }
+        var line = ProjectMember(joint, member);
+        if (!TryLocateAtOrigin(line, MeetingTolerance, out var direction, out var through))
+            throw new ArgumentException("The member neither crosses nor ends at the joint.", nameof(member));
+        return new(direction, through, GetMemberTransform(joint, direction));
+    }
 
+    /// <summary>Maps a world point into the member frame at the joint. The local Y axis points left.</summary>
+    /// <param name="joint">The joint plane with its stored X and Y axes.</param>
+    /// <param name="direction">The member's unit direction in the joint plane, used as supplied.</param>
+    /// <returns>The world-to-member transform, including translation by the projected joint origin.</returns>
+    public static Transform3d GetMemberTransform(Frame3d joint, Vector2d direction)
+    {
         var z = joint.XAxis.Cross(joint.YAxis);
         var x = joint.XAxis.Scale(direction.X).Add(joint.YAxis.Scale(direction.Y));
         var y = z.Cross(x);
         var origin = joint.Origin.OffsetFrom(default);
-        var toLocal = new Transform3d(new(-x.Dot(origin), -y.Dot(origin), -z.Dot(origin)),
+        return new(new(-x.Dot(origin), -y.Dot(origin), -z.Dot(origin)),
             new(x.X, y.X, z.X), new(x.Y, y.Y, z.Y), new(x.Z, y.Z, z.Z));
-        return new(direction, through, toLocal);
     }
 
     /// <summary>Reads a tube's exact bounds in member coordinates. Its two section sizes can be in either order.</summary>
@@ -175,7 +174,7 @@ public static partial class JointPlateLayout
 
     private static Frame3d MovePlateOrigin(Frame3d frame, Point2d point, double height)
     {
-        var origin = frame.EvaluatePlane(point).Along(frame.XAxis.Cross(frame.YAxis), height);
+        var origin = PlatePoint(frame, point, height);
         if (!Frame3d.TryReadOrthonormalAxes(origin, frame.XAxis, frame.YAxis, out var result))
             throw new ArgumentException("The plate origin must be finite.", nameof(frame));
         return result;
@@ -185,36 +184,142 @@ public static partial class JointPlateLayout
 
     private static void ValidatePlateFrame(Frame3d frame)
     {
-        const double orthonormal = 1e-12;
-        if (!(frame.Origin.IsFinite && Math.Abs(Math.Sqrt(frame.XAxis.LengthSquared) - 1) <= orthonormal &&
-            Math.Abs(Math.Sqrt(frame.YAxis.LengthSquared) - 1) <= orthonormal && Math.Abs(frame.XAxis.Dot(frame.YAxis)) <= orthonormal))
+        if (!IsOrthonormalPlane(frame.Origin, frame.XAxis, frame.YAxis))
             throw new ArgumentException("The plate requires a finite orthonormal frame.", nameof(frame));
     }
 
-    private readonly record struct ProjectedMember(Vector2d Start, Vector2d End, Vector2d Direction);
-
-    private static ProjectedMember ProjectMember(Frame3d frame, LineSegment3d line)
+    private static JointPlateProjection ProjectMember(Frame3d frame, LineSegment3d line)
     {
         if (!WithinLimit(line.Start) || !WithinLimit(line.End))
             throw new ArgumentException("Member endpoints must be finite and within 1e6 mm on each axis.", nameof(line));
+        if (!TryProjectLine(frame, line, 1e-6, out var projection, out var refusal))
+        {
+            if (refusal == JointPlateProjectionRefusal.NoLength)
+                throw new ArgumentException("A member must have positive length.", nameof(line));
+            throw new ArgumentException("The member must run parallel to the plate.", nameof(line));
+        }
+        if (!double.IsFinite(projection.Direction.LengthSquared))
+            throw new ArgumentException("The projected member has no direction.", nameof(line));
+        return projection;
+    }
+
+    /// <summary>Evaluates plate coordinates and then adds the elevation along the stored axes' cross product.</summary>
+    /// <remarks>The normal is not rescaled. Nonfinite coordinates propagate through the calculation.</remarks>
+    public static Point3d PlatePoint(Frame3d frame, Point2d coordinates, double level) =>
+        frame.EvaluatePlane(coordinates).Along(frame.XAxis.Cross(frame.YAxis), level);
+
+    /// <summary>Tests a finite plane for unit axis lengths and perpendicularity, each within 1e-12.</summary>
+    /// <remarks>Checks the raw directions before fitting or normalizing the axes.</remarks>
+    public static bool IsOrthonormalPlane(Point3d origin, Vector3d xAxis, Vector3d yAxis)
+    {
+        const double tolerance = 1e-12;
+        return origin.IsFinite && xAxis.IsFinite && yAxis.IsFinite &&
+            Math.Abs(Math.Sqrt(xAxis.LengthSquared) - 1) <= tolerance &&
+            Math.Abs(Math.Sqrt(yAxis.LengthSquared) - 1) <= tolerance && Math.Abs(xAxis.Dot(yAxis)) <= tolerance;
+    }
+
+    /// <summary>Projects two endpoints and normalizes the line's direction in plate coordinates.</summary>
+    /// <param name="frame">The plate plane, assumed orthonormal.</param>
+    /// <param name="line">The directed segment in world coordinates, in millimetres.</param>
+    /// <param name="flat">Upper bound on the absolute normal component of the unit direction.</param>
+    /// <param name="projection">Projected coordinates and direction on success.</param>
+    /// <param name="refusal">The first failed length or slope test, otherwise null.</param>
+    /// <returns>False for a zero or nonfinite length, or if the absolute rise per unit length is greater than flat.</returns>
+    /// <remarks>A NaN limit disables the slope test. A limit of one can admit a vertical line with an undefined
+    /// projected direction. The frame recipe additionally bounds endpoints and uses 1e-6.</remarks>
+    public static bool TryProjectLine(Frame3d frame, LineSegment3d line, double flat,
+        out JointPlateProjection projection, out JointPlateProjectionRefusal? refusal)
+    {
+        projection = default;
         var offset = line.End.OffsetFrom(line.Start);
         var length = Math.Sqrt(offset.LengthSquared);
         if (!(double.IsFinite(length) && length > 0))
-            throw new ArgumentException("A member must have positive length.", nameof(line));
+        {
+            refusal = JointPlateProjectionRefusal.NoLength;
+            return false;
+        }
         var unit = offset.Scale(1 / length);
-        if (Math.Abs(unit.Dot(frame.XAxis.Cross(frame.YAxis))) > 1e-6)
-            throw new ArgumentException("The member must run parallel to the plate.", nameof(line));
+        if (Math.Abs(unit.Dot(frame.XAxis.Cross(frame.YAxis))) > flat)
+        {
+            refusal = JointPlateProjectionRefusal.NotParallel;
+            return false;
+        }
 
         var direction = new Vector2d(unit.Dot(frame.XAxis), unit.Dot(frame.YAxis));
         var span = direction.Length;
-        if (!(span > 0 && double.IsFinite(span)))
-            throw new ArgumentException("The projected member has no direction.", nameof(line));
-        return new(Project(line.Start), Project(line.End), new(direction.X / span, direction.Y / span));
+        var a = frame.DropToPlane(line.Start);
+        var b = frame.DropToPlane(line.End);
+        projection = new(new(a.X, a.Y), new(b.X, b.Y), new(direction.X / span, direction.Y / span));
+        refusal = null;
+        return true;
+    }
 
-        Vector2d Project(Point3d point)
+    /// <summary>Classifies a projected segment as running through or ending at the plate origin.</summary>
+    /// <param name="line">The endpoints and unit direction as projected on the plate.</param>
+    /// <param name="tolerance">Meeting tolerance in millimetres.</param>
+    /// <param name="direction">The original direction for a crossing or start, reversed for an end.</param>
+    /// <param name="through">True for a crossing more than the tolerance past both ends of the meeting zone.</param>
+    /// <returns>False if any coordinate or the tolerance is nonfinite, or the line misses the joint.</returns>
+    public static bool TryLocateAtOrigin(JointPlateProjection line, double tolerance,
+        out Vector2d direction, out bool through)
+    {
+        var (a, b, u) = line;
+        direction = default;
+        through = false;
+        if (!(double.IsFinite(a.X) && double.IsFinite(a.Y) && double.IsFinite(b.X) && double.IsFinite(b.Y) &&
+            double.IsFinite(u.X) && double.IsFinite(u.Y) && double.IsFinite(tolerance)))
+            return false;
+
+        if (Math.Abs(a.Cross(u)) <= tolerance && a.Dot(u) < -tolerance && b.Dot(u) > tolerance)
         {
-            var p = frame.DropToPlane(point);
-            return new(p.X, p.Y);
+            direction = u;
+            through = true;
+            return true;
         }
+        if (a.Length <= tolerance)
+        {
+            direction = u;
+            return true;
+        }
+        if (b.Length <= tolerance)
+        {
+            direction = -u;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Averages the intersections of all nonparallel pairs of infinite projected lines.</summary>
+    /// <remarks>The caller supplies unit directions and bounds the quadratic pair count.</remarks>
+    /// <returns>False when there are no nonparallel pairs.</returns>
+    public static bool TryMeanIntersection(ReadOnlySpan<JointPlateProjection> lines, out Vector2d point)
+    {
+        var sum = new Vector2d();
+        var count = 0d;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var a = lines[i];
+            foreach (var b in lines[(i + 1)..])
+            {
+                var denominator = a.Direction.Cross(b.Direction);
+                if (!(Math.Abs(denominator) >= ParallelTolerance))
+                    continue;
+                var distance = (b.Start - a.Start).Cross(b.Direction) / denominator;
+                sum += a.Start + a.Direction * distance;
+                count++;
+            }
+        }
+        point = count > 0 ? sum * (1d / count) : default;
+        return count > 0;
+    }
+
+    /// <summary>Tests the perpendicular distance to each infinite line whose projected direction is a unit vector.</summary>
+    /// <returns>True when every distance is at most the tolerance in millimetres, including for no lines.</returns>
+    public static bool AllLinesPassNear(ReadOnlySpan<JointPlateProjection> lines, Vector2d point, double tolerance)
+    {
+        foreach (var line in lines)
+            if (!(Math.Abs((point - line.Start).Cross(line.Direction)) <= tolerance))
+                return false;
+        return true;
     }
 }

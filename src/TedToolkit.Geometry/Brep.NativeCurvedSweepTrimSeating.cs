@@ -74,38 +74,47 @@ public sealed partial class Brep
         void KeepCovered(BrepFace face, BrepEdgeId id, BrepTrim before, BrepTrim after)
         {
             edited.Add(id);
-            var edge = edges?[id.Index] ?? GetEdge(id);
-            var zone = HeldTrimCoverageTolerance(face, id, edge.Tolerance, before.ParameterCurve,
-                after.ParameterCurve, cancellationToken);
-            if (zone <= edge.Tolerance)
-                return;
-            edges ??= (BrepEdge[])_edges.Clone();
-            edges[id.Index] = edge with { Tolerance = zone };
-            GrowVertex(edge.StartVertex, zone);
-            GrowVertex(edge.EndVertex, zone);
-        }
-
-        void GrowVertex(BrepVertexId? id, double zone)
-        {
-            if (id is not { } vertex)
-                return;
-            var value = vertices?[vertex.Index] ?? GetVertex(vertex);
-            if (value.Tolerance >= zone)
-                return;
-            vertices ??= (BrepVertex[])_vertices.Clone();
-            vertices[vertex.Index] = value with { Tolerance = zone };
+            CoverEditedTrim(face, id, before, after, ref edges, ref vertices, certifyGeometry: true, cancellationToken);
         }
     }
 
-    // topology/face/p2.rs::keep_trim_covered, certified branch. A sample selects proof
-    // order only. It cannot grant the edit a larger zone, or certify the old image.
+    private void CoverEditedTrim(BrepFace face, BrepEdgeId id, BrepTrim before, BrepTrim after,
+        ref BrepEdge[]? edges, ref BrepVertex[]? vertices, bool certifyGeometry, CancellationToken cancellationToken)
+    {
+        var edge = edges?[id.Index] ?? GetEdge(id);
+        var zone = HeldTrimCoverageTolerance(face, id, edge.Tolerance, before.ParameterCurve,
+            after.ParameterCurve, cancellationToken, certifyGeometry);
+        if (zone <= edge.Tolerance)
+            return;
+        edges ??= (BrepEdge[])_edges.Clone();
+        edges[id.Index] = edge with { Tolerance = zone };
+        GrowVertex(edge.StartVertex, zone, ref vertices);
+        GrowVertex(edge.EndVertex, zone, ref vertices);
+
+        void GrowVertex(BrepVertexId? endpoint, double required, ref BrepVertex[]? updated)
+        {
+            if (endpoint is not { } vertex)
+                return;
+            var value = updated?[vertex.Index] ?? GetVertex(vertex);
+            if (value.Tolerance >= required)
+                return;
+            updated ??= (BrepVertex[])_vertices.Clone();
+            updated[vertex.Index] = value with { Tolerance = required };
+        }
+    }
+
+    // topology/face/p2.rs::keep_trim_covered. The certified policy uses samples only
+    // to select the proof order. Fast edits fall back here when the samples cannot decide.
     internal double HeldTrimCoverageTolerance(BrepFace face, BrepEdgeId id, double tolerance,
-        ICurve3d before, ICurve3d after, CancellationToken cancellationToken)
+        ICurve3d before, ICurve3d after, CancellationToken cancellationToken, bool certifyGeometry = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var edge = GetEdge(id);
-        if (ReferenceEquals(before, after) || IsEdgeToleranceTooWide(tolerance) ||
-            face.ProceduralBlend is not null || face.ProceduralSweep is not null ||
+        if (ReferenceEquals(before, after) || IsEdgeToleranceTooWide(tolerance))
+            return tolerance;
+        if (!certifyGeometry && TrySampleEditedTrimTolerance(face, edge, tolerance, before, after, cancellationToken, out var sampled))
+            return sampled;
+        if (face.ProceduralBlend is not null || face.ProceduralSweep is not null ||
             face.OffsetDefinition is not null || face.DraftedSurface is not null ||
             edge.Interval.Length <= 0 || edge.Curve is null)
             return tolerance;

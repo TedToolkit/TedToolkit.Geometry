@@ -115,6 +115,9 @@ public sealed partial class Brep
                 prepareZones ? second.WithPlanarStripEntityZones() : second, cancellationToken);
             return operation == BrepBooleanOperation.Intersection ? CreateEmptyBody(zone) : ReadRetainedOperand(first);
         }
+        if (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
+            first.TrySubtractNestedBox(second, zone, cancellationToken) is { } nestedWall)
+            return nestedWall;
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionSeparatedShells(first, second, zone, cancellationToken) is { } separated)
             return separated;
@@ -135,6 +138,9 @@ public sealed partial class Brep
             return ReadRetainedOperand(splineContact);
         if (TryCombineCoincidentAxialBands(first, second, operation, zone, cancellationToken, lineage) is { } axial)
             return ReadRetainedOperand(axial);
+        if (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
+            first.TrySubtractAxialBore(second, zone, cancellationToken) is { } bored)
+            return bored;
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionShortRibFrustum(first, second, zone, cancellationToken) is { } ribbedFrustum)
             return ribbedFrustum;

@@ -223,7 +223,7 @@ public static partial class ExactRoundBuilder
                 continue;
             var middle = .5 * (a + b);
             var dt = new RoundedInterval(a, b) - middle;
-            var basis = NativeCuspRibNet.ReadBasis(knots, degree, k, middle);
+            var basis = SplineBasis.ReadRoundedDerivatives(knots, degree, k, middle);
             var am = new RoundedVector3d[degree + 1];
             var wm = new RoundedInterval[degree + 1];
             for (var d = 0; d <= degree; d++)

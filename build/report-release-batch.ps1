@@ -16,6 +16,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+if (!('TedToolkit.Geometry.Build.PassedLane' -as [type])) {
+    try { Add-Type -Path (Join-Path $PSScriptRoot 'PassedLane.cs') -ErrorAction Stop }
+    catch { Write-Verbose "Using the standard TUnit reader: $_" }
+}
+
 function Read-OptionalText([string]$path) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { ([string](Get-Content -LiteralPath $path -Raw)).Trim() }
 }
@@ -51,7 +56,7 @@ function Read-Candidate([string]$path) {
     }
 }
 
-function Read-TestLane([string]$run, [string]$mode, $candidate) {
+function Read-TestLane([string]$run, [string]$mode, $candidate, [bool]$hasPending) {
     $folder = Join-Path $run $mode
     $cases = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     $lane = [ordered]@{
@@ -76,7 +81,8 @@ function Read-TestLane([string]$run, [string]$mode, $candidate) {
 
     try {
         $summaryLine = "Verified $($candidate.FileCount) frozen files after execution."
-        $reportHash = Get-EvidenceHash $lane.Report
+        $bytes = [IO.File]::ReadAllBytes($lane.Report)
+        $reportHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
         $timingHash = Get-EvidenceHash $lane.TimingLog
         $filterHash = if ($lane.Filter) { Get-EvidenceHash $lane.Filter } else { '-' }
         $boundMarker = @($summaryLine, "Mode: $mode", "Manifest SHA-256: $($candidate.ManifestSha256)",
@@ -93,51 +99,66 @@ function Read-TestLane([string]$run, [string]$mode, $candidate) {
         else { throw 'Post-run verification does not match the candidate and test lane evidence' }
         if ($mode -eq 'unfiltered' -and $lane.Filter) { throw 'An unfiltered report has a filter file' }
 
-        $report = Get-Content -LiteralPath $lane.Report -Raw | ConvertFrom-Json -AsHashtable
-        if ($report.schemaVersion -ne 1 -or $report.assemblyName -ne 'TedToolkit.Geometry.Tests' -or !$report.summary) {
-            throw 'Unexpected TUnit report schema or assembly'
+        # Only an unfiltered failure opens a new recheck. With no pending IDs,
+        # a verified all-pass lane cannot change the case ledger. Mixed lanes
+        # still need the complete index, even for repeated cases in this batch.
+        $summary = $null
+        if (!$hasPending -and ('TedToolkit.Geometry.Build.PassedLane' -as [type])) {
+            try { $summary = [TedToolkit.Geometry.Build.PassedLane]::ReadSummary($bytes, 'TedToolkit.Geometry.Tests') }
+            catch { Write-Verbose "Using the standard TUnit reader for $($lane.Report): $_" }
         }
-        $lane.Counts = $report.summary
-        $total = 0
-        $counts = @{ passed = 0; failed = 0; skipped = 0; cancelled = 0; timedOut = 0 }
-        foreach ($group in $report.groups) {
-            foreach ($case in $group.tests) {
-                $total++
-                if (!$group.namespace -or !$group.className -or !$case.methodName -or !$case.displayName -or !$case.status) {
-                    throw 'Incomplete TUnit case identity or outcome'
-                }
-                $outcome = switch ($case.status) {
-                    { $_ -in 'error', 'failed' } { 'failed'; break }
-                    { $_ -in 'timeout', 'timedOut', 'timed out' } { 'timedOut'; break }
-                    { $_ -in 'cancelled', 'canceled' } { 'cancelled'; break }
-                    { $_ -in 'passed', 'skipped' } { $_; break }
-                    default { throw "Unknown TUnit outcome: $($case.status)" }
-                }
-                $counts[$outcome]++
-                # TUnit node IDs include data source ordinals. Display names carry the data values across ordinal changes.
-                $signature = $case.methodName
-                if ($case.id -match '^.+?\.\d+\.\d+\.(?<signature>.+)\.\d+\.\d+\.\d+$') { $signature = $Matches.signature }
-                $parts = @($report.assemblyName, $group.namespace, $group.className, $signature, $case.displayName)
-                $key = ConvertTo-Json -InputObject $parts -Compress
-                $failed = $outcome -in 'failed', 'timedOut'
-                if ($cases.ContainsKey($key)) {
-                    $cases[$key].Ambiguous = $true
-                    if ($failed) { $cases[$key].Status = $case.status; $cases[$key].Failed = $true }
-                    continue
-                }
-                $cases.Add($key, [ordered]@{
-                    Id = $key; Namespace = $group.namespace; Class = $group.className; Method = $case.methodName
-                    DisplayName = $case.displayName; Status = $case.status; Failed = $failed; Ambiguous = $false
-                })
+        if ($summary) {
+            $lane.Counts = $summary | ConvertFrom-Json -AsHashtable
+        }
+        else {
+            $reader = [IO.StreamReader]::new([IO.MemoryStream]::new($bytes))
+            try { $report = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable }
+            finally { $reader.Dispose() }
+            if ($report.schemaVersion -ne 1 -or $report.assemblyName -ne 'TedToolkit.Geometry.Tests' -or !$report.summary) {
+                throw 'Unexpected TUnit report schema or assembly'
             }
-        }
-        if ($total -eq 0 -or $report.summary.total -ne $total) { throw 'TUnit case total differs from the summary' }
-        foreach ($status in $counts.Keys) {
-            if ($status -eq 'cancelled' -and !$report.summary.Contains($status) -and $counts[$status] -eq 0) { continue }
-            if ($report.summary[$status] -ne $counts[$status]) { throw "TUnit $status case count differs from the summary" }
-        }
-        if ($lane.ExitCode -eq 0 -and ($counts.failed -gt 0 -or $counts.timedOut -gt 0 -or $counts.cancelled -gt 0)) {
-            throw 'TUnit report conflicts with the runner exit code'
+            $lane.Counts = $report.summary
+            $total = 0
+            $counts = @{ passed = 0; failed = 0; skipped = 0; cancelled = 0; timedOut = 0 }
+            foreach ($group in $report.groups) {
+                foreach ($case in $group.tests) {
+                    $total++
+                    if (!$group.namespace -or !$group.className -or !$case.methodName -or !$case.displayName -or !$case.status) {
+                        throw 'Incomplete TUnit case identity or outcome'
+                    }
+                    $outcome = switch ($case.status) {
+                        { $_ -in 'error', 'failed' } { 'failed'; break }
+                        { $_ -in 'timeout', 'timedOut', 'timed out' } { 'timedOut'; break }
+                        { $_ -in 'cancelled', 'canceled' } { 'cancelled'; break }
+                        { $_ -in 'passed', 'skipped' } { $_; break }
+                        default { throw "Unknown TUnit outcome: $($case.status)" }
+                    }
+                    $counts[$outcome]++
+                    # TUnit node IDs include data source ordinals. Display names carry the data values across ordinal changes.
+                    $signature = $case.methodName
+                    if ($case.id -match '^.+?\.\d+\.\d+\.(?<signature>.+)\.\d+\.\d+\.\d+$') { $signature = $Matches.signature }
+                    $parts = @($report.assemblyName, $group.namespace, $group.className, $signature, $case.displayName)
+                    $key = ConvertTo-Json -InputObject $parts -Compress
+                    $failed = $outcome -in 'failed', 'timedOut'
+                    if ($cases.ContainsKey($key)) {
+                        $cases[$key].Ambiguous = $true
+                        if ($failed) { $cases[$key].Status = $case.status; $cases[$key].Failed = $true }
+                        continue
+                    }
+                    $cases.Add($key, [ordered]@{
+                        Id = $key; Namespace = $group.namespace; Class = $group.className; Method = $case.methodName
+                        DisplayName = $case.displayName; Status = $case.status; Failed = $failed; Ambiguous = $false
+                    })
+                }
+            }
+            if ($total -eq 0 -or $report.summary.total -ne $total) { throw 'TUnit case total differs from the summary' }
+            foreach ($status in $counts.Keys) {
+                if ($status -eq 'cancelled' -and !$report.summary.Contains($status) -and $counts[$status] -eq 0) { continue }
+                if ($report.summary[$status] -ne $counts[$status]) { throw "TUnit $status case count differs from the summary" }
+            }
+            if ($lane.ExitCode -eq 0 -and ($counts.failed -gt 0 -or $counts.timedOut -gt 0 -or $counts.cancelled -gt 0)) {
+                throw 'TUnit report conflicts with the runner exit code'
+            }
         }
         $lane.Evidence = [ordered]@{
             $candidate.Manifest = $candidate.ManifestSha256
@@ -197,8 +218,8 @@ foreach ($directory in $RunDirectory) {
     $run = (Resolve-Path -LiteralPath $directory).Path
     if (!$seen.Add($run)) { continue }
     $candidate = Read-Candidate (Join-Path $run 'candidate-sha256.json')
-    $targeted = Read-TestLane $run targeted $candidate
-    $full = Read-TestLane $run unfiltered $candidate
+    $targeted = Read-TestLane $run targeted $candidate ($pending.Count -gt 0)
+    $full = Read-TestLane $run unfiltered $candidate ($pending.Count -gt 0)
     foreach ($lane in @($targeted.Lane, $full.Lane)) {
         foreach ($path in $lane.Evidence.Keys) { $reviewedEvidence[$path] = $lane.Evidence[$path] }
     }

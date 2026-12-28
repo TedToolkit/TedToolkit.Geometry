@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapts MinimizeRadiusOfCurvature in curve/curve/p4.rs and the radius check in nurbs/b_spline_curve/p3.rs.
 
+using System.Runtime.InteropServices;
+
 namespace TedToolkit.Geometry;
 
 /// <summary>Represents the smallest measured curvature radius and its parameter.</summary>
@@ -52,7 +54,9 @@ public sealed partial class BSplineCurve
         var limit = ReadSplineRegularityThreshold(domain);
         var start = measureExemptStretch?.Invoke(SplineKnotSide.Right, limit);
         var end = measureExemptStretch?.Invoke(SplineKnotSide.Left, limit);
-        if (ReadBezierRegularityBounds(cancellationToken) is { } bezier && BezierBoundClears(bezier.Radius, limit))
+        var bound = ReadBezierRegularityBounds(cancellationToken);
+        if (bound is { } bezier ? BezierBoundClears(bezier.Radius, limit) :
+            ReadEnclosedRegularityBounds(domain, 0, limit, cancellationToken) is { } enclosed && EnclosureClears(enclosed.Radius, limit))
             return null;
         var minimum = SearchMinimumCurvatureRadius(domain, KeepCandidate, cancellationToken);
         return minimum is { } found && found.Radius < limit ? new(found, limit) : null;
@@ -91,7 +95,7 @@ public sealed partial class BSplineCurve
             {
                 for (var c = 0; c < data.Slope.Length; c++)
                     data.Slope[c] /= magnitude;
-                foreach (var t in IsolateBernsteinRoots(data.Slope, 16 * PointQueryRoundoff, exactBoundaryZeros: true))
+                foreach (var t in ReadCurvatureRoots(data.Slope))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var parameter = double.Lerp(min, max, t);
@@ -115,6 +119,30 @@ public sealed partial class BSplineCurve
             if (accept is null || accept(candidate))
                 minimum = candidate;
         }
+    }
+
+    // Topology checks revisit the same high-degree spans, including after a record round trip.
+    // Only the normalized polynomial is shared. Domain mapping, endpoint exemptions and
+    // one-sided derivatives belong to the current query. A collision simply replaces one slot.
+    private sealed record CurvatureRoots(double[] Slope, double[] Roots);
+    private static readonly CurvatureRoots?[] CurvatureRootCache = new CurvatureRoots?[256];
+
+    private static ReadOnlySpan<double> ReadCurvatureRoots(double[] slope)
+    {
+        if (slope.Length is < 32 or > 128)
+            return IsolateBernsteinRoots(slope, 16 * PointQueryRoundoff, exactBoundaryZeros: true).ToArray();
+
+        var bits = MemoryMarshal.AsBytes(slope.AsSpan());
+        var hash = new HashCode();
+        hash.AddBytes(bits);
+        ref var slot = ref CurvatureRootCache[hash.ToHashCode() & (CurvatureRootCache.Length - 1)];
+        var cached = Volatile.Read(ref slot);
+        if (cached is not null && bits.SequenceEqual(MemoryMarshal.AsBytes(cached.Slope.AsSpan())))
+            return cached.Roots;
+
+        var roots = IsolateBernsteinRoots(slope, 16 * PointQueryRoundoff, exactBoundaryZeros: true).ToArray();
+        Volatile.Write(ref slot, new CurvatureRoots(slope, roots));
+        return roots;
     }
 
     private static (double[] Slope, double[] SpeedSquare, double[] BendSquare)? ReadCurvaturePolynomials(

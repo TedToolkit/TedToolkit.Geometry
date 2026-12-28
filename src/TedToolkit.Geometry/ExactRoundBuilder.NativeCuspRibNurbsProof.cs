@@ -113,8 +113,8 @@ public static partial class ExactRoundBuilder
             var pv = basis.DegreeV;
             var mu = Mid(u.Range);
             var mv = Mid(v.Range);
-            var a = ReadBasis(basis.KnotsU, pu, u.Span, mu);
-            var b = ReadBasis(basis.KnotsV, pv, v.Span, mv);
+            var a = SplineBasis.ReadRoundedDerivatives(basis.KnotsU, pu, u.Span, mu);
+            var b = SplineBasis.ReadRoundedDerivatives(basis.KnotsV, pv, v.Span, mv);
             var d = new HomogeneousBox[pu + 1, pv + 1];
             var vector = new RoundedVector3d(origin);
             var points = basis.ControlPoints;
@@ -179,72 +179,76 @@ public static partial class ExactRoundBuilder
             return terms;
         }
 
-        internal static RoundedInterval[,] ReadBasis(ReadOnlySpan<double> knots, int degree, int span, RoundedInterval x)
+        private static double Mid(RoundedInterval x) => .5 * (x.Low + x.High);
+    }
+}
+
+internal static partial class SplineBasis
+{
+    // All basis derivatives through degree, on the specified knot side (curve_enclosure.rs::ders_basis_flat).
+    internal static RoundedInterval[,] ReadRoundedDerivatives(ReadOnlySpan<double> knots, int degree, int span, RoundedInterval x)
+    {
+        var end = degree + 1;
+        var ndu = new RoundedInterval[end, end];
+        var left = new RoundedInterval[end];
+        var right = new RoundedInterval[end];
+        ndu[0, 0] = 1;
+        for (var j = 1; j <= degree; j++)
         {
-            var end = degree + 1;
-            var ndu = new RoundedInterval[end, end];
-            var left = new RoundedInterval[end];
-            var right = new RoundedInterval[end];
-            ndu[0, 0] = 1;
-            for (var j = 1; j <= degree; j++)
+            left[j] = x - knots[span + 1 - j];
+            right[j] = (RoundedInterval)knots[span + j] - x;
+            RoundedInterval saved = 0;
+            for (var r = 0; r < j; r++)
             {
-                left[j] = x - knots[span + 1 - j];
-                right[j] = (RoundedInterval)knots[span + j] - x;
-                RoundedInterval saved = 0;
-                for (var r = 0; r < j; r++)
-                {
-                    ndu[j, r] = (RoundedInterval)knots[span + r + 1] - knots[span + 1 - j + r];
-                    var take = ndu[r, j - 1] / ndu[j, r];
-                    ndu[r, j] = saved + right[r + 1] * take;
-                    saved = left[j - r] * take;
-                }
-                ndu[j, j] = saved;
+                ndu[j, r] = (RoundedInterval)knots[span + r + 1] - knots[span + 1 - j + r];
+                var take = ndu[r, j - 1] / ndu[j, r];
+                ndu[r, j] = saved + right[r + 1] * take;
+                saved = left[j - r] * take;
             }
-            var derivatives = new RoundedInterval[end, end];
-            for (var j = 0; j <= degree; j++)
-                derivatives[0, j] = ndu[j, degree];
-            var a = new RoundedInterval[2, end];
-            for (var r = 0; r <= degree; r++)
-            {
-                var from = 0;
-                var to = 1;
-                a[from, 0] = 1;
-                for (var k = 1; k <= degree; k++)
-                {
-                    RoundedInterval d = 0;
-                    var rk = r - k;
-                    var pk = degree - k;
-                    if (r >= k)
-                    {
-                        a[to, 0] = a[from, 0] / ndu[pk + 1, rk];
-                        d = a[to, 0] * ndu[rk, pk];
-                    }
-                    var j1 = rk >= -1 ? 1 : -rk;
-                    var j2 = r - 1 <= pk ? k - 1 : degree - r;
-                    for (var j = j1; j <= j2; j++)
-                    {
-                        a[to, j] = (a[from, j] - a[from, j - 1]) / ndu[pk + 1, rk + j];
-                        d += a[to, j] * ndu[rk + j, pk];
-                    }
-                    if (r <= pk)
-                    {
-                        a[to, k] = ((RoundedInterval)0 - a[from, k - 1]) / ndu[pk + 1, r];
-                        d += a[to, k] * ndu[r, pk];
-                    }
-                    derivatives[k, r] = d;
-                    (from, to) = (to, from);
-                }
-            }
-            var scale = (double)degree;
+            ndu[j, j] = saved;
+        }
+        var derivatives = new RoundedInterval[end, end];
+        for (var j = 0; j <= degree; j++)
+            derivatives[0, j] = ndu[j, degree];
+        var a = new RoundedInterval[2, end];
+        for (var r = 0; r <= degree; r++)
+        {
+            var from = 0;
+            var to = 1;
+            a[from, 0] = 1;
             for (var k = 1; k <= degree; k++)
             {
-                for (var j = 0; j <= degree; j++)
-                    derivatives[k, j] *= scale;
-                scale *= degree - k;
+                RoundedInterval d = 0;
+                var rk = r - k;
+                var pk = degree - k;
+                if (r >= k)
+                {
+                    a[to, 0] = a[from, 0] / ndu[pk + 1, rk];
+                    d = a[to, 0] * ndu[rk, pk];
+                }
+                var j1 = rk >= -1 ? 1 : -rk;
+                var j2 = r - 1 <= pk ? k - 1 : degree - r;
+                for (var j = j1; j <= j2; j++)
+                {
+                    a[to, j] = (a[from, j] - a[from, j - 1]) / ndu[pk + 1, rk + j];
+                    d += a[to, j] * ndu[rk + j, pk];
+                }
+                if (r <= pk)
+                {
+                    a[to, k] = ((RoundedInterval)0 - a[from, k - 1]) / ndu[pk + 1, r];
+                    d += a[to, k] * ndu[r, pk];
+                }
+                derivatives[k, r] = d;
+                (from, to) = (to, from);
             }
-            return derivatives;
         }
-
-        private static double Mid(RoundedInterval x) => .5 * (x.Low + x.High);
+        var scale = (double)degree;
+        for (var k = 1; k <= degree; k++)
+        {
+            for (var j = 0; j <= degree; j++)
+                derivatives[k, j] *= scale;
+            scale *= degree - k;
+        }
+        return derivatives;
     }
 }

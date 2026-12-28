@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
-// Adapts the validation shortcut in nurbs/b_spline_curve/p3.rs::span_bounds.
+// Adapts the validation shortcut in nurbs/b_spline_curve/p3.rs::{span_bounds, enclosed_bounds} and nurbs/curve_enclosure.rs::curve_derivs_over_centred.
 
 namespace TedToolkit.Geometry;
 
@@ -99,4 +99,146 @@ public sealed partial class BSplineCurve
 
     private static bool BezierBoundClears(double bound, double threshold) =>
         bound > ((RoundedInterval)threshold).TightMultiply(1.000000001).High;
+
+    // The global searches remain the fallback. Only a proof on every nonempty span
+    // can discharge a validation test. The speed and radius goals belong to different
+    // callers (a trim's radius may use its owner's metric).
+    internal (double Speed, double Radius)? ReadEnclosedRegularityBounds(ParameterInterval domain,
+        double speedGoal, double radiusGoal, CancellationToken cancellationToken)
+    {
+        const int maximumDegree = 32;
+        const int maximumPieces = 8;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Degree >= maximumDegree || !(double.IsFinite(domain.Min) && double.IsFinite(domain.Max) && domain.Min < domain.Max))
+            return null;
+
+        var speed = double.PositiveInfinity;
+        var radius = double.PositiveInfinity;
+        var any = false;
+        for (var span = Degree; span < _controlPoints.Length; span++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var a = Math.Max(_knots[span], domain.Min);
+            var b = Math.Min(_knots[span + 1], domain.Max);
+            if (a >= b)
+                continue;
+
+            for (var parts = 1; ; parts *= 2)
+            {
+                var pieceSpeed = double.PositiveInfinity;
+                var pieceRadius = double.PositiveInfinity;
+                for (var i = 0; i < parts; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var from = i == 0 ? a : a + (b - a) * i / parts;
+                    var to = i + 1 == parts ? b : a + (b - a) * (i + 1) / parts;
+                    if (ReadSpanRegularity(span, from, to) is not { } piece)
+                    {
+                        pieceSpeed = 0;
+                        break;
+                    }
+                    pieceSpeed = Math.Min(pieceSpeed, piece.Speed);
+                    pieceRadius = Math.Min(pieceRadius, piece.Radius);
+                }
+                if (parts < maximumPieces && !(EnclosureClears(pieceSpeed, speedGoal) && EnclosureClears(pieceRadius, radiusGoal)))
+                    continue;
+                if (!(pieceSpeed > 0))
+                    return null;
+                speed = Math.Min(speed, pieceSpeed);
+                radius = Math.Min(radius, pieceRadius);
+                any = true;
+                break;
+            }
+        }
+        return any ? (speed, radius) : null;
+    }
+
+    private static bool EnclosureClears(double bound, double goal) => bound >= goal * (1 + 1e-9);
+
+    private (double Speed, double Radius)? ReadSpanRegularity(int span, double from, double to)
+    {
+        var middle = .5 * (from + to);
+        if (!(from <= middle && middle <= to && double.IsFinite(middle)))
+            return null;
+
+        // Homogeneous derivatives at the midpoint. The shared basis evaluator
+        // rounds knot differences outwards, including at multiple knots.
+        var basis = SplineBasis.ReadRoundedDerivatives(_knots, Degree, span, middle);
+        Span<RoundedVector3d> numerator = stackalloc RoundedVector3d[Degree + 1];
+        Span<RoundedInterval> denominator = stackalloc RoundedInterval[Degree + 1];
+        for (var d = 0; d <= Degree; d++)
+        {
+            var point = default(RoundedVector3d);
+            var weight = default(RoundedInterval);
+            for (var j = 0; j <= Degree; j++)
+            {
+                var index = span - Degree + j;
+                var w = _weights.Length == 0 ? 1 : _weights[index];
+                point += new RoundedVector3d(_controlPoints[index]) * (RoundedInterval)w * basis[d, j];
+                weight += basis[d, j] * w;
+            }
+            numerator[d] = point;
+            denominator[d] = weight;
+        }
+
+        // Subtract a fixed point times W before dividing. It leaves both
+        // derivatives unchanged and keeps the rational boxes local.
+        if (from < to)
+        {
+            var w = Mid(denominator[0]);
+            var o = numerator[0];
+            var origin = new Point3d(Mid(o.X) / w, Mid(o.Y) / w, Mid(o.Z) / w);
+            if (origin.IsFinite)
+            {
+                var shift = new RoundedVector3d(origin);
+                for (var d = 0; d <= Degree; d++)
+                    numerator[d] -= shift * denominator[d];
+            }
+        }
+
+        // On a fixed knot piece the homogeneous Taylor series terminates
+        // exactly at Degree. Recover C, C' and C'' by the quotient rule.
+        var dt = new RoundedInterval(from, to) - middle;
+        Span<RoundedVector3d> curve = stackalloc RoundedVector3d[3];
+        Span<RoundedInterval> weights = stackalloc RoundedInterval[3];
+        for (var d = 0; d <= 2; d++)
+        {
+            var a = default(RoundedVector3d);
+            var b = default(RoundedInterval);
+            RoundedInterval power = 1;
+            var factorial = 1d;
+            for (var j = d; j <= Degree; j++)
+            {
+                if (j > d)
+                {
+                    power *= dt;
+                    factorial *= j - d;
+                }
+                var coefficient = power * ((RoundedInterval)1 / factorial);
+                a += numerator[j] * coefficient;
+                b += denominator[j] * coefficient;
+            }
+            weights[d] = b;
+            if (!(weights[0].IsFinite && weights[0].Low > 0))
+                return null;
+            if (d >= 1)
+                a -= curve[d - 1] * (d * weights[1]);
+            if (d == 2)
+                a -= curve[0] * weights[2];
+            curve[d] = a / weights[0];
+        }
+
+        var speed = curve[1].Length().Low;
+        if (!(speed > 0 && double.IsFinite(speed)))
+            return null;
+        var turn = curve[1].Cross(curve[2]).Length().High;
+        if (turn == 0)
+            return (speed, double.PositiveInfinity);
+
+        RoundedInterval s = speed;
+        var radius = double.IsFinite(turn) ? (s * s * s / turn).Low : 0;
+        return (speed, double.IsNaN(radius) ? 0 : Math.Max(0, radius));
+
+        static double Mid(RoundedInterval x) => .5 * (x.Low + x.High);
+    }
 }

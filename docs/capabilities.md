@@ -234,6 +234,20 @@ selected boundaries, joins eligible lamina vertices, and can remove matched face
 [B-rep normal orientation](porting/brep-normal-orientation.md) propagates
 the orientation of a seed face along sewn edges and nearby unsewn boundaries.
 
+### Close a UV trim joint
+
+Call `body.TryFixUvTrimCurves(current, out var edited)` with the outgoing
+edge use in the natural loop order. This reseats both ends at the projected
+vertex. On refusal the output is the original snapshot. A closed joint or
+a gap larger than one twentieth of the shorter chart dimension is refused.
+
+The default checks the whole curve when an allowance needs to grow. Pass
+`certifyGeometry: false` to allow the sampled rule for this edit. If the
+previous samples fall outside the current allowance, or the proposed
+allowance reaches 1,000 times model tolerance, the method falls back to
+the whole-curve check. Inspect the returned body's edge and vertex
+tolerances before using them in a downstream operation.
+
 ## Solid queries and measurements
 
 [B-rep ray firing](porting/brep-ray.md) returns the first face, edge, or
@@ -716,6 +730,15 @@ then pass the members, its `Boundary` and the pattern to `PlaceHoles`.
 Pass the boundary, returned holes and diameter to `CreatePlateRegion`.
 The region builder checks each bore against the perimeter and every other
 bore. Keep the hole centres and the outer loop in the same joint frame.
+
+For the complete layout, call `JointPlateLayout.CreateJoint` with the
+face and member lines. Supply one `JointPlateMeasurement` per member
+in the same order and pass the joint, measurements and settings to
+`CreateLayout`. Each plate and packer supplies a plane, a profile region
+and signed extrusion limits. A drilled joint can produce several separate
+regions. Use the returned member indices to locate missing hole lines,
+short reaches and gaps too thin to pack. `ArcRefused` and `CutbackLimited`
+report changes to the requested outline.
 
 ### Measure a sheet extension
 

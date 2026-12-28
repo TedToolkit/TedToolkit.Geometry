@@ -165,13 +165,13 @@ public static partial class JointPlateLayout
         return new(point.X, point.Y);
     }
 
-    private static Point2d? PlateLinesMeet(Point2d a, Vector2d u, Point2d b, Vector2d v)
+    internal static Point2d? PlateLinesMeet(Point2d a, Vector2d u, Point2d b, Vector2d v)
     {
         var d = u.Cross(v);
         return Math.Abs(d) >= ParallelTolerance ? a.Along(u, b.OffsetFrom(a).Cross(v) / d) : null;
     }
 
-    private static double PlateAngleAbout(Point2d center, Point2d point) =>
+    internal static double PlateAngleAbout(Point2d center, Point2d point) =>
         DeterministicAtan2.Evaluate(point.Y - center.Y, point.X - center.X);
 
     // Commit all projected corners together. A miss on the last outside edge
@@ -221,7 +221,7 @@ public static partial class JointPlateLayout
 
     // Kåsa's least-squares circle about the centroid. Keep the column order
     // and relative determinant floor of plate_layout.rs::circle_fit.
-    private static bool FitPlateCircle(ReadOnlySpan<Point2d> points, out Point2d center,
+    internal static bool FitPlateCircle(ReadOnlySpan<Point2d> points, out Point2d center,
         out double radius, out double deviation)
     {
         center = default;
@@ -266,7 +266,7 @@ public static partial class JointPlateLayout
         return true;
     }
 
-    private static Point2d? OntoPlateCircle(Point2d center, double radius, Point2d point, Vector2d? direction)
+    internal static Point2d? OntoPlateCircle(Point2d center, double radius, Point2d point, Vector2d? direction)
     {
         if (direction is not { } unit)
         {
