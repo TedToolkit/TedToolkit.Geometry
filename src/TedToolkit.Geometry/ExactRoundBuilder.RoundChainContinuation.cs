@@ -62,7 +62,8 @@ public static partial class ExactRoundBuilder
         arc = arc.Reparameterize(new(bottom, oldDomain.V.Min));
         var lower = ExtendHemisphereRows(old, arc, section.Frame, oldStation.X);
         var joined = BSplineSurface.JoinSweepPatches([lower.SwapUV(), old.SwapUV()], preserveParameters: true).SwapUV();
-        if (!joined.LiesOnAnalyticSupport(new SphereSurface3d(frame, radius)))
+        var sphere = new SphereSurface3d(frame, radius);
+        if (!joined.LiesOnAnalyticSupport(sphere))
             return false;
 
         var rim = ReadHemisphereCrest(joined);
@@ -77,6 +78,13 @@ public static partial class ExactRoundBuilder
             return false;
         var rimA = rim.Extract(leftRail.Longitude).Reparameterize(leftRail.Clock);
         var rimB = rim.Extract(rightRail.Longitude).Reparameterize(rightRail.Clock);
+        if (!FitsSupports(leftRail, rimA) || !FitsSupports(rightRail, rimB))
+            return false;
+
+        bool FitsSupports(HemisphereRailClock rail, BSplineCurve crest) =>
+            CertifyFilletRemovalCrest(crest, sphere, capPlane,
+                body.GetEdge(rail.Pair.Dome).Tolerance, body.GetEdge(rail.Pair.Cap).Tolerance);
+
         var capA = ProjectCrest(rimA);
         var capB = ProjectCrest(rimB);
         var capForm = capPlane.CreatePatch(capDomain);

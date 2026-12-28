@@ -73,6 +73,7 @@ public sealed partial class Brep
         private readonly double[] _componentScale;
         private readonly CompensatedSum[] _total;
         private readonly BoundaryDensity _inner;
+        private readonly MassWorkScope _work;
         private readonly PlanarSurface3d? _affinePlane;
         private SplineKnotSide _stripSideU;
         private double _stripU;
@@ -80,8 +81,10 @@ public sealed partial class Brep
         private double _stripEnd;
 
         internal FaceIntegration(Brep body, BrepFace face, double tolerance, FaceIntegral integral,
-            Bounds3d? frame = null, double halfThickness = 0, Func<int, int, BrepTrim, BrepTrim>? recoverTrim = null)
+            Bounds3d? frame = null, double halfThickness = 0, Func<int, int, BrepTrim, BrepTrim>? recoverTrim = null,
+            MassWorkScope work = default)
         {
+            _work = work;
             _surface = face.Surface;
             _chart = _surface.ActiveSurfaceBounds;
             var controlBounds = frame ?? _surface.GetControlNetBounds();
@@ -368,6 +371,7 @@ public sealed partial class Brep
 
             // On an affine plane the iso integral has degree at most three. Its boundary
             // integrand on a straight nonrational trim has degree at most four.
+            _work.Poll();
             ReadBoundaryDensity(density, .5, result);
             Span<double> differences = stackalloc double[result.Length];
             Span<double> sample = stackalloc double[result.Length];

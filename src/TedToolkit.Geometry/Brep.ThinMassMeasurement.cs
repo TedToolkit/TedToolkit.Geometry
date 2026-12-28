@@ -11,20 +11,21 @@ public sealed partial class Brep
     private const double MassAxisSnapCosine = 1 - 1e-6;
 
     private void TryIntegrateTurnedMass(double relativeTolerance, FaceIntegral integral, Bounds3d bounds,
-        ReadOnlySpan<int> signs, Span<CompensatedSum> total)
+        ReadOnlySpan<int> signs, Span<CompensatedSum> total, MassWorkScope work)
     {
         try
         {
-            if (ReadThinMassTurn(relativeTolerance, bounds, signs) is not { } turn)
+            if (ReadThinMassTurn(relativeTolerance, bounds, signs, work) is not { } turn)
                 return;
 
+            work.Counters?.RecordTurnedPass();
             // Turn the geometry itself about the integration origin. Pointwise rotation of an evaluated
             // surface would expose the thin direction to the rounding of each model-space evaluation.
             var origin = bounds.Min.Midpoint(bounds.Max);
             var copy = Transform(turn.About(origin), preserveTolerances: true);
             Span<CompensatedSum> turned = stackalloc CompensatedSum[total.Length];
             turned.Clear();
-            copy.IntegrateMaterialBoundaryPass(relativeTolerance, integral, bounds, signs, turned);
+            copy.IntegrateMaterialBoundaryPass(relativeTolerance, integral, bounds, signs, turned, work);
             if (integral == FaceIntegral.MassProperties)
                 turn.Back(turned);
             foreach (var value in turned)
@@ -32,13 +33,15 @@ public sealed partial class Brep
                     return;
             turned.CopyTo(total);
         }
-        catch (Exception error) when (error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
+        catch (Exception error) when (error is not BrepMassWorkLimitException &&
+            error is ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException)
         {
             // The first measure remains usable if the optional second pass cannot be completed.
         }
     }
 
-    private MassMeasurementTurn? ReadThinMassTurn(double relativeTolerance, Bounds3d bounds, ReadOnlySpan<int> signs)
+    private MassMeasurementTurn? ReadThinMassTurn(double relativeTolerance, Bounds3d bounds, ReadOnlySpan<int> signs,
+        MassWorkScope work)
     {
         // Area moments are stable even when the volume summands cancel. They use the same
         // normalization as the first volume pass, and are needed only for a cancelling body.
@@ -47,9 +50,11 @@ public sealed partial class Brep
         Span<double> measured = stackalloc double[areaMoments.Length];
         for (var i = 0; i < signs.Length; i++)
         {
+            work.Poll();
             if (signs[i] == 0)
                 continue;
-            new FaceIntegration(this, _faces[i], relativeTolerance, FaceIntegral.AreaMoments, bounds).MeasureNormalized(measured);
+            new FaceIntegration(this, _faces[i], relativeTolerance, FaceIntegral.AreaMoments, bounds, work: work)
+                .MeasureNormalized(measured);
             var weight = Math.CopySign(Math.Abs((double)signs[i]), measured[0]);
             for (var component = 0; component < measured.Length; component++)
                 areaMoments[component].Add(weight * measured[component]);

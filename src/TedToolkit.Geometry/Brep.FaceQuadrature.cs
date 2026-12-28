@@ -34,6 +34,7 @@ public sealed partial class Brep
             var pieces = 0;
             while (count > 0)
             {
+                _work.Poll();
                 if (++pieces > MaximumBoundaryPieces)
                     throw new ArithmeticException("A face boundary integral exceeded its quadrature budget.");
                 var (low, high, depth) = pending[--count];

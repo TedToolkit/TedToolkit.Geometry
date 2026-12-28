@@ -72,7 +72,8 @@ public sealed partial class Brep
         return double.IsFinite(flux.Value) ? Math.Sign(flux.Value) : 0;
     }
 
-    private Bounds3d IntegrateMaterialBoundary(double relativeTolerance, FaceIntegral integral, Span<CompensatedSum> total)
+    private Bounds3d IntegrateMaterialBoundary(double relativeTolerance, FaceIntegral integral, Span<CompensatedSum> total,
+        MassWorkScope work = default)
     {
         var signs = new int[_faces.Length];
         foreach (var region in _regions)
@@ -92,25 +93,26 @@ public sealed partial class Brep
         if (bounds.IsInitial || bounds.MaximumLength == 0)
             return bounds;
 
-        var spread = IntegrateMaterialBoundaryPass(relativeTolerance, integral, bounds, signs, total);
+        var spread = IntegrateMaterialBoundaryPass(relativeTolerance, integral, bounds, signs, total, work);
         var volumeComponent = integral == FaceIntegral.MassProperties ? 1 : 0;
         if (spread > MassCancellationFactor * Math.Abs(total[volumeComponent].Value) &&
             !HasMassAttributes() && !_shells.Any(shell => shell.Vertex.HasValue))
-            TryIntegrateTurnedMass(relativeTolerance, integral, bounds, signs, total);
+            TryIntegrateTurnedMass(relativeTolerance, integral, bounds, signs, total, work);
         return bounds;
     }
 
     private double IntegrateMaterialBoundaryPass(double relativeTolerance, FaceIntegral integral, Bounds3d bounds,
-        ReadOnlySpan<int> signs, Span<CompensatedSum> total)
+        ReadOnlySpan<int> signs, Span<CompensatedSum> total, MassWorkScope work)
     {
         Span<double> contributions = stackalloc double[total.Length];
         var measureArea = integral == FaceIntegral.MassProperties;
         var spread = new CompensatedSum();
         for (var i = 0; i < signs.Length; i++)
         {
+            work.Poll();
             if (signs[i] == 0)
                 continue;
-            var magnitude = new FaceIntegration(this, _faces[i], relativeTolerance, integral, bounds)
+            var magnitude = new FaceIntegration(this, _faces[i], relativeTolerance, integral, bounds, work: work)
                 .MeasureNormalized(contributions);
             spread.Add(Math.Abs((double)signs[i]) * magnitude);
             if (measureArea)

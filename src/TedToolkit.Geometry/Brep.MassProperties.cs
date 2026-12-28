@@ -31,7 +31,32 @@ public sealed partial class Brep
     /// <exception cref="ArgumentOutOfRangeException">The density or relative tolerance is invalid.</exception>
     /// <exception cref="ArithmeticException">A required integral or result cannot be resolved in double precision.</exception>
     public bool TryGetMassProperties(double density, Point3d origin, out BrepMassProperties properties,
-        double relativeTolerance = 1e-6)
+        double relativeTolerance = 1e-6) =>
+        TryGetMassPropertiesCore(density, origin, out properties, relativeTolerance, default);
+
+    /// <summary>Calculates mass properties with a shared work limit across both integration passes.</summary>
+    /// <param name="density">The finite mass per unit volume, at least 1e-12.</param>
+    /// <param name="origin">The finite reference point for inertia and products.</param>
+    /// <param name="properties">The measured properties on success, or default.</param>
+    /// <param name="relativeTolerance">The finite positive relative integration tolerance, at most one.</param>
+    /// <param name="work">Counts integration polls and attempted turned passes, including on a stop.</param>
+    /// <param name="cancellationToken">Cancels face integration, including the optional turned pass.</param>
+    /// <returns>Whether a closed manifold without mass attributes has measurable volume and mass.</returns>
+    /// <exception cref="ArgumentNullException">The work counter is null.</exception>
+    /// <exception cref="ArgumentException">A coordinate of the reference origin is nonfinite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The density or relative tolerance is invalid.</exception>
+    /// <exception cref="ArithmeticException">A required integral or result cannot be resolved in double precision.</exception>
+    /// <exception cref="BrepMassWorkLimitException">An integration poll exceeded the caller's limit.</exception>
+    /// <exception cref="OperationCanceledException">The caller requested cancellation.</exception>
+    public bool TryGetMassProperties(double density, Point3d origin, out BrepMassProperties properties,
+        double relativeTolerance, BrepMassWork work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return TryGetMassPropertiesCore(density, origin, out properties, relativeTolerance, new(work, cancellationToken));
+    }
+
+    private bool TryGetMassPropertiesCore(double density, Point3d origin, out BrepMassProperties properties,
+        double relativeTolerance, MassWorkScope work)
     {
         properties = default;
         SplineArcLength.ValidateRelativeTolerance(relativeTolerance);
@@ -39,12 +64,13 @@ public sealed partial class Brep
             throw new ArgumentOutOfRangeException(nameof(density));
         if (!origin.IsFinite)
             throw new ArgumentException("A finite reference origin is required.", nameof(origin));
+        work.CancellationToken.ThrowIfCancellationRequested();
         if (HasMassAttributes() || !IsManifoldSolid)
             return false;
 
         Span<CompensatedSum> integrals = stackalloc CompensatedSum[MassPropertyComponents];
         integrals.Clear();
-        var bounds = IntegrateMaterialBoundary(relativeTolerance, FaceIntegral.MassProperties, integrals);
+        var bounds = IntegrateMaterialBoundary(relativeTolerance, FaceIntegral.MassProperties, integrals, work);
         if (bounds.IsInitial || bounds.MaximumLength == 0)
             return false;
 

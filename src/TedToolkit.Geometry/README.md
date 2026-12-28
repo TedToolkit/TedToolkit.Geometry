@@ -85,6 +85,21 @@ through holes, pass the outer loop and every hole loop together. The slot
 coordinates are in the hinge frame. Apply the same rotation with
 `LivingHingePattern.TurnFrame` when placing the outlines.
 
+To cut the plate in the example, keep the original sketch frame and pass the
+same field to `LivingHingeCut.Create`. The returned tool reaches beyond
+both caps. `CutThroughPrism` checks that the plate has a uniform section
+along the sketch normal and that the tool spans its thickness.
+
+```csharp
+var cut = LivingHingeCut.Create([body], sketch, [field], spec);
+var slotted = cut.CutThroughPrism(body);
+Console.WriteLine(slotted.GetVolume(1e-8));
+```
+
+Use `BrepMassWork` with the `TryGetMassProperties` overload to set a shared
+poll limit for the initial integration and the optional rotated pass. Read
+`TurnedPasses` to see whether the part required a second integration.
+
 ## Related packages
 
 This package has no dependencies on the sibling Geometry packages. Use [TedToolkit.Geometry.Record](https://www.nuget.org/packages/TedToolkit.Geometry.Record) for portable data, [TedToolkit.Geometry.Convert](https://www.nuget.org/packages/TedToolkit.Geometry.Convert) for exchange, [TedToolkit.Geometry.Ops](https://www.nuget.org/packages/TedToolkit.Geometry.Ops) for record-based modeling, and [TedToolkit.Geometry.Tess](https://www.nuget.org/packages/TedToolkit.Geometry.Tess) for meshes.
