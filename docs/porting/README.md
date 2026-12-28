@@ -47,15 +47,16 @@ full Release suite passes against the
    and any unresolved parity differences.
    [Core fixture loader](../../tests/TedToolkit.Geometry.Tests/SolidCoreReference.cs) ·
    [Core capture tool](../../build/Geometry.Reference/CurrentCapture.cs)
-3. **Verify in Release at the right scope.** Reuse the incremental build for
-   related targeted runs and record build and test times separately. Run
-   the full Release suite when the capability is integrated, or earlier
-   for changes to shared solvers, topology invariants, or interoperability
-   contracts. Tie each result to the source and build it tested, including
-   local changes. When work continues during a background full run, keep
-   its output directory intact and record SHA-256 hashes of its managed
-   assemblies and input fixtures. Track slow tests separately so their
-   timing and outcomes stay visible.
+3. **Group Release verification.** Freeze one incremental build of the
+   related changes. Run the affected public entries, shared solver and history
+   controls and pending rechecks together. Repair a failure in the next
+   targeted group. Keep expensive tail measurements separate from the
+   ordinary group when they were already replayed on an identical kernel.
+   Reserve one unfiltered run for the latest cumulative integration candidate
+   after the targeted receipt passes. Record the build, test and receipt
+   times separately. Hash the frozen managed assemblies and fixtures before
+   and after each run.
+
 4. **Leave a restart point.** Update the owning ledger with what callers
    can use and what remains open. Record the next actionable step and the
    latest test result or active run handle. Read the current evidence count
@@ -64,9 +65,32 @@ full Release suite passes against the
 
 #### Release batch receipts
 
-During a porting batch, reuse the frozen build and run the affected public
-regressions together with any pending rechecks. Run the full Release suite
-on the final integration candidate.
+Use a fresh directory per frozen Release candidate. The runner expects
+`candidate/` and `candidate-sha256.json` alongside the build evidence.
+List the affected test classes. The runner includes classes with outstanding
+rechecks from the previous receipt and verifies the manifest on both sides
+of execution.
+
+```powershell
+$previous = '.reference/port-verification/batch-a'
+$current = '.reference/port-verification/batch-b'
+$classes = 'PairJetParityTests', 'DenseSplineCurveIntersectionTests', 'SplineTangentContactTests'
+./build/run-release-batch.ps1 -RunDirectory $current -TestClass $classes -PreviousReceipt $previous
+```
+
+For the integration checkpoint, use the same frozen directory. Schedule
+this once per cumulative release or explicit full-suite request. Finish the
+performance replays first to avoid adding CPU load to the suite. The runner
+checks that the targeted receipt passed on these exact files, the pending
+queue is empty and this directory has no previous full attempt.
+
+```powershell
+./build/run-release-batch.ps1 -RunDirectory $current -Integration
+```
+
+For a failed full run, inspect the case IDs and carry them into the next
+targeted group. Keep the original full result and its timing. Use the
+[performance notes](release-performance.md) to compare runs.
 
 Replay frozen runs in candidate order to write a receipt and pending rechecks
 in the newest run directory. The receipt script requires PowerShell 7.2 or later
