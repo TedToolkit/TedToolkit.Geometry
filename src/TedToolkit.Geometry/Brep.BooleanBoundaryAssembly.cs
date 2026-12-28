@@ -157,8 +157,9 @@ public sealed partial class Brep
             mates.Add(mate);
         }
         // Tracked imprints identify shortened source edges and distinguish new sections.
-        if (classified.First.Imprint.Edges.Count != 0 || classified.Second.Imprint.Edges.Count != 0 ||
-            classified.First.Imprint.Vertices.Count != 0 || classified.Second.Imprint.Vertices.Count != 0)
+        var imprinted = classified.First.Imprint.Edges.Count != 0 || classified.Second.Imprint.Edges.Count != 0 ||
+            classified.First.Imprint.Vertices.Count != 0 || classified.Second.Imprint.Vertices.Count != 0;
+        if (imprinted)
         {
             if (lineage?.TrackTransverseImprints == true && classified.First.Imprint.Edits is not null &&
                 classified.Second.Imprint.Edits is not null && ReferenceEquals(first, classified.First.Body) &&
@@ -169,7 +170,9 @@ public sealed partial class Brep
         }
         return AssembleBooleanBoundary(first, second, selected.First.AsSpan(), selected.Second.AsSpan(), mates, tolerance, cancellationToken,
             matchSplineTrimIntervals: true, lineage: lineage, provenance: provenance,
-            guardUnionMaterial: operation == BrepBooleanOperation.Union).PlaceBooleanFaceCorners(cancellationToken);
+            guardUnionMaterial: operation == BrepBooleanOperation.Union,
+            uncutDifference: operation == BrepBooleanOperation.Difference && !imprinted && mates.Count == 0)
+            .PlaceBooleanFaceCorners(cancellationToken);
     }
 
     private static bool HasOneRetainedUse(Brep body, BrepEdgeId edge, HashSet<BrepFaceId> faces)
@@ -188,7 +191,7 @@ public sealed partial class Brep
         IEnumerable<(bool Other, BrepEdgeId Edge)>? planarCuts = null, bool matchSplineTrimIntervals = false,
         bool mergeContinuousSplineBands = false, IReadOnlyList<PeriodicBandDeparture>? movedBands = null, ShellLineage? lineage = null,
         BrepBooleanTrace? provenance = null, IReadOnlyDictionary<(bool Other, BrepEdgeId Edge), ProtoOmittedSection>? droppedSections = null,
-        bool guardUnionMaterial = false,
+        bool guardUnionMaterial = false, bool uncutDifference = false,
         (ProtoFaceSectionImprint Primary, BooleanOrderedClassification Order)? commonEdgeMerge = null)
     {
         if (firstSides.IsEmpty && secondSides.IsEmpty)
@@ -348,7 +351,13 @@ public sealed partial class Brep
             boundary = boundary.MergeContinuousBooleanBands(mates.Select(mate => edgeIds[(false, mate.First)]), departures,
                 null, null, cancellationToken, out _, out _, provenance);
         }
-        var result = BrepStitcher.AssembleSelectedBoundary(boundary, cancellationToken);
+        // Keep the normal face walk and its source maps even when a thin wall
+        // needs a geometric containment proof in place of the winding integral.
+        var result = BrepStitcher.TryAssembleSelectedBoundary(boundary, cancellationToken);
+        if (result is null && uncutDifference && firstSides.Length == first._faces.Length && secondSides.Length == second._faces.Length)
+            result = first.TrySubtractNestedBox(second, boundary, tolerance, cancellationToken);
+        if (result is null)
+            throw new InvalidOperationException(BrepStitcher.AmbiguousMaterialSides);
         if (guardUnionMaterial && !RetainsUnionMaterial(result, boundary._shells[0].Faces))
             throw new InvalidOperationException("The union lost a material region at its selected boundary.");
         if (!result.IsManifoldSolid || result.CheckTopology(cancellationToken).Length != 0)

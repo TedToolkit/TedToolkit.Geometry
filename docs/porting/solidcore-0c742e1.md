@@ -1917,7 +1917,7 @@ evidence.
 The 2E80 cone probes originally failed during side selection and section
 matching. The new axial difference checks the input surfaces, trim domains,
 direction, through travel and station separation. The two surviving walls
-share the intersection ring. For a strictly nested axial box, reversing
+share the intersection ring. For a strictly nested axis-aligned box, reversing
 the cutter wall leaves a bounded void. The displaced cavity and open
 pocket control exercise orientation and fallback. The five turned-mass
 cases include both cone widths, the two box orientations and the tilted tube.
@@ -1972,6 +1972,42 @@ Its report SHA-256 is
 The 106-batch targeted receipt references 16 resolved full-suite failures.
 The pending list and filter were empty after the targeted batch. The failed targeted runs
 above remain in the history. Each failed case has a later passing witness.
+
+### Wave 2E85 — preserve the original face order during box cuts
+
+Wave 2E84 ran the complete frozen Geometry Release suite. It passed 19,582
+of 19,583 in 01:13:36.697. The runner reported no skips, cancellations,
+timeouts or flaky cases. The [closed shell history case](../../tests/TedToolkit.Geometry.Tests/OpsTests/OffsetHistoryTests.cs)
+failed for `history-shell-box-closed, -1, False`. The first different vertex
+was at character index 149 of the serialized record. The ordinary edit had
+used a new containment path before walking the original boundary. The
+history edit still copied vertices as the first incident edge visited them.
+
+Replaying the two ordinary boxes on 2E82 returned the outer order
+`0, 2, 5, 3, 4, 1` and the corresponding inner indices plus six. The thin
+box in `properties.rs` failed during the material-side count. Wave 2E85
+keeps the original face walk, edge uses, vertex identifiers and source maps.
+A closed, uncut difference can use the strict box containment proof only
+when material assignment fails. The [two exact orders](../../tests/TedToolkit.Geometry.Tests/NestedBoxDifferenceParityTests.cs)
+are independently asserted on the original asymmetric cut and the
+200 × 400 × 300 thin stock. A tool crossing the top face leaves an open
+pocket. Ordinary cone differences also take the general path first. The axial proof can rescue the two
+originally refused cuts, with cancellation and provenance checks intact.
+
+| Release evidence | Cases | Report SHA-256 |
+| --- | ---: | --- |
+| 2E84 Geometry unfiltered | 19,582/19,583 | `4B76ADB75CB77CD3318D43DA5A03358B99C346959534FD8FCC77A5209C4BF2D1` |
+| 2E85 Geometry targeted | 280/280 | `53E1D201D0640337CA6669A0BB66C7E03C9BF3409F73E95C47BAD17A4967BE75` |
+| 2E85 Sketch unfiltered | 304/304 | `618E7832F45A1BFB1814BC1DCAE5C25E97E4C7E0D8E8CD6AEA3884597F1FDA13` |
+
+The 2E85 Release build took 03:09.478 and the targeted runner took
+01:47.517. Both the Geometry and matching Sketch Release runs checked
+their frozen manifests. The targeted run included all 31 `OffsetHistoryTests`
+and the exact failing argument row. The 107-batch replay kept the original
+failure and recorded its later pass against the same identity. There were
+17 resolved cases and zero open rechecks. Full-suite coverage ends at
+2E84. Wave 2E85 has targeted Geometry evidence and unfiltered Sketch
+evidence.
 
 ### Additional native performance audits
 

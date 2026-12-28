@@ -115,9 +115,6 @@ public sealed partial class Brep
                 prepareZones ? second.WithPlanarStripEntityZones() : second, cancellationToken);
             return operation == BrepBooleanOperation.Intersection ? CreateEmptyBody(zone) : ReadRetainedOperand(first);
         }
-        if (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
-            first.TrySubtractNestedBox(second, zone, cancellationToken) is { } nestedWall)
-            return nestedWall;
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionSeparatedShells(first, second, zone, cancellationToken) is { } separated)
             return separated;
@@ -138,9 +135,6 @@ public sealed partial class Brep
             return ReadRetainedOperand(splineContact);
         if (TryCombineCoincidentAxialBands(first, second, operation, zone, cancellationToken, lineage) is { } axial)
             return ReadRetainedOperand(axial);
-        if (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
-            first.TrySubtractAxialBore(second, zone, cancellationToken) is { } bored)
-            return bored;
         if (operation == BrepBooleanOperation.Union && lineage is null && provenance is null &&
             TryUnionShortRibFrustum(first, second, zone, cancellationToken) is { } ribbedFrustum)
             return ribbedFrustum;
@@ -235,19 +229,33 @@ public sealed partial class Brep
             }
             throw;
         }
-        var classified = ClassifyBooleanFaces(intersections, zone, cancellationToken,
-            trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true,
-            planarStripBand: operation == BrepBooleanOperation.Union ? stripBand : null);
-        if (operation == BrepBooleanOperation.Difference && !intersections.Edges.IsEmpty)
+        try
         {
-            var selected = classified.SelectBoundary(operation);
-            // A contact imprint can divide the retained boundary without cutting any material.
-            if (selected.Second.IsEmpty && selected.First.Length == classified.First.MaterialSides.Count(side => side.HasValue))
-                return ReadRetainedOperand(first);
+            var classified = ClassifyBooleanFaces(intersections, zone, cancellationToken,
+                trackProvenance: provenance is not null || lineage?.TrackTransverseImprints == true,
+                planarStripBand: operation == BrepBooleanOperation.Union ? stripBand : null);
+            if (operation == BrepBooleanOperation.Difference && !intersections.Edges.IsEmpty)
+            {
+                var selected = classified.SelectBoundary(operation);
+                // A contact imprint can divide the retained boundary without cutting any material.
+                if (selected.Second.IsEmpty && selected.First.Length == classified.First.MaterialSides.Count(side => side.HasValue))
+                    return ReadRetainedOperand(first);
+            }
+            if (provenance is not null)
+                provenance.Imprints = (classified.First.Imprint, classified.Second.Imprint);
+            return AssembleBooleanBoundary(classified, operation, zone, cancellationToken, lineage, provenance);
         }
-        if (provenance is not null)
-            provenance.Imprints = (classified.First.Imprint, classified.Second.Imprint);
-        return AssembleBooleanBoundary(classified, operation, zone, cancellationToken, lineage, provenance);
+        catch (Exception error) when (operation == BrepBooleanOperation.Difference && lineage is null && provenance is null &&
+            error is InvalidOperationException or NotSupportedException &&
+            first._faces is [{ SurfaceLabel: ConeFaceLabel }, ..] && second._faces is [{ SurfaceLabel: CylinderFaceLabel }, ..])
+        {
+            // A transverse circle near an end can lose its UV sector or material side.
+            // Retry only if the original, complete supports certify the whole cut.
+            cancellationToken.ThrowIfCancellationRequested();
+            if (first.TrySubtractAxialBore(second, zone, cancellationToken) is not { } bored)
+                throw;
+            return bored;
+        }
 
         Brep ReadRetainedOperand(Brep result)
         {

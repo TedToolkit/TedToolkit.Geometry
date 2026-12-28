@@ -9,9 +9,10 @@ public sealed partial class Brep
 {
     // The six outward axial half-spaces certify strict containment. There are
     // two uncut shells, so no new intersection curves or face samples are needed.
-    private Brep? TrySubtractNestedBox(Brep tool, double zone, CancellationToken cancellationToken)
+    private Brep? TrySubtractNestedBox(Brep tool, Brep boundary, double zone, CancellationToken cancellationToken)
     {
-        if (_faces.Length != 6 || tool._faces.Length != 6)
+        if (_faces.Length != 6 || tool._faces.Length != 6 || boundary._shells.Length != 1 ||
+            boundary._faces.Length != _faces.Length + tool._faces.Length || boundary._shells[0].Faces.Length != boundary._faces.Length)
             return null;
 
         try
@@ -26,19 +27,20 @@ public sealed partial class Brep
                     return null;
             }
 
-            // The cutter's former material side now faces the bounded void.
-            // Keep its opposite side in the material, after the outer shell.
-            var pair = BrepStitcher.Compose([this, tool]);
-            var outside = new BrepFaceUse[_faces.Length];
-            var inside = new BrepFaceUse[tool._faces.Length];
+            // Reuse the copied trims and their IDs. Both source maps refer to
+            // this edge and vertex order, not the input tables' storage order.
+            var uses = boundary._shells[0].Faces;
+            var outside = uses[.._faces.Length].ToArray();
+            var inside = uses[_faces.Length..].ToArray();
             for (var i = 0; i < outside.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                outside[i] = ReadOutwardFaceUse(new(i));
                 var wall = tool.ReadOutwardFaceUse(new(i));
-                inside[i] = new(new(_faces.Length + wall.Face.Index), !wall.IsReversed);
+                if (outside[i] != ReadOutwardFaceUse(new(i)) || inside[i].Face.Index != _faces.Length + wall.Face.Index ||
+                    inside[i].IsReversed == wall.IsReversed)
+                    return null;
             }
-            var result = BuildNestedWall(pair, outside, [inside], zone, cancellationToken);
+            var result = BuildNestedWall(boundary, outside, [inside], zone, cancellationToken);
             return result.CheckBrep(BrepValidationLevel.Full, cancellationToken: cancellationToken).IsValid ? result : null;
 
             bool Separated(double low, double high) => Math.BitIncrement(low + clearance) < high;

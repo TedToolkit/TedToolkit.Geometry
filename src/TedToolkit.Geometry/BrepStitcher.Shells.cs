@@ -6,14 +6,21 @@ namespace TedToolkit.Geometry;
 
 public static partial class BrepStitcher
 {
+    internal const string AmbiguousMaterialSides = "A selected Boolean face must separate material from void.";
+
     internal static Brep AssembleSelectedBoundary(Brep boundary, CancellationToken cancellationToken) =>
-        new StitchState(boundary, solid: true, wellFormed: true).AssembleFromSelectedSides(cancellationToken);
+        TryAssembleSelectedBoundary(boundary, cancellationToken) ?? throw new InvalidOperationException(AmbiguousMaterialSides);
+
+    // Null means a closed selection whose region classification did not assign
+    // exactly one material side per face. Open or inconsistent shells still throw.
+    internal static Brep? TryAssembleSelectedBoundary(Brep boundary, CancellationToken cancellationToken) =>
+        new StitchState(boundary, solid: true, wellFormed: true).TryAssembleFromSelectedSides(cancellationToken);
 
     private sealed partial class StitchState
     {
         private readonly HashSet<BrepRegionId> _collapsedRegions = [];
 
-        public Brep AssembleFromSelectedSides(CancellationToken cancellationToken)
+        public Brep? TryAssembleFromSelectedSides(CancellationToken cancellationToken)
         {
             for (var i = 0; i < _source.Faces.Length; i++)
                 _changedFaces.Add(new(i));
@@ -30,7 +37,7 @@ public static partial class BrepStitcher
                         materialUses[use.Face.Index]++;
             }
             if (materialUses.Any(count => count != 1))
-                throw new InvalidOperationException("A selected Boolean face must separate material from void.");
+                return null;
             return new(_source.Vertices.ToArray(), [.. _edges], _loops, _source.Faces.ToArray(), shells, regions,
                 tolerance: _source.Tolerance);
         }
