@@ -100,6 +100,18 @@ surface. Their trims are reconstructed from the spatial boundaries in
 that form's coordinates. Both face families use the same edge and
 vertex tables as spline faces.
 
+A `CONICAL_SURFACE` can carry a zero or very small signed half-angle.
+Use `ReadAnalyticSurface` to see the value as written. A face can use a
+cylinder when its entire boundary stays within the file tolerance and the
+loop does not enclose the apex. For a stack of offsets, the test applies to
+the final radius. A cone stored in CADIR keeps its nonzero angle.
+
+An imported open cone band can carry a rational curve with a quarter-turn
+parameter on each closed rim. When you export a single-face sheet to
+CADIR, the writer can recover both circular rims and the cone together.
+If either label fails the geometric checks, the sheet keeps its spline
+representation.
+
 The [sweep and offset rules](step-sweeps.md) resolve circular extrusions
 as cylinders and circular revolutions as ring tori during face assembly.
 Line, polyline, spline, and conic extrusions use bounded tensor-product splines.

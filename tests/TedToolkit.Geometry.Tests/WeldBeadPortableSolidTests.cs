@@ -62,6 +62,31 @@ internal sealed class WeldBeadPortableSolidTests
     }
 
     [Test]
+    [Arguments(-1, 0)]
+    [Arguments(0, 3)]
+    public async Task Should_reject_an_unknown_shape_on_a_portable_full_circle_after_reading_the_supports(int start, int end)
+    {
+        var cylinder = new CylinderSurface3d(Frame3d.Identity, 5);
+        var plane = new PlanarSurface3d(default, new(1, 0, 0), new(0, 1, 0));
+        var circle = new CircleRecord(default, new(1, 0, 0), new(0, 1, 0), 5);
+        var first = new WeldBeadSupportRecord(SurfaceConverter.ToRecord(cylinder));
+        var second = new WeldBeadSupportRecord(SurfaceConverter.ToRecord(plane));
+        var span = new ParameterInterval(-.3, Math.Tau - .3);
+        var invalid = new WeldBeadSupportRecord(SurfaceConverter.ToRecord(new SphereSurface3d(Frame3d.Identity, 5)));
+        var built = WeldBeadOperations.TryBuildCurvedSolid(circle, span, invalid, second, 2, 2, 0,
+            (WeldBeadEnd)start, (WeldBeadEnd)end, 1e-4, out var solid, out var failure);
+        await Assert.That(built).IsFalse();
+        await Assert.That(solid).IsNull();
+        await Assert.That(failure.Reason).IsEqualTo(WeldBeadStationRefusal.FirstSupport);
+
+        built = WeldBeadOperations.TryBuildCurvedSolid(circle, span, first, second, 2, 2, 0,
+            (WeldBeadEnd)start, (WeldBeadEnd)end, 1e-4, out solid, out failure);
+        await Assert.That(built).IsFalse();
+        await Assert.That(solid).IsNull();
+        await Assert.That(failure.Reason).IsEqualTo(WeldBeadStationRefusal.EndZones);
+    }
+
+    [Test]
     public async Task Should_join_four_segments_around_a_closed_weld_without_end_caps()
     {
         var cylinder = new CylinderSurface3d(Frame3d.Identity, 5);

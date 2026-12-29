@@ -375,6 +375,8 @@
     <None Include="../Reference/Step/step_unlisted_addendum.txt" Link="Reference/step_unlisted_addendum.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/Step/step_assembly.stp" Link="Reference/step_assembly.stp" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/tests/step-conformance/cylinder_placed.step" Link="Reference/cylinder_placed.step" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/tests/step-conformance/cylinder_nurbs.step" Link="Reference/cylinder_nurbs.step" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../externals/solidcraft/tests/step-conformance/dome_nurbs.step" Link="Reference/dome_nurbs.step" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/step_analytic_faces.solidcore.json" Link="Reference/step_analytic_faces.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/step_singular_faces.solidcore.json" Link="Reference/step_singular_faces.solidcore.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/step_exact_round.solidcore.json" Link="Reference/step_exact_round.solidcore.json" CopyToOutputDirectory="PreserveNewest" />

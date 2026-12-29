@@ -202,7 +202,7 @@ public sealed partial class BSplineSurface
     }
 
     // solidcore-kernel/src/nurbs/network.rs::fit_failed attributes only single-target solves.
-    private static BSplineCurve FitNetworkSamples(Point3d[] points, double[] sites, bool alongU, int index,
+    internal static BSplineCurve FitNetworkSamples(Point3d[] points, double[] sites, bool alongU, int index,
         bool crossTangent, int degree = 3)
     {
         try

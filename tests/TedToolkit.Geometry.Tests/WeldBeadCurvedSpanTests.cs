@@ -40,6 +40,21 @@ internal sealed class WeldBeadCurvedSpanTests
         await Assert.That(failure.Reason).IsEqualTo(WeldBeadStationRefusal.EndZones);
     }
 
+    [Test]
+    [Arguments(-1, 0, false)]
+    [Arguments(0, 3, true)]
+    public async Task Should_reject_an_unknown_end_even_when_the_spans_cover_the_entire_circle(int start, int end, bool split)
+    {
+        // Empty spans mean the whole circle. Touching halves become the same
+        // closed joint before the operation chooses whether to add end caps.
+        ParameterInterval[] spans = split ? [new(0, Math.PI), new(Math.PI, Math.Tau)] : [];
+        var built = CreateCircularJoint().TryBuildSolids(spans, 2, 2, 0, (WeldBeadEnd)start, (WeldBeadEnd)end,
+            1e-4, out var solids, out var failure);
+        await Assert.That(built).IsFalse();
+        await Assert.That(solids.IsEmpty).IsTrue();
+        await Assert.That(failure.Reason).IsEqualTo(WeldBeadStationRefusal.EndZones);
+    }
+
     private static WeldBeadStationEvaluator CreateCircularJoint()
     {
         var cylinder = new CylinderSurface3d(Frame3d.Identity, 5);

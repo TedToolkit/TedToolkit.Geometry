@@ -171,7 +171,7 @@ public sealed partial class StepGeometryReader
                 trace.FaceWithoutPlanarArea = id;
             throw new StepGeometryException(id, "The planar boundary does not enclose a two-dimensional extent.");
         }
-        if (!implicitPlane)
+        var projected = implicitPlane ? null :
             MeasurePlanarSplineGaps(id, plane, bounds.Edges, uses, topology, tolerance);
         if (outer != 0)
             (uses[0], uses[outer]) = (uses[outer], uses[0]);
@@ -188,6 +188,8 @@ public sealed partial class StepGeometryReader
         var face = FaceRecord.FromPlane(SurfaceConverter.WritePlane(plane), new(domain.Min.X, domain.Min.Y, domain.Max.X, domain.Max.Y),
             loopIndices.MoveToImmutable(), firstSideIsReversed: faceReversed);
         topology.CoverPlanarSplineGaps(uses);
+        if (projected is not null)
+            topology.CoverProjectedSplineLifts(id, plane, face, loops, projected, tolerance);
         return face;
     }
 

@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **69 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **70 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -527,7 +527,7 @@ The following dispositions follow the individual upstream patches. They do not a
 | `58680e2` | Curve-query, projection and line-family values move with the original public paths. The line-family error replaces its derive with the same explicit display implementation. Managed portable profile/projection records already live in Record; the move adds no geometry behavior. |
 | `890070d` | The thread catalogue values move unchanged, with the original record import path retained. `ThreadCatalogueRecord.cs` and the other catalogue records are already separate from the geometry algorithms. |
 | `0a66f01` | Partial: the native tray's analytic expected volume is corrected to 145524.7077157 mm³, using the perimeter derivative `3π/2 + 2` for its one sharp corner and three R10 corners. There is no matching managed numerical fixture at this value. Carry this witness into B4 (`57944e6`, `402d5cb`, `275da1e`); completion requires the actual tray operation, not just the analytic integral. |
-| `ab93bcd` | Partial: weld data move to `solidcore-weld-values`, including bead face/sizes, joints and ends. The moved variants retain their fields and re-exports; unknown future sizes, joints and ends now explicitly refuse in Rust. Managed weld record values and end-zone enum checks exist, but the corresponding full portable refusal paths still require D3 scope review. |
+| `ab93bcd` | Reviewed in 2E100. Both weld ends are validated on closed paths. The managed joint records an edge and two explicit leg lengths. |
 
 ### Host-boundary audit
 
@@ -1264,7 +1264,7 @@ recorded independently from the patch-set and Sketch candidates.
 
 2K4c ran 300 tests with 0 skips against 2E25 Geometry SHA-256 `940F50ABC7C30F96D3F69C97FC1DE67A07D16A7B5237FF55294E19D68484B10C`. Its TUnit report SHA-256 is `6CE6DB9D038A9D6A582656182A43066D9F09789F318A78EB1722269B2671D388`.
 
-Across 303 behavior candidates, 69 have targeted evidence and one is outside the managed scope. The remaining 233 include 22 partial items. There are 63 completed audit decisions and 9 partial audits, plus 13 host-side decisions.
+Across 303 behavior candidates, 70 have targeted evidence and one is outside the managed scope. The remaining 232 include 22 partial items. There are 64 completed audit decisions and 8 partial audits, plus 13 host-side decisions.
 
 ### Wave 2E26 and 2K4e — assembled patches, trimmed windings and projection updates
 
@@ -2475,14 +2475,15 @@ the other faces can still select the chart.
 [StepSphereSharedSupportSeamParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepSphereSharedSupportSeamParityTests.cs)
 uses the pinned `step_poles.stp` as a basis for three constructed inputs.
 
-**#31145 reference change.** The historical aggregate body-order file
-records zero notes on entity #52. The input reverses the exterior shell
-#10 with #42 while #50 and #51 keep #10. The current
-`solidcore-step/src/assembly.rs` reports a reversal of
-an inward exterior on a body with cavities. The import-order test checks
-the single exact message for this old row and still checks every other
-record field and all other rows. The historical capture retains its
-original source and contents.
+**#31145 reference change.** Entity #52 uses #42 to reverse the exterior
+shell #10 while #50 and #51 retain #10. The current
+`solidcore-step/src/assembly.rs` reports that reversal on a solid with
+cavities. The ninth field of the historical capture records whether
+the reader reported the file tolerance. Shell diagnostics are independent of that field.
+2E99k checked the exact reversal message for #52 but used the presence
+of any note on the other rows. Wave 2E100 checks the file-tolerance
+flag on every row, following `tests/Reference/SolidCore/src/step_file_import.rs`,
+and checks the single exact reversal note on #52 separately.
 
 **Release verification.**
 
@@ -2514,6 +2515,171 @@ native capture or historical allowance replacement was used.
   case ID and arguments on the later candidates. The last unfiltered run
   remains 2E88. The 2E99k test assembly SHA-256 is
   `CA7253DC0C1C2D050D8A85DF35DACB0C5A04F9BBB06E2281D4661188098C1B1A`.
+
+### Waves 2E100–2E100c — conical STEP faces, line trims and weld ends
+
+**#33979.** [StepNearCylinderParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepNearCylinderParityTests.cs)
+covers the raw half-angle in `solidcore-step/src/geom_tests.rs` and the
+file cases in `topology_tests.rs` (#33823). A zero angle and both signs
+of a rounding-sized angle remain available on the authored support.
+Only the bounded face can determine whether the cylinder of the same
+reference radius fits. The reader bounds the change in radius over the
+boundary supports. A single loop winding around the apex keeps its cone.
+For offsets it tests the composed radius. The CADIR reader uses the
+stored support, matching `solidcore-cadir/src/lib.rs`.
+
+**#32683, line segments.** A STEP line is stored as a segment with the
+trim on the same parameter interval. Following `solidcore-ops/src/curve_gap.rs`
+and `solidcore-kernel/src/curve/line.rs`, the STEP proof builds a linear
+spline through the two evaluated endpoints. It subtracts the rounding
+allowance from the early exit threshold and adds it to the cutoff.
+The final certificate includes that allowance. If it cannot prove a
+finite bound within the growth limit, the reader uses the existing
+17 stations. [StepLineSplineLiftParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepLineSplineLiftParityTests.cs)
+replaces the spatial spline in `step_spline_shell.stp` with a line at
+twice unit speed. A cubic trim originally on 7 through 11 agrees at all
+17 stations and peaks at δ/(2√3) between them. The public import checks
+both endpoints, the recorded trim and the unaffected edges. A restricted
+interval and a refusal at the cap exercise the internal proof.
+
+**#32683, rational circular forms.** The
+[stored conic cases](../../tests/TedToolkit.Geometry.Tests/StepTests/StepStoredConicLiftParityTests.cs)
+read `cylinder_nurbs.step` and `dome_nurbs.step` from the pinned
+`tests/step-conformance` directory. Both imports keep two weighted
+quadratic arcs on integer intervals and 1e−7 mm on every edge, as in
+`solidcore-step/src/topology_tests.rs::spline_circles_a_rounding_past_a_quarter_line_end_on_it`.
+The cylinder has two labeled rims. The dome stores one labeled circle and
+an exact rational quarter meridian from the spline patch. Its start,
+end, midpoint and radius are checked on [0, 1]. The final lift proof
+checks both uses of the seam and the rims against the fitted trims.
+The two authored files supply spatial curves without parameter curves.
+
+**#34257, single-target solves.** [NetworkDerivativeFitParityTests](../../tests/TedToolkit.Geometry.Tests/NetworkDerivativeFitParityTests.cs)
+exercises the single-target adapter in `BSplineSurface.CertifiedGordon`.
+It extends the source-level witness in `solidcore-kernel/src/nurbs/network.rs::fit_failed`
+to both derivative fields. Four distinct sites on one cubic span put
+the first interior pivot below the solve floor. The refusal identifies
+the authored family, index and derivative flag. Repeating a site gives
+an argument error. The shared solve and input preflight retain their own
+public witnesses. A public derivative failure and a fresh native capture
+remain open.
+
+**Audit #31513.** The pin moves Size, End and Placed to
+`solidcore-weld-values/src/lib.rs`. The managed joint record addresses
+a part, an edge and two leg lengths directly. It has no variant tag for
+an unknown choice of size or placement. The current API for throat
+conversion computes leg length separately. The managed end enum can
+carry an unrecognized value. `solidcore-ops/src/bead.rs::bead_end`
+refuses it before constructing the weld. A complete closed path skips
+the end planner, so the same check now runs before dividing that path
+into four zones. [WeldBeadCurvedSpanTests](../../tests/TedToolkit.Geometry.Tests/WeldBeadCurvedSpanTests.cs)
+and [WeldBeadPortableSolidTests](../../tests/TedToolkit.Geometry.Tests/WeldBeadPortableSolidTests.cs)
+cover empty and merged spans, either invalid end and the priority of a
+bad first support. See the joint record and the two end planners for the supported shapes.
+
+**Release verification.** Wave 2E100 passed 1,727 of 1,728 cases in
+167 classes. Incremental build took 65.83 s and the targeted run took
+127.35 s. The file-order capture and the line, network and weld cases
+passed. The sole failure exercised STEP import followed by CADIR export
+and reimport. The STEP rims carried rational forms with authored circle
+labels. The writer used the spline fallback. Reimport rejected a face
+domain outside its spline's support. The direct CADIR case in 2E100b
+preserves the original ID, angle (0.0002 radians), radii and file
+tolerance (0.005 mm). It checks the cone stored explicitly in the input,
+including its topology and the height of its chart. Wave 2E100d replays the original
+STEP-to-CADIR path separately.
+
+2E100b passed 491 of 492 cases in 38 classes, including all 15 near-cylinder
+rows. Build took 33.34 s and targeted execution took 65.11 s. On the dome
+the fitted boundary supplied a seam parameter of 9.02916624220919e−48.
+The corresponding STEP vertex coincides with the evaluated knot at zero.
+The spline cap now checks that spatial witness before constructing the
+seam and both UV uses. The rule protects distinct nearby vertices and
+the first distinct knot. The integer-parameter assertion is exact.
+
+2E100c passed all 621 cases across 51 classes. The incremental build
+took 7.71 s. The targeted run took 75.93 s. Both earlier failures passed
+with the original case IDs and arguments. The runner verified 1,002
+frozen files after execution. The receipt links 116 batches with 14
+historical resolutions and no pending rechecks. The latest unfiltered
+local run is still 2E88. The 2E100c test assembly SHA-256 is
+`F7A8DA4CB1B0ADE7A5A9EBF2ECC0FF064AD26AA8BEA9C280868BDBD3DDA88BEA`.
+
+### Waves 2E100d–2E100f — CADIR cone bands, planar trims and extension checks
+
+**#33979.** [CadIrImportedConeBandParityTests](../../tests/TedToolkit.Geometry.Tests/CadIrImportedConeBandParityTests.cs)
+reads the original 2E100 wall from STEP at half-angle 2e−4 and writes it with
+a CADIR tolerance of 0.005 mm. A complete circle has a four-quarter spline
+interval but the analytic label runs in radians. A cone band needs two
+verified rims. The writer checks the canonical band and each rim against
+its circle, then reads the proposed sheet before committing the pair.
+An unproved rim keeps both splines. This follows the named interval path
+in `solidcore-cadir/src/write.rs`. The test compares the two analytic
+circles, the stored angle, the seam and both heights. A stale label on
+either rim must produce the same fallback as removing both labels.
+
+**#32683.** [StepPlanarSplineLiftParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepPlanarSplineLiftParityTests.cs)
+covers a generated planar parameter curve. The authored spatial spline
+moves above and below a plane entirely within one 1/128 span. All 17
+stations and the span midpoint land exactly on the plane. On an explicit
+plane the reader bounds the recovered lift on a patch covering the loop.
+The file's measurement precedes this step. At 1e−4 mm with a 0.0005 mm
+control displacement the edge and both vertices must cover twice the
+interior peak. At 1e−7 mm the same proof exceeds the growth ceiling.
+The sampling fallback retains the stated allowance.
+
+**#32004.** [SheetExtensionLabelLiftParityTests](../../tests/TedToolkit.Geometry.Tests/SheetExtensionLabelLiftParityTests.cs)
+covers the exact extrusion net in `query/curve_surface_gap.rs` and the
+moved-edge witness in `topology/brep/trim_extend/curved.rs`. A spline
+extrusion with the original profile clock can use the existing spline
+proof once the reconstructed net, axis order, knots, weights and domains
+agree. A hidden bump between stations must fail certification. A changed
+label, subrectangle or unrelated clock leaves the proof open. This scope
+covers the witness. Other extension topologies remain open.
+
+**Release verification.** The 67-class group 2E100d passed 692/693
+with no skips. The incremental build took 99.71 s and tests took 58.31 s.
+The CADIR round-trip test expected a Cartesian spline record. The frozen
+STEP input retained homogeneous controls on both circles over [0, 4].
+The authored cone chart ran from −3.55e−19 to 10.000000000000002 in V.
+The writer now proves the full turn on the original homogeneous controls
+and rebuilds the canonical cone with the stored height knots. The two
+projected heights must still agree to roundoff. The spline net comparison
+remains exact. A trial read keeps the final JSON independent of the probe.
+
+The final 2E100e Release candidate passed 360/360 across 35 classes, with
+zero skips, cancellations or timeouts. The incremental build took 46.27 s
+and tests took 11.01 s. The runner verified 1,002 frozen files. All three
+earlier failing cases passed in this run on the same test IDs and arguments,
+including the original STEP cone round trip and both stale-label controls.
+The five targeted reports cover 2,054 distinct case IDs and argument sets.
+Every case has a pass. This total includes earlier builds. The receipt
+links 118 batches and has no pending rechecks. The latest local unfiltered
+checkpoint is 2E88. The 2E100e test assembly SHA-256 is
+`485BC40D29DF0A7A9A6396F8807DDBCB58DD9541011A0FCA72D529563653E1E3`.
+
+2E100d passed 692/693 in 67 targeted classes. Build took 99.71 s and
+tests took 58.31 s. The cone round trip stopped on the first edge.
+The original STEP import stores homogeneous quadratic controls for both
+rims over [0, 4]. The first writer proof required a Cartesian control
+record. In 2E100e the writer checks each turn on its original homogeneous
+controls and uses the authored height knots for the canonical net.
+Both projected endpoint heights must still agree within the trim
+roundoff budget. The canonical spline comparison is exact.
+2E100e passed all 360 cases in 35 classes including that round trip
+and both stale-label controls. Build took 46.27 s and tests took 11.01 s.
+
+**2E100f passed 482/482 in 43 classes.** This candidate removes one
+trailing blank line from the derivative diagnostic test. The build
+took 45.10 s and targeted execution took 62.53 s. There were no skips,
+timeouts, cancellations or flaky results. The runner checked 1,002
+frozen files after execution. All three failures from 2E100 through
+2E100e passed again with matching case IDs and arguments. Across the
+six targeted reports, 2,054 distinct case keys each have a pass. The
+final receipt links 119 batches with zero pending rechecks. Full-suite
+verification remains at 2E88. Test assembly SHA-256 follows.
+
+`32A878B4DB8A5B3964A5272739EC4A6C916CDF3FC3F21EBE47521DFED9285612`
 
 ### Additional native performance audits
 
@@ -2567,7 +2733,7 @@ classification is subject to correction from the actual managed comparison.
 
 | Upstream change | Review | Batch | Representative path | Status |
 | --- | --- | --- | --- | --- |
-| [`aad18a6`](https://github.com/tangency-labs/solidcore/commit/aad18a6ac153b1dff67706507b51b33bd31f77d3) #32004 Surface Extend: prove the moved edge lies on its surface | Behavior | N3 | `crates/solidcore-kernel/src/kernel.rs` (+3) | Partial — wave 2E32 Bounded edge-on-support checks for geodesic trim changes on rectangular spline sheets. General support labels and arbitrary trim proof remain open |
+| [`aad18a6`](https://github.com/tangency-labs/solidcore/commit/aad18a6ac153b1dff67706507b51b33bd31f77d3) #32004 Surface Extend: prove the moved edge lies on its surface | Behavior | N3 | `crates/solidcore-kernel/src/kernel.rs` (+3) | Partial — wave 2E100f the exact full spline extrusion chart also admits a moved-edge certificate. Other support kinds and general trimmed sheets remain |
 | [`325db18`](https://github.com/tangency-labs/solidcore/commit/325db18503ea2a262fa0f6f4dfabaee178c228ad) #31352 Surface Extend: two strips at a corner extend at each other to meet and close it (#31078) | Behavior | N3 | `crates/solidcore-kernel/src/query/edge_turn.rs` (+1) | Partial — wave 2E79 The selected component can retain a prior joint when a distant component is present. Curved joins and general sewing remain open |
 | [`873cdd2`](https://github.com/tangency-labs/solidcore/commit/873cdd23f8f6d2b9079ff593abc26fd96332dcec) #32294 solidcore: trimming a curve to a plane past the plane's own edges keeps only the part on the plane, once | Behavior | N2 | `crates/solidcore-kernel/src/surface/plane/p2.rs` | Verified — wave 2A (plane domain source-clock clipping and overlaps) |
 | [`7881470`](https://github.com/tangency-labs/solidcore/commit/78814709a5b9f11b900755c61ed93fc666974418) #32334 solidcore: plane trim at zero tolerance keeps only the in-domain stretches (#32305) | Behavior | N2 | `crates/solidcore-kernel/src/surface/plane/p2.rs` (+1) | Verified — wave 2A (zero tolerance, clamped domain and boundary contacts) |
@@ -2606,7 +2772,7 @@ classification is subject to correction from the actual managed comparison.
 | [`27eb568`](https://github.com/tangency-labs/solidcore/commit/27eb56887011b4b50f3802086e03a2b49b10d56d) #35041 solidcore-nurbs: geom's spline types move in (spline, Grid) | Audit | — | `crates/solidcore-nurbs/src/grid.rs` (+7) | Reviewed — native spline/grid relocation with original re-exports |
 | [`5a53eca`](https://github.com/tangency-labs/solidcore/commit/5a53eca6952434ec10a2545c2ad360b696b4cbaf) #33811 solidcore: joining two surface pieces keeps both when their knots across the joint differ | Behavior | N4 | `crates/solidcore-kernel/src/nurbs/srf_tool/p3.rs` | Verified — wave 2E22 both split directions, unequal transverse knots and homogeneous seam budget with partial row retention |
 | [`cca95ef`](https://github.com/tangency-labs/solidcore/commit/cca95eff206aa0dce15396e09ba3a3ffbb919dea) #31971 Extend: Tangent runs off flat, and a strip can stand perpendicular to the surface | Behavior | N3 | `crates/solidcore-kernel/src/eval/surface.rs` (+4) | Partial — wave 2E79 A complete free side can stop on a plane at a shared parameter or along parallel translations of different lengths. Chains and general targets remain open |
-| [`33a3601`](https://github.com/tangency-labs/solidcore/commit/33a360193e28ed4f2577f07b03890f9bd6788207) #34257 Boundary Surface: a failed curve fit says which curve and why, instead of "status 1001" | Behavior | N3 | `crates/solidcore-kernel/src/geom/spline_space.rs` (+1) | Partial — wave 2E70 The preflight names a failing input family and curve before ordering. Transverse derivative targets and native capture remain open |
+| [`33a3601`](https://github.com/tangency-labs/solidcore/commit/33a360193e28ed4f2577f07b03890f9bd6788207) #34257 Boundary Surface: a failed curve fit says which curve and why, instead of "status 1001" | Behavior | N3 | `crates/solidcore-kernel/src/geom/spline_space.rs` (+1) | Partial — wave 2E100 the single-target solve identifies curve and derivative fields. Public derivative refusal and new native capture remain open |
 | [`27c9b59`](https://github.com/tangency-labs/solidcore/commit/27c9b59e53c8b038224416c98ae93ae06eb17c93) #34169 solidcore: the degenerate row check measures a row's size, and calls a collapsed row degenerate only where an iso line collapses (#34157) | Behavior | N1 | `crates/solidcore-kernel/src/surface/surface/assert_valid.rs` | Verified — wave 1C |
 | [`69f9f0c`](https://github.com/tangency-labs/solidcore/commit/69f9f0c0e13da0ea77ac3f5fc73ae1763554654a) #33312 Stop corner foot-on-surface Newton at the 3D coordinate rounding floor | Behavior | N1 | `crates/solidcore-kernel/src/blend/blend_corner/patch.rs` (+1) | Verified — wave 1E |
 | [`7229f97`](https://github.com/tangency-labs/solidcore/commit/7229f97e6c5e85fb56ea874c3dc84db788769e3d) #34728 Surface Extend: refuse an extension that curls back through the face it extends | Behavior | N3 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Partial — wave 2E78 Oblique separating planes and a transverse return through a tilted right prism. General contact classification and sheet splitting remain open |
@@ -2889,8 +3055,8 @@ classification is subject to correction from the actual managed comparison.
 | [`4db6514`](https://github.com/tangency-labs/solidcore/commit/4db651408dec824851d897eeb37a1072761f713f) #34028 STEP export: a see-through body's transparency is written inside a rendering style (#33772) | Behavior | X3 | `crates/solidcore-step/src/write/product.rs` | Verified — wave 1C |
 | [`9558d35`](https://github.com/tangency-labs/solidcore/commit/9558d35f3e6098cc79449cc24f78ee09f4647e09) #34366 solidcore: a record's inside-out void shell is read as a void, not as material | Behavior | X1 | `crates/solidcore-kernel/src/kernel.rs` (+7) | Verified — wave 2E99k conversion corrects certified cavity signs using region adjacency |
 | [`e22976c`](https://github.com/tangency-labs/solidcore/commit/e22976c7ab48b8986b429b4013868ca2957f3315) #34309 STEP import: a cut ball whose surface has a line from pole to pole is read as the ball, not as the piece cut off | Behavior | X1 | `crates/solidcore-step/src/assembly/seams.rs` (+2) | Verified — wave 2E99k a pole retrace on a shared spherical support preserves the seam |
-| [`ee6d3e1`](https://github.com/tangency-labs/solidcore/commit/ee6d3e1a2d84a5c92af681ec8576eef500d96205) #33979 STEP import: a cone face that is a cylinder to rounding error no longer loses its whole solid (#33823) | Behavior | X2 | `crates/solidcore-cadir/src/lib.rs` (+9) | Pending |
-| [`76267e0`](https://github.com/tangency-labs/solidcore/commit/76267e068d479577a9b665131ed983019c544478) #32683 STEP import: an edge's tolerance covers its pcurve's gap between the 17 samples (#17740) | Behavior | X2 | `crates/solidcore-kernel/src/curve/line.rs` (+5) | Partial — waves 2E94 and 2E97b cover open spline loops, winding rims and seated seam copies. Other carriers and fresh native coil output remain |
+| [`ee6d3e1`](https://github.com/tangency-labs/solidcore/commit/ee6d3e1a2d84a5c92af681ec8576eef500d96205) #33979 STEP import: a cone face that is a cylinder to rounding error no longer loses its whole solid (#33823) | Behavior | X2 | `crates/solidcore-cadir/src/lib.rs` (+9) | Verified — wave 2E100 a cone within the file tolerance becomes a cylinder only on a bounded STEP face, with offset and winding guards |
+| [`76267e0`](https://github.com/tangency-labs/solidcore/commit/76267e068d479577a9b665131ed983019c544478) #32683 STEP import: an edge's tolerance covers its pcurve's gap between the 17 samples (#17740) | Behavior | X2 | `crates/solidcore-kernel/src/curve/line.rs` (+5) | Partial — wave 2E100f spline, line and generated plane lifts plus two stored conic fixtures. Other carriers and a fresh current-pin coil capture remain |
 | [`6491347`](https://github.com/tangency-labs/solidcore/commit/64913472b7a0629a98b91168ad2c79bd952e253e) #35284 STEP import: a pcurve's fit slack raises its edge without saying the file is off (#35256) | Behavior | X2 | `crates/solidcore-step/src/assembly.rs` | Verified — wave 2E96b distinguishes fit slack from producer gaps and retains one shared-edge note at the final allowance |
 | [`263a5c9`](https://github.com/tangency-labs/solidcore/commit/263a5c97380df556c014b08b188a921b5747308b) #34147 STEP import: a spline that touches the axis at both ends, turned past half a turn, comes back whole | Behavior | X1 | `crates/solidcore-kernel/src/eval/form.rs` (+6) | Verified — wave 2E99k incident faces decide the interval for a two-pole revolution |
 | [`f35c421`](https://github.com/tangency-labs/solidcore/commit/f35c421526c6fe5c0d6331da539a8313435739d9) #30509 STEP: a part number and revision survive our own export and import, and placeholders like UNKNOWN are not taken as part numbers | Behavior | X3 | `crates/solidcore-step/src/write.rs` (+2) | Verified — waves 1A–1B (strings and metadata) |
@@ -2954,7 +3120,7 @@ classification is subject to correction from the actual managed comparison.
 | Upstream change | Review | Batch | Representative path | Status |
 | --- | --- | --- | --- | --- |
 | [`99b06c7`](https://github.com/tangency-labs/solidcore/commit/99b06c75e55411edc9d545fb43c381c865b7782c) #23360 Emboss: a revolved face that reaches the axis takes an emboss away from its pole (#21347) | Behavior | D4 | `crates/cad-geom/src/emboss_patch.rs` (+3) | Pending |
-| [`ab93bcd`](https://github.com/tangency-labs/solidcore/commit/ab93bcd8ce0bc6161b22e702ff80aa1ddce610b5) #31513 solidcore-weld-values: a weld bead's plain values move to a new neutral crate | Audit | — | `crates/solidcore-blend/src/blend/weld_bead.rs` (+12) | Partial — value relocation reviewed; unknown size/joint/end refusal pending D3 |
+| [`ab93bcd`](https://github.com/tangency-labs/solidcore/commit/ab93bcd8ce0bc6161b22e702ff80aa1ddce610b5) #31513 solidcore-weld-values: a weld bead's plain values move to a new neutral crate | Audit | — | `crates/solidcore-blend/src/blend/weld_bead.rs` (+12) | Reviewed — wave 2E100 the joint record fixes the size and placement shapes and closed paths now refuse invalid end values |
 | [`3da4fac`](https://github.com/tangency-labs/solidcore/commit/3da4fac102045698c3e5657e0f60bbff8e71dc71) #32577 Insert Fastener: accept a hole drilled into a curved surface | Behavior | D1 | `crates/cad-geom/src/cylinder.rs` | Pending |
 | [`230450e`](https://github.com/tangency-labs/solidcore/commit/230450ef6684a0b4e5a1491a1f5baf0d1101900e) #21887 Weldments: Joint Plate, stage 1: layout geometry in cad-geom (part of #21885) | Behavior | D3 | `crates/cad-geom/src/lib.rs` (+2) | Verified — wave 2E82 JointPlateLayout reproduces tilted frames, line and arc construction, ordered cuts, run ownership, circle and degeneracy decisions and the crossing sweep |
 | [`b06ea58`](https://github.com/tangency-labs/solidcore/commit/b06ea584b9d465d9a3db2592b1153430dc4b989d) #32206 Thread: a modelled thread cuts a drilled hole with a curved opening (#30859) | Behavior | D1 | `crates/solidcore-kernel/src/boolean/topology_intersector/p1.rs` (+3) | Pending |

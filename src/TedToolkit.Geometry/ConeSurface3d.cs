@@ -12,10 +12,18 @@ public sealed class ConeSurface3d : ISurface3d
     /// <param name="halfAngleRadians">The signed angle from the axis to the flank, with magnitude from 1e-12 to below π/2.</param>
     /// <exception cref="ArgumentOutOfRangeException">The radius or half angle is invalid.</exception>
     public ConeSurface3d(Frame3d frame, double radiusAtOrigin, double halfAngleRadians)
+        : this(frame, radiusAtOrigin, halfAngleRadians, minimumAngle: 1e-12) { }
+
+    // A STEP support keeps even a zero angle until its face bounds determine
+    // the stored surface. This carrier evaluates the signed radius directly.
+    internal static ConeSurface3d FromStep(Frame3d frame, double radiusAtOrigin, double halfAngleRadians) =>
+        new(frame, radiusAtOrigin, halfAngleRadians, minimumAngle: 0);
+
+    private ConeSurface3d(Frame3d frame, double radiusAtOrigin, double halfAngleRadians, double minimumAngle)
     {
         if (!(radiusAtOrigin >= 0 && double.IsFinite(radiusAtOrigin)))
             throw new ArgumentOutOfRangeException(nameof(radiusAtOrigin));
-        if (!(Math.Abs(halfAngleRadians) >= 1e-12 && Math.Abs(halfAngleRadians) < Math.PI / 2))
+        if (!(Math.Abs(halfAngleRadians) >= minimumAngle && Math.Abs(halfAngleRadians) < Math.PI / 2))
             throw new ArgumentOutOfRangeException(nameof(halfAngleRadians));
 
         Frame = frame;

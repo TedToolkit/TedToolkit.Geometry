@@ -58,6 +58,13 @@ public sealed partial class WeldBeadStationEvaluator
         ImmutableArray<WeldBeadParameterZone> zones;
         if (closed)
         {
+            // solidcore-ops/src/bead.rs::bead_end rejects an unknown end before
+            // building the joint. A closed run skips the open span's end planner.
+            if (!Enum.IsDefined(startShape) || !Enum.IsDefined(endShape))
+            {
+                failure = new(WeldBeadStationRefusal.EndZones);
+                return false;
+            }
             var q1 = double.Lerp(span.Min, span.Max, .25);
             var q2 = double.Lerp(span.Min, span.Max, .5);
             var q3 = double.Lerp(span.Min, span.Max, .75);

@@ -36,9 +36,30 @@ public sealed partial class Brep
         ArgumentNullException.ThrowIfNull(piece);
         var wall = RequireFaceForQuery(face);
         if (wall.ProceduralBlend is not null || wall.ProceduralSweep is not null ||
-            wall.DraftedSurface is not null || wall.SurfaceLabel is not null)
+            wall.DraftedSurface is not null || wall.SurfaceLabel is not null && !IsExactMovedEdgeExtrusion(wall))
             return MovedSheetEdgeWitness.Unproved;
         return CurveGapQueries.ReadMovedEdgeWitness(piece, wall.NurbsForm, Tolerance, cancellationToken);
+    }
+
+    // query/curve_surface_gap.rs::net_to_surface_bound assigns zero residual to
+    // SurfOfExtrusion's own net. A portable label alone does not establish that.
+    private static bool IsExactMovedEdgeExtrusion(BrepFace wall)
+    {
+        if (wall.SurfaceLabel is not LinearExtrusionFaceLabel { SplineAxesSwapped: false, Extrusion.Profile: BSplineCurve } label ||
+            wall.ScrewSweepDefinition is not null || wall.NurbsForm.ActiveSurfaceBounds != label.AnalyticDomain ||
+            wall.Surface.ActiveSurfaceBounds != label.AnalyticDomain)
+            return false;
+
+        try
+        {
+            // Only the original generator clock and the full translation interval
+            // qualify. A sub-tolerance change anywhere in the net still changes it.
+            return SameSplineChart(wall.NurbsForm, label.Extrusion.ToSplineForm(label.AnalyticDomain));
+        }
+        catch (Exception unavailable) when (unavailable is ArithmeticException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
     }
 }
 

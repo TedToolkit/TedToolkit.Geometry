@@ -147,8 +147,8 @@ public sealed partial class StepGeometryRecordReader
                 return new StepAnalyticSurfaceRecord.Sphere(frame, RequirePositive(entity, radius, "sphere radius"));
             case "CONICAL_SURFACE":
                 var angle = ReadScaled(entity, 3, RadiansPerAngleUnit, "half angle");
-                if (radius < 0 || !IsConeHalfAngle(angle))
-                    throw new StepGeometryDataException(id, "The cone requires a nonnegative radius and an acute half angle.");
+                if (radius < 0 || !(Math.Abs(angle) < Math.PI / 2 - 1e-12))
+                    throw new StepGeometryDataException(id, "The cone requires a nonnegative radius and a half angle strictly between -90 and 90 degrees.");
                 return new StepAnalyticSurfaceRecord.Cone(frame, radius, angle);
             default:
                 var minor = RequirePositive(entity, ReadScaled(entity, 3, MillimetersPerLengthUnit, "minor radius"), "minor radius");

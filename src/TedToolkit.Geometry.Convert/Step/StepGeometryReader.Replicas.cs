@@ -106,7 +106,7 @@ public sealed partial class StepGeometryReader
         return parent switch
         {
             CylinderSurface3d cylinder => new CylinderSurface3d(moved, cylinder.Radius),
-            ConeSurface3d cone => new ConeSurface3d(moved, cone.RadiusAtOrigin, cone.HalfAngleRadians),
+            ConeSurface3d cone => ConeSurface3d.FromStep(moved, cone.RadiusAtOrigin, cone.HalfAngleRadians),
             SphereSurface3d sphere => new SphereSurface3d(moved, ScaleRadius(sphere.Radius)),
             TorusSurface3d torus => MoveTorus(torus),
             ToroidalSurface3d torus => MoveToroidal(torus),

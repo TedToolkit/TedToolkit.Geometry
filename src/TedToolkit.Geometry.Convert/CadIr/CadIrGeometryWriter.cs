@@ -148,7 +148,12 @@ public static partial class CadIrGeometryWriter
             ? ReadWholeCone(record, coneShell, document.LinearTolerance) : null;
         if (wholeCone is not null && !ReadsWholeCone(record, idPrefix, document.LinearTolerance, regions, name, wholeCone))
             wholeCone = null;
-        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus, wholeCylinders.ToImmutable(), wholeCone)
+        var storedBand = kind == "sheet" && regions is [[var bandShell]] && record.Shells[bandShell].WireEdges.IsEmpty
+            ? ReadStoredConeBand(record, document.LinearTolerance)
+            : null;
+        if (storedBand is { } band && !ReadsStoredConeBand(record, idPrefix, document.LinearTolerance, regions, name, band))
+            storedBand = null;
+        new BodyWriter(record, idPrefix, screwBounds, document, patch, wholeTorus, wholeCylinders.ToImmutable(), wholeCone, storedBand)
             .Append(regions, kind, name);
     }
 
@@ -211,7 +216,7 @@ public static partial class CadIrGeometryWriter
 
     private sealed partial class BodyWriter(BrepRecord record, string prefix, double[]? screwBounds, DocumentWriter document,
         AnalyticPatch? analyticPatch, WholeTorus? wholeTorus = null, ImmutableArray<WholeCylinder> wholeCylinders = default,
-        WholeCone? wholeCone = null)
+        WholeCone? wholeCone = null, CircularBand? storedBand = null)
     {
         private readonly Dictionary<int, WholeCylinder> _cylinderWalls = wholeCylinders.IsDefaultOrEmpty
             ? [] : wholeCylinders.ToDictionary(cylinder => cylinder.Face);
@@ -326,7 +331,7 @@ public static partial class CadIrGeometryWriter
                 var outer = WriteRing(use, 0, face.Loops[0], id, new(1, 0, 0, 1), null);
                 faceLoops = new() { ["classification"] = "classified", ["outer"] = outer, ["inner"] = new JsonArray() };
             }
-            else if (TryDescribeCircularBand(record, face, _tolerance) is { } band)
+            else if ((storedBand ?? TryDescribeCircularBand(record, face, _tolerance)) is { } band)
             {
                 surfaceGeometry = band.Geometry;
                 var rims = new JsonArray(WriteRimLoop(use, 0, id, band.Lower.Edge!.Value, band.Lower.IsReversed),
@@ -412,8 +417,8 @@ public static partial class CadIrGeometryWriter
                 // Synthesized chart trims use their staged carrier clock.
                 TrimIntervalRecord? spatialClock = wholeTorus is null && analyticPatch is null && ReferenceEquals(wireTrim, trim)
                     ? new(record.Edges[edge].Start, record.Edges[edge].End) : null;
-                var omittedCylinderRim = wireTrim is null && cylinderWall is not null && _cylinderRims.ContainsKey(edge);
-                preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock, omittedCylinderRim);
+                var certifiedRim = wireTrim is null && cylinderWall is not null && _cylinderRims.ContainsKey(edge);
+                preceding = WriteCoedge(edge, key, id, reverse, wireTrim, chart, planeFrame, cylinder, spatialClock, certifiedRim);
                 ring.Add(preceding);
             }
             var boundary = new JsonObject { ["kind"] = "ring", ["coedges"] = ring };
@@ -428,7 +433,7 @@ public static partial class CadIrGeometryWriter
 
         private string WriteCoedge(int edge, string key, string loop, bool reverse, TrimRecord? trim, UvChart chart,
             Frame3d? planeFrame = null, BSplineSurface? cylinder = null, TrimIntervalRecord? spatialClock = null,
-            bool omittedCylinderRim = false)
+            bool certifiedRim = false)
         {
             var id = Id("coedge", key);
             var carrier = WriteEdge(edge);
@@ -457,7 +462,7 @@ public static partial class CadIrGeometryWriter
                         _namedLines.Remove(edge);
                 }
             }
-            if (!omittedCylinderRim && _namedConics.TryGetValue(edge, out var conic) &&
+            if (!certifiedRim && _namedConics.TryGetValue(edge, out var conic) &&
                 !(cylinder is not null
                     ? conic.AcceptsCylindricalCoedge(cylinder, trim, pcurve?.Geometry, carrier)
                     : conic.AcceptsCoedge(planeFrame, trim, pcurve?.Geometry, carrier, reverse)))
@@ -473,7 +478,7 @@ public static partial class CadIrGeometryWriter
         {
             var loop = Id("loop", FormattableString.Invariant($"{use.Face}.{ordinal}"));
             var coedge = WriteCoedge(edge, FormattableString.Invariant($"{use.Face}.{ordinal}.0"), loop,
-                reversesRim ^ use.IsReversed, null, default);
+                reversesRim ^ use.IsReversed, null, default, certifiedRim: storedBand.HasValue);
             document.Loops.Add(new JsonObject
             {
                 ["id"] = loop, ["face"] = face,
@@ -526,7 +531,7 @@ public static partial class CadIrGeometryWriter
             if (TryWriteAffineNamedLine(edge, record.Vertices[start].Point, record.Vertices[end].Point) is { } line)
                 _namedLines.Add(index, new(new(id, line.First, line.Last), line.Geometry, edgeCarrier, curveRow));
             else if ((TryWriteNamedCircle(circleEdge, record.Vertices[start].Point, record.Vertices[end].Point,
-                          _tolerance, id, edgeCarrier, curveRow) ??
+                          _tolerance, id, edgeCarrier, curveRow, storedBand.HasValue) ??
                       TryWriteNamedEllipse(edge, record.Vertices[start].Point, record.Vertices[end].Point,
                           _tolerance, id, edgeCarrier, curveRow)) is { } conic)
                 _namedConics.Add(index, conic);

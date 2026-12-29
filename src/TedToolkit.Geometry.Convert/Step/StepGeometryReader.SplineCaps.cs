@@ -56,6 +56,25 @@ public sealed partial class StepGeometryReader
         var ring = ReadSplineRimAtSeam(face, bounds.Edges[0], firstVertex, topology, support, tolerance);
         var first = TrimEnd(ring.Trims[0], start: true);
         var rimAcross = Math.Clamp(windU ? first.Y : first.X, across.Min, across.Max);
+        // assembly/seams.rs::seam_edge projects the spatial vertex, not the
+        // fitted rim's first UV point. A vertex exactly at the opposite end of
+        // the meridian has zero projection error on that knot.
+        var boundary = cap.Pole.Parameter == across.Max ? across.Min : across.Max;
+        var shift = Math.Abs(rimAcross - boundary);
+        var rounding = 4 * (double.BitIncrement(1d) - 1) * Math.Max(Math.Abs(across.Min), Math.Abs(across.Max));
+        if (shift > 0 && shift <= rounding)
+        {
+            var knots = windU ? spline.KnotsV : spline.KnotsU;
+            var degree = windU ? spline.DegreeV : spline.DegreeU;
+            var adjacent = boundary == across.Min ? knots[degree + 1] : knots[^(degree + 2)];
+            var onGrid = BandPoint(cap.Axis, wrap.Min, boundary);
+            // Never absorb a distinct knot or use the file tolerance to move
+            // a nearby but different vertex. Both UV uses take the iso's clock.
+            if (shift < Math.Abs(adjacent - boundary) &&
+                spline.Evaluate(onGrid.X, onGrid.Y) == Read(topology.Vertex(firstVertex).Point))
+                rimAcross = boundary;
+        }
+
         StepVertex? declaredPole = cap.PointBound >= 0 ? bounds.Vertices[cap.PointBound] : null;
         var loop = ClosePoleLoop(face.Id, spline, cap.Axis, wrap, ring, firstVertex, rimAcross,
             declaredPole, cap.Pole, tolerance, topology, loops);

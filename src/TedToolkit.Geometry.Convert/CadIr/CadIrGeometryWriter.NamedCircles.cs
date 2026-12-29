@@ -11,18 +11,36 @@ namespace TedToolkit.Geometry.Convert.CadIr;
 public static partial class CadIrGeometryWriter
 {
     private static NamedConicCandidate? TryWriteNamedCircle(EdgeRecord edge, Coordinate3 firstVertex, Coordinate3 lastVertex,
-        double bodyTolerance, string id, JsonObject edgeCarrier, JsonObject curveRow)
+        double bodyTolerance, string id, JsonObject edgeCarrier, JsonObject curveRow, bool storedRim)
     {
         // Restrict the recognition work to the radial enclosure's 4096-cell budget.
         const int quadraticControlLimit = 4096 + 2;
-        if (edge.CurveLabel is not CircleRecord label ||
-            edge.Curve is not SplineCurveRecord { Degree: 2 } spline || spline.Weights.IsDefaultOrEmpty ||
-            spline.Controls.Length > quadraticControlLimit || !(label.Radius > 0 && double.IsFinite(label.Radius)))
+        if (edge.CurveLabel is not CircleRecord label || !(label.Radius > 0 && double.IsFinite(label.Radius)))
             return null;
 
         try
         {
-            var form = (BSplineCurve)BrepConverter.ReadCurve(spline);
+            BSplineCurve form;
+            if (edge.Curve is SplineCurveRecord { Degree: 2 } spline && !spline.Weights.IsDefaultOrEmpty &&
+                spline.Controls.Length <= quadraticControlLimit)
+                form = (BSplineCurve)BrepConverter.ReadCurve(spline);
+            else if (storedRim && edge.Curve is HomogeneousSplineCurveRecord { Degree: 2, Controls.Length: 9 } stored)
+            {
+                // STEP's WithAnalyticEdgeForm stores the original weighted quarters.
+                // Prove the entire authored carrier before projecting the positive
+                // controls for the plane, radial and endpoint bounds below.
+                var raw = (HomogeneousBSplineCurve)BrepConverter.ReadCurve(stored);
+                var chart = ReadFrame(label.Center, label.XAxis, label.YAxis);
+                if (raw.DomainStart != edge.Start || raw.DomainEnd != edge.End ||
+                    !HomogeneousBSplineCurve.TryMeasureConicSweep(raw, chart, label.Radius, label.Radius, out var turn) ||
+                    !(turn >= SurfaceSplineForm.WholeTurn && turn <= SurfaceSplineForm.MaximumSingleTurn) ||
+                    !raw.TryToBSplineCurve(out var projected))
+                    return null;
+                form = projected;
+            }
+            else
+                return null;
+
             var domain = new ParameterInterval(form.DomainStart, form.DomainEnd);
             var range = new ParameterInterval(edge.Start, edge.End);
             if (!(range.Length > 0 && domain.Min <= range.Min && range.Max <= domain.Max))

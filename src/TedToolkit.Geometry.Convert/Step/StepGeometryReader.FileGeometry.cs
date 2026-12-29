@@ -203,7 +203,7 @@ public sealed partial class StepGeometryReader
         {
             StepAnalyticSurfaceRecord.Plane => new PlanarSurface3d(frame.Origin, frame.XAxis, frame.YAxis),
             StepAnalyticSurfaceRecord.Cylinder cylinder => new CylinderSurface3d(frame, cylinder.Radius),
-            StepAnalyticSurfaceRecord.Cone cone when cone.HalfAngleRadians > 0 => new ConeSurface3d(frame, cone.RadiusAtOrigin, cone.HalfAngleRadians),
+            StepAnalyticSurfaceRecord.Cone cone => ConeSurface3d.FromStep(frame, cone.RadiusAtOrigin, cone.HalfAngleRadians),
             StepAnalyticSurfaceRecord.Sphere sphere => new SphereSurface3d(frame, sphere.Radius),
             StepAnalyticSurfaceRecord.Torus { SelectOuter: null } torus when torus.MajorRadius > torus.MinorRadius =>
                 new TorusSurface3d(frame, torus.MajorRadius, torus.MinorRadius),

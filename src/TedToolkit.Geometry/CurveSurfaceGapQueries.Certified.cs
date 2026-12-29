@@ -47,6 +47,41 @@ public static partial class CurveGapQueries
         out double upperBound, ParameterInterval range, double resolution, double enough, double limit)
     {
         upperBound = default;
+        if (source is LineSegment3d segment)
+        {
+            if (!(range.Length > 0) || !ContainsGapRange(source, range) || !(limit >= enough && double.IsFinite(limit)))
+                return false;
+            ValidateGapScale(resolution, enough);
+            // solidcore-ops/src/curve_gap.rs::GapFace::same_parameter_gap and
+            // solidcore-kernel/src/curve/line.rs::segment_gap_over. The STEP line
+            // is canonical on the recorded clock, so no clock conversion rounds.
+            var start = segment.Start;
+            var delta = segment.End.OffsetFrom(start);
+            var scale = Math.Sqrt(delta.LengthSquared);
+            if (!(scale > 0 && double.IsFinite(scale)))
+                return false;
+            var direction = delta.Divide(scale);
+            var first = start.Along(direction, range.Min * scale);
+            var last = start.Along(direction, range.Max * scale);
+            var gamma = CertifiedGeometry.Gamma(3);
+            var origin = Math.Max(Math.Abs(start.X), Math.Max(Math.Abs(start.Y), Math.Abs(start.Z)));
+            var size = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));
+            var slack = 2 * Math.Max(Error(range.Min), Error(range.Max));
+            if (!first.IsFinite || !last.IsFinite || !double.IsFinite(slack))
+                return false;
+
+            var chord = new BSplineCurve(1, [first, last], [range.Min, range.Min, range.Max, range.Max]);
+            var close = Math.Max(0, ((RoundedInterval)enough - slack).Low);
+            var over = ((RoundedInterval)limit + slack).High;
+            if (!chord.TryBoundStepLiftGap(parameters, target, out var bound, range, resolution, close, over))
+                return false;
+            upperBound = ((RoundedInterval)bound + slack).High;
+            return upperBound <= limit;
+
+            // Both loci are affine. Twice the largest endpoint coordinate
+            // error also encloses their Euclidean distance inside the span.
+            double Error(double t) => gamma * (origin + Math.Abs(t * scale) * size) * (1 + gamma);
+        }
         if (!(limit >= enough && double.IsFinite(limit)) || ReadGapSpline(source) is not { } spatial ||
             ReadGapSpline(parameters) is not { } guide || !(range.Length > 0) ||
             !ContainsGapRange(spatial, range) || !ContainsGapRange(guide, range))
