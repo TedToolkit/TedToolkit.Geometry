@@ -19,7 +19,7 @@ fn flag(value: bool) -> f64 { if value { 1. } else { 0. } }
 
 fn planar(boundary: Vec<[f64; 4]>) -> SupportFace {
     SupportFace {
-        surface: EvalSurface::Plane { origin: Vec3::ZERO, du: Vec3::X, dv: Vec3::Y },
+        surface: EvalSurface::Plane { origin: RecordVec3::ZERO, du: RecordVec3::X, dv: RecordVec3::Y },
         boundary: Some(boundary),
         linear_loop: true,
         edge_count: 4,
@@ -82,7 +82,7 @@ fn main() {
 
     let r = EvalSurface::Revolved {
         profile: EvalCurve { degree: 1, knots: KNOTS.to_vec(), ctrl: vec![point(3., -1., 2.), [8., -2., 10., 2.]] },
-        origin: Vec3::new(1., -1., 0.), axis: Vec3::Z,
+        origin: RecordVec3::new(1., -1., 0.), axis: RecordVec3::Z,
         transform: [[2., 0.5, 0., 4.], [0., 1., -0.25, -2.], [0.75, 0., 1.5, 3.]], swap: false,
     };
     emit("affine-revolution", [

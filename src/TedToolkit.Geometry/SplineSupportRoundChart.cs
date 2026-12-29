@@ -132,7 +132,7 @@ internal sealed partial class SplineSupportRoundChart(ProceduralBlendDefinition3
         }
     }
 
-    private static bool HasContinuousTangent(ICurve3d guide, ReadOnlySpan<CurveTaylorSpan> spans, ParameterInterval range)
+    internal static bool HasContinuousTangent(ICurve3d guide, ReadOnlySpan<CurveTaylorSpan> spans, ParameterInterval range)
     {
         try
         {

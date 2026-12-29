@@ -15,6 +15,11 @@ public sealed partial class BSplineSurface
             definition.Domain == ActiveSurfaceBounds && CertifyCoaxialBlend(coaxial, tolerance))
             return true;
 
+        if (!sectionContinuation && map == ProceduralBlendParameterMap.Identity &&
+            definition is CircularRoundSurface3d { RadiusLaw: null } extruded && definition.Domain == ActiveSurfaceBounds &&
+            CertifyExtrudedRound(extruded, tolerance) is { } verdict)
+            return verdict;
+
         (int Order, Interval Thumbweight)? continuation = null;
         if (sectionContinuation)
         {
@@ -38,6 +43,10 @@ public sealed partial class BSplineSurface
                     continuation = (definition is CircularRoundSurface3d ? 1 : 0, default);
             }
         }
+        if (!sectionContinuation && definition is ChamferSurface3d chordDefinition &&
+            CertifyConditionedChamfer(chordDefinition, map, tolerance) is { } proved)
+            return proved;
+
         var chamfer = (definition as ChamferSurface3d)?.PlanarChart;
         var round = definition.PlanarRound;
         if (round is null && definition is CircularRoundSurface3d circle)
@@ -86,7 +95,7 @@ public sealed partial class BSplineSurface
     }
 
     private bool CertifyRoundSpans(ProceduralBlendDefinition3d definition, ProceduralBlendParameterMap map, double tolerance,
-        (int Order, Interval Thumbweight)? continuation)
+        (int Order, Interval Thumbweight)? continuation, int remaining = int.MaxValue)
     {
         var bounds = ActiveSurfaceBounds;
         var range = new ParameterInterval(map.ToDefinition(bounds.Min.X, bounds.Min.Y).X,
@@ -134,6 +143,8 @@ public sealed partial class BSplineSurface
 
         bool Verify(RoundSpanChart chart, Bounds2d piece, int spanU, int spanV, int depth)
         {
+            if (remaining-- <= 0)
+                return false;
             var station = map.SwapAxes ? piece.V : piece.U;
             var across = map.SwapAxes ? piece.U : piece.V;
             var identityClock = map.Scale.X == 1 && map.Offset.X == 0;

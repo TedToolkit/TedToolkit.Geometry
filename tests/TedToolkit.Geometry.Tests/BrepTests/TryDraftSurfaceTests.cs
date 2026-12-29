@@ -76,6 +76,37 @@ internal sealed class TryDraftSurfaceTests
         await Assert.That((int)refusal).IsEqualTo((int)row[11]);
     }
 
+    // Pinned solidcore-offset/src/offset/draft.rs tests for a neutral plane past the apex and closure within a cylinder.
+    [Test]
+    [Arguments(true, 21d, 5d, DraftSurfaceRefusal.NeutralPlanePastApex)]
+    [Arguments(true, 25d, 5d, DraftSurfaceRefusal.NeutralPlanePastApex)]
+    [Arguments(true, 15d, 5d, DraftSurfaceRefusal.None)]
+    [Arguments(false, 0d, 6d, DraftSurfaceRefusal.ConeCloses)]
+    [Arguments(false, 0d, 5d, DraftSurfaceRefusal.None)]
+    public async Task Should_distinguish_a_missing_cone_hinge_from_closure_within_the_wall(bool conical, double neutralHeight,
+        double degrees, DraftSurfaceRefusal expected)
+    {
+        var body = conical ? BrepPrimitives.CreateCone(Frame3d.Identity, 10, 5, 10) :
+            BrepPrimitives.CreateCylinder(Frame3d.Identity, 10, 100);
+        var face = Enumerable.Range(0, body.Faces.Length).Select(index => new BrepFaceId(index))
+            .Single(id => body.GetFace(id).SurfaceLabel is ConeFaceLabel or CylinderFaceLabel);
+        var pull = new Vector3d(0, 0, 1);
+        var draft = new SurfaceDraft(new(new(0, 0, neutralHeight), pull), pull, degrees * Math.PI / 180);
+
+        var succeeded = body.TryDraftSurface(face, draft, out var surface, out var refusal);
+        var portable = BrepOperations.TryDraftSurface(BrepConverter.ToRecordWithRadialUses(body), face,
+            SurfaceConverter.ToRecord(draft), out var record, out var portableRefusal);
+        await Assert.That(refusal).IsEqualTo(expected);
+        await Assert.That(portableRefusal).IsEqualTo(expected);
+        await Assert.That(succeeded).IsEqualTo(expected == DraftSurfaceRefusal.None);
+        await Assert.That(portable).IsEqualTo(succeeded);
+        if (expected != DraftSurfaceRefusal.None)
+        {
+            await Assert.That(surface).IsNull();
+            await Assert.That(record).IsNull();
+        }
+    }
+
     /// <summary>Returns a certified replacement surface directly from a portable body and portable draft parameters.</summary>
     [Test]
     public async Task Should_draft_the_face_from_a_portable_body()

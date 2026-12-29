@@ -1,4 +1,4 @@
-use solidcore::{Vec3, eval::plan::{EvalCurve, EvalSurface, uv}};
+use solidcore::eval::plan::{EvalCurve, EvalSurface, uv};
 
 use super::row;
 
@@ -59,6 +59,6 @@ fn revolution(closed: bool, swap: bool) -> EvalSurface {
         EvalCurve { degree: 1, knots: vec![0., 0., 1., 1.],
                     ctrl: vec![[3., 0., 0., 1.], [3., 0., 4., 1.]] }
     };
-    EvalSurface::Revolved { profile, origin: Vec3::ZERO, axis: Vec3::Z,
+    EvalSurface::Revolved { profile, origin: [0.; 3].into(), axis: [0., 0., 1.].into(),
                            transform: [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.]], swap }
 }

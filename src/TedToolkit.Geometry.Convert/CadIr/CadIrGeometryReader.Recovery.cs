@@ -58,7 +58,7 @@ public static partial class CadIrGeometryReader
                 return false;
             Omissions.Add(new(error.FaceId, error.Message));
             var face = model.Find("faces", error.FaceId);
-            foreach (var id in RegionAssembly.ReadLoopIds(face, error.FaceId, out _))
+            foreach (var id in RegionAssembly.ReadLoopIds(model, face, error.FaceId, out _))
             {
                 _loops.Add(id);
                 if (!model.TryFind("loops", id, out var loop) || !loop.TryGetProperty("boundary", out var boundary) ||
@@ -111,7 +111,7 @@ public static partial class CadIrGeometryReader
                     cancellationToken.ThrowIfCancellationRequested();
                     var face = model.Find("faces", faceId);
                     var hasSpatialUse = false;
-                    foreach (var loopId in ReadLoopIds(face, faceId, out _))
+                    foreach (var loopId in ReadLoopIds(model, face, faceId, out _))
                     {
                         var loop = model.Find("loops", loopId);
                         CheckOwner(loop, "face", faceId);
@@ -175,8 +175,7 @@ public static partial class CadIrGeometryReader
                     _edgeIds[edge].Edge is not int compactEdge)
                     return false;
                 var source = model.Find("edges", edge);
-                var start = ReadText(source, "start");
-                var end = ReadText(source, "end");
+                var (start, end) = model.ReadEdgeEnds(source);
                 var endpoints = string.CompareOrdinal(start, end) < 0 ? (start, end) : (end, start);
                 var carrier = ReadObject(source, "carrier");
                 var twin = new AuthoredTwinUse(edge, endpoints, ReadText(carrier, "curve"), ReadEdgeRange(carrier, edge), reversed);

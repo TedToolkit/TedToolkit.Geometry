@@ -3,7 +3,7 @@
 // Captures SolidCore's stepped extrusion acceptance and fitted boundaries.
 
 use serde_json::json;
-use solidcore_ops::{body::Body, mesh::reconstruct_mesh};
+use solidcore_ops::{body::Body, mesh_fit::reconstruct_mesh};
 use solidcore_record::{Vec3, brep::Surface};
 
 type Point = [f64; 3];

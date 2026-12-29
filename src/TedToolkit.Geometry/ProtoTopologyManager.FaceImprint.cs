@@ -269,19 +269,71 @@ internal sealed partial class ProtoTopologyManager
 
             bool CanMergeEndpointRoundoff()
             {
-                if (incomingRim is not { } rim)
-                    return false;
                 try
                 {
-                    var support = source.GetFace(face);
-                    return IsCylinderCapRim(rim, tolerance, cancellationToken) &&
-                        (support.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(support.Surface, relativeTolerance: 0) ??
-                            source.TryReadBooleanCylinderCapPlane(face, tolerance, cancellationToken)) is not null;
+                    if (incomingRim is { } rim && IsCylinderCapRim(rim, tolerance, cancellationToken))
+                    {
+                        var support = source.GetFace(face);
+                        if ((support.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(support.Surface, relativeTolerance: 0) ??
+                                source.TryReadBooleanCylinderCapPlane(face, tolerance, cancellationToken)) is not null)
+                            return true;
+                    }
+                    // An opposite edge has a witness before its curve type is certified.
+                    return IsCoplanarEdgeEndingOnRim();
                 }
                 catch (Exception error) when (error is ArgumentException or ArithmeticException or NotSupportedException)
                 {
                     return false;
                 }
+            }
+
+            bool IsCoplanarEdgeEndingOnRim()
+            {
+                if (!KeepDistinctBooleanRims || !_edgeFaces.TryGetValue(id, out var related) ||
+                    section.Definition?.Sources is not { } operands)
+                    return false;
+                var support = source.GetFace(face);
+                if ((support.Plane ?? SurfaceParameterCurves.TryReadAffinePatch(support.Surface, relativeTolerance: 0) ??
+                    source.TryReadBooleanCylinderCapPlane(face, tolerance, cancellationToken)) is null)
+                    return false;
+                var straightSpline = section.Curve is BSplineCurve { Degree: 1, ControlPoints.Length: 2 } guide &&
+                    (guide.Weights.IsEmpty || guide.Weights[0] > 0 && guide.Weights[1] > 0);
+                if (!IsLine(section.Curve) && !straightSpline)
+                    return false;
+                var opposite = isSecond ? operands.First : operands.Second;
+                if (opposite.Witness.Edge is not { } toolEdge ||
+                    !related.Any(pair => GetCoincidentFace(pair, first: !isSecond) == (source, face) &&
+                        opposite.Body.GetRadialEdgeUses(toolEdge).ToArray().Any(use =>
+                            GetCoincidentFace(pair, first: isSecond) == (opposite.Body, use.Face))))
+                    return false;
+
+                // Native imprint_edge_definition_inner uses the materialized endpoint on the rim.
+                // The UV partition can report it twice. The insertion still proves the tiny span
+                // fits that same vertex and checks the rest of the authored section.
+                foreach (var rim in source.GetFaceEdgeIds(face))
+                {
+                    if (!boundary.EdgePieces.TryGetValue(rim, out var pieces) || !pieces.Any(piece =>
+                    {
+                        var edge = boundary.Body.GetEdge(piece);
+                        return edge.StartVertex == start || edge.EndVertex == start ||
+                            edge.StartVertex == end || edge.EndVertex == end;
+                    }))
+                        continue;
+                    var original = source.GetEdge(rim);
+                    var uses = source.GetRadialEdgeUses(rim);
+                    if (original.CurveLabel is not Circle3d circle || original.StartVertex is null ||
+                        original.StartVertex != original.EndVertex || uses is not [var a, var b] ||
+                        a.Face == b.Face || a.Face != face && b.Face != face ||
+                        source.GetFace(a.Face == face ? b.Face : a.Face).SurfaceLabel is not CylinderFaceLabel wall ||
+                        Math.Abs(wall.Radius - circle.Radius) > tolerance ||
+                        circle.Center.OffsetFrom(wall.Frame.Origin).Cross(wall.Frame.ZAxis).Length > tolerance ||
+                        circle.Frame.ZAxis.Cross(wall.Frame.ZAxis).Length * circle.Radius > tolerance)
+                        continue;
+                    var spatial = BrepCurveGeometry.ToBoundedSpline(original, 0);
+                    if (ConicSectionForm.FromSpline(circle, spatial) is { Angles.Length: >= Math.Tau - 1e-9 })
+                        return true;
+                }
+                return false;
             }
 
             bool ProvesSectionLiftReuse(BrepEdgeId edge, BrepEdge candidate, bool reversed)

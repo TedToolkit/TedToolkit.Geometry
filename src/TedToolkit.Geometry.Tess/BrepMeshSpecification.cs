@@ -38,6 +38,11 @@ public sealed class BrepMeshSpecification
     /// <summary>Gets the optional baseline triangle side length target in model units.</summary>
     public double? MaximumSideLength { get; }
 
+    /// <summary>Gets whether to triangulate authored planar faces using shared boundary samples alone.</summary>
+    /// <remarks>An authored spline follows the shaped mesh path even when its support is geometrically planar.
+    /// The side length target and minimum angle still apply to noncompact faces.</remarks>
+    public bool CompactPlanarFaces { get; init; }
+
     /// <summary>Gets the minimum model-space angle sought by triangle shaping.</summary>
     public double MinimumAngleRadians { get; }
 }

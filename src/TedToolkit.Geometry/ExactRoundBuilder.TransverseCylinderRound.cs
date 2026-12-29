@@ -368,13 +368,7 @@ public static partial class ExactRoundBuilder
         double tolerance, [NotNullWhen(true)] out SplineSurfaceIntersectionCurve? section)
     {
         section = null;
-        var axis = cylinder.Frame.ZAxis;
-        var origin = cylinder.Frame.Origin;
-        var corner = body.GetVertex(vertex).Point;
-        var endDebit = tolerance / 16;
-        if (!IsCoordinateAxis(axis) || !IsCoordinateAxis(along) || axis.Dot(along) != 0 ||
-            !axis.Cross(along).TryNormalizeDirection(out var side) ||
-            !TryReadOpenIsoTrim(cap, first.ParameterCurve, out var a, out var b) ||
+        if (!TryReadOpenIsoTrim(cap, first.ParameterCurve, out var a, out var b) ||
             !TryReadOpenIsoTrim(cap, second.ParameterCurve, out var c, out var d))
             return false;
         if (body.GetEdge(first.Edge).EndVertex == vertex)
@@ -382,12 +376,26 @@ public static partial class ExactRoundBuilder
         if (body.GetEdge(second.Edge).EndVertex == vertex)
             (c, d) = (d, c);
 
+        return TryFitRegularTransverseCylinderChartEnd(body.GetVertex(vertex).Point, along, cylinder, cap, round,
+            a, b, c, d, tolerance, out section);
+    }
+
+    private static bool TryFitRegularTransverseCylinderChartEnd(Point3d corner, Vector3d along, CylinderSurface3d cylinder,
+        BSplineSurface cap, BSplineSurface round, Point3d a, Point3d b, Point3d c, Point3d d, double tolerance,
+        [NotNullWhen(true)] out SplineSurfaceIntersectionCurve? section, bool referenceAtChartStart = false)
+    {
+        section = null;
+        var axis = cylinder.Frame.ZAxis;
+        var origin = cylinder.Frame.Origin;
+        var endDebit = tolerance / 16;
+        if (!IsCoordinateAxis(axis) || !IsCoordinateAxis(along) || axis.Dot(along) != 0 ||
+            !axis.Cross(along).TryNormalizeDirection(out var side))
+            return false;
+
         var offsetAtCorner = corner.OffsetFrom(origin);
         var branch = Math.Sign(offsetAtCorner.Dot(along));
-        var cornerRadial = offsetAtCorner.Subtract(axis.Scale(offsetAtCorner.Dot(axis)));
-        if (branch == 0 || !cornerRadial.TryNormalizeDirection(out var reference))
+        if (branch == 0)
             return false;
-        var around = axis.Cross(reference);
         var rootOrigin = new RoundedVector3d(origin);
         var rootDirection = new RoundedVector3d(along);
         foreach (var weight in cap.Weights)
@@ -405,6 +413,10 @@ public static partial class ExactRoundBuilder
         if (firstIsLevel == secondIsLevel)
             return false;
         var (rim, rimFar, seam, seamFar) = firstIsLevel ? (a, b, c, d) : (c, d, a, b);
+        var basePoint = referenceAtChartStart ? PointAt(rim).OffsetFrom(origin) : offsetAtCorner;
+        if (!basePoint.Subtract(axis.Scale(basePoint.Dot(axis))).TryNormalizeDirection(out var reference))
+            return false;
+        var around = axis.Cross(reference);
         var angularU = rim.Y == rimFar.Y;
         if (rim != seam || (angularU ? seam.X != seamFar.X : seam.Y != seamFar.Y))
             return false;
@@ -442,7 +454,12 @@ public static partial class ExactRoundBuilder
         foreach (var control in profile.ControlPoints)
             extent = Math.Max(extent, (new RoundedVector3d(control) - capOrigin).Dot(lateral).Magnitude);
         var radius = cylinder.Radius;
-        if (!(radius - extent > 32 * tolerance) || !MonotoneProfile(side) || !MonotoneProfile(axis))
+        // The monotone fitter only bisects coordinates crossing interior chart knots.
+        // The certified draft end chart has a single affine axial span.
+        var singleDraftAxialSpan = referenceAtChartStart && (angularU ? cap.DegreeV == 1 && cap.ControlPointCountV == 2 :
+            cap.DegreeU == 1 && cap.ControlPointCountU == 2);
+        if (!(radius - extent > 32 * tolerance) || !MonotoneProfile(side) ||
+            !singleDraftAxialSpan && !MonotoneProfile(axis))
             return false;
 
         try

@@ -79,7 +79,7 @@ fn observations(name: &str) {
     row(&format!("{name}-mapped"), parameters.iter().flatten().copied());
     row(&format!("{name}-jets"), parameters.into_iter().flat_map(|[u, v]| {
         let (p, du, dv) = evaluator.derivs(u, v).unwrap();
-        [p, du, dv].into_iter().flat_map(|value| value.to_array())
+        [p, du, dv].into_iter().flat_map(|value| [value.x, value.y, value.z])
     }));
 }
 

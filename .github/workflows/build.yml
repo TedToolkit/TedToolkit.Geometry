@@ -2,6 +2,9 @@ name: Geometry verification
 
 on:
   push:
+    branches:
+      - development
+      - main
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +18,12 @@ concurrency:
 jobs:
   build:
     name: Build Release
+    concurrency:
+      group: >-
+        ${{ github.ref != 'refs/heads/main' &&
+            format('geometry-build-{0}', github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref) ||
+            format('geometry-build-run-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     outputs:
       sdk-version: ${{ steps.sdk.outputs.dotnet-version }}
@@ -81,6 +90,12 @@ jobs:
   test-geometry:
     name: Test Geometry Release (${{ matrix.shard }})
     needs: build
+    concurrency:
+      group: >-
+        ${{ github.ref != 'refs/heads/main' &&
+            format('geometry-test-geometry-{0}-{1}', github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref, matrix.shard) ||
+            format('geometry-test-geometry-run-{0}-{1}', github.run_id, matrix.shard) }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -123,6 +138,12 @@ jobs:
   verify-geometry:
     name: Test Geometry Release
     needs: test-geometry
+    concurrency:
+      group: >-
+        ${{ github.ref != 'refs/heads/main' &&
+            format('geometry-verify-geometry-{0}', github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref) ||
+            format('geometry-verify-geometry-run-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,6 +161,12 @@ jobs:
   test-sketch:
     name: Test Sketch Release
     needs: build
+    concurrency:
+      group: >-
+        ${{ github.ref != 'refs/heads/main' &&
+            format('geometry-test-sketch-{0}', github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref) ||
+            format('geometry-test-sketch-run-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-dotnet@v4
@@ -165,6 +192,12 @@ jobs:
   pack:
     name: Pack NuGet packages
     needs: [build, verify-geometry, test-sketch]
+    concurrency:
+      group: >-
+        ${{ github.ref != 'refs/heads/main' &&
+            format('geometry-pack-{0}', github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref) ||
+            format('geometry-pack-run-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 The solidcore contributors
 // SPDX-License-Identifier: Apache-2.0
 // Adapts the gap reports in solidcore/src/heal/stitch/p2.rs.
+// Joined planar sides adapt solidcore-kernel/src/topology/edgeuse/p3.rs::cover_joined_faces.
 
 using System.Collections.Immutable;
 
@@ -80,7 +81,8 @@ public static partial class BrepStitcher
         return new(body, [.. closures]);
     }
 
-    private sealed record ClosureTracking(int Pass, List<BrepStitchClosure>? Reports, CancellationToken CancellationToken);
+    private sealed record ClosureTracking(int Pass, List<BrepStitchClosure>? Reports, CancellationToken CancellationToken,
+        bool CoverJoinedFaces = false);
 
     private sealed partial class StitchState
     {
@@ -117,6 +119,11 @@ public static partial class BrepStitcher
             var distance = join.Gap;
             var radius = Math.Max(distance + Math.Max(before, second.Tolerance), 2 * distance);
             var after = radius > 1.1 * before ? radius : before;
+            // Straight pairs have zero curve-comparison error. The retained line can still
+            // miss the bounded surface of the incoming face (#18166). This is a separate
+            // cover and must not change pair ordering, the reported gap or its growth rule.
+            if (_closureTracking!.CoverJoinedFaces && join.Affine && distance == 0)
+                after = CoverJoinedPlanarSide(first, removed, join.Reversed, after);
             if (_closureTracking!.Reports is not null)
             {
                 _closureTracking.CancellationToken.ThrowIfCancellationRequested();
@@ -134,6 +141,80 @@ public static partial class BrepStitcher
                     tolerances[ends.B.Index] = Math.Max(tolerances[ends.B.Index], after);
                 }
             }
+        }
+
+        private double CoverJoinedPlanarSide(BrepEdge kept, BrepEdgeId removed, bool reversed, double tolerance)
+        {
+            var incoming = _edges[removed.Index];
+            if (_edgeFaces[removed.Index] is not [var owner] ||
+                kept.Curve is not LineSegment3d line || incoming.Curve is not LineSegment3d side ||
+                !IsSegmentWindow(kept.Interval) || !IsSegmentWindow(incoming.Interval))
+                return tolerance;
+
+            if (kept.Interval == new ParameterInterval(0, 1) && incoming.Interval == kept.Interval &&
+                line.Start == (reversed ? side.End : side.Start) && line.End == (reversed ? side.Start : side.End))
+                return tolerance;
+
+            // SplitBoundary retains the original segment. Its full control side proves that
+            // every subinterval lies on the incoming patch. Compare only the paired pieces.
+            var face = _source.Faces[owner];
+            var patch = face.Surface;
+            if (face.ProceduralSweep is not null || face.ProceduralBlend is not null ||
+                face.OffsetDefinition is not null || face.DraftedSurface is not null ||
+                SurfaceParameterCurves.TryReadAffinePatch(patch, relativeTolerance: 0) is null ||
+                !IsPatchSide(patch.ControlPoints, side.Start, side.End))
+                return tolerance;
+
+            // The separation of two affine paths is convex. Enclose the interpolations
+            // at both ends before taking the norm, including rounding at a split point.
+            var first = Gap(kept.Interval.Min, reversed ? incoming.Interval.Max : incoming.Interval.Min);
+            var last = Gap(kept.Interval.Max, reversed ? incoming.Interval.Min : incoming.Interval.Max);
+            var bound = Math.Max(first, last);
+            if (!double.IsFinite(bound) || bound <= tolerance)
+                return tolerance;
+            if (bound < 1000 * _source.Tolerance)
+                return bound;
+
+            // Past the body limit a sample can only admit a converged bound. Never
+            // substitute the sample for the proof, even if a projection fails.
+            const int samples = 32;
+            var seen = 0d;
+            try
+            {
+                for (var i = 0; i <= samples; i++)
+                {
+                    var point = line.Evaluate(kept.Interval.Evaluate((double)i / samples));
+                    if (!point.IsFinite || !patch.TryDropPoint(point, out var drop) || !double.IsFinite(drop.Distance))
+                        return tolerance;
+                    seen = Math.Max(seen, drop.Distance);
+                }
+            }
+            catch (ArithmeticException)
+            {
+                return tolerance;
+            }
+            return bound <= 2 * seen ? bound : tolerance;
+
+            static bool IsSegmentWindow(ParameterInterval range) =>
+                0 <= range.Min && range.Min < range.Max && range.Max <= 1;
+
+            double Gap(double u, double v)
+            {
+                RoundedInterval Difference(double a, double b, double c, double d) =>
+                    RoundedInterval.InterpolateConvex(a, b, u).TightSubtract(RoundedInterval.InterpolateConvex(c, d, v));
+
+                var delta = new RoundedVector3d(
+                    Difference(line.Start.X, line.End.X, side.Start.X, side.End.X),
+                    Difference(line.Start.Y, line.End.Y, side.Start.Y, side.End.Y),
+                    Difference(line.Start.Z, line.End.Z, side.Start.Z, side.End.Z));
+                return delta.ScaledLength().High;
+            }
+
+            static bool IsPatchSide(ReadOnlySpan<Point3d> corners, Point3d a, Point3d b) =>
+                corners[0] == a && (corners[1] == b || corners[2] == b) ||
+                corners[3] == a && (corners[1] == b || corners[2] == b) ||
+                corners[0] == b && (corners[1] == a || corners[2] == a) ||
+                corners[3] == b && (corners[1] == a || corners[2] == a);
         }
 
         private void TrackShortEdgeClosure(BrepEdgeId id, BrepVertexId kept, BrepVertexId removed)

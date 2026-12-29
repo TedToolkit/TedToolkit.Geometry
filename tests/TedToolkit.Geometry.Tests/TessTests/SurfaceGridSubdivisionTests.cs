@@ -4,6 +4,69 @@ namespace TedToolkit.Geometry.Tests.TessTests;
 
 internal sealed class SurfaceGridSubdivisionTests
 {
+    // solidcore-tess/src/mesher/uv.rs::a_lines_points_are_evaluated_once
+    [Test]
+    public async Task Should_evaluate_each_grid_line_once_across_splits_and_anchors()
+    {
+        var domain = new Bounds2d(0, 0, 1, Math.Tau);
+        var surface = new CountingSurface(Revolve(3, 3));
+        var lines = SurfaceGridSubdivision.Divide(surface, SurfaceParameterAxis.V, domain, new(.01), maximumLines: 10_000);
+        await Assert.That(lines.ReachedLimit).IsFalse();
+        await Assert.That(lines.Parameters.Length).IsEqualTo(65);
+
+        // Five points per line and three interior probes on each of five isocurves per kept interval.
+        // On this cylinder every rejected interval fails on its first isocurve.
+        const int kept = 5 * 65 + 3 * 5 * 64;
+        await Assert.That(surface.Calls).IsGreaterThanOrEqualTo(kept);
+        await Assert.That(surface.Calls).IsLessThanOrEqualTo(kept + 3 * 63);
+
+        var fresh = new CountingSurface(Revolve(3, 3));
+        var refined = SurfaceGridSubdivision.Divide(fresh, SurfaceParameterAxis.V, domain, new(.01), maximumLines: 10_000,
+            anchors: lines.Parameters.AsSpan()[1..^1]);
+        await Assert.That(refined.ReachedLimit).IsFalse();
+        await Assert.That(refined.Parameters.AsSpan().SequenceEqual(lines.Parameters.AsSpan())).IsTrue();
+        await Assert.That(fresh.Calls).IsEqualTo(kept);
+    }
+
+    [Test]
+    public async Task Should_stop_at_the_first_failed_midpoint_and_reserve_the_remaining_anchors()
+    {
+        var surface = new CountingSurface(Revolve(3, 3));
+        var result = SurfaceGridSubdivision.Divide(surface, SurfaceParameterAxis.V, new(0, 0, 1, Math.Tau), new(.01),
+            maximumLines: 4, anchors: [1, 2]);
+        await Assert.That(result.ReachedLimit).IsTrue();
+        await Assert.That(result.Parameters.AsSpan().SequenceEqual([0d, 1d, 2d, Math.Tau])).IsTrue();
+        // Four line endpoints and three failed midpoints on the first isocurve.
+        await Assert.That(surface.Calls).IsEqualTo(7);
+    }
+
+    [Test]
+    public async Task Should_share_an_unmeasurable_anchor_without_retrying_its_samples()
+    {
+        var surface = new CountingSurface(Revolve(3, 3), (u, _) =>
+        {
+            if (u == .5)
+                throw new ArithmeticException();
+        });
+        var result = SurfaceGridSubdivision.Divide(surface, SurfaceParameterAxis.U, new(0, 0, 1, Math.Tau), new(.01),
+            maximumSideLength: .1, anchors: [.5]);
+        await Assert.That(result.ReachedLimit).IsFalse();
+        await Assert.That(result.Parameters.AsSpan().SequenceEqual([0d, .5, 1d])).IsTrue();
+        await Assert.That(surface.Calls).IsEqualTo(3 * 5);
+    }
+
+    [Test]
+    public async Task Should_propagate_cancellation_during_a_line_evaluation()
+    {
+        var surface = new CountingSurface(Revolve(3, 3), (_, v) =>
+        {
+            if (v == Math.PI)
+                throw new OperationCanceledException();
+        });
+        await Assert.That(() => SurfaceGridSubdivision.Divide(surface, SurfaceParameterAxis.V, new(0, 0, 1, Math.Tau), new(.01)))
+            .Throws<OperationCanceledException>();
+    }
+
     [Test]
     [Arguments("cylinder-turn")]
     [Arguments("cylinder-axis")]
@@ -165,6 +228,20 @@ internal sealed class SurfaceGridSubdivisionTests
                     return true;
             }
             return false;
+        }
+    }
+
+    private sealed class CountingSurface(ISurface3d surface, Action<double, double>? onRead = null) : ISurface3d
+    {
+        internal int Calls { get; private set; }
+
+        public Point3d Evaluate(double u, double v) => surface.Evaluate(u, v);
+
+        public (Point3d Point, Vector3d DerivativeU, Vector3d DerivativeV) EvaluateWithDerivatives(double u, double v)
+        {
+            Calls++;
+            onRead?.Invoke(u, v);
+            return surface.EvaluateWithDerivatives(u, v);
         }
     }
 

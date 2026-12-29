@@ -116,7 +116,7 @@ public sealed partial class Brep
             var hit = (toolPlane is not null
                 ? SurfaceIntersections.IntersectLabeledSpherePlane(face, toolPlane, toolDomain, tolerance, sphereFirst: true) : null)
                 ?? SurfaceIntersections.IntersectSplineSupports(surface, faceRegion.Domain, tool, toolDomain,
-                    tolerance, useTrimBoundaries: true);
+                    tolerance, useTrimBoundaries: true, cancellationToken: cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (hit.TrimCharts is { } charts)
                 AddCoincident(charts);

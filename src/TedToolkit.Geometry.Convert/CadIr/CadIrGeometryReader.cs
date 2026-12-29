@@ -60,7 +60,7 @@ public sealed record CadIrGeometryFailure(string BodyId, string RegionId, string
 /// <summary>The converted and refused CADIR geometry regions in source order.</summary>
 public sealed record CadIrGeometryImport(ImmutableArray<CadIrImportedRegion> Regions, ImmutableArray<CadIrGeometryFailure> Failures);
 
-/// <summary>Imports geometry regions from a CADIR version 10 document.</summary>
+/// <summary>Imports geometry regions from CADIR 10 and solved geometry from CADIR 11.</summary>
 public static partial class CadIrGeometryReader
 {
     private const int MaximumFileFaces = 5_000_000;
@@ -101,15 +101,16 @@ public static partial class CadIrGeometryReader
         foreach (var body in model.Bodies)
         {
             var bodyId = ReadText(body, "id");
-            var kind = body.TryGetProperty("kind", out var authoredKind) ? ReadText(authoredKind) : "solid";
+            var kind = model.UsesInverseOwnership || body.TryGetProperty("kind", out _) ? ReadText(body, "kind") : "solid";
             if (kind == "wire")
                 continue;
-            foreach (var member in ReadArray(body, "regions"))
+            foreach (var regionId in model.ReadBodyRegions(body, bodyId, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var regionId = ReadText(member);
                 try
                 {
+                    if (model.HasUnstatedChildren(body))
+                        throw new NotSupportedException($"CADIR body '{bodyId}' has unstated regions.");
                     if (kind is not ("solid" or "sheet" or "general"))
                         throw new NotSupportedException($"CADIR body kind '{kind}' has no supported face-shell representation.");
                     var placement = body.TryGetProperty("transform", out _) ? ReadPlacement(ReadArray(body, "transform")) : (Frame3d?)null;
@@ -180,6 +181,8 @@ public static partial class CadIrGeometryReader
         {
             var region = model.Find("regions", regionId);
             CheckOwner(region, "body", bodyId);
+            if (model.HasUnstatedChildren(region))
+                throw new NotSupportedException($"CADIR region '{regionId}' has unstated shells.");
             var sourceShells = ReadArray(region, "shells");
             if (sourceShells.Length is 0 or > MaximumShells)
                 throw new JsonException("The CADIR region has an empty or oversized shell list.");
@@ -201,7 +204,8 @@ public static partial class CadIrGeometryReader
             var twins = MergeTwinEdges(shells);
             var closed = shells.Select(IsClosed).ToArray();
             var recovered = recovery is { HasOmissions: true };
-            var solid = !recovered && (kind == "solid" || (kind == "general" && closed.Length > 1 && closed.All(value => value)));
+            var solid = !recovered && (kind == "solid" ||
+                kind == "general" && (model.UsesInverseOwnership || closed.Length > 1) && closed.All(value => value));
             if (solid && closed.Any(value => !value))
                 throw new JsonException("The CADIR solid region has an open boundary shell.");
             foreach (var (edge, (collapsed, uses)) in _radialUses)
@@ -282,8 +286,8 @@ public static partial class CadIrGeometryReader
         private (FaceBoundary[] Boundary, double SolvedFit) ReadFace(string id, JsonElement face)
         {
             var carrier = model.Find("surfaces", ReadText(face, "surface"));
-            var geometry = ReadObject(carrier, "geometry");
-            var loopIds = ReadLoopIds(face, id, out var classification);
+            var geometry = model.ReadCarrierGeometry(carrier);
+            var loopIds = ReadLoopIds(model, face, id, out var classification);
             var boundary = loopIds.Select(loopId => ReadBoundary(loopId, id)).ToArray();
             var rings = boundary.Where(loop => loop.Ring is not null).Select(loop => loop.Ring!).ToArray();
             var pointLoops = boundary.Where(loop => loop.Vertex.HasValue).Select(loop => loop.Vertex!.Value).ToArray();
@@ -542,8 +546,9 @@ public static partial class CadIrGeometryReader
             if (_edgeIds.TryGetValue(id, out var existing))
                 return existing;
             var edge = model.Find("edges", id);
-            var vertexStart = ReadVertex(ReadText(edge, "start"));
-            var vertexEnd = ReadVertex(ReadText(edge, "end"));
+            var (startId, endId) = model.ReadEdgeEnds(edge);
+            var vertexStart = ReadVertex(startId);
+            var vertexEnd = ReadVertex(endId);
             if (_collapsedEdges.Contains(id))
             {
                 if (vertexStart != vertexEnd)
@@ -554,7 +559,7 @@ public static partial class CadIrGeometryReader
             }
             var carrier = ReadObject(edge, "carrier");
             var curve = model.Find("curves", ReadText(carrier, "curve"));
-            var geometry = ReadObject(curve, "geometry");
+            var geometry = model.ReadCarrierGeometry(curve);
             var fitTolerance = 0d;
             var kind = ReadText(geometry, "kind");
             if (kind == "procedural")
@@ -634,7 +639,7 @@ public static partial class CadIrGeometryReader
             return new(from, to);
         }
 
-        private static CurveCarrier ReadCurve(JsonElement geometry, ParameterInterval interval, string edge, CarrierFit fit,
+        private CurveCarrier ReadCurve(JsonElement geometry, ParameterInterval interval, string edge, CarrierFit fit,
             int depth = 0, double deviationScale = 1)
         {
             var kind = ReadText(geometry, "kind");
@@ -769,13 +774,13 @@ public static partial class CadIrGeometryReader
             }
         }
 
-        private static (BSplineCurve Curve, bool Periodic) ReadSplineCarrier(JsonElement geometry)
+        private (BSplineCurve Curve, bool Periodic) ReadSplineCarrier(JsonElement geometry)
         {
             var degree = ReadDegree(geometry, "degree");
             var periodic = ReadFlag(Get(geometry, "periodic"));
             var knots = ReadArray(geometry, "knots").Select(ReadNumber).ToArray();
             var poles = ReadObject(geometry, "poles");
-            var (points, weights) = ReadSplinePoles(ReadText(poles, "form"), ReadArray(poles, "points"));
+            var (points, weights) = ReadSplinePoles(ReadText(poles, model.UsesInverseOwnership ? "kind" : "form"), ReadArray(poles, "points"));
             var spline = BSplineCurve.CreateUnclamped(degree, points, knots, weights);
             return (spline.Extract(new(spline.DomainStart, spline.DomainEnd)), periodic);
         }
@@ -827,7 +832,7 @@ public static partial class CadIrGeometryReader
             return index;
         }
 
-        private static (ISurface3d Surface, bool ReversesNormal, double Roundoff) ReadSurface(JsonElement geometry, string face,
+        private (ISurface3d Surface, bool ReversesNormal, double Roundoff) ReadSurface(JsonElement geometry, string face,
             CarrierFit fit, double surfaceTolerance, int depth = 0)
         {
             var kind = ReadText(geometry, "kind");
@@ -858,7 +863,8 @@ public static partial class CadIrGeometryReader
             if (rows.Length != knotsU.Length - degreeU - 1 ||
                 rows.Any(row => row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != countV))
                 throw new JsonException($"The CADIR face '{face}' has inconsistent spline grid dimensions.");
-            var (points, weights) = ReadSplinePoles(ReadText(poles, "form"), rows.SelectMany(row => row.EnumerateArray()).ToArray());
+            var (points, weights) = ReadSplinePoles(ReadText(poles, model.UsesInverseOwnership ? "kind" : "form"),
+                rows.SelectMany(row => row.EnumerateArray()).ToArray());
             var reversed = geometry.TryGetProperty("normal_reversed", out var sense) && ReadFlag(sense);
             var spline = BSplineSurface.CreateUnclamped(degreeU, degreeV, points, knotsU, knotsV, weights);
             var clamped = spline.Extract(new(spline.DomainU.Start, spline.DomainV.Start, spline.DomainU.End, spline.DomainV.End));

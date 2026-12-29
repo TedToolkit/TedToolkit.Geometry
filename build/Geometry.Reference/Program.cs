@@ -72,9 +72,8 @@ internal static partial class Program
                     Console.WriteLine(BuildLegacyProbe(probeCargo));
                     break;
                 case "inventory":
-                    var checkOnly = options.Check;
                     options.Complete();
-                    Inventory(checkOnly);
+                    Inventory();
                     break;
                 default:
                     throw new ArgumentException($"Unknown command '{arguments[0]}'. Run with --help for usage.");
@@ -82,7 +81,7 @@ internal static partial class Program
 
             return 0;
         }
-        catch (Exception exception) when (exception is ArgumentException or IOException or JsonException
+        catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or JsonException
             or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             Console.Error.WriteLine(exception.Message);
@@ -160,15 +159,12 @@ internal static partial class Program
 
         public CommandOptions(string[] arguments)
         {
+            if (arguments is ["inventory", "--check"])
+                return;
+
             for (var index = 1; index < arguments.Length; index++)
             {
                 var option = arguments[index];
-                if (arguments[0] == "inventory" && option == "--check" && !Check)
-                {
-                    Check = true;
-                    continue;
-                }
-
                 if (!option.StartsWith("--", StringComparison.Ordinal) || index + 1 == arguments.Length ||
                     arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"Expected an option and value at '{option}'.");
@@ -176,8 +172,6 @@ internal static partial class Program
                     throw new ArgumentException($"Duplicate option '{option}'.");
             }
         }
-
-        public bool Check { get; }
 
         public string? Take(string option) => _values.Remove(option, out var value) ? value : null;
 

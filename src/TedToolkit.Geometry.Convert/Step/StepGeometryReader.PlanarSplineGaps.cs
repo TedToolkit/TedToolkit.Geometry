@@ -12,6 +12,9 @@ public sealed partial class StepGeometryReader
     private void MeasurePlanarSplineGaps(ulong face, PlanarSurface3d plane, IReadOnlyList<FaceBoundaryUse[]> boundaries,
         ParameterLoopUse[][] uses, StepFaceTopology topology, double tolerance)
     {
+        // Rebuilt walls can carry the source ID of an implicit floor. Their edges already lie on the new plane.
+        if (!boundaries.Any(loop => loop.Any(use => use.SourceEdge.HasValue)))
+            return;
         var support = ReferenceAt(RequireEntity(face), 2, "face support");
         if (RequireEntity(support).Name != "PLANE" || !plane.AxisU.Cross(plane.AxisV).TryNormalizeDirection(out var normal))
             return;
@@ -20,9 +23,21 @@ public sealed partial class StepGeometryReader
         for (var j = 0; j < uses[i].Length; j++)
         {
             var use = uses[i][j];
-            var edge = topology.Modeled[use.Edge];
-            if (boundaries[i][j].SourceEdge is not { } source || edge.Curve is not BSplineCurve spline ||
-                topology.Edges[use.Edge].CurveLabel is not null)
+            if (boundaries[i][j].SourceEdge is not { } source)
+                continue;
+            var edge = ReadStepWallCarrier(topology, use.Edge);
+            if (edge.Curve is LineSegment3d or Circle3d)
+            {
+                if (ReadStepWallExtrema(edge, plane.Origin, normal) is { } heights)
+                {
+                    // A shallow planar mismatch within the native allowance retains the authored rim.
+                    var reach = PlanarSurfaceGapMargin * Math.Max(Math.Abs(heights.Lower.Height), Math.Abs(heights.Upper.Height));
+                    if (reach > 1.5 * tolerance && reach <= MaximumPlanarEdgeTolerance)
+                        uses[i][j] = use with { EdgeTolerance = reach };
+                }
+                continue;
+            }
+            if (edge.Curve is not BSplineCurve spline || topology.Edges[use.Edge].CurveLabel is not null)
                 continue;
 
             var gap = MeasurePlanarSplineGap(spline, edge.Interval, plane.Origin, normal);

@@ -308,9 +308,14 @@ public sealed class BrepFace
 
     internal BrepFace WithDraftedSurface(BSplineSurface sourceForm, ISurface3d sourceSupport, bool outward, SurfaceDraft draft)
     {
-        if (ProceduralBlend is not null || ProceduralSweep is not null || sourceSupport is not (CylinderSurface3d or ConeSurface3d) ||
-            DraftedFaceSurface.ReadRadialSupport(SurfaceLabel) is not { } support)
-            throw new ArgumentException("The face requires one conical draft definition and an analytic wall label.", nameof(draft));
+        ISurface3d? support = sourceSupport switch
+        {
+            PlanarSurface3d => Plane,
+            CylinderSurface3d or ConeSurface3d => DraftedFaceSurface.ReadRadialSupport(SurfaceLabel),
+            _ => null,
+        };
+        if (ProceduralBlend is not null || ProceduralSweep is not null || support is null)
+            throw new ArgumentException("The face requires one draft definition and a matching planar or radial support.", nameof(draft));
         var adopted = DraftedFaceSurface.FromCertifiedData(NurbsForm, support, sourceForm, sourceSupport, outward, draft);
         return new(NurbsForm, Surface, _loops, FirstSideIsReversed, MassAttribute, ModeledDomain, SurfaceLabel, Plane,
             tolerance: Tolerance, draftedSurface: adopted);

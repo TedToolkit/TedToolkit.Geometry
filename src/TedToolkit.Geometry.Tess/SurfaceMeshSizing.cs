@@ -56,6 +56,16 @@ internal static class SurfaceMeshSizing
             if (unavailableFaces?.Contains(i) == true)
                 return;
             var face = body.GetFace(new(i));
+            if (options.CompactPlanarFaces && face.Plane is { } compactPlane)
+            {
+                // The native quality side is a face target and compact planes do not request it.
+                // An explicit adaptive edge bound still applies independently of the face fill.
+                var edgeLimit = options.UseQualityMeshSizing ? double.PositiveInfinity :
+                    options.MaximumEdgeLength ?? double.PositiveInfinity;
+                faces[i] = new(edgeLimit, new(compactPlane.AxisU.Length, compactPlane.AxisV.Length));
+                return;
+            }
+
             var planar = options.UseFaceSizing ? IsFlatForSizing(face) : IsPlanar(face);
             var (curvature, speed) = planar switch
             {

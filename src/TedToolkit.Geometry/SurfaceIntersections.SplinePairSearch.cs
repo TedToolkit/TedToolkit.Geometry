@@ -12,33 +12,39 @@ public static partial class SurfaceIntersections
         private List<WorkingBoundaryHit>? _naturalBoundaryHits;
         private int _visitedPairs;
 
-        private void IntersectDistinctCharts()
+        private void IntersectDistinctCharts(CancellationToken cancellationToken)
         {
-            var patchesA = MakePatches(first, firstDomain);
-            var patchesB = MakePatches(second, secondDomain);
+            var patchesA = MakePatches(first, firstDomain, cancellationToken);
+            var patchesB = MakePatches(second, secondDomain, cancellationToken);
             foreach (var a in patchesA)
             foreach (var b in patchesB)
-                Search(a, b, 0);
-            AssembleDistinctSections();
+                Search(a, b, 0, cancellationToken);
+            AssembleDistinctSections(cancellationToken: cancellationToken);
             foreach (var point in _contactCandidates)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!_segments.Any(segment => SameSite(segment.Start, point) || SameSite(segment.End, point)))
                     AddContact(point);
+            }
         }
 
-        private static BezierSectionPatch[] MakePatches(BSplineSurface surface, Bounds2d domain)
+        private static BezierSectionPatch[] MakePatches(BSplineSurface surface, Bounds2d domain,
+            CancellationToken cancellationToken = default)
         {
             var patches = new List<BezierSectionPatch>();
             foreach (var u in SplitAtKnots(surface.KnotsU, domain.U))
             foreach (var v in SplitAtKnots(surface.KnotsV, domain.V))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var bounds = new Bounds2d(u, v);
                 patches.Add(new(surface.Extract(bounds).Reparameterize(UnitSquare), bounds));
             }
             return patches.ToArray();
         }
 
-        private void Search(BezierSectionPatch a, BezierSectionPatch b, int depth)
+        private void Search(BezierSectionPatch a, BezierSectionPatch b, int depth, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (++_visitedPairs > 100_000)
                 throw new ArithmeticException("The spline intersection patch search did not converge.");
             var extent = Math.Max(a.Hull.Size.Length, b.Hull.Size.Length);
@@ -49,7 +55,7 @@ public static partial class SurfaceIntersections
 
             var ranges = ReadDerivativeRanges(a, b);
             var frame = RegularSlice.Create(ranges);
-            if (frame is { } slice && TraceCell(a, b, slice, roundoff))
+            if (frame is { } slice && TraceCell(a, b, slice, roundoff, cancellationToken))
                 return;
             if (depth == 0 && frame is null)
                 _stationarySeedPairs.Add(new(a.Domain, b.Domain));
@@ -63,14 +69,14 @@ public static partial class SurfaceIntersections
             if (axis < 2)
             {
                 var (left, right) = a.Split(axis == 0);
-                Search(left, b, depth + 1);
-                Search(right, b, depth + 1);
+                Search(left, b, depth + 1, cancellationToken);
+                Search(right, b, depth + 1, cancellationToken);
             }
             else
             {
                 var (left, right) = b.Split(axis == 2);
-                Search(a, left, depth + 1);
-                Search(a, right, depth + 1);
+                Search(a, left, depth + 1, cancellationToken);
+                Search(a, right, depth + 1, cancellationToken);
             }
         }
 
@@ -116,7 +122,7 @@ public static partial class SurfaceIntersections
                 DerivativeRange(patch.Surface, _origin, new(0, 0, 1), alongU));
 
         private bool TraceCell(BezierSectionPatch a, BezierSectionPatch b, RegularSlice slice, double roundoff,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken)
         {
             return TraceBoundaryIntervals(a, b, slice.Free, Solve, roundoff, cancellationToken);
 
@@ -152,6 +158,7 @@ public static partial class SurfaceIntersections
             var unique = new List<SectionUvPair>();
             foreach (var item in sites)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (solve(At(item, free), item, out var refined) != BoundSectionStatus.Inside)
                     return false;
                 if (unique.Count == 0 || !SameLocalSite(unique[^1], refined))
@@ -260,12 +267,13 @@ public static partial class SurfaceIntersections
         }
 
         private void AssembleDistinctSections(Func<Point3d, bool>? splits = null, SplineSectionKind kind = SplineSectionKind.Crossing,
-            bool requireCollinear = false)
+            bool requireCollinear = false, CancellationToken cancellationToken = default)
         {
             var nodes = new List<SplineSectionNode>();
             var endpoints = new (int Start, int End)[_segments.Count];
             for (var i = 0; i < endpoints.Length; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var segment = _segments[i];
                 var a = FindNode(segment.Start, segment.StartPoint);
                 var b = FindNode(segment.End, segment.EndPoint);
@@ -337,6 +345,7 @@ public static partial class SurfaceIntersections
                 var fit = new SectionTraceFit(_origin, tolerance);
                 foreach (var (part, from, to) in chain)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var segment = _segments[part];
                     var reversed = endpoints[part].Start != from;
                     FitSpan(fit, segment.Range, f => f == 0 ? nodes[from].Site : f == 1 ?
@@ -351,6 +360,7 @@ public static partial class SurfaceIntersections
                         var regular = new SectionTraceFit(_origin, tolerance / 8);
                         foreach (var (part, from, to) in chain)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
                             var segment = _segments[part];
                             var clock = segment.RegularClock!.Value;
                             var reversed = endpoints[part].Start != from;

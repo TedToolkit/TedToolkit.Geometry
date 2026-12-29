@@ -61,6 +61,9 @@ internal sealed partial class ProtoTopologyManager
             second.Trace.ParameterCurve, resolution);
         var contacts = new Dictionary<FaceIntersectionStation, PreparedFaceContact>();
         var pieces = new List<PreparedFaceEdge>();
+        var checkPairs = cuts.Count > 2 && tolerance > 0 && double.IsFinite(tolerance + tolerance) &&
+            curve is LineSegment3d or Line3d or BSplineCurve { Degree: 2, ControlPoints.Length: 3, Weights.Length: 3 };
+        var deferredShort = false;
         var a = 0;
         var b = 0;
         for (var i = 1; i < cuts.Count; i++)
@@ -78,14 +81,28 @@ internal sealed partial class ProtoTopologyManager
             var end = Collect(range.Max, SplineKnotSide.Left, firstPart, secondPart);
             if (start is not { } from || end is not { } to ||
                 firstPart.Midpoint.Classification.Location is BrepFacePointLocation.Outside or BrepFacePointLocation.Vertex ||
-                secondPart.Midpoint.Classification.Location is BrepFacePointLocation.Outside or BrepFacePointLocation.Vertex ||
-                IsShortIntersection(curve, range, contacts[from].Guide, contacts[to].Guide, tolerance, cancellationToken))
+                secondPart.Midpoint.Classification.Location is BrepFacePointLocation.Outside or BrepFacePointLocation.Vertex)
                 continue;
+            if (IsShortIntersection(curve, range, contacts[from].Guide, contacts[to].Guide, tolerance, cancellationToken))
+            {
+                // A short interval may still transfer a lower-dimensional witness to its neighbor.
+                if (!checkPairs || firstPart.Midpoint.Classification.Location != BrepFacePointLocation.Interior ||
+                    secondPart.Midpoint.Classification.Location != BrepFacePointLocation.Interior ||
+                    !TryPickPairedEnd(contacts[from].Sources, contacts[to].Sources, out _))
+                    continue;
+                deferredShort = true;
+            }
 
             var sources = ReadSources(middle, SplineKnotSide.Right, curve.Evaluate(middle), firstPart.Midpoint.Classification,
                 secondPart.Midpoint.Classification);
             pieces.Add(new(range, from, to, sources));
         }
+
+        if (checkPairs && pieces.Count > 1)
+            ConnectPairedIntervals(curve, domain, tolerance + tolerance, pieces, contacts, cancellationToken);
+        if (deferredShort)
+            pieces.RemoveAll(piece => IsShortIntersection(curve, piece.Interval, contacts[piece.Start].Guide,
+                contacts[piece.End].Guide, tolerance, cancellationToken));
 
         var trim1 = ReadParameterCurve(first.Trace.ParameterCurve);
         var trim2 = ReadParameterCurve(second.Trace.ParameterCurve);
@@ -116,6 +133,97 @@ internal sealed partial class ProtoTopologyManager
         ProtoEdgeSources ReadSources(double parameter, SplineKnotSide side, Point3d guide, BrepFaceUvClassification x,
             BrepFaceUvClassification y) => new(ReadTraceContact(first, x, parameter, side, guide, tolerance, firstPositiveLiftBound, exactSupportScale),
                 ReadTraceContact(second, y, parameter, side, guide, tolerance, secondPositiveLiftBound, exactSupportScale));
+    }
+
+    // solidcore-kernel/src/intersect/curve_class/p3.rs::cleanup_and_validate (#30044).
+    // A strict dimension preference on one side selects the same endpoint on the tied side.
+    private static bool TryPickPairedEnd(ProtoEdgeSources start, ProtoEdgeSources end, out bool keepStart)
+    {
+        var first = Dimension(start.First) - Dimension(end.First);
+        var second = Dimension(start.Second) - Dimension(end.Second);
+        keepStart = (first != 0 ? first : second) < 0;
+        return (first == 0) != (second == 0);
+
+        static int Dimension(ProtoBoundaryContact contact) =>
+            contact.Witness.Vertex.HasValue ? 0 : contact.Witness.Edge.HasValue ? 1 : 2;
+    }
+
+    // p2.rs::connect_intervals and p5.rs::extract_homogenized keep the full parameter
+    // interval for extraction. Only the endpoint classification takes the matched pair.
+    private static void ConnectPairedIntervals(ICurve3d curve, ParameterInterval domain, double band,
+        List<PreparedFaceEdge> pieces, Dictionary<FaceIntersectionStation, PreparedFaceContact> contacts,
+        CancellationToken cancellationToken)
+    {
+        var count = 1;
+        for (var i = 1; i < pieces.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var left = pieces[count - 1];
+            var right = pieces[i];
+            // Both interiors must survive the two classifications. Never bridge a trim gap,
+            // a positional break or an edge run requiring the separate coincidence rules.
+            if (left.End == right.Start && left.Sources.First.IsOnFace && left.Sources.Second.IsOnFace &&
+                right.Sources.First.IsOnFace && right.Sources.Second.IsOnFace)
+            {
+                var range = new ParameterInterval(left.Interval.Min, right.Interval.Max);
+                if (left.Interval.Min == domain.Min && CanConnect(left, out var keepStart))
+                {
+                    if (!keepStart)
+                        contacts[left.Start] = contacts[left.Start] with { Sources = contacts[left.End].Sources };
+                    contacts.Remove(left.End);
+                    pieces[count - 1] = right with { Interval = range, Start = left.Start };
+                    continue;
+                }
+                if (CanConnect(right, out keepStart) && (!keepStart || right.Interval.Max == domain.Max))
+                {
+                    if (keepStart)
+                        contacts[right.End] = contacts[right.End] with { Sources = contacts[right.Start].Sources };
+                    contacts.Remove(right.Start);
+                    pieces[count - 1] = left with { Interval = range, End = right.End };
+                    continue;
+                }
+            }
+            pieces[count++] = right;
+        }
+        pieces.RemoveRange(count, pieces.Count - count);
+
+        bool CanConnect(PreparedFaceEdge piece, out bool keepStart)
+        {
+            var start = contacts[piece.Start];
+            var end = contacts[piece.End];
+            if (!TryPickPairedEnd(start.Sources, end.Sources, out keepStart))
+                return false;
+
+            // curve/line.rs::is_degenerate compares the length strictly.
+            var tolerance = Math.Max(band, Line3d.EffectiveZero);
+            if (curve is LineSegment3d segment)
+                return segment.End.OffsetFrom(segment.Start).Length * piece.Interval.Length < tolerance;
+            if (curve is Line3d line)
+                return line.Direction.Length * piece.Interval.Length < tolerance;
+
+            // curve/ellipse/p2.rs::is_degenerate_on_interval rejects a wide chord before
+            // testing the whole positive-weight rational segment's control hull.
+            var zero = Line3d.EffectiveZero * (1 + Math.Max(start.Guide.MaximumMagnitude, end.Guide.MaximumMagnitude));
+            var limit = Math.Max(band, 2 * zero);
+            if (start.Guide.OffsetFrom(end.Guide).LengthSquared >= limit * limit ||
+                curve is not BSplineCurve arc || !arc.TryGetAnalyticGeometry(out var shape) || shape is not CircularArc3d)
+                return false;
+            try
+            {
+                var part = arc.Extract(piece.Interval);
+                foreach (var weight in part.Weights)
+                    if (!(weight > 0 && double.IsFinite(weight)))
+                        return false;
+                var bounds = Bounds3d.Empty;
+                foreach (var point in part.ControlPoints)
+                    bounds = bounds.Include(point);
+                return bounds.Size.Length < Math.Max(band, Line3d.EffectiveZero * (1 + bounds.MaximumMagnitude));
+            }
+            catch (ArithmeticException)
+            {
+                return false;
+            }
+        }
     }
 
     private ProtoFaceIntersectionResult ApplyFaceIntersection(PreparedFaceIntersection prepared, (Brep Body, BrepFaceId Face) first,

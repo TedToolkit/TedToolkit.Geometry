@@ -40,7 +40,8 @@ internal sealed class ThinCurvedStructuredStripTests
         {
             // This chord is wider than the maximum possible sag of the whole graph, so none of these extras are sag samples.
             var artificialCut = extras.Any(p => p.X is > 0 and < 3 && Math.Abs(p.Y - p.X * height / 12) < 1e-12);
-            await Assert.That(artificialCut).IsEqualTo(hasVGrid || hasSeed);
+            // mesher/mod.rs::plan_or_fill tries the trimmed grid at height 1.125, but skips patch cuts.
+            await Assert.That(artificialCut).IsEqualTo(hasSeed);
             if (!hasVGrid && !hasSeed)
                 await Assert.That(extras).IsEmpty();
         }

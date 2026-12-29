@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
-    <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
+    <PackageTags>geometry;cad;sketch;constraints;2d;tedtoolkit</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Sketch.Tests" />
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
     <None Update="NOTICE" Pack="true" PackagePath="/" />
   </ItemGroup>

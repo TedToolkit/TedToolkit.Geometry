@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use solidcore_ops::form_fill::{TensorBasis, coons, duffy_triangle, guide_regularization, rechart::point, triangle_parameters};
-use solidcore_record::Vec3;
 
 fn row(key: &str, values: impl IntoIterator<Item = f64>) {
     print!("{key}");
@@ -20,12 +19,12 @@ fn main() {
 
 fn coons_cases() {
     row("guide", [
-        guide_regularization([[0.; 3].into()].into_iter(), &[], 0.001),
-        guide_regularization([[0.; 3].into()].into_iter(), &[[3000., 4000., 0.].into()], 0.001),
-        guide_regularization([[200., -100., 0.].into(), [300., 0., 200.].into()].into_iter(),
-            &[[0., 500., 50.].into(), [100., 100., -50.].into()], 0.0005),
-        guide_regularization([[1., 2., 3.].into()].into_iter(), &[[1., 2., 3.].into()], 1e-5),
-        guide_regularization([[0.; 3].into()].into_iter(), &[[1e200, 0., 0.].into()], 0.001),
+        guide_regularization([[0.; 3]].into_iter(), std::iter::empty(), 0.001),
+        guide_regularization([[0.; 3]].into_iter(), [[3000., 4000., 0.]].into_iter(), 0.001),
+        guide_regularization([[200., -100., 0.], [300., 0., 200.]].into_iter(),
+            [[0., 500., 50.], [100., 100., -50.]].into_iter(), 0.0005),
+        guide_regularization([[1., 2., 3.]].into_iter(), [[1., 2., 3.]].into_iter(), 1e-5),
+        guide_regularization([[0.; 3]].into_iter(), [[1e200, 0., 0.]].into_iter(), 0.001),
     ]);
 
     let quadratic = [0., 0., 0., 1., 1., 1.];
@@ -37,7 +36,7 @@ fn coons_cases() {
     let right = coordinate.map(|y| [1., y, y, 1.]);
     let patch = coons([3, 3], [&cubic; 2], [&bottom, &top, &left, &right]).unwrap();
     row("coons-poly", [f64::from(patch.rational)].into_iter().chain(patch.points.into_iter().zip(patch.weights)
-        .flat_map(|(p, w)| [p.x, p.y, p.z, w])));
+        .flat_map(|([x, y, z], w)| [x, y, z, w])));
 
     let u = [0., 0., 0., 0.4, 1., 1., 1.];
     let bottom = [[0., 0., 0., 1.], [0.4, 0.1, 0.2, 0.8], [1.4, -0.1, 0.4, 1.2], [2., 0., 0., 1.]];
@@ -46,7 +45,7 @@ fn coons_cases() {
     let right = [bottom[3], [2.1, 0.65, -0.2, 0.9], top[3]];
     let patch = coons([2, 2], [&u, &quadratic], [&bottom, &top, &left, &right]).unwrap();
     row("coons-rational", [f64::from(patch.rational)].into_iter().chain(patch.points.into_iter().zip(patch.weights)
-        .flat_map(|(p, w)| [p.x, p.y, p.z, w])));
+        .flat_map(|([x, y, z], w)| [x, y, z, w])));
 
     let mut bad_corner = left;
     bad_corner[0][0] = 1e-7;
@@ -68,8 +67,9 @@ fn tensor_rows() {
     let points = (0..4).flat_map(|j| (0..5).map(move |i| {
         let x = f64::from(i);
         let y = f64::from(j);
-        Vec3::new(x, y, 0.11 * x * y + 0.04 * y * y)
+        [x, y, 0.11 * x * y + 0.04 * y * y]
     })).collect::<Vec<_>>();
+    let coordinates = |point: &[f64; 3]| *point;
     let rational = TensorBasis::new([2, 2], knots.clone(), weights.clone()).unwrap();
     let polynomial = TensorBasis::new([2, 2], knots.clone(), vec![1.; weights.len()]).unwrap();
     for (key, uv, orders, left) in [
@@ -79,19 +79,19 @@ fn tensor_rows() {
     ] {
         let basis = if key == "poly-fifth" { &polynomial } else { &rational };
         let terms = basis.row(uv, orders, left).unwrap();
-        let value = basis.apply(&points, &terms).unwrap();
+        let value = basis.apply(&points, &terms, coordinates).unwrap();
         row(&format!("row-{key}"), terms.into_iter().flat_map(|(i, j, c)| [i as f64, j as f64, c]));
-        row(&format!("applied-{key}"), <[f64; 3]>::from(value));
+        row(&format!("applied-{key}"), value);
     }
-    row("normal", <[f64; 3]>::from(rational.normal(&points, [0.53, 0.7]).unwrap()));
+    row("normal", rational.normal(&points, [0.53, 0.7], coordinates).unwrap());
     row("weights", [rational.weight(1, 2).unwrap(), rational.weight(4, 0).unwrap()]);
-    let tiny = points.iter().map(|p| Vec3::new(p.x * 1e-8, p.y * 1e-8, p.z * 1e-8)).collect::<Vec<_>>();
+    let tiny = points.iter().map(|point| point.map(|coordinate| coordinate * 1e-8)).collect::<Vec<_>>();
     row("tensor-refusals", [
-        rational.normal(&tiny, [0.53, 0.7]).is_none(),
+        rational.normal(&tiny, [0.53, 0.7], coordinates).is_none(),
         rational.row([0.5, 0.5], [3, 3], [false, false]).is_err(),
         rational.row([f64::INFINITY, 0.5], [0, 0], [false, false]).is_err(),
-        rational.apply(&points, &[(5, 0, 1.)]).is_err(),
-        rational.apply(&points[..19], &[(0, 0, 1.)]).is_err(),
+        rational.apply(&points, &[(5, 0, 1.)], coordinates).is_err(),
+        rational.apply(&points[..19], &[(0, 0, 1.)], coordinates).is_err(),
         rational.weight(0, 4).is_none(),
         TensorBasis::new([2, 2], knots, weights[..18].to_vec()).is_err(),
     ].map(f64::from));

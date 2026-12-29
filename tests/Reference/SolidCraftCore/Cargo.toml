@@ -76,30 +76,6 @@ name = "interior-overlap"
 path = "src/interior_overlap.rs"
 
 [[bin]]
-name = "section-and-cope"
-path = "src/section_and_cope.rs"
-
-[[bin]]
-name = "extended-levels-and-spacing"
-path = "src/extended_levels_and_spacing.rs"
-
-[[bin]]
-name = "bore-and-planar-boundaries"
-path = "src/bore_and_planar_boundaries.rs"
-
-[[bin]]
-name = "hole-stacks"
-path = "src/hole_stacks.rs"
-
-[[bin]]
-name = "entry-rise"
-path = "src/entry_rise.rs"
-
-[[bin]]
-name = "blend-transitions"
-path = "src/blend_transitions.rs"
-
-[[bin]]
 name = "face-pairs-and-contact-bands"
 path = "src/face_pairs_and_contact_bands.rs"
 
@@ -184,24 +160,12 @@ name = "sampled-interpolation"
 path = "src/sampled_interpolation.rs"
 
 [[bin]]
-name = "scan-datums"
-path = "src/scan_datums.rs"
-
-[[bin]]
 name = "swept-cutting-sheet"
 path = "src/swept_cutting_sheet.rs"
 
 [[bin]]
-name = "section-reach"
-path = "src/section_reach.rs"
-
-[[bin]]
 name = "form-control-cages"
 path = "src/form_control_cages.rs"
-
-[[bin]]
-name = "catmull-clark"
-path = "src/catmull_clark.rs"
 
 [[bin]]
 name = "form-curve-geometry"
@@ -224,28 +188,8 @@ name = "form-surface-replacement"
 path = "src/form_surface_replacement.rs"
 
 [[bin]]
-name = "planar-segment-clearance"
-path = "src/planar_segment_clearance.rs"
-
-[[bin]]
 name = "form-editing"
 path = "src/form_editing.rs"
-
-[[bin]]
-name = "mesh-edit-and-polyline-runs"
-path = "src/mesh_edit_and_polyline_runs.rs"
-
-[[bin]]
-name = "member-paths"
-path = "src/member_paths.rs"
-
-[[bin]]
-name = "member-trim"
-path = "src/member_trim.rs"
-
-[[bin]]
-name = "frame-gussets"
-path = "src/frame_gussets.rs"
 
 [[bin]]
 name = "ruled-strip"
@@ -262,62 +206,6 @@ path = "src/mid_joints.rs"
 [[bin]]
 name = "centerline-lofts"
 path = "src/centerline_lofts.rs"
-
-[[bin]]
-name = "round-face-ends"
-path = "src/round_face_ends.rs"
-
-[[bin]]
-name = "round-face-seats"
-path = "src/round_face_seats.rs"
-
-[[bin]]
-name = "tooth-spline-curves"
-path = "src/tooth_spline_curves.rs"
-
-[[bin]]
-name = "tooth-curve-bounds"
-path = "src/tooth_curve_bounds.rs"
-
-[[bin]]
-name = "involute-flanks"
-path = "src/involute_flanks.rs"
-
-[[bin]]
-name = "tooth-outlines"
-path = "src/tooth_outlines.rs"
-
-[[bin]]
-name = "involute-shafts"
-path = "src/involute_shafts.rs"
-
-[[bin]]
-name = "tooth-clearances"
-path = "src/tooth_clearances.rs"
-
-[[bin]]
-name = "master-splines"
-path = "src/master_splines.rs"
-
-[[bin]]
-name = "straight-tooth-profiles"
-path = "src/straight_tooth_profiles.rs"
-
-[[bin]]
-name = "tooth-sections"
-path = "src/tooth_sections.rs"
-
-[[bin]]
-name = "tooth-fitting"
-path = "src/tooth_fitting.rs"
-
-[[bin]]
-name = "shaft-spline-plans"
-path = "src/shaft_spline_plans.rs"
-
-[[bin]]
-name = "portable-shaft-splines"
-path = "src/portable_shaft_splines.rs"
 
 [[bin]]
 name = "custom-threads"
@@ -552,10 +440,6 @@ name = "facet-difference"
 path = "src/facet_difference.rs"
 
 [[bin]]
-name = "facet-shells"
-path = "src/facet_shells.rs"
-
-[[bin]]
 name = "facet-solid-groups"
 path = "src/facet_solid_groups.rs"
 
@@ -598,46 +482,6 @@ path = "src/facet_reduction_input.rs"
 [[bin]]
 name = "facet-mesh-reduction"
 path = "src/facet_mesh_reduction.rs"
-
-[[bin]]
-name = "sheet-flat-contacts"
-path = "src/sheet_flat_contacts.rs"
-
-[[bin]]
-name = "sheet-contour-offset"
-path = "src/sheet_contour_offset.rs"
-
-[[bin]]
-name = "sheet-corner-tail"
-path = "src/sheet_corner_tail.rs"
-
-[[bin]]
-name = "sheet-feature-sections"
-path = "src/sheet_feature_sections.rs"
-
-[[bin]]
-name = "sheet-perforation-cuts"
-path = "src/sheet_perforation_cuts.rs"
-
-[[bin]]
-name = "sheet-folded-perforation"
-path = "src/sheet_folded_perforation.rs"
-
-[[bin]]
-name = "sheet-bead-relations"
-path = "src/sheet_bead_relations.rs"
-
-[[bin]]
-name = "sheet-developed-beads"
-path = "src/sheet_developed_beads.rs"
-
-[[bin]]
-name = "sheet-bead-forms"
-path = "src/sheet_bead_forms.rs"
-
-[[bin]]
-name = "sheet-panel-geometry"
-path = "src/sheet_panel_geometry.rs"
 
 [[bin]]
 name = "weld-bead-sections"
@@ -1125,10 +969,6 @@ name = "step-file-import"
 path = "src/step_file_import.rs"
 
 [[bin]]
-name = "nurbs-mesh-extreme-weights"
-path = "src/nurbs_mesh_extreme_weights.rs"
-
-[[bin]]
 name = "native-intersection-wire-write"
 path = "src/native_intersection_wire_write.rs"
 
@@ -1157,7 +997,6 @@ name = "face-curve-classes"
 path = "../SolidCore/src/face_curve_classes.rs"
 
 [dependencies]
-nurbs-grid-mesh = { path = "../../../externals/solidcraft/solidcore/crates/nurbs-grid-mesh" }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 solidcore = { path = "../../../externals/solidcraft/solidcore/crates/solidcore" }
 solidcore-convert = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-convert" }
@@ -1166,4 +1005,4 @@ solidcore-record = { path = "../../../externals/solidcraft/solidcore/crates/soli
 solidcore-step = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-step" }
 solidcore-tess = { path = "../../../externals/solidcraft/solidcore/crates/solidcore-tess" }
 spade = { version = "2.15", default-features = false, features = ["std"] }
-step-export = { path = "../../../externals/solidcraft/solidcore/crates/step-export" }
+step-export = { package = "solidcore-step-export", path = "../../../externals/solidcraft/solidcore/crates/solidcore-step-export" }

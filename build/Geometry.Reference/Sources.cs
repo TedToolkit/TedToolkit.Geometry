@@ -1,7 +1,3 @@
-using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-
 internal static partial class Program
 {
     private static void ValidateCurrent(bool requireClean)
@@ -76,43 +72,17 @@ internal static partial class Program
         directory.Delete(recursive: true);
     }
 
-    private static void Inventory(bool checkOnly)
+    private static void Inventory()
     {
         ValidateCurrent(requireClean: true);
-        var directory = Path.Combine(SolidCraft, "solidcore", "plan", "units");
-        var files = Directory.GetFiles(directory, "*.toml").Order(StringComparer.Ordinal).ToArray();
-        if (files.Length == 0)
-            throw new InvalidDataException("The pinned SolidCore source has no unit plan.");
+        var workspace = Path.Combine(SolidCraft, "solidcore");
+        if (!File.Exists(Path.Combine(workspace, "Cargo.toml")) ||
+            !File.Exists(Path.Combine(workspace, "crates", "solidcore", "Cargo.toml")))
+            throw new InvalidDataException("The pinned SolidCore Cargo workspace is incomplete.");
 
-        var content = new StringBuilder("unit\trust_module\tupstream_status\tplan_path\n");
-        foreach (var file in files)
-        {
-            var fields = UnitField().Matches(File.ReadAllText(file)).ToDictionary(
-                match => match.Groups[1].Value,
-                match => JsonSerializer.Deserialize<string>(match.Groups[2].Value)!,
-                StringComparer.Ordinal);
-            if (!fields.TryGetValue("id", out var id) || id != Path.GetFileNameWithoutExtension(file) ||
-                !fields.TryGetValue("rust_module", out var module) || !fields.TryGetValue("status", out var status))
-                throw new InvalidDataException($"Unit plan {file} must declare its matching id, rust_module and status as basic strings.");
-
-            var path = $"plan/units/{Path.GetFileName(file)}";
-            content.AppendJoin('\t', new[] { id, module, status, path }.Select(EscapeTsvField)).Append('\n');
-        }
-
-        var output = Path.Combine(Root, "docs", "porting", "solidcore-units.tsv");
-        var inventory = content.ToString();
-        if (!checkOnly)
-            WriteText(output, inventory);
-        else if (File.ReadAllText(output).Replace("\r\n", "\n", StringComparison.Ordinal) != inventory)
-            throw new InvalidDataException("The SolidCore unit inventory is out of date.");
-
-        Console.WriteLine($"{Path.GetFileName(output)}: {files.Length} units");
+        var crates = Run("git", SolidCraft, "ls-tree", "-r", "--name-only", "-z", Pin.SourceTree, "--", "crates")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Count(path => path.EndsWith("/Cargo.toml", StringComparison.Ordinal) && path.Count(character => character == '/') == 2);
+        Console.WriteLine($"SolidCore {Pin.Commit}: {crates} crate manifests in source tree {Pin.SourceTree}.");
     }
-
-    private static string EscapeTsvField(string value) =>
-        value.IndexOfAny(['\t', '\r', '\n', '"']) < 0 ? value : $"\"{value.Replace("\"", "\"\"")}\"";
-
-    [GeneratedRegex("""^(id|rust_module|status)[ \t]*=[ \t]*("(?:[^"\\\r\n]|\\.)*")[ \t]*(?:#[^\r\n]*)?\r?$""",
-        RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex UnitField();
 }

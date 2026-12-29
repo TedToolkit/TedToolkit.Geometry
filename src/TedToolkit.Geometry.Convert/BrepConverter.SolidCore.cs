@@ -29,7 +29,7 @@ public static partial class BrepConverter
     {
         try
         {
-            var record = new SolidCoreGeometryReader().Read(solid);
+            var record = new SolidCoreGeometryReader().Read(solid, out var nativeRayForms);
             ValidateRecord(record);
             ImmutableArray<FaceRecord>.Builder? faces = null;
             var authoredFaces = solid.GetProperty("faces");
@@ -58,16 +58,29 @@ public static partial class BrepConverter
                 {
                     var native = authoredFaces[i].GetProperty("surface");
                     if (!NativeScrewSweepProvenanceConverter.IsScrew(native))
+                    {
+                        // SolidCore Face::parameters uses the authored NURBS. Dividing by the weight
+                        // for the portable spline can map adjacent numerators to the same coordinate.
+                        if (nativeRayForms?.GetValueOrDefault(i) is HomogeneousSplineSurfaceRecord raw)
+                        {
+                            faces ??= record.Faces.ToBuilder();
+                            faces[i] = face with { NativeRationalForm = raw };
+                        }
                         continue;
+                    }
                     var completed = NativeScrewSweepProvenanceConverter.Complete(face, native);
                     if (!ReferenceEquals(completed, face))
                     {
                         faces ??= record.Faces.ToBuilder();
                         faces[i] = completed;
+                        nativeRayForms?.Remove(i);
                     }
                 }
             }
-            return faces is null ? record : record with { Faces = faces.ToImmutable() };
+            if (faces is not null)
+                record = record with { Faces = faces.ToImmutable() };
+            RegisterNativeRaySplines(record, nativeRayForms);
+            return record;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or ArithmeticException)
         {

@@ -25,7 +25,9 @@ public sealed partial class Brep
     /// A coaxial cup also supports symmetric thickening when both offset bends remain regular ring tori.
     /// This route rebuilds both skins from unannotated spline geometry with default face, edge and vertex zones.
     /// The rebuilt solid preserves the geometric skin correspondence and assigns new topology, parameter charts and tolerances.
-    /// This bend route requires geometry without attached labels, definitions or mass attributes.</remarks>
+    /// This bend route requires geometry without attached labels, definitions or mass attributes.
+    /// A four-patch ruled loft from a tangent rim to a rectangle can thicken outward where the adjacent
+    /// offsets meet in four creases and leave one straight bridge at each rectangular corner.</remarks>
     /// <exception cref="ArgumentException">The input is a solid or has unsupported sheet topology for the requested thickening.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The thickness or tolerance is invalid.</exception>
     /// <exception cref="BrepOffsetRadiusCollapseException">A supported spherical cap or cylindrical bend collapses in
@@ -68,6 +70,9 @@ public sealed partial class Brep
             if (!trackLineage && !symmetric && _faces.Length == 2 && !IsManifoldSolid &&
                 TryThickenBentLoftSheet(thickness, tolerance, cancellationToken) is { } loft)
                 return loft;
+            if (!trackLineage && !symmetric && _faces.Length == 4 && !IsManifoldSolid &&
+                TryThickenLoftRing(thickness, tolerance, cancellationToken) is { } ring)
+                return ring;
             if (!trackLineage && _faces.Length == 3 && !IsManifoldSolid &&
                 TryThickenCylindricalBendSheet(thickness, symmetric, tolerance, cancellationToken, trackLineage: false, out _) is { } bend)
                 return bend;
@@ -123,38 +128,61 @@ public sealed partial class Brep
         var edges = new List<BrepEdge>(paired._edges);
         var loops = new List<BrepLoop>(paired._loops);
         var faces = new List<BrepFace>(paired._faces);
-        var connectors = new Dictionary<BrepVertexId, BrepEdgeId>();
+        var walls = new OpenSheetWalls(vertices, edges, loops, faces, outward, reach);
         foreach (var trim in boundary)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var edge = first.GetEdge(trim.Edge);
-            var opposite = last.GetEdge(trim.Edge);
-            var start = edge.StartVertex ?? throw new NotSupportedException("A boundary edge requires endpoint vertices.");
-            var end = edge.EndVertex ?? throw new NotSupportedException("A boundary edge requires endpoint vertices.");
+            walls.Add(trim, new(first._edges.Length + trim.Edge.Index), reverseFirst);
+        }
+
+        var sides = outward.ToArray();
+        var solid = new Brep(vertices, [.. edges], [.. loops], [.. faces],
+            [new(new(0), sides), new(new(1), Array.ConvertAll(sides, side => side with { IsReversed = !side.IsReversed }))],
+            [new(true, [new(0)]), new(false, [new(1)])], reach);
+        if (!solid.IsManifoldSolid || solid.CheckTopology(cancellationToken).Length != 0 ||
+            solid.GetShellVolumeSign(sides) <= 0)
+            throw new InvalidOperationException("The thickened sheet could not be assembled as a closed solid.");
+        return solid;
+    }
+
+    // A corner may have two different displaced vertices. Share a ruling only when both ends agree.
+    private sealed class OpenSheetWalls(IReadOnlyList<BrepVertex> vertices, List<BrepEdge> edges, List<BrepLoop> loops,
+        List<BrepFace> faces, List<BrepFaceUse> outward, double reach)
+    {
+        private readonly Dictionary<(BrepVertexId From, BrepVertexId To), BrepEdgeId> _connectors = [];
+
+        internal BrepEdgeId Connector(BrepVertexId from, BrepVertexId to) => _connectors[(from, to)];
+
+        internal void Add(BrepEdgeUse trim, BrepEdgeId oppositeId, bool reverseFirst)
+        {
+            var edge = edges[trim.Edge.Index];
+            var opposite = edges[oppositeId.Index];
             var sections = BSplineCurve.MakeCompatible([ReadWallSection(edge), ReadWallSection(opposite)], knotTolerance: 0);
             var wall = BSplineSurface.CreateRuledBand(sections[0], sections[1]).SwapUV();
             var domain = wall.ActiveSurfaceBounds.U;
-            var startWall = ReadConnector(start, upper: false);
-            var endWall = ReadConnector(end, upper: true);
+            var startWall = ReadConnector(edge.StartVertex, opposite.StartVertex, upper: false);
+            var endWall = ReadConnector(edge.EndVertex, opposite.EndVertex, upper: true);
             var slot = new BrepLoopId(loops.Count);
             loops.Add(new BrepLoop(new BrepEdgeUse[]
             {
                 new(trim.Edge, false, RailTrim(domain, 0, edge.Interval)),
                 new(endWall, false, ConnectorTrim(domain.Max, upper: true)),
-                new(new(first._edges.Length + trim.Edge.Index), true, RailTrim(domain, 1, opposite.Interval)),
+                new(oppositeId, true, RailTrim(domain, 1, opposite.Interval)),
                 new(startWall, true, ConnectorTrim(domain.Min, upper: false)),
             }));
             outward.Add(new(new(faces.Count), !(trim.IsReversed ^ reverseFirst)));
             faces.Add(new(wall, [slot]));
 
-            BrepEdgeId ReadConnector(BrepVertexId capVertex, bool upper)
+            BrepEdgeId ReadConnector(BrepVertexId? source, BrepVertexId? target, bool upper)
             {
-                var p = first.GetVertex(capVertex).Point;
-                var q = last.GetVertex(capVertex).Point;
+                if (source is not { } a || target is not { } b)
+                    throw new NotSupportedException("A boundary edge requires endpoint vertices.");
+                var p = vertices[a.Index].Point;
+                var q = vertices[b.Index].Point;
                 var gap = Math.Max(EndpointGap(p, sections[0], upper), EndpointGap(q, sections[1], upper));
                 if (gap > reach)
                     throw new ArithmeticException("A wall connector does not agree with the cap vertices.");
-                if (connectors.TryGetValue(capVertex, out var existing))
+                if (_connectors.TryGetValue((a, b), out var existing))
                 {
                     var connector = edges[existing.Index];
                     edges[existing.Index] = connector with { Tolerance = Math.Max(connector.Tolerance, gap) };
@@ -163,8 +191,8 @@ public sealed partial class Brep
                 if (!LineSegment3d.TryCreate(p, q, out var line))
                     throw new InvalidOperationException("The cap offsets coincide at a boundary vertex.");
                 var id = new BrepEdgeId(edges.Count);
-                connectors.Add(capVertex, id);
-                edges.Add(new(line, new(0, 1), capVertex, new(first._vertices.Length + capVertex.Index)) { Tolerance = gap });
+                _connectors.Add((a, b), id);
+                edges.Add(new(line, new(0, 1), a, b) { Tolerance = gap });
                 return id;
             }
 
@@ -177,15 +205,6 @@ public sealed partial class Brep
                 return new(1, [new(u, 0, 0), new(u, 1, 0)], [0, 0, 1, 1], [endWeight, startWeight]);
             }
         }
-
-        var sides = outward.ToArray();
-        var solid = new Brep(vertices, [.. edges], [.. loops], [.. faces],
-            [new(new(0), sides), new(new(1), Array.ConvertAll(sides, side => side with { IsReversed = !side.IsReversed }))],
-            [new(true, [new(0)]), new(false, [new(1)])], reach);
-        if (!solid.IsManifoldSolid || solid.CheckTopology(cancellationToken).Length != 0 ||
-            solid.GetShellVolumeSign(sides) <= 0)
-            throw new InvalidOperationException("The thickened sheet could not be assembled as a closed solid.");
-        return solid;
     }
 
     private static Brep BuildClosedSheetWall(Brep paired, BrepFaceUse first, BrepFaceUse last, double tolerance,

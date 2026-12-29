@@ -63,9 +63,9 @@ fn main() {
 
     solve("slides", FREE, SIMPLE, FLAT, &[POSITION], None, 0, 0.);
     solve("fixed", LOCKED, SIMPLE, FLAT, &[POSITION], None, 0, 0.);
-    let mirrored = MirrorColumns::new(vec![1, 0], 0).expect("reciprocal reflection");
+    let mirrored = MirrorColumns::new(vec![1, 0], xyz(X)).expect("reciprocal reflection");
     solve("mirrored", LOCKED, SIMPLE, FLAT, &[POSITION, [0.; 6]], Some(&mirrored), 0, 0.);
-    let self_mirror = MirrorColumns::new(vec![0], 0).expect("plane control");
+    let self_mirror = MirrorColumns::new(vec![0], xyz(X)).expect("plane control");
     let refused = |target, response, mirror, order, diagonal| form::step([(LOCKED, target, FLAT, FLAT)].into_iter(),
         &[vec![response]], mirror, order, 0., diagonal).is_err();
     row("solve-refusals", [
@@ -73,8 +73,8 @@ fn main() {
         flag(refused(SIMPLE, [0.; 6], None, 0, 4.)),
         flag(refused(Target { point: O, ..SIMPLE }, [0.; 6], None, 0, 4.)),
         flag(refused(SIMPLE, POSITION, None, 0, 1e-7)),
-        flag(MirrorColumns::new(vec![1, 1], 0).is_err()),
-        flag(MirrorColumns::new(vec![0], 3).is_err()),
+        flag(MirrorColumns::new(vec![1, 1], xyz(X)).is_err()),
+        flag(MirrorColumns::new(vec![0], xyz(O)).is_err()),
     ]);
     let anchored = Target { point: O, ..SIMPLE };
     solve("tangent", DIFFERENTIAL, anchored, tilted, &[POSITION, V], None, 1, 0.);

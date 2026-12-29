@@ -3,7 +3,6 @@
 // Adapts solidcore-cadir/src/lib.rs::twin_edges and solidcore-step/src/assembly.rs::merge_twin_edges.
 
 using TedToolkit.Geometry.Record;
-using static TedToolkit.Geometry.Record.CadIr.CadIrGeometryModel;
 
 namespace TedToolkit.Geometry.Convert.CadIr;
 
@@ -25,8 +24,9 @@ public static partial class CadIrGeometryReader
             foreach (var id in _collapsedEdges)
             {
                 var edge = model.Find("edges", id);
-                Protect(ReadText(edge, "start"));
-                Protect(ReadText(edge, "end"));
+                var (start, end) = model.ReadEdgeEnds(edge);
+                Protect(start);
+                Protect(end);
             }
             var redirects = new Dictionary<int, int>();
             foreach (var shell in shells)

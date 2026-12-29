@@ -1,17 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Geometry conversion and STEP import for TedToolkit.Geometry.</Description>
-    <PackageLicenseExpression>LGPL-3.0-only</PackageLicenseExpression>
+    <PackageTags>geometry;cad;brep;step;convert;tedtoolkit</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TedToolkit.Geometry.Tests" />
     <InternalsVisibleTo Include="TedToolkit.Geometry.Ops" />
+    <InternalsVisibleTo Include="TedToolkit.Geometry.Tess" />
     <ProjectReference Include="../TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <ProjectReference Include="../TedToolkit.Geometry.Record/TedToolkit.Geometry.Record.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
-    <None Include="../../COPYING" Pack="true" PackagePath="/" />
     <None Include="../../LICENSES/Apache-2.0.txt" Pack="true" PackagePath="LICENSES/" />
     <None Include="../../NOTICE" Pack="true" PackagePath="/" />
   </ItemGroup>

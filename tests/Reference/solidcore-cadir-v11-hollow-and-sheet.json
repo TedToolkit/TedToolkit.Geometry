@@ -1,0 +1,5734 @@
+{
+  "ir_version": "11",
+  "fragment": false,
+  "scope": {
+    "model": true,
+    "design": true,
+    "process": true
+  },
+  "units": {
+    "length": "millimeter",
+    "angle": "radian",
+    "mass": "kilogram",
+    "time": "second"
+  },
+  "tolerances": {
+    "linear": 0.00002,
+    "angular": 1e-10
+  },
+  "geometry": {
+    "bodies": [
+      {
+        "id": "test:written:body#0",
+        "kind": "general",
+        "name": "part"
+      }
+    ],
+    "regions": [
+      {
+        "id": "test:written:region#0000000000",
+        "body": "test:written:body#0",
+        "shells": [
+          "test:written:shell#1",
+          "test:written:shell#2"
+        ]
+      },
+      {
+        "id": "test:written:region#0000000001",
+        "body": "test:written:body#0",
+        "shells": [
+          "test:written:shell#0"
+        ]
+      }
+    ],
+    "shells": [
+      {
+        "id": "test:written:shell#0",
+        "region": "test:written:region#0000000001",
+        "members": []
+      },
+      {
+        "id": "test:written:shell#1",
+        "region": "test:written:region#0000000000",
+        "members": []
+      },
+      {
+        "id": "test:written:shell#2",
+        "region": "test:written:region#0000000000",
+        "members": []
+      }
+    ],
+    "faces": [
+      {
+        "id": "test:written:face#0000000000",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#5",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#5.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000001",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#6",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#6.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000002",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#7",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#7.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000003",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#8",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#8.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000004",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#9",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#9.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000005",
+        "shell": "test:written:shell#1",
+        "surface": "test:written:surface#10",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#10.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000006",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#11",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#11.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000007",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#12",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#12.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000008",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#13",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#13.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000009",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#14",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#14.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000010",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#15",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#15.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000011",
+        "shell": "test:written:shell#2",
+        "surface": "test:written:surface#16",
+        "sense": "reversed",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#16.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000012",
+        "shell": "test:written:shell#0",
+        "surface": "test:written:surface#0",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#0.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000013",
+        "shell": "test:written:shell#0",
+        "surface": "test:written:surface#1",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#1.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000014",
+        "shell": "test:written:shell#0",
+        "surface": "test:written:surface#2",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#2.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000015",
+        "shell": "test:written:shell#0",
+        "surface": "test:written:surface#3",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#3.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:face#0000000016",
+        "shell": "test:written:shell#0",
+        "surface": "test:written:surface#4",
+        "sense": "forward",
+        "loops": {
+          "kind": "classified",
+          "outer": "test:written:loop#4.0",
+          "inner": []
+        },
+        "tolerance": 0.00002
+      }
+    ],
+    "loops": [
+      {
+        "id": "test:written:loop#0.0",
+        "face": "test:written:face#0000000012",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#0.0.0",
+            "test:written:coedge#0.0.1",
+            "test:written:coedge#0.0.2",
+            "test:written:coedge#0.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#1.0",
+        "face": "test:written:face#0000000013",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#1.0.0",
+            "test:written:coedge#1.0.1",
+            "test:written:coedge#1.0.2",
+            "test:written:coedge#1.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#10.0",
+        "face": "test:written:face#0000000005",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#10.0.0",
+            "test:written:coedge#10.0.1",
+            "test:written:coedge#10.0.2",
+            "test:written:coedge#10.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#11.0",
+        "face": "test:written:face#0000000006",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#11.0.3",
+            "test:written:coedge#11.0.2",
+            "test:written:coedge#11.0.1",
+            "test:written:coedge#11.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#12.0",
+        "face": "test:written:face#0000000007",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#12.0.3",
+            "test:written:coedge#12.0.2",
+            "test:written:coedge#12.0.1",
+            "test:written:coedge#12.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#13.0",
+        "face": "test:written:face#0000000008",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#13.0.3",
+            "test:written:coedge#13.0.2",
+            "test:written:coedge#13.0.1",
+            "test:written:coedge#13.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#14.0",
+        "face": "test:written:face#0000000009",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#14.0.3",
+            "test:written:coedge#14.0.2",
+            "test:written:coedge#14.0.1",
+            "test:written:coedge#14.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#15.0",
+        "face": "test:written:face#0000000010",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#15.0.3",
+            "test:written:coedge#15.0.2",
+            "test:written:coedge#15.0.1",
+            "test:written:coedge#15.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#16.0",
+        "face": "test:written:face#0000000011",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#16.0.3",
+            "test:written:coedge#16.0.2",
+            "test:written:coedge#16.0.1",
+            "test:written:coedge#16.0.0"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#2.0",
+        "face": "test:written:face#0000000014",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#2.0.0",
+            "test:written:coedge#2.0.1",
+            "test:written:coedge#2.0.2",
+            "test:written:coedge#2.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#3.0",
+        "face": "test:written:face#0000000015",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#3.0.0",
+            "test:written:coedge#3.0.1",
+            "test:written:coedge#3.0.2",
+            "test:written:coedge#3.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#4.0",
+        "face": "test:written:face#0000000016",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#4.0.0",
+            "test:written:coedge#4.0.1",
+            "test:written:coedge#4.0.2",
+            "test:written:coedge#4.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#5.0",
+        "face": "test:written:face#0000000000",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#5.0.0",
+            "test:written:coedge#5.0.1",
+            "test:written:coedge#5.0.2",
+            "test:written:coedge#5.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#6.0",
+        "face": "test:written:face#0000000001",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#6.0.0",
+            "test:written:coedge#6.0.1",
+            "test:written:coedge#6.0.2",
+            "test:written:coedge#6.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#7.0",
+        "face": "test:written:face#0000000002",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#7.0.0",
+            "test:written:coedge#7.0.1",
+            "test:written:coedge#7.0.2",
+            "test:written:coedge#7.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#8.0",
+        "face": "test:written:face#0000000003",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#8.0.0",
+            "test:written:coedge#8.0.1",
+            "test:written:coedge#8.0.2",
+            "test:written:coedge#8.0.3"
+          ],
+          "vertex_uses": []
+        }
+      },
+      {
+        "id": "test:written:loop#9.0",
+        "face": "test:written:face#0000000004",
+        "boundary": {
+          "kind": "ring",
+          "coedges": [
+            "test:written:coedge#9.0.0",
+            "test:written:coedge#9.0.1",
+            "test:written:coedge#9.0.2",
+            "test:written:coedge#9.0.3"
+          ],
+          "vertex_uses": []
+        }
+      }
+    ],
+    "coedges": [
+      {
+        "id": "test:written:coedge#0.0.0",
+        "owner_loop": "test:written:loop#0.0",
+        "edge": "test:written:edge#0",
+        "radial_next": "test:written:coedge#2.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#0.0.0",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#0.0.1",
+        "owner_loop": "test:written:loop#0.0",
+        "edge": "test:written:edge#1",
+        "radial_next": "test:written:coedge#0.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#0.0.1",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#0.0.2",
+        "owner_loop": "test:written:loop#0.0",
+        "edge": "test:written:edge#2",
+        "radial_next": "test:written:coedge#4.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#0.0.2",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#0.0.3",
+        "owner_loop": "test:written:loop#0.0",
+        "edge": "test:written:edge#3",
+        "radial_next": "test:written:coedge#3.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#0.0.3",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#1.0.0",
+        "owner_loop": "test:written:loop#1.0",
+        "edge": "test:written:edge#4",
+        "radial_next": "test:written:coedge#2.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#1.0.0",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#1.0.1",
+        "owner_loop": "test:written:loop#1.0",
+        "edge": "test:written:edge#5",
+        "radial_next": "test:written:coedge#3.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#1.0.1",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#1.0.2",
+        "owner_loop": "test:written:loop#1.0",
+        "edge": "test:written:edge#6",
+        "radial_next": "test:written:coedge#4.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#1.0.2",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#1.0.3",
+        "owner_loop": "test:written:loop#1.0",
+        "edge": "test:written:edge#7",
+        "radial_next": "test:written:coedge#1.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#1.0.3",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#10.0.0",
+        "owner_loop": "test:written:loop#10.0",
+        "edge": "test:written:edge#20",
+        "radial_next": "test:written:coedge#7.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#10.0.0",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#10.0.1",
+        "owner_loop": "test:written:loop#10.0",
+        "edge": "test:written:edge#19",
+        "radial_next": "test:written:coedge#6.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#10.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#10.0.2",
+        "owner_loop": "test:written:loop#10.0",
+        "edge": "test:written:edge#23",
+        "radial_next": "test:written:coedge#9.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#10.0.2",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#10.0.3",
+        "owner_loop": "test:written:loop#10.0",
+        "edge": "test:written:edge#13",
+        "radial_next": "test:written:coedge#5.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#10.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#11.0.0",
+        "owner_loop": "test:written:loop#11.0",
+        "edge": "test:written:edge#27",
+        "radial_next": "test:written:coedge#13.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#11.0.0",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#11.0.1",
+        "owner_loop": "test:written:loop#11.0",
+        "edge": "test:written:edge#26",
+        "radial_next": "test:written:coedge#12.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#11.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#11.0.2",
+        "owner_loop": "test:written:loop#11.0",
+        "edge": "test:written:edge#25",
+        "radial_next": "test:written:coedge#15.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#11.0.2",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#11.0.3",
+        "owner_loop": "test:written:loop#11.0",
+        "edge": "test:written:edge#24",
+        "radial_next": "test:written:coedge#14.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#11.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#12.0.0",
+        "owner_loop": "test:written:loop#12.0",
+        "edge": "test:written:edge#26",
+        "radial_next": "test:written:coedge#11.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#12.0.0",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#12.0.1",
+        "owner_loop": "test:written:loop#12.0",
+        "edge": "test:written:edge#30",
+        "radial_next": "test:written:coedge#13.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#12.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#12.0.2",
+        "owner_loop": "test:written:loop#12.0",
+        "edge": "test:written:edge#29",
+        "radial_next": "test:written:coedge#16.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#12.0.2",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#12.0.3",
+        "owner_loop": "test:written:loop#12.0",
+        "edge": "test:written:edge#28",
+        "radial_next": "test:written:coedge#15.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#12.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#13.0.0",
+        "owner_loop": "test:written:loop#13.0",
+        "edge": "test:written:edge#27",
+        "radial_next": "test:written:coedge#11.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#13.0.0",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#13.0.1",
+        "owner_loop": "test:written:loop#13.0",
+        "edge": "test:written:edge#32",
+        "radial_next": "test:written:coedge#14.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#13.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#13.0.2",
+        "owner_loop": "test:written:loop#13.0",
+        "edge": "test:written:edge#31",
+        "radial_next": "test:written:coedge#16.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#13.0.2",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#13.0.3",
+        "owner_loop": "test:written:loop#13.0",
+        "edge": "test:written:edge#30",
+        "radial_next": "test:written:coedge#12.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#13.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#14.0.0",
+        "owner_loop": "test:written:loop#14.0",
+        "edge": "test:written:edge#24",
+        "radial_next": "test:written:coedge#11.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#14.0.0",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#14.0.1",
+        "owner_loop": "test:written:loop#14.0",
+        "edge": "test:written:edge#34",
+        "radial_next": "test:written:coedge#15.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#14.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#14.0.2",
+        "owner_loop": "test:written:loop#14.0",
+        "edge": "test:written:edge#33",
+        "radial_next": "test:written:coedge#16.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#14.0.2",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#14.0.3",
+        "owner_loop": "test:written:loop#14.0",
+        "edge": "test:written:edge#32",
+        "radial_next": "test:written:coedge#13.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#14.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#15.0.0",
+        "owner_loop": "test:written:loop#15.0",
+        "edge": "test:written:edge#25",
+        "radial_next": "test:written:coedge#11.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#15.0.0",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#15.0.1",
+        "owner_loop": "test:written:loop#15.0",
+        "edge": "test:written:edge#28",
+        "radial_next": "test:written:coedge#12.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#15.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#15.0.2",
+        "owner_loop": "test:written:loop#15.0",
+        "edge": "test:written:edge#35",
+        "radial_next": "test:written:coedge#16.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#15.0.2",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#15.0.3",
+        "owner_loop": "test:written:loop#15.0",
+        "edge": "test:written:edge#34",
+        "radial_next": "test:written:coedge#14.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#15.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#16.0.0",
+        "owner_loop": "test:written:loop#16.0",
+        "edge": "test:written:edge#31",
+        "radial_next": "test:written:coedge#13.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#16.0.0",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#16.0.1",
+        "owner_loop": "test:written:loop#16.0",
+        "edge": "test:written:edge#33",
+        "radial_next": "test:written:coedge#14.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#16.0.1",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#16.0.2",
+        "owner_loop": "test:written:loop#16.0",
+        "edge": "test:written:edge#35",
+        "radial_next": "test:written:coedge#15.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#16.0.2",
+            "parameter_range": [
+              4.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#16.0.3",
+        "owner_loop": "test:written:loop#16.0",
+        "edge": "test:written:edge#29",
+        "radial_next": "test:written:coedge#12.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#16.0.3",
+            "parameter_range": [
+              0.0,
+              4.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#2.0.0",
+        "owner_loop": "test:written:loop#2.0",
+        "edge": "test:written:edge#4",
+        "radial_next": "test:written:coedge#1.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#2.0.0",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#2.0.1",
+        "owner_loop": "test:written:loop#2.0",
+        "edge": "test:written:edge#8",
+        "radial_next": "test:written:coedge#2.0.1",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#2.0.1",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#2.0.2",
+        "owner_loop": "test:written:loop#2.0",
+        "edge": "test:written:edge#0",
+        "radial_next": "test:written:coedge#0.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#2.0.2",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#2.0.3",
+        "owner_loop": "test:written:loop#2.0",
+        "edge": "test:written:edge#9",
+        "radial_next": "test:written:coedge#3.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#2.0.3",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#3.0.0",
+        "owner_loop": "test:written:loop#3.0",
+        "edge": "test:written:edge#9",
+        "radial_next": "test:written:coedge#2.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#3.0.0",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#3.0.1",
+        "owner_loop": "test:written:loop#3.0",
+        "edge": "test:written:edge#3",
+        "radial_next": "test:written:coedge#0.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#3.0.1",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#3.0.2",
+        "owner_loop": "test:written:loop#3.0",
+        "edge": "test:written:edge#10",
+        "radial_next": "test:written:coedge#4.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#3.0.2",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#3.0.3",
+        "owner_loop": "test:written:loop#3.0",
+        "edge": "test:written:edge#5",
+        "radial_next": "test:written:coedge#1.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#3.0.3",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#4.0.0",
+        "owner_loop": "test:written:loop#4.0",
+        "edge": "test:written:edge#6",
+        "radial_next": "test:written:coedge#1.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#4.0.0",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#4.0.1",
+        "owner_loop": "test:written:loop#4.0",
+        "edge": "test:written:edge#10",
+        "radial_next": "test:written:coedge#3.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#4.0.1",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#4.0.2",
+        "owner_loop": "test:written:loop#4.0",
+        "edge": "test:written:edge#2",
+        "radial_next": "test:written:coedge#0.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#4.0.2",
+            "parameter_range": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#4.0.3",
+        "owner_loop": "test:written:loop#4.0",
+        "edge": "test:written:edge#11",
+        "radial_next": "test:written:coedge#4.0.3",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#4.0.3",
+            "parameter_range": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#5.0.0",
+        "owner_loop": "test:written:loop#5.0",
+        "edge": "test:written:edge#12",
+        "radial_next": "test:written:coedge#7.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#5.0.0",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#5.0.1",
+        "owner_loop": "test:written:loop#5.0",
+        "edge": "test:written:edge#13",
+        "radial_next": "test:written:coedge#10.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#5.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#5.0.2",
+        "owner_loop": "test:written:loop#5.0",
+        "edge": "test:written:edge#14",
+        "radial_next": "test:written:coedge#9.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#5.0.2",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#5.0.3",
+        "owner_loop": "test:written:loop#5.0",
+        "edge": "test:written:edge#15",
+        "radial_next": "test:written:coedge#8.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#5.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#6.0.0",
+        "owner_loop": "test:written:loop#6.0",
+        "edge": "test:written:edge#16",
+        "radial_next": "test:written:coedge#7.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#6.0.0",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#6.0.1",
+        "owner_loop": "test:written:loop#6.0",
+        "edge": "test:written:edge#17",
+        "radial_next": "test:written:coedge#8.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#6.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#6.0.2",
+        "owner_loop": "test:written:loop#6.0",
+        "edge": "test:written:edge#18",
+        "radial_next": "test:written:coedge#9.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#6.0.2",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#6.0.3",
+        "owner_loop": "test:written:loop#6.0",
+        "edge": "test:written:edge#19",
+        "radial_next": "test:written:coedge#10.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#6.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#7.0.0",
+        "owner_loop": "test:written:loop#7.0",
+        "edge": "test:written:edge#16",
+        "radial_next": "test:written:coedge#6.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#7.0.0",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#7.0.1",
+        "owner_loop": "test:written:loop#7.0",
+        "edge": "test:written:edge#20",
+        "radial_next": "test:written:coedge#10.0.0",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#7.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#7.0.2",
+        "owner_loop": "test:written:loop#7.0",
+        "edge": "test:written:edge#12",
+        "radial_next": "test:written:coedge#5.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#7.0.2",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#7.0.3",
+        "owner_loop": "test:written:loop#7.0",
+        "edge": "test:written:edge#21",
+        "radial_next": "test:written:coedge#8.0.0",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#7.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#8.0.0",
+        "owner_loop": "test:written:loop#8.0",
+        "edge": "test:written:edge#21",
+        "radial_next": "test:written:coedge#7.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#8.0.0",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#8.0.1",
+        "owner_loop": "test:written:loop#8.0",
+        "edge": "test:written:edge#15",
+        "radial_next": "test:written:coedge#5.0.3",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#8.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#8.0.2",
+        "owner_loop": "test:written:loop#8.0",
+        "edge": "test:written:edge#22",
+        "radial_next": "test:written:coedge#9.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#8.0.2",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#8.0.3",
+        "owner_loop": "test:written:loop#8.0",
+        "edge": "test:written:edge#17",
+        "radial_next": "test:written:coedge#6.0.1",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#8.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#9.0.0",
+        "owner_loop": "test:written:loop#9.0",
+        "edge": "test:written:edge#18",
+        "radial_next": "test:written:coedge#6.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#9.0.0",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#9.0.1",
+        "owner_loop": "test:written:loop#9.0",
+        "edge": "test:written:edge#22",
+        "radial_next": "test:written:coedge#8.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#9.0.1",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#9.0.2",
+        "owner_loop": "test:written:loop#9.0",
+        "edge": "test:written:edge#14",
+        "radial_next": "test:written:coedge#5.0.2",
+        "sense": "forward",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#9.0.2",
+            "parameter_range": [
+              0.0,
+              10.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "test:written:coedge#9.0.3",
+        "owner_loop": "test:written:loop#9.0",
+        "edge": "test:written:edge#23",
+        "radial_next": "test:written:coedge#10.0.2",
+        "sense": "reversed",
+        "pcurves": [
+          {
+            "pcurve": "test:written:pcurve#9.0.3",
+            "parameter_range": [
+              10.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "test:written:edge#0",
+        "carrier": {
+          "curve": "test:written:curve#0",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#0",
+          "end": "test:written:vertex#1"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#1",
+        "carrier": {
+          "curve": "test:written:curve#1",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#1",
+          "end": "test:written:vertex#2"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#10",
+        "carrier": {
+          "curve": "test:written:curve#10",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#6",
+          "end": "test:written:vertex#3"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#11",
+        "carrier": {
+          "curve": "test:written:curve#11",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#7",
+          "end": "test:written:vertex#2"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#12",
+        "carrier": {
+          "curve": "test:written:curve#12",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#8",
+          "end": "test:written:vertex#9"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#13",
+        "carrier": {
+          "curve": "test:written:curve#13",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#9",
+          "end": "test:written:vertex#10"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#14",
+        "carrier": {
+          "curve": "test:written:curve#14",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#11",
+          "end": "test:written:vertex#10"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#15",
+        "carrier": {
+          "curve": "test:written:curve#15",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#8",
+          "end": "test:written:vertex#11"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#16",
+        "carrier": {
+          "curve": "test:written:curve#16",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#12",
+          "end": "test:written:vertex#13"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#17",
+        "carrier": {
+          "curve": "test:written:curve#17",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#12",
+          "end": "test:written:vertex#14"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#18",
+        "carrier": {
+          "curve": "test:written:curve#18",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#14",
+          "end": "test:written:vertex#15"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#19",
+        "carrier": {
+          "curve": "test:written:curve#19",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#13",
+          "end": "test:written:vertex#15"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#2",
+        "carrier": {
+          "curve": "test:written:curve#2",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#3",
+          "end": "test:written:vertex#2"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#20",
+        "carrier": {
+          "curve": "test:written:curve#20",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#13",
+          "end": "test:written:vertex#9"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#21",
+        "carrier": {
+          "curve": "test:written:curve#21",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#12",
+          "end": "test:written:vertex#8"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#22",
+        "carrier": {
+          "curve": "test:written:curve#22",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#14",
+          "end": "test:written:vertex#11"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#23",
+        "carrier": {
+          "curve": "test:written:curve#23",
+          "param_range": [
+            0.0,
+            10.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#15",
+          "end": "test:written:vertex#10"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#24",
+        "carrier": {
+          "curve": "test:written:curve#24",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#16",
+          "end": "test:written:vertex#17"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#25",
+        "carrier": {
+          "curve": "test:written:curve#25",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#17",
+          "end": "test:written:vertex#18"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#26",
+        "carrier": {
+          "curve": "test:written:curve#26",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#19",
+          "end": "test:written:vertex#18"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#27",
+        "carrier": {
+          "curve": "test:written:curve#27",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#16",
+          "end": "test:written:vertex#19"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#28",
+        "carrier": {
+          "curve": "test:written:curve#28",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#18",
+          "end": "test:written:vertex#20"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#29",
+        "carrier": {
+          "curve": "test:written:curve#29",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#21",
+          "end": "test:written:vertex#20"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#3",
+        "carrier": {
+          "curve": "test:written:curve#3",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#0",
+          "end": "test:written:vertex#3"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#30",
+        "carrier": {
+          "curve": "test:written:curve#30",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#19",
+          "end": "test:written:vertex#21"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#31",
+        "carrier": {
+          "curve": "test:written:curve#31",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#22",
+          "end": "test:written:vertex#21"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#32",
+        "carrier": {
+          "curve": "test:written:curve#32",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#16",
+          "end": "test:written:vertex#22"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#33",
+        "carrier": {
+          "curve": "test:written:curve#33",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#22",
+          "end": "test:written:vertex#23"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#34",
+        "carrier": {
+          "curve": "test:written:curve#34",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#17",
+          "end": "test:written:vertex#23"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#35",
+        "carrier": {
+          "curve": "test:written:curve#35",
+          "param_range": [
+            0.0,
+            4.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#23",
+          "end": "test:written:vertex#20"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#4",
+        "carrier": {
+          "curve": "test:written:curve#4",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#4",
+          "end": "test:written:vertex#5"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#5",
+        "carrier": {
+          "curve": "test:written:curve#5",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#4",
+          "end": "test:written:vertex#6"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#6",
+        "carrier": {
+          "curve": "test:written:curve#6",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#6",
+          "end": "test:written:vertex#7"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#7",
+        "carrier": {
+          "curve": "test:written:curve#7",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#5",
+          "end": "test:written:vertex#7"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#8",
+        "carrier": {
+          "curve": "test:written:curve#8",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#5",
+          "end": "test:written:vertex#1"
+        },
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:edge#9",
+        "carrier": {
+          "curve": "test:written:curve#9",
+          "param_range": [
+            0.0,
+            1.0
+          ]
+        },
+        "ends": {
+          "start": "test:written:vertex#4",
+          "end": "test:written:vertex#0"
+        },
+        "tolerance": 0.00002
+      }
+    ],
+    "vertices": [
+      {
+        "id": "test:written:vertex#0",
+        "point": "test:written:point#0",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#1",
+        "point": "test:written:point#1",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#10",
+        "point": "test:written:point#10",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#11",
+        "point": "test:written:point#11",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#12",
+        "point": "test:written:point#12",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#13",
+        "point": "test:written:point#13",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#14",
+        "point": "test:written:point#14",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#15",
+        "point": "test:written:point#15",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#16",
+        "point": "test:written:point#16",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#17",
+        "point": "test:written:point#17",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#18",
+        "point": "test:written:point#18",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#19",
+        "point": "test:written:point#19",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#2",
+        "point": "test:written:point#2",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#20",
+        "point": "test:written:point#20",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#21",
+        "point": "test:written:point#21",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#22",
+        "point": "test:written:point#22",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#23",
+        "point": "test:written:point#23",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#3",
+        "point": "test:written:point#3",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#4",
+        "point": "test:written:point#4",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#5",
+        "point": "test:written:point#5",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#6",
+        "point": "test:written:point#6",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#7",
+        "point": "test:written:point#7",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#8",
+        "point": "test:written:point#8",
+        "tolerance": 0.00002
+      },
+      {
+        "id": "test:written:vertex#9",
+        "point": "test:written:point#9",
+        "tolerance": 0.00002
+      }
+    ],
+    "points": [
+      {
+        "id": "test:written:point#0",
+        "position": {
+          "x": 20.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#1",
+        "position": {
+          "x": 20.0,
+          "y": 1.0,
+          "z": 1.0
+        }
+      },
+      {
+        "id": "test:written:point#10",
+        "position": {
+          "x": 10.0,
+          "y": 10.0,
+          "z": 10.0
+        }
+      },
+      {
+        "id": "test:written:point#11",
+        "position": {
+          "x": 10.0,
+          "y": 10.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#12",
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#13",
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 10.0
+        }
+      },
+      {
+        "id": "test:written:point#14",
+        "position": {
+          "x": 10.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#15",
+        "position": {
+          "x": 10.0,
+          "y": 0.0,
+          "z": 10.0
+        }
+      },
+      {
+        "id": "test:written:point#16",
+        "position": {
+          "x": 3.0,
+          "y": 3.0,
+          "z": 3.0
+        }
+      },
+      {
+        "id": "test:written:point#17",
+        "position": {
+          "x": 3.0,
+          "y": 7.0,
+          "z": 3.0
+        }
+      },
+      {
+        "id": "test:written:point#18",
+        "position": {
+          "x": 3.0,
+          "y": 7.0,
+          "z": 7.0
+        }
+      },
+      {
+        "id": "test:written:point#19",
+        "position": {
+          "x": 3.0,
+          "y": 3.0,
+          "z": 7.0
+        }
+      },
+      {
+        "id": "test:written:point#2",
+        "position": {
+          "x": 21.0,
+          "y": 1.0,
+          "z": 1.0
+        }
+      },
+      {
+        "id": "test:written:point#20",
+        "position": {
+          "x": 7.0,
+          "y": 7.0,
+          "z": 7.0
+        }
+      },
+      {
+        "id": "test:written:point#21",
+        "position": {
+          "x": 7.0,
+          "y": 3.0,
+          "z": 7.0
+        }
+      },
+      {
+        "id": "test:written:point#22",
+        "position": {
+          "x": 7.0,
+          "y": 3.0,
+          "z": 3.0
+        }
+      },
+      {
+        "id": "test:written:point#23",
+        "position": {
+          "x": 7.0,
+          "y": 7.0,
+          "z": 3.0
+        }
+      },
+      {
+        "id": "test:written:point#3",
+        "position": {
+          "x": 21.0,
+          "y": 1.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#4",
+        "position": {
+          "x": 20.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#5",
+        "position": {
+          "x": 20.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      },
+      {
+        "id": "test:written:point#6",
+        "position": {
+          "x": 21.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#7",
+        "position": {
+          "x": 21.0,
+          "y": 0.0,
+          "z": 1.0
+        }
+      },
+      {
+        "id": "test:written:point#8",
+        "position": {
+          "x": 0.0,
+          "y": 10.0,
+          "z": 0.0
+        }
+      },
+      {
+        "id": "test:written:point#9",
+        "position": {
+          "x": 0.0,
+          "y": 10.0,
+          "z": 10.0
+        }
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "test:written:surface#0",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 20.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#1",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": -1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#10",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 10.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "u_axis": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#11",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "normal": {
+              "x": -1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#12",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 7.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "u_axis": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#13",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": -1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#14",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -1.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#15",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 3.0,
+              "y": 7.0,
+              "z": 3.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#16",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 7.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "normal": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#2",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": -1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#3",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -1.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#4",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 21.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#5",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 0.0,
+              "y": 10.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#6",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": -1.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#7",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": -1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#8",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -1.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:surface#9",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "plane",
+            "origin": {
+              "x": 10.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "normal": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "u_axis": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      }
+    ],
+    "curves": [
+      {
+        "id": "test:written:curve#0",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#1",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#10",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 21.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#11",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 21.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#12",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 10.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#13",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 10.0,
+              "z": 10.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#14",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 10.0,
+              "y": 10.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#15",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 10.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#16",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#17",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#18",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 10.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#19",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 10.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#2",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 21.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#20",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 10.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#21",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#22",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 10.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#23",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 10.0,
+              "y": 0.0,
+              "z": 10.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#24",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#25",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 7.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#26",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 7.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#27",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#28",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 7.0,
+              "z": 7.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#29",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 7.0,
+              "y": 3.0,
+              "z": 7.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#3",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#30",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 7.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#31",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 7.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#32",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#33",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 7.0,
+              "y": 3.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#34",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 3.0,
+              "y": 7.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#35",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 7.0,
+              "y": 7.0,
+              "z": 3.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#4",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#5",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#6",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 21.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 1.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#7",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "direction": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#8",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 1.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      },
+      {
+        "id": "test:written:curve#9",
+        "geometry": {
+          "kind": "solved",
+          "value": {
+            "kind": "line",
+            "origin": {
+              "x": 20.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "direction": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            }
+          }
+        }
+      }
+    ],
+    "subds": [],
+    "pcurves": [
+      {
+        "id": "test:written:pcurve#0.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#0.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 1.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#0.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 1.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#0.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#1.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#1.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#1.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 1.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#1.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 1.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#10.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#10.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#10.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#10.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#11.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#11.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#11.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#11.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#12.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#12.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#12.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#12.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#13.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#13.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#13.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#13.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#14.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#14.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#14.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#14.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#15.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#15.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#15.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#15.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#16.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#16.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#16.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 4.0,
+                "v": 0.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#16.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            4.0,
+            4.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 4.0
+              },
+              {
+                "u": 4.0,
+                "v": 4.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#2.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#2.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 1.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#2.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 1.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#2.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#3.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#3.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 1.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#3.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 1.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#3.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#4.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#4.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#4.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 1.0,
+                "v": 0.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#4.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 1.0
+              },
+              {
+                "u": 1.0,
+                "v": 1.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#5.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#5.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#5.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#5.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#6.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#6.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#6.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#6.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#7.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#7.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#7.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#7.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#8.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#8.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#8.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#8.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#9.0.0",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 0.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#9.0.1",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 0.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#9.0.2",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 10.0,
+                "v": 0.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      },
+      {
+        "id": "test:written:pcurve#9.0.3",
+        "geometry": {
+          "kind": "nurbs",
+          "degree": 1,
+          "knots": [
+            0.0,
+            0.0,
+            10.0,
+            10.0
+          ],
+          "poles": {
+            "kind": "polynomial",
+            "points": [
+              {
+                "u": 0.0,
+                "v": 10.0
+              },
+              {
+                "u": 10.0,
+                "v": 10.0
+              }
+            ]
+          },
+          "periodic": false
+        },
+        "metadata": {
+          "kind": "general",
+          "form": {}
+        }
+      }
+    ],
+    "procedural_surfaces": [],
+    "procedural_curves": []
+  },
+  "model": {
+    "assets": [],
+    "product_definitions": [
+      {
+        "id": "test:model:product-definition#document",
+        "bom_properties": {},
+        "storage": {
+          "kind": "file",
+          "document": {}
+        },
+        "bodies": [
+          "test:written:body#0"
+        ],
+        "occurrences": [],
+        "instance_bodies": []
+      }
+    ],
+    "occurrences": [],
+    "drawings": [],
+    "tessellations": [],
+    "appearances": [],
+    "appearance_bindings": [],
+    "attributes": [],
+    "pmi": [],
+    "presentation_layers": [],
+    "physical_materials": [],
+    "mass_properties": [],
+    "rigid_bodies": [],
+    "colliders": [],
+    "articulations": [],
+    "physics_scenes": [],
+    "solver_settings": [],
+    "declared_measures": [],
+    "point_clouds": []
+  },
+  "design": {
+    "scopes": [],
+    "containers": [],
+    "features": [],
+    "sketches": [],
+    "sketch_entities": [],
+    "sketch_constraints": [],
+    "spatial_sketches": [],
+    "spatial_sketch_entities": [],
+    "spatial_sketch_constraints": [],
+    "parameters": [],
+    "spreadsheets": [],
+    "sheet_metal_rules": [],
+    "programs": [],
+    "configurations": [],
+    "arrangements": [],
+    "publications": [],
+    "evaluations": [],
+    "names": []
+  },
+  "process": {
+    "setups": [],
+    "operations": [],
+    "features": [],
+    "groups": [],
+    "tools": [],
+    "presets": [],
+    "machines": [],
+    "programs": [],
+    "parameters": [],
+    "toolpaths": [],
+    "states": []
+  },
+  "native": {}
+}

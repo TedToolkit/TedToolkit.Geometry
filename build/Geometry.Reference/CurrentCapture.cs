@@ -15,12 +15,15 @@ internal static partial class Program
 
         var manifest = Path.Combine(Root, "tests", "Reference", "SolidCraftCore", "Cargo.toml");
         string[] command = ["run", "--locked", "--quiet", "--manifest-path", manifest,
-            "--target-dir", Path.GetFullPath(target), "--bin", fixture];
+            "--target-dir", target, "--bin", fixture];
         if (profile is not null)
             command = [.. command, "--profile", profile];
         if (caseName is not null)
             command = [.. command, "--", caseName];
         var result = Run(cargo, Root, environment, command);
+        if (string.IsNullOrWhiteSpace(result))
+            throw new InvalidDataException($"The '{fixture}' probe produced no observations.");
+
         var snapshot = new Dictionary<string, object>
         {
             ["solidCraftCommit"] = Pin.SolidCraftCommit,
@@ -152,15 +155,12 @@ internal static partial class Program
             !File.Exists(source))
             throw new ArgumentException($"Unknown Sketch probe '{probe}'.");
 
-        var gitlink = Run("git", Root, "rev-parse", ":externals/solidcraft").Trim();
-        var checkout = Run("git", SolidCraft, "rev-parse", "HEAD").Trim();
-        if (checkout != gitlink || gitlink != Pin.SolidCraftCommit ||
-            Run("git", SolidCraft, "status", "--porcelain", "--untracked-files=no").Length != 0)
+        ValidateCurrent(requireClean: true);
+        if (Run("git", SolidCraft, "status", "--porcelain", "--untracked-files=no").Length != 0)
             throw new InvalidOperationException("Capture requires the clean, pinned SolidCraft checkout.");
 
         var cargo = Environment.GetEnvironmentVariable("CARGO") ?? "cargo";
         var rustc = Environment.GetEnvironmentVariable("RUSTC") ?? "rustc";
-        target = Path.GetFullPath(target);
         string[] build = ["build", "--locked", "-p", "solidcraft-sketch", "--lib", "--target-dir", target];
         var debug = Path.Combine(target, "debug");
         var executable = Path.Combine(target, OperatingSystem.IsWindows() ? $"{probe}.exe" : probe);
@@ -185,7 +185,7 @@ internal static partial class Program
 
         Run(rustc, SolidCraft, compile.ToArray());
         var cases = JsonSerializer.Deserialize<JsonElement>(Run(executable, Root));
-        WriteSnapshot(output, new { commit = gitlink, cases });
+        WriteSnapshot(output, new { commit = Pin.SolidCraftCommit, cases });
     }
 
     private static string FindSketchDependency(string output, string dependency)

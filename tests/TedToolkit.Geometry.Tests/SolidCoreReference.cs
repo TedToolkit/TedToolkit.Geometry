@@ -23,13 +23,24 @@ internal static class SolidCoreReference
             JsonSerializerOptions.Web)!;
         var path = Environment.GetEnvironmentVariable(referenceVariable) ?? Path.Combine(directory, $"{fixture}.solidcore.json");
         var snapshot = JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(path), JsonSerializerOptions.Web)!;
-        var expectedCommit = snapshot.SourceCommit == pin.LegacyFixtureCommit ? pin.LegacyFixtureCommit : pin.Commit;
-        await Assert.That(snapshot.SourceCommit).IsEqualTo(expectedCommit);
-        await Assert.That(snapshot.RustToolchain).IsEqualTo(pin.RustToolchain);
+        var current = snapshot.SourceCommit == pin.Commit;
+        var expected = current
+            ? new FixturePin(pin.Commit, pin.RustToolchain, pin.SolidCraftCommit, pin.SourceTree)
+            : pin.HistoricalFixturePins.SingleOrDefault(source => source.Commit == snapshot.SourceCommit)
+                ?? new FixturePin(pin.LegacyFixtureCommit, pin.RustToolchain, null, null);
+        await Assert.That(snapshot.SourceCommit).IsEqualTo(expected.Commit);
+        await Assert.That(snapshot.RustToolchain).IsEqualTo(expected.RustToolchain);
+        if (current || snapshot.SolidCraftCommit is not null || snapshot.SourceTree is not null)
+        {
+            await Assert.That(snapshot.SolidCraftCommit).IsEqualTo(expected.SolidCraftCommit);
+            await Assert.That(snapshot.SourceTree).IsEqualTo(expected.SourceTree);
+        }
         return snapshot;
     }
 
-    private sealed record SourcePin(string Commit, string LegacyFixtureCommit, string RustToolchain);
-    private sealed record Snapshot(string SourceCommit, string RustToolchain, Dictionary<string, double[]> Observations,
-        Dictionary<string, JsonElement>? Records);
+    private sealed record SourcePin(string Commit, string LegacyFixtureCommit, string RustToolchain,
+        string SolidCraftCommit, string SourceTree, FixturePin[] HistoricalFixturePins);
+    private sealed record FixturePin(string Commit, string RustToolchain, string? SolidCraftCommit, string? SourceTree);
+    private sealed record Snapshot(string SourceCommit, string RustToolchain, string? SolidCraftCommit, string? SourceTree,
+        Dictionary<string, double[]> Observations, Dictionary<string, JsonElement>? Records);
 }

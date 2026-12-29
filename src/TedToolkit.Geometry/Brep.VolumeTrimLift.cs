@@ -54,7 +54,7 @@ public sealed partial class Brep
 
     private sealed class VolumeTrimLift(PlanarSurface3d? plane, VolumeProjection projection, VolumeSurfaceCell[] cells,
         ParameterInterval firstU, ParameterInterval lastU, ParameterInterval firstV, ParameterInterval lastV,
-        int degreeU, int degreeV, bool useDenseStrip = false)
+        int degreeU, int degreeV, bool useDenseStrip = false, bool useUnitSides = false)
     {
         private const double ChartMargin = 1d / (1 << 26);
         // SolidCore's nurbs/knots.rs::MAX_DEGREE.
@@ -70,7 +70,7 @@ public sealed partial class Brep
         internal bool UsesDenseTrimPartition => _denseUStrip;
 
         internal static bool TryRead(BrepFace face, Bounds2d extent, VolumeProjection projection, CancellationToken cancellationToken,
-            [NotNullWhen(true)] out VolumeTrimLift? patch, bool forVolumeSign = false)
+            [NotNullWhen(true)] out VolumeTrimLift? patch, bool forVolumeSign = false, bool alongCapAxis = false)
         {
             patch = null;
             if (face.Plane is { } support)
@@ -170,7 +170,8 @@ public sealed partial class Brep
                 };
             // Dense certified ruled chamfers need the same shared trim partition for flux and lifted traces.
             patch = new(null, projection, cells.ToArray(), firstU, lastU, firstV, lastV, surface.DegreeU, surface.DegreeV,
-                denseRound || denseChamfer);
+                denseRound || denseChamfer, forVolumeSign && alongCapAxis &&
+                cells.Count is >= TrimSubdivisionWork / TrimSubdivisionDepth and <= TrimSubdivisionWork);
             return true;
 
             bool AppendPositiveCells(RoundedSplineControl[] net, Bounds2d domain, int depth)
@@ -323,13 +324,22 @@ public sealed partial class Brep
             var charts = area ? _areaCharts ??= ReadSweepCharts(area, powers, cancellationToken)
                 : _fluxCharts ??= ReadSweepCharts(area, powers, cancellationToken);
             var relevant = _denseUStrip ? FindSweepCharts(charts, trimU) : charts.AsSpan();
+            // A complete horizontal unit side crosses every cell's U range.
+            // Reparameterize each clipped integral from 0 to 1 on that cell.
+            // Its local upper V limit is 1 everywhere for the top edge, 0
+            // everywhere for the bottom edge. This preserves the signed
+            // integral and avoids refining a long extrapolated trim per cell.
+            var wholeSide = useUnitSides && monotoneClipping && !area && !_denseUStrip &&
+                firstU.Min == 0 && firstV.Min == 0 && lastU.Max == 1 && lastV.Max == 1 &&
+                uv is [var a, var b] && a.Weight == 1 && b.Weight == 1 && a.X == 0 && b.X == 1 &&
+                a.Y == b.Y && (a.Y == 0 || a.Y == 1);
             foreach (var chart in relevant)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (field, domain) = chart;
                 var widthU = Width(domain.U);
                 var widthV = Width(domain.V);
-                var converted = Array.ConvertAll(uv, c => new RoundedSplineControl(
+                var converted = wholeSide ? uv : Array.ConvertAll(uv, c => new RoundedSplineControl(
                     Normalize(c.X, c.Weight, domain.Min.X, widthU), Normalize(c.Y, c.Weight, domain.Min.Y, widthV), 0, c.Weight));
                 var u = new Interval(domain.Min.X == firstU.Min ? -ChartMargin : 0, domain.Max.X == lastU.Max ? 1 + ChartMargin : 1);
                 var v = new Interval(domain.Min.Y == firstV.Min ? -ChartMargin : 0, domain.Max.Y == lastV.Max ? 1 + ChartMargin : 1);
@@ -504,6 +514,8 @@ public sealed partial class Brep
             // apply inside it must admit continuation over the whole bracket.
             if (_denseUStrip)
                 return TryLiftStripPieces(piece, traces, cancellationToken);
+            if (useUnitSides && TryLiftUnitSide(piece, traces, cancellationToken))
+                return true;
             var remaining = TrimSubdivisionWork;
             return Append(piece, TrimSubdivisionDepth);
 
@@ -526,6 +538,51 @@ public sealed partial class Brep
                 return Append(new(left, RestrictVolumeBezier(fragment.Controls, domain, left)), depth - 1) &&
                     Append(new(right, RestrictVolumeBezier(fragment.Controls, domain, right)), depth - 1);
             }
+        }
+
+        // A whole unit side uses the surface parameter itself as the edge
+        // parameter. Each incident Bezier cell already contains the exact
+        // restriction to that side. Retain its knot interval so the adjacent
+        // face's trace is paired on the same clock. Trim reversal is applied
+        // by the boundary walk, independently of the pcurve's direction.
+        private bool TryLiftUnitSide(VolumeTrimPiece piece, List<VolumeEdgePiece> traces, CancellationToken token)
+        {
+            if (piece.Domain != new ParameterInterval(0, 1) || piece.Controls is not [var a, var b] ||
+                a.Weight != 1 || b.Weight != 1 || firstU.Min != 0 || firstV.Min != 0 || lastU.Max != 1 || lastV.Max != 1)
+                return false;
+            var alongU = a.X == 0 && b.X == 1 && a.Y == b.Y;
+            if (!alongU && !(a.Y == 0 && b.Y == 1 && a.X == b.X))
+                return false;
+            var fixedValue = alongU ? a.Y : a.X;
+            if (fixedValue != 0 && fixedValue != 1)
+                return false;
+
+            var near = fixedValue == 0;
+            var stride = alongU ? degreeV + 1 : 1;
+            var start = near ? 0 : alongU ? degreeV : degreeU * (degreeV + 1);
+            var found = new List<VolumeEdgePiece>();
+            var next = 0d;
+            foreach (var cell in cells)
+            {
+                token.ThrowIfCancellationRequested();
+                var across = alongU ? cell.Domain.V : cell.Domain.U;
+                if (near ? across.Min != 0 : across.Max != 1)
+                    continue;
+                var span = alongU ? cell.Domain.U : cell.Domain.V;
+                if (cell.WeightSubdivision || span.Min != next || !(span.Max > span.Min))
+                    return false;
+                var net = new RoundedSplineControl[(alongU ? degreeU : degreeV) + 1];
+                for (var i = 0; i < net.Length; i++)
+                    net[i] = cell.Controls[start + i * stride];
+                if (!ProjectedVolumeTrace.TryCreate(net, out var trace))
+                    return false;
+                found.Add(new(span, trace));
+                next = span.Max;
+            }
+            if (next != 1)
+                return false;
+            traces.AddRange(found);
+            return true;
         }
 
         private static bool IsSingleUStrip(VolumeSurfaceCell[] patches)

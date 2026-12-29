@@ -1,8 +1,4 @@
-use solidcore::math;
-
-#[path = "../../../../externals/solidcraft/solidcore/crates/solidcore/src/geom/expansion.rs"]
-#[allow(dead_code)]
-mod expansion;
+use solidcore::geom::expansion;
 
 #[path = "../../SolidCore/src/floating_expansion_fixture.rs"]
 mod floating_expansion_fixture;

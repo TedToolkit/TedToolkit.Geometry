@@ -13,6 +13,7 @@ public sealed partial class Brep
     /// <param name="cancellationToken">Cancels support preparation or boundary construction.</param>
     /// <returns>The new outward solid.</returns>
     /// <remarks>Supports convex planar cells, circular walls between coaxial planar caps, and coaxial bores ending on spherical faces.
+    /// A planar flat on a capped cylinder can be drafted about its neutral cap when the drafted plane crosses the cylinder rim.
     /// A circular outer wall can also lean past an off-axis blind bore when the new cone crosses the bore at both end planes.
     /// A positive angle leans the selected faces inward along the pull. The result uses the original cap planes in the coaxial case.</remarks>
     /// <exception cref="ArgumentNullException">The draft is null.</exception>
@@ -22,7 +23,18 @@ public sealed partial class Brep
     /// <exception cref="InvalidOperationException">The new supports cross, leave no visible change, or fail to enclose a solid.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public Brep DraftFaces(ReadOnlySpan<BrepFaceId> faces, SurfaceDraft draft, double? tolerance = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        DraftFacesCore(faces, draft, tolerance, requireLineage: false, cancellationToken).Body;
+
+    internal (Brep Body, int[][] Faces, int[][] Edges) DraftFacesWithLineage(ReadOnlySpan<BrepFaceId> faces, SurfaceDraft draft,
+        double? tolerance, CancellationToken cancellationToken)
+    {
+        var result = DraftFacesCore(faces, draft, tolerance, requireLineage: true, cancellationToken);
+        return (result.Body, result.Faces!, result.Edges!);
+    }
+
+    private (Brep Body, int[][]? Faces, int[][]? Edges) DraftFacesCore(ReadOnlySpan<BrepFaceId> faces, SurfaceDraft draft,
+        double? tolerance, bool requireLineage, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (!(Math.Abs(draft.AngleRadians) is > 0 and < 1.5697963267948966) || draft.NeutralPlane.Origin.MaximumMagnitude > 1e9)
@@ -57,14 +69,17 @@ public sealed partial class Brep
             replacements.Add(id, surface);
         }
 
-        var moved = ReadAxialBody(this, null, reach, cancellationToken, allowCapRoundoff: true) is { } axial
+        var rim = TryDraftCylinderRim(replacements, reach, cancellationToken);
+        if (rim is null && requireLineage)
+            throw new NotSupportedException("Draft history requires a supported cylinder rim transition.");
+        var moved = rim?.Body ?? (ReadAxialBody(this, null, reach, cancellationToken, allowCapRoundoff: true) is { } axial
             ? DraftAxialWalls(axial, replacements, reach, cancellationToken)
             : TryDraftSphericalBore(replacements, reach, cancellationToken) ??
               TryDraftOffAxisBlindBore(replacements, reach, cancellationToken) ??
-              DraftPlanarCell(replacements, reach, cancellationToken);
+              DraftPlanarCell(replacements, reach, cancellationToken));
         if (moved.GetMaterialCensus() != (1, 0) || !moved.HasValidShellOrientation(allowCurvedProof: true, cancellationToken))
             throw new InvalidOperationException("The drafted supports do not enclose one outward solid.");
-        return moved;
+        return (moved, rim?.Faces, rim?.Edges);
     }
 
     private Brep DraftPlanarCell(IReadOnlyDictionary<BrepFaceId, DraftedFaceSurface> drafts, double tolerance,

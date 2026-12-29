@@ -16,17 +16,34 @@ public sealed partial class Brep
 
     private bool TryCertifyRuledRoundJoinGap(BrepEdgeId edge, double within, CancellationToken cancellationToken)
     {
-        if (GetRadialEdgeUses(edge) is not [var a, var b] || a.Face == b.Face ||
-            !HasTrimmedRound(a) || !HasTrimmedRound(b))
+        if (GetRadialEdgeUses(edge) is not [var a, var b] || a.Face == b.Face || !HasTrim(a) || !HasTrim(b))
             return false;
-        return TryBoundEdgeTrimGap(edge, within, out _, cancellationToken);
+        var first = GetFace(a.Face);
+        var second = GetFace(b.Face);
+        if (HasPlaneToRuledSplineRound(first) && HasPlaneToRuledSplineRound(second))
+            return TryBoundEdgeTrimGap(edge, within, out _, cancellationToken);
 
-        bool HasTrimmedRound(BrepEdgeUseReference use)
+        // The cap and its rolling-ball rail can share hundreds of cubic spans.
+        // A failed foot refinement leaves no distance witness. Certify both
+        // authored lifts, charging the entire form deviation to the edge zone.
+        return (IsRoundedCap(first, second) || IsRoundedCap(second, first)) &&
+            TryBoundEdgeTrimGap(edge, Math.Min(within, GetEdge(edge).Tolerance), out _, cancellationToken,
+                usePiecewiseSplineProof: true);
+
+        bool HasTrim(BrepEdgeUseReference use) =>
+            GetLoop(GetFace(use.Face).Loops[use.LoopIndex]).GetTrim(use.TrimIndex).ParameterCurve is not null;
+
+        static bool IsRoundedCap(BrepFace cap, BrepFace lip) => cap.Plane is not null &&
+            lip.ProceduralBlend is
         {
-            var face = GetFace(use.Face);
-            return HasPlaneToRuledSplineRound(face) &&
-                GetLoop(face.Loops[use.LoopIndex]).GetTrim(use.TrimIndex).ParameterCurve is not null;
-        }
+            HasVerifiedSplineForm: true, HasSectionContinuation: false,
+            Definition: CircularRoundSurface3d
+            {
+                RadiusLaw: null,
+                First.Surface: HomogeneousBSplineSurface { DegreeU: 3, DegreeV: 1 } or BSplineSurface { DegreeU: 3, DegreeV: 1 },
+                Second.Surface: BSplineSurface { DegreeU: 1, DegreeV: 1, ControlPointCountU: 2, ControlPointCountV: 2 },
+            },
+        };
     }
 
     /// <summary>Bounds the largest pointwise gap between an edge and the lift of all its authored trims.</summary>

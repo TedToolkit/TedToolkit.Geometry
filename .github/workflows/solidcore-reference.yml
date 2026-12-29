@@ -2,79 +2,21 @@ name: SolidCore reference verification
 
 on:
   push:
-    paths:
+    branches: [development, main]
+    paths: &reference_paths
       - 'solidcore-pin.json'
       - '.gitmodules'
       - 'externals/solidcraft'
       - 'build/Geometry.Reference/**'
       - 'tests/Reference/SolidCraftCore/**'
-      - 'tests/Reference/SolidCore/src/step_exchange.rs'
-      - 'tests/Reference/SolidCore/src/step_analytic_records.rs'
-      - 'tests/Reference/SolidCore/src/classified_curve_contacts.rs'
-      - 'tests/Reference/SolidCore/src/intersection_through_point.rs'
-      - 'tests/Reference/SolidCore/src/three_surface_intersections.rs'
-      - 'tests/Reference/Step/step_analytic.stp'
-      - 'tests/Reference/Step/step_unit_context.stp'
-      - 'tests/Reference/SolidCore/src/hollow_cylinder.rs'
-      - 'tests/Reference/SolidCore/src/floating_expansion_fixture.rs'
-      - 'tests/Reference/SolidCore/src/point_set_summary_fixture.rs'
-      - 'tests/Reference/SolidCore/src/planar_import_fixture.rs'
-      - 'tests/Reference/SolidCore/src/step_assembly_placement.rs'
-      - 'tests/Reference/SolidCore/src/step_unlisted.rs'
-      - 'tests/Reference/SolidCore/src/step_recovery.rs'
-      - 'tests/Reference/SolidCore/src/vector3d.rs'
-      - 'tests/Reference/SolidCore/src/polynomial_roots.rs'
-      - 'tests/Reference/SolidCore/src/point_identity.rs'
-      - 'tests/Reference/SolidCore/src/extent2d.rs'
-      - 'tests/Reference/SolidCore/src/periodic_extent.rs'
-      - 'tests/Reference/SolidCore/src/axis2_placement.rs'
-      - 'tests/Reference/SolidCore/src/plane_height.rs'
-      - 'tests/Reference/Step/step_assembly.stp'
-      - 'tests/Reference/Step/step_voids.stp'
-      - 'tests/Reference/Step/step_unlisted_addendum.txt'
-      - 'tests/Reference/Step/step_recovery_addendum.txt'
-      - 'tests/Reference/SolidCore/src/coincident_line_preclassification.rs'
-      - 'tests/Reference/SolidCore/src/step_file_*.rs'
-      - 'tests/Reference/Step/step_file_*'
+      - 'tests/Reference/SolidCore/**'
+      - 'tests/Reference/Step/**'
+      - 'tests/Reference/SolidCoreHistorical/**'
+      - 'tests/TedToolkit.Geometry.Tests/TedToolkit.Geometry.Tests.csproj'
       - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
       - '.github/workflows/solidcore-reference.yml'
   pull_request:
-    paths:
-      - 'solidcore-pin.json'
-      - '.gitmodules'
-      - 'externals/solidcraft'
-      - 'build/Geometry.Reference/**'
-      - 'tests/Reference/SolidCraftCore/**'
-      - 'tests/Reference/SolidCore/src/step_exchange.rs'
-      - 'tests/Reference/SolidCore/src/step_analytic_records.rs'
-      - 'tests/Reference/SolidCore/src/classified_curve_contacts.rs'
-      - 'tests/Reference/SolidCore/src/intersection_through_point.rs'
-      - 'tests/Reference/SolidCore/src/three_surface_intersections.rs'
-      - 'tests/Reference/Step/step_analytic.stp'
-      - 'tests/Reference/Step/step_unit_context.stp'
-      - 'tests/Reference/SolidCore/src/hollow_cylinder.rs'
-      - 'tests/Reference/SolidCore/src/floating_expansion_fixture.rs'
-      - 'tests/Reference/SolidCore/src/point_set_summary_fixture.rs'
-      - 'tests/Reference/SolidCore/src/planar_import_fixture.rs'
-      - 'tests/Reference/SolidCore/src/step_assembly_placement.rs'
-      - 'tests/Reference/SolidCore/src/step_unlisted.rs'
-      - 'tests/Reference/SolidCore/src/step_recovery.rs'
-      - 'tests/Reference/SolidCore/src/vector3d.rs'
-      - 'tests/Reference/SolidCore/src/polynomial_roots.rs'
-      - 'tests/Reference/SolidCore/src/point_identity.rs'
-      - 'tests/Reference/SolidCore/src/extent2d.rs'
-      - 'tests/Reference/SolidCore/src/periodic_extent.rs'
-      - 'tests/Reference/SolidCore/src/axis2_placement.rs'
-      - 'tests/Reference/SolidCore/src/plane_height.rs'
-      - 'tests/Reference/Step/step_assembly.stp'
-      - 'tests/Reference/Step/step_voids.stp'
-      - 'tests/Reference/Step/step_unlisted_addendum.txt'
-      - 'tests/Reference/Step/step_recovery_addendum.txt'
-      - 'tests/Reference/SolidCore/src/coincident_line_preclassification.rs'
-      - 'tests/Reference/SolidCore/src/step_file_*.rs'
-      - 'tests/Reference/Step/step_file_*'
-      - 'tests/TedToolkit.Geometry.Tests/HermiteSpanAccuracyTests.cs'
-      - '.github/workflows/solidcore-reference.yml'
+    paths: *reference_paths
   workflow_dispatch:
     inputs:
       historical:
@@ -85,18 +27,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   current:
     name: Current SolidCore parity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - &checkout_reference
+        uses: actions/checkout@v4
         with:
           submodules: true
-      - uses: actions/setup-dotnet@v4
+      - &setup_dotnet
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Build reference tool and managed kernel
+      - &build_reference
+        name: Build reference tool and managed kernel
         run: |
           dotnet build build/Geometry.Reference -c Release -warnaserror
           dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
@@ -105,9 +54,9 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $pin = Get-Content solidcore-pin.json -Raw | ConvertFrom-Json
-          rustup toolchain install $pin.rustToolchain --profile minimal
           $reference = 'build/Geometry.Reference/bin/Release/net10.0/Geometry.Reference.dll'
           dotnet $reference inventory --check
+          rustup toolchain install $pin.rustToolchain --profile minimal
           $captures = [ordered]@{
             'hermite-fit' = 'TEDTOOLKIT_HERMITE_FIT_REFERENCE'
             'step-exchange' = 'TEDTOOLKIT_STEP_EXCHANGE_SOLIDCORE_REFERENCE'
@@ -130,7 +79,6 @@ jobs:
             'planar-import' = 'TEDTOOLKIT_PLANAR_IMPORT_REFERENCE'
             'coincident-line-preclassification' = 'TEDTOOLKIT_COINCIDENT_LINE_PRECLASSIFICATION_REFERENCE'
             'step-file-import' = 'TEDTOOLKIT_STEP_FILE_IMPORT_REFERENCE'
-            'nurbs-mesh-extreme-weights' = 'TEDTOOLKIT_NURBS_MESH_EXTREME_WEIGHTS_REFERENCE'
             'native-intersection-wire-write' = 'TEDTOOLKIT_NATIVE_INTERSECTION_WIRE_WRITE_REFERENCE'
             'native-placed-revolution-write' = 'TEDTOOLKIT_NATIVE_PLACED_REVOLUTION_WRITE_REFERENCE'
             'plane-gap-current' = 'TEDTOOLKIT_PLANE_GAP_CURRENT_REFERENCE'
@@ -140,8 +88,14 @@ jobs:
             'face-curve-classes' = 'TEDTOOLKIT_FACE_CURVE_CLASSES_REFERENCE'
           }
           foreach ($fixture in $captures.Keys) {
+            Write-Host "Capturing $fixture"
             $file = ".reference/$($fixture.Replace('-', '_')).solidcore.json"
             dotnet $reference current --fixture $fixture --output $file
+            $snapshot = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+            if ($snapshot.sourceCommit -ne $pin.commit -or $snapshot.sourceTree -ne $pin.sourceTree -or
+                $snapshot.solidCraftCommit -ne $pin.solidcraftCommit -or $snapshot.rustToolchain -ne $pin.rustToolchain) {
+              throw "Unexpected SolidCore provenance in $file."
+            }
             Set-Item -Path "Env:$($captures[$fixture])" -Value (Resolve-Path $file).Path
           }
           $cases = @(
@@ -150,7 +104,6 @@ jobs:
             'FloatingPointExpansionTests|PointSetSummaryTests|PlanarImportTests'
             'BrepBooleanMaterialRetentionTests|CoincidentLineEdgeContactsTests|SolidCoreBoxPlaneTests|SplitLineEdgesAtVerticesTests'
             'StepFileGeometryFallbackTests|StepFileMappedGeometryTests|StepFileImportTests|StepFileTopologyTests|StepFileUnitsAndParameterCurvesTests'
-            'NurbsMeshGridExtremeWeightsTests'
             'NativeIntersectionWireWriterTests|NativePlacedRevolutionWriterTests'
             'BrepPlaneSeparationTests|SurfaceBoundaryExtentTests|BrepFaceLoopContainmentTests|BodyContactTests'
             'ClassifyFaceCurveTests|TryClassifyFaceCurveTests'
@@ -163,16 +116,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.historical
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build reference tool and managed kernel
-        run: |
-          dotnet build build/Geometry.Reference -c Release -warnaserror
-          dotnet build TedToolkit.Geometry.slnx -c Release -warnaserror
+      - *checkout_reference
+      - *setup_dotnet
+      - *build_reference
       - name: Verify historical SolidCore comparisons
         shell: pwsh
         run: |

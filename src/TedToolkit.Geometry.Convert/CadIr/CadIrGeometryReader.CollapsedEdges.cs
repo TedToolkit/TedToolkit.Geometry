@@ -69,7 +69,7 @@ public static partial class CadIrGeometryReader
                     var face = model.Find("faces", faceId);
                     CheckOwner(face, "shell", shellId);
                     declaredTolerance = Math.Max(declaredTolerance, ReadOptionalTolerance(face));
-                    var loops = ReadLoopIds(face, faceId, out _);
+                    var loops = ReadLoopIds(model, face, faceId, out _);
                     if (loops.Length > maximumFaceLoops)
                         throw new JsonException($"CADIR face '{faceId}' has too many loops.");
                     foreach (var loopId in loops)
@@ -107,25 +107,37 @@ public static partial class CadIrGeometryReader
             const int maximumOmittedMembers = 500_000;
             var shell = model.Find("shells", shellId);
             CheckOwner(shell, "region", regionId);
+            if (model.HasUnstatedChildren(shell))
+                throw new NotSupportedException($"CADIR shell '{shellId}' has unstated members.");
+
             var members = Get(shell, "members");
             if (members.ValueKind != JsonValueKind.Array)
                 throw new JsonException("The CADIR 'members' member must be an array.");
-            if (members.GetArrayLength() > availableFaces + maximumOmittedMembers - omissions.Count)
+            var inverseFaces = model.ReadShellFaces(shellId);
+            if (inverseFaces.Count > availableFaces)
+                throw new JsonException("The CADIR region has too many faces.");
+            if (members.GetArrayLength() > availableFaces + maximumOmittedMembers - omissions.Count - inverseFaces.Count)
                 throw new JsonException("The CADIR region has too many shell members.");
 
-            var faceIds = new List<string>();
+            var faceIds = new List<string>(inverseFaces.Count);
+            foreach (var faceId in inverseFaces)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ChargeFaceVisit(ref remaining);
+                faceIds.Add(faceId);
+            }
             foreach (var member in members.EnumerateArray())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var kind = ReadText(member, "kind");
                 if (kind == "face")
                 {
+                    if (model.UsesInverseOwnership)
+                        throw new JsonException($"CADIR 11 shell '{shellId}' must derive its faces from face owners.");
                     if (faceIds.Count == availableFaces)
                         throw new JsonException("The CADIR region has too many faces.");
-                    if (remaining == 0)
-                        throw new JsonException($"The CADIR file exceeds its {MaximumFileFaces} face import budget.");
                     // Visiting a face consumes a slot even if this or a later member contains an invalid ID.
-                    remaining--;
+                    ChargeFaceVisit(ref remaining);
                     faceIds.Add(ReadText(member, "id"));
                     continue;
                 }
@@ -147,6 +159,13 @@ public static partial class CadIrGeometryReader
             if (faceIds.Count == 0)
                 throw new JsonException("The CADIR geometry shell has no face members.");
             return faceIds;
+        }
+
+        private static void ChargeFaceVisit(ref int remaining)
+        {
+            if (remaining == 0)
+                throw new JsonException($"The CADIR file exceeds its {MaximumFileFaces} face import budget.");
+            remaining--;
         }
 
         private void JoinCollapsedEdges(string loopId, HashSet<string> visitedEdges)
@@ -175,13 +194,14 @@ public static partial class CadIrGeometryReader
         {
             var carrier = ReadObject(edge, "carrier");
             return !carrier.TryGetProperty("curve", out var curve) ||
-                IsDegenerate(ReadObject(model.Find("curves", ReadText(curve)), "geometry"));
+                IsDegenerate(model.ReadCarrierGeometry(model.Find("curves", ReadText(curve))));
         }
 
         private void JoinEndpointVertices(JsonElement edge)
         {
-            var first = FindJoinedVertex(ReadText(edge, "start"));
-            var last = FindJoinedVertex(ReadText(edge, "end"));
+            var (start, end) = model.ReadEdgeEnds(edge);
+            var first = FindJoinedVertex(start);
+            var last = FindJoinedVertex(end);
             if (first == last)
                 return;
             if (ReadPoint(first).OffsetFrom(ReadPoint(last)).Length <= _regionTolerance)
@@ -228,10 +248,10 @@ public static partial class CadIrGeometryReader
             throw new NotSupportedException("The CADIR carrier exceeds the maximum placement depth.");
         }
 
-        internal static string[] ReadLoopIds(JsonElement face, string id, out string classification)
+        internal static string[] ReadLoopIds(CadIrGeometryModel model, JsonElement face, string id, out string classification)
         {
             var bounds = ReadObject(face, "loops");
-            classification = ReadText(bounds, "classification");
+            classification = ReadText(bounds, model.UsesInverseOwnership ? "kind" : "classification");
             return classification switch
             {
                 "classified" => [ReadText(bounds, "outer"), .. ReadArray(bounds, "inner").Select(ReadText)],

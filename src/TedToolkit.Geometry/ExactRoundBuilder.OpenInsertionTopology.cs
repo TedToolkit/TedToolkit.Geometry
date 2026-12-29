@@ -60,10 +60,10 @@ public static partial class ExactRoundBuilder
         PlanarTaperFace first, PlanarTaperFace second, OpenRoundEnd capStart, OpenRoundEnd capEnd,
         BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded,
         bool preserveShortenedForms = false, bool clipAuthoredClocks = false, double contactReach = 0,
-        bool preserveLocalEndClocks = false) =>
+        bool preserveLocalEndClocks = false, bool combineOpposedHeldCuts = false) =>
         TryAssembleOpenRound(body, selected, start, end, PlanarRoundRail(first), PlanarRoundRail(second),
             capStart, capEnd, surface, label, out rounded, preserveShortenedForms, clipAuthoredClocks, contactReach,
-            preserveLocalEndClocks);
+            preserveLocalEndClocks, combineOpposedHeldCuts);
 
     private static OpenRoundRail PlanarRoundRail(PlanarTaperFace face) =>
         new(face.Id, face.Loop, (_, curve) => ProjectOpenTrim(curve, face));
@@ -72,9 +72,11 @@ public static partial class ExactRoundBuilder
         OpenRoundRail first, OpenRoundRail second, OpenRoundEnd capStart, OpenRoundEnd capEnd,
         BSplineSurface surface, IBrepFaceLabel? label, [NotNullWhen(true)] out Brep? rounded,
         bool preserveShortenedForms = false, bool clipAuthoredClocks = false, double contactReach = 0,
-        bool preserveLocalEndClocks = false)
+        bool preserveLocalEndClocks = false, bool combineOpposedHeldCuts = false)
     {
         rounded = null;
+        if (capStart.Loop == capEnd.Loop && (capStart.ExtendedCap is not null || capEnd.ExtendedCap is not null))
+            return false;
         var startB = new BrepVertexId(body.Vertices.Length);
         var endB = new BrepVertexId(body.Vertices.Length + 1);
         var railB = new BrepEdgeId(body.Edges.Length);
@@ -108,14 +110,41 @@ public static partial class ExactRoundBuilder
         edges[edgeStart.Index] = Edge(startCut, start, startB);
         edges[edgeEnd.Index] = Edge(lastCut, end, endB);
         Dictionary<BrepEdgeId, (BrepVertexId Source, BrepVertexId Target, OpenRoundShortening Cut)> shortened = new(4);
-        if (!shortened.TryAdd(capStart.FirstEdge, (start, start, capStart.First)) ||
-            !shortened.TryAdd(capStart.SecondEdge, (start, startB, capStart.Second)) ||
-            !shortened.TryAdd(capEnd.FirstEdge, (end, end, capEnd.First)) ||
-            !shortened.TryAdd(capEnd.SecondEdge, (end, endB, capEnd.Second)))
+        Dictionary<BrepEdgeId, (BrepVertexId Source, BrepVertexId Target, OpenRoundShortening Cut)>? opposed = null;
+        if (!StageCut(capStart.FirstEdge, start, start, capStart.First) ||
+            !StageCut(capStart.SecondEdge, start, startB, capStart.Second) ||
+            !StageCut(capEnd.FirstEdge, end, end, capEnd.First) ||
+            !StageCut(capEnd.SecondEdge, end, endB, capEnd.Second))
             return false;
         foreach (var (id, (at, replacement, cut)) in shortened)
         {
             var edge = edges[id.Index];
+            if (opposed is not null && opposed.TryGetValue(id, out var opposite))
+            {
+                if (edge.StartVertex != at && edge.EndVertex != at ||
+                    opposite.Source != (edge.StartVertex == at ? edge.EndVertex : edge.StartVertex) ||
+                    cut.HeldClock is null || opposite.Cut.HeldClock is null ||
+                    !TryKeepLocalCylinderClock(edge, at, cut.Edge, contactReach, out var retained,
+                        cut.HeldClock, cut.PreserveRayTraversal) ||
+                    !TryKeepLocalCylinderClock(edge, opposite.Source, opposite.Cut.Edge, contactReach, out var retainedOpposite,
+                        opposite.Cut.HeldClock, opposite.Cut.PreserveRayTraversal))
+                    return false;
+
+                // Both end cuts hold the same authored carrier at opposite ends.
+                // Keep only their common interval and the two original corner replacements.
+                var atStart = edge.StartVertex == at;
+                var lo = atStart ? retained.Interval.Min : retainedOpposite.Interval.Min;
+                var hi = atStart ? retainedOpposite.Interval.Max : retained.Interval.Max;
+                if (!(lo < hi))
+                    return false;
+                edges[id.Index] = (retained with
+                {
+                    Interval = new(lo, hi),
+                    StartVertex = atStart ? replacement : opposite.Target,
+                    EndVertex = atStart ? opposite.Target : replacement,
+                }).WithNativeCarrier(edge.IsNativeBareLine, edge.NativeLineBasis);
+                continue;
+            }
             var a = edge.StartVertex == at ? replacement : edge.StartVertex!.Value;
             var b = edge.EndVertex == at ? replacement : edge.EndVertex!.Value;
             if (preserveLocalEndClocks && (at == start ? capStart.UsesHeldEndClocks : capEnd.UsesHeldEndClocks))
@@ -191,6 +220,14 @@ public static partial class ExactRoundBuilder
         rounded = result;
         return true;
 
+        bool StageCut(BrepEdgeId id, BrepVertexId at, BrepVertexId target, OpenRoundShortening cut)
+        {
+            if (shortened.TryAdd(id, (at, target, cut)))
+                return true;
+            return combineOpposedHeldCuts && preserveLocalEndClocks && capStart.UsesHeldEndClocks && capEnd.UsesHeldEndClocks &&
+                (opposed ??= new()).TryAdd(id, (at, target, cut));
+        }
+
         bool ReadContactZone(BrepVertexId id)
         {
             var vertex = vertices[id.Index];
@@ -234,7 +271,8 @@ public static partial class ExactRoundBuilder
 
         void RewriteCap(OpenRoundEnd cap, BrepVertexId vertex, BrepEdgeId section)
         {
-            var original = body.GetLoop(cap.Loop).Edges;
+            // Two distinct section ribs can trim separate corners of one cylindrical loop.
+            var original = loops[cap.Loop.Index].Edges;
             var trims = new List<BrepEdgeUse>(original.Length + 1);
             foreach (var use in original)
             {
