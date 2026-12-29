@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Managed boundary representation operations for TedToolkit.Geometry.</Description>
+    <PackageTags>geometry;cad;brep;operations;boolean;fillet;tedtoolkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
