@@ -257,6 +257,12 @@ face and its model-space contact point in millimeters. Additional faces
 with retained contacts are counted in the same note. The notes follow
 the result selected by feature-tolerance recovery.
 
+On a `StepRectangularTrimmedSurface`, use `EvaluateNormal(u, v)` for the
+STEP orientation. Reversing one sense reverses the normal. The same U and
+V still evaluate the same point. For an offset, `StepOffsetSurface.Distance`
+retains the file's signed distance in millimeters. Nested trims can change
+which side a positive offset reaches.
+
 For spline faces, inspect `ReadSolids` results through each imported body's
 `Notes` and the tolerances on `Record.Edges`. Fitting a trim can increase
 an edge tolerance within the fitting budget. A supplied trim with the

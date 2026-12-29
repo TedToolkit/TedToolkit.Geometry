@@ -42,7 +42,10 @@ public sealed partial class StepGeometryReader
         switch (surface)
         {
             case StepRectangularTrimmedSurface trimmed:
-                return CanonicalFaceSupport(id, trimmed.Basis, bounds, topology, tolerance);
+            {
+                var (support, basisFlips) = CanonicalFaceSupport(id, trimmed.Basis, bounds, topology, tolerance);
+                return (support, basisFlips ^ trimmed.FlipsBasisNormal);
+            }
             case StepOffsetSurface offset:
             {
                 var (basis, reverses) = CanonicalFaceSupport(id, offset.Basis, bounds, topology, tolerance);
@@ -89,49 +92,8 @@ public sealed partial class StepGeometryReader
     internal static bool TryReadSplineCircle(BSplineCurve spline, out Circle3d circle) =>
         TryReadSplineCircle(spline, out circle, out _);
 
-    private static bool TryReadSplineCircle(BSplineCurve spline, out Circle3d circle, out double sweptAngle)
-    {
-        const int samples = 64;
-        circle = default;
-        sweptAngle = 0;
-        if (spline.Weights.IsEmpty)
-            return false;
-        var domain = new ParameterInterval(spline.DomainStart, spline.DomainEnd);
-        if (!Circle3d.TryCreateThroughPoints(At(0), At(1d / 3), At(2d / 3), out circle))
-            return false;
-        var frame = circle.Frame;
-        var radius = circle.Radius;
-        var reach = 1e-9 * (radius + frame.Origin.OffsetFrom(default).Length);
-        var last = 0d;
-        for (var i = 1; i <= samples; i++)
-        {
-            var point = frame.ToLocal(At(i / (double)samples));
-            if (!OnCircle(point))
-                return false;
-            var angle = Math.Atan2(point.Y, point.X);
-            var step = AngleDifference(angle, last);
-            if (step < -1e-9)
-                return false;
-            sweptAngle += step;
-            last = angle;
-        }
-        // Check short knot spans that the uniform stations can miss.
-        var knots = spline.Knots;
-        for (var i = spline.Degree; i < knots.Length - spline.Degree - 1; i++)
-        {
-            var a = knots[i];
-            var b = knots[i + 1];
-            if (a < b && (!OnCircle(frame.ToLocal(spline.Evaluate(a))) ||
-                !OnCircle(frame.ToLocal(spline.Evaluate(a * .5 + b * .5)))))
-                return false;
-        }
-        return true;
-
-        Point3d At(double fraction) => spline.Evaluate(domain.Evaluate(fraction),
-            fraction == 1 ? SplineKnotSide.Left : SplineKnotSide.Right);
-        bool OnCircle(Point3d point) => Math.Abs(point.Z) <= reach &&
-            Math.Abs(double.Hypot(point.X, point.Y) - radius) <= reach;
-    }
+    private static bool TryReadSplineCircle(BSplineCurve spline, out Circle3d circle, out double sweptAngle) =>
+        TryProveStoredCircle(spline, out circle, out sweptAngle);
 
     private static bool TryCanonicalTorus(PlacedRevolutionSurface3d revolution, Circle3d circle,
         out TorusSurface3d? torus, out bool reverses)

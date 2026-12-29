@@ -35,10 +35,11 @@ public sealed class StepOffsetCurve : ICurve3d
 /// <summary>A STEP surface offset that retains its originating surface and logical flag.</summary>
 public sealed class StepOffsetSurface : ISurface3d
 {
-    internal StepOffsetSurface(ISurface3d basis, bool? selfIntersects, OffsetSurface3d geometry)
+    internal StepOffsetSurface(ISurface3d basis, bool? selfIntersects, double distance, OffsetSurface3d geometry)
     {
         Basis = basis;
         SelfIntersects = selfIntersects;
+        Distance = distance;
         Geometry = geometry;
     }
 
@@ -48,8 +49,8 @@ public sealed class StepOffsetSurface : ISurface3d
     public bool? SelfIntersects { get; }
     /// <summary>The kernel evaluator for the offset, in the basis coordinates.</summary>
     public OffsetSurface3d Geometry { get; }
-    /// <summary>The signed distance in millimeters.</summary>
-    public double Distance => Geometry.Distance;
+    /// <summary>The authored distance in millimeters along the STEP normal of <see cref="Basis"/>.</summary>
+    public double Distance { get; }
     /// <inheritdoc />
     public Point3d Evaluate(double u, double v) => Geometry.Evaluate(u, v);
     /// <inheritdoc />

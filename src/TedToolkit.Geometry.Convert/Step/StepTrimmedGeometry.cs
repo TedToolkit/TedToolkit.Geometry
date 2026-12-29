@@ -116,6 +116,38 @@ public sealed class StepRectangularTrimmedSurface : ISurface3d
     public bool USense { get; }
     /// <summary>The STEP orientation flag along V.</summary>
     public bool VSense { get; }
+
+    internal bool FlipsBasisNormal => USense != VSense;
+
+    // eval.rs::senses_reversed looks through offsets too. Each rectangle is an
+    // independent orientation change, even when an offset separates two trims.
+    internal static bool ReversesNormal(ISurface3d surface) => surface switch
+    {
+        StepRectangularTrimmedSurface trim => trim.FlipsBasisNormal ^ ReversesNormal(trim.Basis),
+        StepOffsetSurface offset => ReversesNormal(offset.Basis),
+        _ => false,
+    };
+
+    /// <summary>Evaluates the oriented STEP unit normal in the original basis coordinates.</summary>
+    /// <remarks>The sense flags affect the normal. Points and partial derivatives use the original U and V clock.</remarks>
+    /// <param name="u">The basis U coordinate.</param>
+    /// <param name="v">The basis V coordinate.</param>
+    /// <returns>The unit normal with all nested trim orientations applied.</returns>
+    /// <exception cref="ArithmeticException">A finite normal could not be resolved.</exception>
+    public Vector3d EvaluateNormal(double u, double v)
+    {
+        // SolidCore step/src/eval.rs::normal_at takes the same central differences on each chart.
+        const double h = 1e-6;
+        var du = Evaluate(u + h, v).OffsetFrom(Evaluate(u - h, v));
+        var dv = Evaluate(u, v + h).OffsetFrom(Evaluate(u, v - h));
+        var normal = du.Cross(dv);
+        var length = Math.Sqrt(normal.LengthSquared);
+        if (!(length > 1e-30 && double.IsFinite(length)))
+            throw new ArithmeticException("The rectangular trim has no resolved surface normal.");
+        return normal.Scale((ReversesNormal(this) ? -1d : 1d) / length);
+    }
+
+
     /// <inheritdoc />
     public Point3d Evaluate(double u, double v) => Basis.Evaluate(u, v);
     /// <inheritdoc />

@@ -30,7 +30,10 @@ public sealed partial class StepGeometryReader
             geometry = trimmed.Basis;
         if (geometry is StepOffsetSurface offset)
             geometry = offset.Geometry;
-        return new(basis, SelfIntersection(record.SelfIntersecting), new(geometry, record.Distance));
+        // The kernel offset uses the unwrapped chart's normal. Keep the authored sign for
+        // round trips and for face assembly, where the mapped basis can reverse again.
+        var distance = StepRectangularTrimmedSurface.ReversesNormal(basis) ? -record.Distance : record.Distance;
+        return new(basis, SelfIntersection(record.SelfIntersecting), record.Distance, new(geometry, distance));
     }
 
     private StepOffsetCurve ReadOffsetCurve(StepEntity entity, ParameterInterval? openConicInterval, int depth)

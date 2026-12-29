@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **58 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **60 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -1264,7 +1264,7 @@ recorded independently from the patch-set and Sketch candidates.
 
 2K4c ran 300 tests with 0 skips against 2E25 Geometry SHA-256 `940F50ABC7C30F96D3F69C97FC1DE67A07D16A7B5237FF55294E19D68484B10C`. Its TUnit report SHA-256 is `6CE6DB9D038A9D6A582656182A43066D9F09789F318A78EB1722269B2671D388`.
 
-Across 303 behavior candidates, 58 have targeted evidence and one is outside the managed scope. The remaining 244 include 22 partial items. There are 63 completed audit decisions and 9 partial audits, plus 13 host-side decisions.
+Across 303 behavior candidates, 60 have targeted evidence and one is outside the managed scope. The remaining 242 include 22 partial items. There are 63 completed audit decisions and 9 partial audits, plus 13 host-side decisions.
 
 ### Wave 2E26 and 2K4e — assembled patches, trimmed windings and projection updates
 
@@ -2307,6 +2307,35 @@ batches with 14 resolved cases and zero pending rechecks. Its incremental
 build took 23.109 s, freezing took 27.700 s and TUnit took 36.636 s.
 The latest full Geometry result is still 2E88.
 
+### Wave 2E98 — STEP trim orientation and circle recognition
+
+**#33711.** `solidcore-step/src/eval.rs::senses_reversed` walks through
+offsets and rectangular trims. Reversing exactly one sense flips the
+normal. The original U and V still locate the same point.
+[StepTrimSenseParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepTrimSenseParityTests.cs)
+covers all four pairs in the evaluator and on imported open bands.
+It also checks nested offsets, authored distances on export, inward
+cylindrical offsets, end caps, unknown flags and unresolved normals.
+
+**#32365.** The reader follows
+`solidcore-step/src/topology/swept.rs::spline_circle`. The 65 direction
+samples establish the sweep and estimate its size. Recognition requires
+enough sagitta and a bound over every active rational Bézier span.
+[StepCubicExtrusionCircleParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepCubicExtrusionCircleParityTests.cs)
+checks a true cubic cylinder through the public importer. A shifted
+straight seam, an almost straight huge-radius arc and perturbations
+between stations decline recognition. Short arcs and an unclamped full
+circle exercise the positive path. The guard preserves the spline when
+the proof fails.
+
+The 100-class STEP run passed 974/974, including 12 trim and eight
+recognition cases. No tests were skipped, cancelled, flaky or timed out.
+Geometry test assembly SHA-256 `5712105BB37DFCC94DBBDF6A5E0D8D223942B962E5641B260047247598B81A68`. The linked receipt reviewed
+102 batches with 14 resolved cases and zero pending rechecks.
+The incremental build took 39.490 s, freezing took 45.450 s and the
+targeted runner took 58.632 s. This candidate used the local restore
+cache. The comparisons use the pinned source and constructed STEP inputs.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -2676,8 +2705,8 @@ classification is subject to correction from the actual managed comparison.
 | [`a969c20`](https://github.com/tangency-labs/solidcore/commit/a969c20781f5104561506f3271fdf66f9894b00e) #29404 [#29195] STEP import: an edge whose knot lies within 1e-6 mm of its surface's C0 knot line gets a trim the check refuses ('Bad Repeated CPts') | Behavior | X2 | `crates/solidcore-kernel/src/intersect/surface_drop_lib/p3.rs` (+1) | Pending |
 | [`8f42b4b`](https://github.com/tangency-labs/solidcore/commit/8f42b4b9316a20fbb769aaa27070c6d977f6e38b) #29426 STEP import: a band whose rim has sloped half-turn spline pieces gets its seam (#29424) | Behavior | X1 | `crates/solidcore-step/src/assembly/seams.rs` (+1) | Pending |
 | [`f650330`](https://github.com/tangency-labs/solidcore/commit/f65033071322e3e39b2a8e4bcd8a64f442f627b4) #30048 STEP import: faces that run a little past their spline patch are kept | Behavior | X2 | `crates/solidcore-step/src/assembly.rs` (+2) | Pending |
-| [`d719b22`](https://github.com/tangency-labs/solidcore/commit/d719b22a3e11fe314c9189d077c366438e72d9f9) #32365 STEP import: add a safety guard for cubic extrusion circle recognition | Behavior | X2 | `crates/solidcore-kernel/src/eval/sphere.rs` (+1) | Pending |
-| [`03a76b8`](https://github.com/tangency-labs/solidcore/commit/03a76b8afa8e2d522a6d83651c9ffaa1bca7b1ff) #33711 STEP: honour RECTANGULAR_TRIMMED_SURFACE u_sense and v_sense | Behavior | X1 | `crates/solidcore-step/src/eval.rs` (+2) | Pending |
+| [`d719b22`](https://github.com/tangency-labs/solidcore/commit/d719b22a3e11fe314c9189d077c366438e72d9f9) #32365 STEP import: add a safety guard for cubic extrusion circle recognition | Behavior | X2 | `crates/solidcore-kernel/src/eval/sphere.rs` (+1) | Verified — wave 2E98 circle recognition requires a resolved sweep and a whole-span residual bound |
+| [`03a76b8`](https://github.com/tangency-labs/solidcore/commit/03a76b8afa8e2d522a6d83651c9ffaa1bca7b1ff) #33711 STEP: honour RECTANGULAR_TRIMMED_SURFACE u_sense and v_sense | Behavior | X1 | `crates/solidcore-step/src/eval.rs` (+2) | Verified — wave 2E98 trim senses compose through offsets and face orientation while preserving the basis coordinates |
 | [`4db6514`](https://github.com/tangency-labs/solidcore/commit/4db651408dec824851d897eeb37a1072761f713f) #34028 STEP export: a see-through body's transparency is written inside a rendering style (#33772) | Behavior | X3 | `crates/solidcore-step/src/write/product.rs` | Verified — wave 1C |
 | [`9558d35`](https://github.com/tangency-labs/solidcore/commit/9558d35f3e6098cc79449cc24f78ee09f4647e09) #34366 solidcore: a record's inside-out void shell is read as a void, not as material | Behavior | X1 | `crates/solidcore-kernel/src/kernel.rs` (+7) | Pending |
 | [`e22976c`](https://github.com/tangency-labs/solidcore/commit/e22976c7ab48b8986b429b4013868ca2957f3315) #34309 STEP import: a cut ball whose surface has a line from pole to pole is read as the ball, not as the piece cut off | Behavior | X1 | `crates/solidcore-step/src/assembly/seams.rs` (+2) | Pending |
