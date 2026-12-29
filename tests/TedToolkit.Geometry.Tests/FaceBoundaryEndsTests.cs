@@ -463,6 +463,94 @@ internal sealed class FaceBoundaryEndsTests
         await Assert.That(() => CurveDirectionalEnds.Get(guarded, new(0, 1), axis)).Throws<ArithmeticException>();
     }
 
+    [Test]
+    [Arguments(4d)]
+    [Arguments(5d)]
+    public async Task Should_walk_the_integer_polyline_stations_inside_the_spatial_trim(double peakX,
+        CancellationToken cancellationToken)
+    {
+        // curve/from_parameters.rs:120 maps segment i to the linear spline span [i,i+1].
+        // turning.rs:866 visits the two limits first, then strictly interior knots in order.
+        var profile = new PolylineRecord([new(-1, 8, 0), new(1, -8, 0), new(peakX, -8, 0), new(3, -4, 0), new(5, 4, 0)]);
+        var record = BottomTrim(profile, .5, 3.5);
+        var vertical = BrepOperations.GetFaceBoundaryEnds(record, [new(0), new(0)], new(0, 1, 0), cancellationToken);
+        await Assert.That(vertical.HasValue).IsTrue();
+        // Stations 1 and 2 tie. Neither unused support endpoint at heights 8 and 4 participates.
+        await CheckPoint(vertical.GetValueOrDefault().Minimum, new(1, -8, 0));
+        await CheckPoint(vertical.GetValueOrDefault().Maximum, new(4, 1, 0));
+
+        var sheet = BrepConverter.ToKernel(record);
+        await Assert.That(sheet.GetEdge(new(0)).Curve is Polyline3d).IsTrue();
+        var along = sheet.GetFaceBoundaryEnds([new(0)], new(1, 0, 0), cancellationToken);
+        await Assert.That(along.HasValue).IsTrue();
+        await CheckPoint(along.GetValueOrDefault().Minimum, default);
+        // The right endpoint at 3.5 precedes the tied interior station at 2.
+        // A strictly larger station must displace that endpoint.
+        await CheckPoint(along.GetValueOrDefault().Maximum, peakX == 4 ? new(4, 0, 0) : new(5, -8, 0));
+    }
+
+    [Test]
+    public async Task Should_keep_the_first_edge_witness_for_strict_projection_ties(CancellationToken cancellationToken)
+    {
+        // ops/src/measure.rs::face_boundary_ends uses ascending edge IDs and strict comparisons.
+        var sheet = BrepPrimitives.CreatePlanarRectangle(Frame3d.Identity, 4, 1);
+        var span = sheet.GetFaceBoundaryEnds([new(0), new(0)], new(1, 0, 0), cancellationToken);
+        await Assert.That(span.HasValue).IsTrue();
+        await CheckPoint(span.GetValueOrDefault().Minimum, default);
+        await CheckPoint(span.GetValueOrDefault().Maximum, new(4, 0, 0));
+        var reversed = BrepOperations.GetFaceBoundaryEnds(BrepConverter.ToRecord(sheet), [new(0)],
+            new(-1, 0, 0), cancellationToken);
+        await Assert.That(reversed.HasValue).IsTrue();
+        await CheckPoint(reversed.GetValueOrDefault().Minimum, new(4, 0, 0));
+        await CheckPoint(reversed.GetValueOrDefault().Maximum, default);
+    }
+
+    [Test]
+    public async Task Should_refuse_a_resolved_intersection_without_an_edge_form(CancellationToken cancellationToken)
+    {
+        // convert/src/brep.rs:587 rejects a traced edge even when its leader is evaluable.
+        var record = BottomTrim(IntersectionOnXAxis(), 0, 1);
+        var body = BrepConverter.ToKernel(record);
+        var trace = (SurfaceIntersectionCurve3d)body.GetEdge(new(0)).Curve;
+        await CheckPoint(trace.Evaluate(0), default);
+        await CheckPoint(trace.Evaluate(1), new(4, 0, 0));
+        var axis = new Vector3d(1, 0, 0);
+        await Assert.That(() => body.GetFaceBoundaryEnds([new(0)], axis, cancellationToken)).Throws<NotSupportedException>();
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(record, [new(0)], axis, cancellationToken))
+            .Throws<NotSupportedException>();
+    }
+
+    [Test]
+    public async Task Should_apply_the_spline_clock_to_a_line_label_and_refuse_an_intersection_label(CancellationToken cancellationToken)
+    {
+        // convert/src/brep.rs:604 uses the authored form. The segment has clock [0,1],
+        // while its degree-one form reaches the same endpoints at 4 and 6.
+        var form = new SplineCurveRecord(1, [default, new(4, 0, 0)], [4, 4, 6, 6], []);
+        var axis = new Vector3d(1, 0, 0);
+        var line = BottomTrim(form, 4, 6, new SegmentRecord(default, new(4, 0, 0)));
+        var span = BrepOperations.GetFaceBoundaryEnds(line, [new(0)], axis, cancellationToken);
+        await Assert.That(span.HasValue).IsTrue();
+        await CheckPoint(span.GetValueOrDefault().Minimum, default);
+        await CheckPoint(span.GetValueOrDefault().Maximum, new(4, 0, 0));
+
+        // cad-values/src/brep.rs:936 permits forms only on lines, circles and ellipses.
+        var invalid = BottomTrim(form, 4, 6, IntersectionOnXAxis());
+        await Assert.That(() => BrepOperations.GetFaceBoundaryEnds(invalid, [new(0)], axis, cancellationToken))
+            .Throws<ArgumentException>();
+    }
+
+    private static SurfaceIntersectionCurveRecord IntersectionOnXAxis() => new(
+        new PlaneSurfaceRecord(default, new(1, 0, 0), new(0, 1, 0)),
+        new PlaneSurfaceRecord(default, new(1, 0, 0), new(0, 0, 1)),
+        new SegmentRecord(default, new(4, 0, 0)), 1e-7);
+
+    private static BrepRecord BottomTrim(CurveRecord curve, double start, double end, CurveRecord? label = null)
+    {
+        var sheet = BrepConverter.ToRecord(BrepPrimitives.CreatePlanarRectangle(Frame3d.Identity, 4, 1));
+        var edge = sheet.Edges[0] with { Curve = curve, Start = start, End = end, CurveLabel = label, NativeCarrier = null };
+        return sheet with { Edges = sheet.Edges.SetItem(0, edge) };
+    }
+
     private static async Task CheckPoint(Point3d actual, Point3d expected) =>
         await Assert.That(actual.OffsetFrom(expected).Length).IsLessThan(1e-8);
 }

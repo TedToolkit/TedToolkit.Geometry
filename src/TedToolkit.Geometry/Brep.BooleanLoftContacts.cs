@@ -9,16 +9,15 @@ public sealed partial class Brep
 {
     // A solid may share a wall within its Boolean zone without the two charts
     // being exactly identical. Only use complete, opposing graphs. The ordinary
-    // section path remains responsible for trimmed, folded and partial contacts.
+    // section path remains responsible for folded graphs and partial contacts.
     internal static bool TryPairLoftWalls(Brep first, Brep second, double zone, CancellationToken token,
         out BrepFaceId left, out BrepFaceId right)
     {
         token.ThrowIfCancellationRequested();
         left = right = default;
-        if (!(zone > 0 && double.IsFinite(zone)) || !ReadWall(first, out left) || !ReadWall(second, out right))
+        if (!(zone > 0 && double.IsFinite(zone)) || !ReadWall(first, token, out left, out var a) ||
+            !ReadWall(second, token, out right, out var b))
             return false;
-        var a = first.GetFace(left).Surface;
-        var b = second.GetFace(right).Surface;
         if (a.DegreeU != b.DegreeU || a.ControlPointCountU != b.ControlPointCountU)
             return false;
         for (var axis = 0; axis < 3; axis++)
@@ -27,8 +26,8 @@ public sealed partial class Brep
             if (axis == height)
                 continue;
             var depth = 3 - axis - height;
-            var x = ReadLoftGraph(first, left, axis, height, depth, zone, token);
-            var y = ReadLoftGraph(second, right, axis, height, depth, zone, token);
+            var x = ReadLoftGraph(first, left, a, axis, height, depth, zone, token);
+            var y = ReadLoftGraph(second, right, b, axis, height, depth, zone, token);
             if (x is not { } p || y is not { } q || p.Reverse == q.Reverse || p.Side == q.Side ||
                 p.Minimum != q.Minimum || p.Maximum != q.Maximum || p.Bottom != q.Bottom || p.Top != q.Top)
                 continue;
@@ -37,9 +36,10 @@ public sealed partial class Brep
         }
         return false;
 
-        static bool ReadWall(Brep body, out BrepFaceId id)
+        static bool ReadWall(Brep body, CancellationToken token, out BrepFaceId id, out BSplineSurface chart)
         {
             id = default;
+            chart = null!;
             if (!body.IsManifoldSolid || body.GetMaterialCensus() != (1, 0))
                 return false;
             var found = false;
@@ -48,34 +48,121 @@ public sealed partial class Brep
                 var face = body._faces[i];
                 if (face.Plane is not null)
                     continue;
-                var wall = face.Surface;
+                var wall = face.NurbsForm;
                 if (found || face.ProceduralBlend is not null || face.ProceduralSweep is not null || face.DraftedSurface is not null ||
-                    face.SurfaceLabel is not null || !ReferenceEquals(wall, face.NurbsForm) ||
+                    face.SurfaceLabel is not null ||
                     !wall.Weights.IsEmpty || wall.DegreeV != 1 || wall.ControlPointCountV != 2 ||
                     wall.DegreeU is < 2 or > 8 || wall.HasInteriorBreaks || wall.KnotsU[0] != 0 || wall.KnotsU[^1] != 1 ||
                     wall.DomainU != (0d, 1d) ||
                     wall.DomainV != (0d, 1d) || face.Loops.Length != 1 ||
-                    body.GetLoop(face.Loops[0]) is not { TrimCount: 4 } loop || loop.Edges.Length != 4)
+                    body.GetLoop(face.Loops[0]) is not { TrimCount: 4 } loop || loop.Edges.Length != 4 ||
+                    ReadLoftJoinChart(body, face, loop, token) is not { } active)
                     return false;
 
-                // Natural rectangle in UV and four different, nonsingular model edges.
-                Point3d[] corners = [default, new(1, 0, 0), new(1, 1, 0), new(0, 1, 0)];
-                var mask = 0;
-                foreach (var use in loop.Edges)
-                {
-                    if (use.ParameterCurve is not LineSegment3d line || body.GetRadialEdgeUses(use.Edge).Length != 2)
-                        return false;
-                    var j = Array.IndexOf(corners, use.IsReversed ? line.End : line.Start);
-                    if (j < 0 || (mask & (1 << j)) != 0 || (use.IsReversed ? line.Start : line.End) != corners[(j + 1) % 4])
-                        return false;
-                    mask |= 1 << j;
-                }
-                if (loop.Edges.ToArray().Select(use => use.Edge).Distinct().Count() != 4)
-                    return false;
                 id = new(i);
+                chart = active;
                 found = true;
             }
             return found;
+        }
+    }
+
+    // Restrict the chart used for the proof, never the chart retained by the
+    // model. Extra loft stations outside the trims may even cross the other
+    // solid. The section path handles cuts through a non-Bezier U span.
+    private static BSplineSurface? ReadLoftJoinChart(Brep body, BrepFace face, BrepLoop loop, CancellationToken token)
+    {
+        var bounds = Bounds2d.Empty;
+        foreach (var use in loop.Edges)
+        {
+            if (use.ParameterCurve is not LineSegment3d line || body.GetRadialEdgeUses(use.Edge).Length != 2)
+                return null;
+            bounds = bounds.Include(new Point2d(line.Start.X, line.Start.Y)).Include(new Point2d(line.End.X, line.End.Y));
+        }
+        var (u0, v0) = bounds.Min;
+        var (u1, v1) = bounds.Max;
+        if (!(0 <= u0 && u0 < u1 && u1 <= 1 && 0 <= v0 && v0 < v1 && v1 <= 1) ||
+            face.ModeledDomain is { } active && active != bounds)
+            return null;
+
+        // Four oriented sides, each once, with no holes, splits or singular uses.
+        Point3d[] corners = [new(u0, v0, 0), new(u1, v0, 0), new(u1, v1, 0), new(u0, v1, 0)];
+        var mask = 0;
+        var previous = -1;
+        foreach (var use in loop.Edges)
+        {
+            var line = (LineSegment3d)use.ParameterCurve;
+            var index = Array.IndexOf(corners, use.IsReversed ? line.End : line.Start);
+            if (index < 0 || previous >= 0 && index != (previous + 1) % 4 || (mask & (1 << index)) != 0 ||
+                (use.IsReversed ? line.Start : line.End) != corners[(index + 1) % 4])
+                return null;
+            mask |= 1 << index;
+            previous = index;
+        }
+        if (loop.Edges.ToArray().Select(use => use.Edge).Distinct().Count() != 4)
+            return null;
+        var wall = face.NurbsForm;
+        if (bounds == wall.ActiveSurfaceBounds)
+            return ReferenceEquals(wall, face.Surface) ? wall : null;
+
+        // A degree-p interior knot of multiplicity p shares one pole between
+        // adjacent pieces. That pole becomes the clamped end of the kept net.
+        var p = wall.DegreeU;
+        var knots = wall.KnotsU;
+        var first = knots.LastIndexOf(u0) - p;
+        var limit = knots.IndexOf(u1);
+        if (first < 0 || limit - first <= p || knots.LastIndexOf(u0) - knots.IndexOf(u0) + 1 < p ||
+            knots.LastIndexOf(u1) - limit + 1 < p)
+            return null;
+
+        var profile = new double[limit - first + p + 1];
+        var origin = BooleanSplineExactRational.FromDouble(u0);
+        var span = BooleanSplineExactRational.FromDouble(u1) - origin;
+        for (var i = p + 1; i < profile.Length - p - 1; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var knot = knots[first + i];
+            var station = (knot - u0) / (u1 - u0);
+            if (!double.IsFinite(station) ||
+                origin + BooleanSplineExactRational.FromDouble(station) * span != BooleanSplineExactRational.FromDouble(knot))
+                return null;
+            profile[i] = station;
+        }
+        profile.AsSpan(profile.Length - p - 1).Fill(1d);
+
+        // Restriction along the ruled direction takes a convex combination
+        // of each pair of poles. Admit only exactly representable results.
+        var net = new Point3d[(limit - first) * 2];
+        for (var i = 0; i < net.Length; i += 2)
+        {
+            token.ThrowIfCancellationRequested();
+            var a = wall.ControlPoints[2 * first + i];
+            var b = wall.ControlPoints[2 * first + i + 1];
+            if (!Restrict(a, b, v0, out net[i]) || !Restrict(a, b, v1, out net[i + 1]))
+                return null;
+        }
+        return new BSplineSurface(p, 1, net, profile, [0, 0, 1, 1]);
+
+        static bool Restrict(Point3d a, Point3d b, double t, out Point3d point)
+        {
+            point = default;
+            if (!Blend(a.X, b.X, t, out var x) || !Blend(a.Y, b.Y, t, out var y) || !Blend(a.Z, b.Z, t, out var z))
+                return false;
+            point = new(x, y, z);
+            return true;
+        }
+
+        static bool Blend(double a, double b, double t, out double value)
+        {
+            value = t == 1 ? b : a;
+            if (a == b || t is 0 or 1)
+                return true;
+            value = a + (b - a) * t;
+            if (!double.IsFinite(value))
+                return false;
+            var start = BooleanSplineExactRational.FromDouble(a);
+            var difference = BooleanSplineExactRational.FromDouble(b) - start;
+            return start + BooleanSplineExactRational.FromDouble(t) * difference == BooleanSplineExactRational.FromDouble(value);
         }
     }
 
@@ -84,10 +171,10 @@ public sealed partial class Brep
     // A polynomial, ruled wall with a strictly monotone horizontal projection is a single
     // graph over a rectangle. Every other support lies either on a side of that rectangle
     // or strictly beyond the entire depth hull. The far supports identify the material side.
-    private static LoftGraph? ReadLoftGraph(Brep body, BrepFaceId wall, int axis, int height, int depth,
-        double zone, CancellationToken token)
+    private static LoftGraph? ReadLoftGraph(Brep body, BrepFaceId wall, BSplineSurface chart,
+        int axis, int height, int depth, double zone, CancellationToken token)
     {
-        var net = body.GetFace(wall).Surface.ControlPoints;
+        var net = chart.ControlPoints;
         var bottom = Coordinate(net[0], height);
         var top = Coordinate(net[1], height);
         if (bottom >= top)

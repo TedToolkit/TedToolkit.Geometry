@@ -50,10 +50,26 @@ public sealed class SplineImplicitSection
 
     internal ParameterInterval UnitSweep => _unitSweep;
 
-    // The trace solver subdivides the chart before choosing a monotone sweep.
-    // A rounded cut can move a crossing outside the nominal sweep interval
-    // while its source still crosses the cell that supplied the section.
-    internal Bounds2d SolverCell => _domain;
+    // Only an arc from zero-edge division is pinned to an edge without a derivative
+    // solve. A crossing of the remaining factor cannot justify that edge, even when
+    // both branches share a solver cell. Retain the complete edge between cell cuts.
+    internal Bounds2d? SourceBracket
+    {
+        get
+        {
+            if (_derivative is null && _constant is { } edge)
+            {
+                var alongU = SweepAxis == SurfaceParameterAxis.U;
+                var at = (alongU ? _domain.V : _domain.U).Evaluate(edge);
+                var fixedRange = new ParameterInterval(at, at);
+                return alongU ? new Bounds2d(_domain.U, fixedRange) : new Bounds2d(fixedRange, _domain.V);
+            }
+
+            // Rounding can move a regular crossing outside the nominal sweep interval.
+            // An unfactored valley contact has no fixed edge witness.
+            return IsTangent ? null : _domain;
+        }
+    }
 
     internal Point2d EvaluateUnit(double station)
     {

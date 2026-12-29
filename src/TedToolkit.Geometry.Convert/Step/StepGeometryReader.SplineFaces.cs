@@ -107,9 +107,12 @@ public sealed partial class StepGeometryReader
         FaceDomainRecord? seatedDomain = null;
         foreach (var uses in loopUses)
         {
-            if (!BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) &&
-                (faceDomain is not null || !BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)) &&
-                !(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
+            if (BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) ||
+                (faceDomain is null && BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)))
+            {
+                topology.CoverSplineLoopGaps(faceId, spline, loop!, tolerance);
+            }
+            else if (!(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
                     topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
                 !(singleBoundary && TryRecoverFittedSeam(uses, out loop)))
                 throw new StepGeometryException(faceId, "A spline face bound has no usable parameter loop.");
@@ -215,8 +218,22 @@ public sealed partial class StepGeometryReader
             return true;
         }
 
-        // solidcore-step/src/assembly.rs::{raise_edges,cover_edge} writes the allowance
-        // measured at 17 stations in the original edge chart. Fit admission uses the full trace.
+        internal void CoverSplineLoopGaps(ulong faceId, BSplineSurface spline, LoopRecord loop, double tolerance)
+        {
+            foreach (var trim in loop.Trims)
+            {
+                if (trim.Edge is not { } index)
+                    continue;
+
+                var reach = MeasureFittedSplineEdgeTolerance(spline, trim, index, tolerance);
+                if (!(reach <= MaximumImportTolerance))
+                    throw new StepGeometryException(faceId, "An edge lies off the spline face beyond the allowed edge tolerance.");
+                CoverSplineGap(index, reach);
+            }
+        }
+
+        // solidcore-step/src/assembly.rs::raise_edges. A certified lift covers every parameter,
+        // including short spans between the 17 fallback stations in the edge's original clock.
         private double MeasureFittedSplineEdgeTolerance(BSplineSurface spline, TrimRecord use, int index, double tolerance,
             double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null)
         {
@@ -226,6 +243,14 @@ public sealed partial class StepGeometryReader
             var edge = Modeled[index];
             var trace = UvCurveConverter.ToKernel((UvCurveRecord)use.ParameterCurve!);
             var current = Math.Max(tolerance, stagedTolerance ?? Edges[index].Tolerance);
+            const double growthRatio = 1000;
+            const double provedGapFactor = 2;
+            var held = Math.Min(current, tolerance);
+            var most = Math.Min(MaximumImportTolerance, growthRatio * tolerance);
+            if (trace is ICurve3d guide && edge.Curve.TryBoundLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held) &&
+                provedGapFactor * bound <= most)
+                return provedGapFactor * bound > current ? provedGapFactor * bound : 0;
+
             var domain = spline.ActiveSurfaceBounds;
             var gap = 0d;
             for (var k = 0; k <= samples; k++)

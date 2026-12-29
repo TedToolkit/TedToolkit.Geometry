@@ -37,8 +37,8 @@ public readonly partial record struct SplineIntersectionBezierPiece
     /// <returns>True when the zero set was resolved, including an empty cell.</returns>
     /// <remarks>Coincident regions, unresolved higher-order contacts, and exhausted searches return false.
     /// A prepared analytic cell also refuses a nominally empty trace if the original-source zero set cannot be excluded,
-    /// refuses a regular section whose entire solver cell misses the support by more than model tolerance, and refuses
-    /// isolated contacts proved outside the model tolerance at their source UV.</remarks>
+    /// refuses a regular section whose entire solver cell misses the support by more than model tolerance, and checks
+    /// factored zero edges (including repeated edges) and isolated contacts against their own source parameters.</remarks>
     /// <exception cref="ArgumentNullException">The support is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The tolerance is invalid.</exception>
     /// <exception cref="InvalidOperationException">The piece does not hold a clamped Bézier cell.</exception>
@@ -67,13 +67,11 @@ public readonly partial record struct SplineIntersectionBezierPiece
             if ((!candidate.IsolatedContacts.IsEmpty || !candidate.Sections.IsEmpty) && ControlProof is { } proof &&
                 equation.Analytic is { } support && AnalyticImplicitSupport.TryRead(support, out var analytic))
             {
-                // A root elsewhere in the chart can mask a rounded crossing in a
-                // separated descendant. Keep the full closed solver cell: even
-                // the extent of a sweep can change on nominal projection.
+                // Check each branch against the authored controls before publishing the trace.
                 foreach (var section in candidate.Sections.Span)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (!section.IsTangent && proof.ExcludesContact(field.Domain, section.SolverCell, analytic, tolerance))
+                    if (section.SourceBracket is { } bracket && proof.ExcludesContact(field.Domain, bracket, analytic, tolerance))
                         return false;
                 }
                 foreach (var uv in candidate.IsolatedContacts.Span)
