@@ -294,6 +294,11 @@ public sealed partial class StepGeometryReader
         internal int RebuiltWallCount { get; set; }
         internal double HighestRebuiltWall { get; set; }
         internal int JoinedLoopCount { get; set; }
+        internal int TurnedFaceCount { get; set; }
+        internal int ContinuedPatchCount { get; set; }
+        internal bool RepairedShellParity { get; set; }
+        internal bool TurnedSolid { get; set; }
+        internal int CertifiedShellSigns { get; set; }
         internal int OffSurfaceEdgeCount { get; set; }
         internal double LargestEdgeAllowance { get; set; }
         private (ulong Face, Coordinate3 Witness)? _firstUnjoined;
@@ -320,6 +325,9 @@ public sealed partial class StepGeometryReader
             if (RebuiltWallCount > 0)
                 notes = notes.Add(FormattableString.Invariant(
                     $"{RebuiltWallCount} walls of steps up to {HighestRebuiltWall:F3} mm deep built again (the file bounds each step's floor by the edges of the face above it)"));
+            if (ContinuedPatchCount > 0)
+                notes = notes.Add(FormattableString.Invariant(
+                    $"{ContinuedPatchCount} spline patches continued past their knot range to their faces' trims"));
             // solidcore-step/src/assembly.rs::finish_as_given. The count and maximum
             // belong to the accepted body, after every incident face has been read.
             if (OffSurfaceEdgeCount > 0)
@@ -327,13 +335,19 @@ public sealed partial class StepGeometryReader
                     $"{OffSurfaceEdgeCount} edges lie off their faces' surfaces by more than {WorkingTolerance(tolerance)} mm: their tolerances are the gaps they have (up to {LargestEdgeAllowance:0.000e-0} mm)"));
             if (JoinedLoopCount > 0)
                 notes = notes.Add(FormattableString.Invariant($"{JoinedLoopCount} touching loops joined their neighboring face bounds."));
-            if (_firstUnjoined is not { } first)
-                return notes;
-
-            var point = first.Witness;
-            var more = _facesWithUnjoinedLoops - 1;
-            var suffix = more > 0 ? FormattableString.Invariant($" {more} additional faces retain touching loops.") : "";
-            return notes.Add(FormattableString.Invariant($"face #{first.Face}: its loops touch at ({point.X:R}, {point.Y:R}, {point.Z:R}) mm and were left as written.{suffix}"));
+            if (_firstUnjoined is { } first)
+            {
+                var point = first.Witness;
+                var more = _facesWithUnjoinedLoops - 1;
+                var suffix = more > 0 ? FormattableString.Invariant($" {more} additional faces retain touching loops.") : "";
+                notes = notes.Add(FormattableString.Invariant($"face #{first.Face}: its loops touch at ({point.X:R}, {point.Y:R}, {point.Z:R}) mm and were left as written.{suffix}"));
+            }
+            if (TurnedFaceCount > 0)
+                notes = notes.Add(FormattableString.Invariant(
+                    $"{TurnedFaceCount} faces turned over: their loops disagree with their same_sense"));
+            if (TurnedSolid)
+                notes = notes.Add("solid turned outward: its shells faced inward");
+            return notes;
         }
 
         internal void CountFace(ulong id, int bodyFaceCount)

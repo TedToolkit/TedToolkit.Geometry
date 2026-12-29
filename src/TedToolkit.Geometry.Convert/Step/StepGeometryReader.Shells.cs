@@ -57,17 +57,21 @@ public sealed partial class StepGeometryReader
     /// narrow face when it can certify the preserved boundary and shell directions at the reader's tolerance.</remarks>
     /// <exception cref="StepGeometryException">The shell or one of its references is invalid or open.</exception>
     /// <exception cref="NotSupportedException">A face or boundary has no supported representation.</exception>
-    public BrepRecord ReadSolid(ulong id)
+    public BrepRecord ReadSolid(ulong id) => ReadSolid(id, out _);
+
+    internal BrepRecord ReadSolid(ulong id, out int certifiedShellSigns)
     {
         var shells = ReadSolidDefinitions(id);
         var trace = new StepImportTrace(MaximumFacesPerImport);
-        return ReadWithSliverRepair((reader, attempt) => reader.ReadAssembledSolid(id, shells, attempt), ref trace);
+        var record = ReadWithSliverRepair((reader, attempt) => reader.ReadAssembledSolid(id, shells, attempt), ref trace);
+        certifiedShellSigns = trace.CertifiedShellSigns;
+        return record;
     }
 
     private BrepRecord ReadAssembledSolid(ulong id, IReadOnlyList<StepShellDefinition> shells, StepImportTrace trace)
     {
         var record = AssembleShells(id, shells, solid: true, trace);
-        return trace.WasReadAsSheets ? record : OrientSolidShells(id, record, certify: trace.RemovedSlivers.Count > 0);
+        return trace.WasReadAsSheets ? record : OrientSolidShells(id, record, trace);
     }
 
     private List<StepShellDefinition> ReadSolidDefinitions(ulong id, bool requireClosed = true)
@@ -201,7 +205,7 @@ public sealed partial class StepGeometryReader
             }
         }
         PartitionSeamRims(topology, bodyFaces, poles);
-        AlignAnalyticCharts(prepared, topology, GetFaceTolerance(id));
+        AlignAnalyticCharts(prepared, topology, GetFaceTolerance(id), solid && !readAsSheets);
         var shellRecords = ImmutableArray.CreateBuilder<ShellRecord>(shells.Count);
         var closed = new bool[shells.Count];
         for (var i = 0; i < shells.Count; i++)
@@ -332,7 +336,11 @@ public sealed partial class StepGeometryReader
         }
         closed = declaredClosed || IsClosedByIncidence(uses, faces, loops);
         if (closed)
-            OrientClosedShell(id, uses, faces, loops);
+        {
+            var repaired = OrientClosedShell(id, uses, faces, loops);
+            if (trace is not null)
+                trace.RepairedShellParity |= repaired;
+        }
         return new([.. uses], []);
     }
 
@@ -398,48 +406,110 @@ public sealed partial class StepGeometryReader
                 topology.SnapPoleVertex(pole);
     }
 
-    private static BrepRecord OrientSolidShells(ulong id, BrepRecord record, bool certify = false)
+    private static BrepRecord OrientSolidShells(ulong id, BrepRecord record, StepImportTrace trace)
     {
-        var body = BrepConverter.ToKernel(record);
+        // STEP must see the authored sides before general record import repairs a cavity.
+        // STEP supplies the side facing out of the material for each shell.
+        // The portable table stores the first region occurrence: the exterior
+        // for the outer boundary, but the material itself for each void.
+        if (record.Shells.Length > 1)
+        {
+            var occurrences = record.Shells.ToBuilder();
+            for (var i = 1; i < occurrences.Count; i++)
+                occurrences[i] = ReverseShellOccurrence(occurrences[i]);
+            record = record with { Shells = occurrences.MoveToImmutable() };
+        }
+        var body = BrepConverter.ReadUnorientedKernel(record);
         if (!body.IsManifoldSolid)
             throw new StepGeometryException(id, "The solid's shells do not have manifold edge incidence.");
-        // The kernel expands each portable shell into a separate occurrence per region.
-        // Material-side normals point into the material, so the outer flux is negative.
+
+        var center = ShellFluxCenter(record);
         var materialSides = body.Regions[1].Shells;
         var shells = record.Shells.ToBuilder();
+        var required = trace.RepairedShellParity || trace.RemovedSlivers.Count > 0;
         for (var i = 0; i < shells.Count; i++)
         {
-            var sign = certify ? ReadCertifiedShellSign(id, record, body, i) : ReadShellFluxSign(body, materialSides[i]);
-            if (sign != 0 && sign != (i == 0 ? -1 : 1))
-                shells[i] = shells[i] with { Faces = [.. shells[i].Faces.Select(use => use with { IsReversed = !use.IsReversed })] };
+            var cavity = i > 0;
+            if (!required && EstimateSupportsShell(body, materialSides[i], center, cavity))
+                continue;
+
+            var (large, estimate) = ShellSignCells(record, i);
+            const int cellLimit = 1 << 14;
+            var overBudget = large && estimate > cellLimit;
+            var sign = BrepVolumeSign.Undecided;
+            if (!overBudget)
+            {
+                trace.CertifiedShellSigns++;
+                var isolated = record.Shells.Length == 1 ? body :
+                    BrepConverter.ReadUnorientedKernel(record.CopyShellAsMaterial(record.Regions[1].Shells[i]));
+                // A consistently written solid without voids can keep its
+                // authored sides. Bound that optional proof even for small nets.
+                sign = large || !required && shells.Count == 1
+                    ? isolated.GetCertifiedVolumeSignWithinCells(cellLimit, out overBudget)
+                    : isolated.GetCertifiedVolumeSign();
+            }
+            if (sign == BrepVolumeSign.Undecided)
+            {
+                if (required)
+                {
+                    if (overBudget)
+                        throw new StepGeometryException(id, FormattableString.Invariant(
+                            $"The shell's volume sign is not certified within its work budget (a net past 4096 control points, some {estimate} enclosure cells)."));
+                    throw new StepGeometryException(id, "The repaired shell's volume sign is not certified.");
+                }
+                // Retain the authored side. An undecided outer shell leaves
+                // the remaining sides as written; each void is independent.
+                if (!cavity)
+                    break;
+                continue;
+            }
+            if ((sign == BrepVolumeSign.Positive) == cavity)
+            {
+                shells[i] = ReverseShellOccurrence(shells[i]);
+                if (!cavity && !required)
+                    trace.TurnedSolid = true;
+            }
         }
         return record with { Shells = shells.MoveToImmutable() };
     }
 
-    private static int ReadCertifiedShellSign(ulong id, BrepRecord record, Brep body, int shell)
-    {
-        var isolated = record.Shells.Length == 1 ? body :
-            BrepConverter.ToKernel(record.CopyShellAsMaterial(record.Regions[1].Shells[shell]));
-        // The enclosed material volume has the opposite sign of the inward-oriented shell flux.
-        return isolated.GetCertifiedVolumeSign() switch
-        {
-            BrepVolumeSign.Positive => -1,
-            BrepVolumeSign.Negative => 1,
-            _ => throw new StepGeometryException(id, "The repaired shell's volume sign is not certified."),
-        };
-    }
+    private static ShellRecord ReverseShellOccurrence(ShellRecord shell) =>
+        shell with { Faces = [.. shell.Faces.Select(use => use with { IsReversed = !use.IsReversed })] };
 
-    private static int ReadShellFluxSign(Brep body, BrepShellId shell)
+    // solidcore-step/src/kernel.rs::sign_cells_estimate. A short use can
+    // refer to a long spline, so controls only veto the expensive large nets.
+    private static (bool Large, long Estimate) ShellSignCells(BrepRecord record, int shell)
     {
-        try
+        const int smallNet = 4096;
+        var large = false;
+        long estimate = 0;
+        foreach (var side in record.Shells[shell].Faces)
         {
-            return body.GetShellVolumeSign(shell);
+            var face = record.Faces[side.Face];
+            if (face.Surface is { } surface)
+                large |= Math.Max(surface.KnotsU.Length - surface.DegreeU - 1,
+                    surface.KnotsV.Length - surface.DegreeV - 1) > smallNet;
+            foreach (var loop in face.Loops)
+                foreach (var use in record.Loops[loop].Trims)
+                {
+                    if (use.Edge is not { } edge)
+                        continue;
+                    var spatial = Controls(record.Edges[edge].Curve);
+                    var count = Math.Max(Controls(use.ParameterCurve), spatial);
+                    large |= count > smallNet;
+                    estimate += count + spatial / 2L;
+                }
         }
-        catch (ArithmeticException)
+        return (large, estimate);
+
+        static int Controls(CurveRecord curve) => curve switch
         {
-            // Keep the incidence-consistent STEP direction if the flux is indeterminate.
-            return 0;
-        }
+            SplineCurveRecord spline => spline.Controls.Length,
+            HomogeneousSplineCurveRecord raw => raw.Controls.Length,
+            SplineCurve2dRecord spline => spline.Controls.Length,
+            HomogeneousSplineCurve2dRecord raw => raw.Controls.Length,
+            _ => 0,
+        };
     }
 
     private (ulong FaceId, bool Reversed) ResolveShellFace(ulong id, bool reversed)
@@ -459,7 +529,7 @@ public sealed partial class StepGeometryReader
         return edges.Count > 0 && edges.Values.All(count => count >= 2);
     }
 
-    private static void OrientClosedShell(ulong id, FaceUseRecord[] uses, IReadOnlyList<FaceRecord> faces,
+    private static bool OrientClosedShell(ulong id, FaceUseRecord[] uses, IReadOnlyList<FaceRecord> faces,
         IReadOnlyList<LoopRecord> loops)
     {
         var adjacency = new List<(int Face, bool OppositeSide)>[uses.Length];
@@ -487,6 +557,7 @@ public sealed partial class StepGeometryReader
         if (incidence.Count == 0 || incidence.Values.Any(use => !use.Paired))
             throw new StepGeometryException(id, "A closed shell edge is missing its opposite use.");
 
+        var repaired = false;
         var pending = new Queue<int>();
         var visited = new bool[uses.Length];
         visited[0] = true;
@@ -505,12 +576,14 @@ public sealed partial class StepGeometryReader
                     continue;
                 }
                 visited[neighbor] = true;
+                repaired |= uses[neighbor].IsReversed != reversed;
                 uses[neighbor] = uses[neighbor] with { IsReversed = reversed };
                 pending.Enqueue(neighbor);
             }
         }
         if (visited.Any(static seen => !seen))
             throw new StepGeometryException(id, "A closed shell must form one connected face component.");
+        return repaired;
     }
 
     private readonly record struct StepShellDefinition(ulong Id, bool IsClosed, bool IsReversed, ImmutableArray<ulong> FaceIds);

@@ -40,6 +40,57 @@ public static partial class CurveGapQueries
                 .TryBound(range, out upperBound);
     }
 
+    // STEP asks two different questions. A piece inside "enough" can close
+    // immediately. The larger limit only rejects a gap or caps the final
+    // certificate when the subdivision can no longer make progress.
+    internal static bool TryBoundStepLiftGap(this ICurve3d source, ICurve3d parameters, BSplineSurface target,
+        out double upperBound, ParameterInterval range, double resolution, double enough, double limit)
+    {
+        upperBound = default;
+        if (!(limit >= enough && double.IsFinite(limit)) || ReadGapSpline(source) is not { } spatial ||
+            ReadGapSpline(parameters) is not { } guide || !(range.Length > 0) ||
+            !ContainsGapRange(spatial, range) || !ContainsGapRange(guide, range))
+            return false;
+        ValidateGapScale(resolution, enough);
+        // Keep a completed certificate stable: the next use of a shared
+        // seam inherits its value. Tighten the UV box only on refusal.
+        if (new LiftGapSearch(spatial, target, target.ActiveSurfaceBounds, guide, null, resolution, enough, CancellationToken.None)
+            .TryBound(range, out upperBound))
+            return upperBound <= limit;
+        if (spatial is not BSplineCurve edge || !SkimsCarrierBreak(edge, guide, target, range))
+            return false;
+        return new LiftGapSearch(spatial, target, target.ActiveSurfaceBounds, guide, null, resolution, enough, CancellationToken.None,
+                stepLimit: limit).TryBound(range, out upperBound);
+    }
+
+    // A retained unsplit crossing can lie on an extremely short interval
+    // beside an edge knot (curve_drop_lib/p3.rs). Only this pcurve fit needs
+    // the extra UV proof. Use enclosed knot values even on rational guides.
+    private static bool SkimsCarrierBreak(BSplineCurve edge, ICurve3d guide, BSplineSurface target, ParameterInterval range)
+    {
+        const double near = SplineTrim.DefaultZoneTolerance / 10;
+        foreach (var knot in edge.Knots)
+        {
+            if (!(range.Min < knot && knot < range.Max))
+                continue;
+            if (!SurfaceCertification.TryReadGapCurveJet(guide, knot, 0, SplineKnotSide.Right, out var site))
+                return false;
+            if (NearKnot(site.Position.X, target.KnotsU, target.DegreeU) ||
+                NearKnot(site.Position.Y, target.KnotsV, target.DegreeV))
+                return true;
+        }
+        return false;
+
+        static bool NearKnot(RoundedInterval coordinate, ReadOnlySpan<double> knots, int degree)
+        {
+            for (var i = degree + 1; i < knots.Length - degree - 1; i++)
+                if (coordinate.TightSubtract(knots[i]).Magnitude <= near && knots[i - 1] < knots[i] &&
+                    i + degree - 1 < knots.Length - degree - 1 && knots[i + degree - 1] == knots[i])
+                    return true;
+            return false;
+        }
+    }
+
     internal static bool TryBoundContactLiftGap(BSplineCurve spatial, BSplineCurve guide, BSplineSurface target,
         double tolerance, CancellationToken cancellationToken, out double upperBound, out ParameterInterval? failedInterval) =>
         new LiftGapSearch(spatial, target, target.ActiveSurfaceBounds, guide, null, tolerance / 16, tolerance, cancellationToken)
@@ -172,7 +223,7 @@ public static partial class CurveGapQueries
 
     private sealed partial class LiftGapSearch(ICurve3d source, BSplineSurface target, Bounds2d targetDomain,
         ICurve3d? parameters, PlanarSurface3d? plane, double resolution, double? sufficientBound, CancellationToken cancellationToken,
-        bool usePolynomialPieces = false)
+        bool usePolynomialPieces = false, double? stepLimit = null)
     {
         private const int MaxPieces = 32768;
         private const int MaxDepth = 30;
@@ -267,8 +318,16 @@ public static partial class CurveGapQueries
                 }
 
                 var middle = double.Lerp(piece.A.Parameter, piece.B.Parameter, .5);
-                if (pieces >= MaxPieces || piece.Depth >= MaxDepth || middle <= piece.A.Parameter || middle >= piece.B.Parameter ||
-                    !TryReadSite(middle, out var at, Midpoint(piece.A.Foot, piece.B.Foot)))
+                var atLimit = pieces >= MaxPieces || piece.Depth >= MaxDepth ||
+                    middle <= piece.A.Parameter || middle >= piece.B.Parameter;
+                // curve_surface_gap.rs::bisect keeps a finite enclosure at the
+                // subdivision floor. Every remaining piece still needs a proof.
+                if (atLimit && stepLimit is { } cap && bound <= cap)
+                {
+                    max = Math.Max(max, bound);
+                    continue;
+                }
+                if (atLimit || !TryReadSite(middle, out var at, Midpoint(piece.A.Foot, piece.B.Foot)))
                 {
                     failedInterval = new(piece.A.Parameter, piece.B.Parameter);
                     return false;
@@ -278,7 +337,7 @@ public static partial class CurveGapQueries
                 pending.Push(new(piece.A, at, piece.Depth + 1));
             }
             upperBound = max;
-            return true;
+            return stepLimit is null || max <= stepLimit.Value;
 
             void AddCurveKnots(ICurve3d curve)
             {
@@ -352,6 +411,25 @@ public static partial class CurveGapQueries
                 if (!TryReadParameterJet(t, order, SplineKnotSide.Right, out var w, out u, out v))
                     return false;
                 (du, dv, ddu, ddv) = (w.First.X, w.First.Y, w.Second.X, w.Second.Y);
+                if (stepLimit.HasValue && order == 2 &&
+                    (SurfaceCertification.CrossesFirstDerivativeBreak(target.KnotsU, target.DegreeU, u) ||
+                     SurfaceCertification.CrossesFirstDerivativeBreak(target.KnotsV, target.DegreeV, v)))
+                {
+                    // A direct interval evaluation of a very short UV spline
+                    // can straddle a C0 carrier knot even on one side of it.
+                    // Intersect it with the mean-value enclosure of this span
+                    // before asking for a second derivative on either patch.
+                    var mid = double.Lerp(t.Low, t.High, .5);
+                    if (t.Low < mid && mid < t.High &&
+                        SurfaceCertification.TryReadGapCurveJet(parameters, mid, 0, SplineKnotSide.Right, out var center))
+                    {
+                        var delta = t.TightSubtract(mid);
+                        u = Intersect(u, center.Position.X + delta * du);
+                        v = Intersect(v, center.Position.Y + delta * dv);
+                        if (!u.IsFinite || !v.IsFinite)
+                            return false;
+                    }
+                }
             }
             // A moved edge follows the chord between two closest-point parameters.
             // Form the polynomial derivative net before evaluating the interval, so
@@ -363,6 +441,9 @@ public static partial class CurveGapQueries
             derivative = (order == 2 ? curve.Second : curve.First) - chain;
             return derivative.IsFinite;
         }
+
+        private static RoundedInterval Intersect(RoundedInterval first, RoundedInterval second) =>
+            new(Math.Max(first.Low, second.Low), Math.Min(first.High, second.High));
 
         private bool TryReadSite(double parameter, out GapSite site, Point2d? hint = null, SplineKnotSide side = SplineKnotSide.Right)
         {

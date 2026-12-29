@@ -224,6 +224,7 @@ public sealed partial class StepGeometryReader
         private readonly Dictionary<(ulong First, ulong Last), int> _polygonEdges = [];
         internal List<EdgeRecord> Edges { get; } = [];
         internal List<SurfaceBoundaryEdge> Modeled { get; } = [];
+        internal int ContinuedPatchCount { get; set; }
         internal VertexRecord Vertex(int index) => _vertices[index];
 
         internal BrepRecord Build(ulong id, ImmutableArray<LoopRecord> loops, ImmutableArray<FaceRecord> faces)
@@ -247,6 +248,8 @@ public sealed partial class StepGeometryReader
             try
             {
                 record.ValidateTopology(requireMatchingTrimParameters: true);
+                if (trace is not null)
+                    trace.ContinuedPatchCount = ContinuedPatchCount;
                 if (trace is not null && _offSurfaceEdges.Count > 0)
                 {
                     trace.OffSurfaceEdgeCount = _offSurfaceEdges.Count;

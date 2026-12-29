@@ -203,7 +203,7 @@ public static partial class BrepConverter
     }
 
     /// <summary>Constructs a kernel snapshot from a versioned record.</summary>
-    /// <remarks>Adds the implied opposite sides of valid compact open face shells.</remarks>
+    /// <remarks>Completes compact sheets and repairs individually certified, reversed cavity sides.</remarks>
     /// <exception cref="ArgumentException">The record has invalid structure or geometry data.</exception>
     /// <exception cref="NotSupportedException">A curve record has an unsupported representation.</exception>
     public static Brep ToKernel(BrepRecord record) => ToKernel(record, validateTopology: false);
@@ -213,6 +213,8 @@ public static partial class BrepConverter
     /// <param name="validateTopology">Whether to require closed loops and consistent shell and region incidence.</param>
     /// <returns>The reconstructed snapshot.</returns>
     /// <remarks>Valid compact open face shells receive their implied opposite sides in the snapshot.
+    /// Imported cavity sides are corrected only when their enclosed volumes have the same certified
+    /// sign as the material region’s outer shell. Reversing the entire body preserves their relative signs.
     /// Circle and ellipse edge labels are checked against their full spline forms during import.
     /// A ball-patch label is kept when the face form and every spatial boundary curve certify its sphere.
     /// A face whose ball label cannot be certified keeps its spline chart and trims.
@@ -220,12 +222,17 @@ public static partial class BrepConverter
     /// <exception cref="ArgumentException">The requested checks found invalid geometry data or topology.</exception>
     /// <exception cref="NotSupportedException">A curve record has an unsupported representation.</exception>
     public static Brep ToKernel(BrepRecord record, bool validateTopology) =>
+        ToKernelCore(record, validateTopology, allowVertexOnlyFaces: false, orientCavities: true);
+
+    // STEP and CAD IR decide their source shells' winding before publishing a record.
+    internal static Brep ReadUnorientedKernel(BrepRecord record, bool validateTopology = false) =>
         ToKernelCore(record, validateTopology, allowVertexOnlyFaces: false);
 
     internal static Brep ToKernelForFaceHealing(BrepRecord record) =>
         ToKernelCore(record, validateTopology: false, allowVertexOnlyFaces: true);
 
-    private static Brep ToKernelCore(BrepRecord record, bool validateTopology, bool allowVertexOnlyFaces)
+    private static Brep ToKernelCore(BrepRecord record, bool validateTopology, bool allowVertexOnlyFaces,
+        bool orientCavities = false)
     {
         ArgumentNullException.ThrowIfNull(record);
         if (validateTopology)
@@ -261,7 +268,10 @@ public static partial class BrepConverter
             regions[index] = new(region.IsExterior, ids, region.IsVoid);
         }
         var radial = record.Edges.Any(edge => edge.Uses.HasValue) ? record.Edges.Select(ReadRadialUses).ToArray() : null;
-        return new(vertices, edges, loops, faces, [.. shells], regions, radial, tolerance: record.Tolerance ?? Brep.DefaultTolerance);
+        var body = new Brep(vertices, edges, loops, faces, [.. shells], regions, radial, tolerance: record.Tolerance ?? Brep.DefaultTolerance);
+        return orientCavities && CorrectCavitySides(record, body) is { } oriented
+            ? new(vertices, edges, loops, faces, oriented, regions, radial, tolerance: body.Tolerance)
+            : body;
     }
 
     private static BrepEdgeUseReference[]? ReadRadialUses(EdgeRecord edge) => edge.Uses is { } uses

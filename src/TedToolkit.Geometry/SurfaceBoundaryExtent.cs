@@ -30,17 +30,17 @@ public static partial class SurfaceBoundaryExtent
     }
 
     internal static bool TryMeasure(IBrepFaceLabel label, IReadOnlyList<IReadOnlyList<SurfaceBoundaryEdge>> loops,
-        double tolerance, out Bounds2d extent)
+        double tolerance, out Bounds2d extent, bool useFaceSide = false)
     {
         ArgumentNullException.ThrowIfNull(label);
-        return TryMeasure(ExtentChart.FromLabel(label), loops, tolerance, out extent);
+        return TryMeasure(ExtentChart.FromLabel(label), loops, tolerance, out extent, useFaceSide);
     }
 
     private static bool TryMeasure(ExtentChart chart, IReadOnlyList<IReadOnlyList<SurfaceBoundaryEdge>> loops,
-        double tolerance, out Bounds2d extent)
+        double tolerance, out Bounds2d extent, bool useFaceSide = false)
     {
         extent = default;
-        if (!TryReadBoundaryRanges(chart, loops, tolerance, out var combined, out var backtracking, out _, out _) ||
+        if (!TryReadBoundaryRanges(chart, loops, tolerance, out var combined, out var backtracking, out _, out _, useFaceSide: useFaceSide) ||
             !combined[0].HasValues || !combined[1].HasValues)
             return false;
         var u = LimitTurns(combined[0], chart.Period(0), chart.CanWind, backtracking,
@@ -75,7 +75,7 @@ public static partial class SurfaceBoundaryExtent
 
     private static bool TryReadBoundaryRanges(ExtentChart chart, IReadOnlyList<IReadOnlyList<SurfaceBoundaryEdge>> loops,
         double tolerance, out Bounds2dAccumulator combined, out double backtracking, out (bool U, bool V) winds,
-        out Vector2d winding, ISurface3d? boundarySupport = null)
+        out Vector2d winding, ISurface3d? boundarySupport = null, bool useFaceSide = false)
     {
         ArgumentNullException.ThrowIfNull(loops);
         if (!(tolerance >= 0 && double.IsFinite(tolerance)))
@@ -88,7 +88,7 @@ public static partial class SurfaceBoundaryExtent
         foreach (var boundary in loops)
         {
             ArgumentNullException.ThrowIfNull(boundary);
-            if (!new LoopExtent(chart, tolerance, boundarySupport).TryMeasure(boundary, out var loop, out var back, out var turns))
+            if (!new LoopExtent(chart, tolerance, boundarySupport, useFaceSide).TryMeasure(boundary, out var loop, out var back, out var turns))
                 return false;
             backtracking = Math.Max(backtracking, back);
             winds = (winds.U || turns.X != 0, winds.V || turns.Y != 0);
@@ -139,7 +139,7 @@ public static partial class SurfaceBoundaryExtent
 
     private static double Coordinate(Point2d point, int axis) => axis == 0 ? point.X : point.Y;
 
-    private sealed class LoopExtent(ExtentChart chart, double tolerance, ISurface3d? boundarySupport)
+    private sealed class LoopExtent(ExtentChart chart, double tolerance, ISurface3d? boundarySupport, bool useFaceSide)
     {
         private readonly List<Bound> _bounds = [];
         private readonly List<Point2d> _shifts = [default];
@@ -169,7 +169,7 @@ public static partial class SurfaceBoundaryExtent
             // A near-half-turn crossing leaves two possible branches. Like a seam, the loop uses
             // the face side to choose its branch when its pole turns cannot be fixed by closure.
             var followFaceSide = crossings + (_startsAtPole || _pole != SurfaceSingularDirections.None ? 1 : 0) >= 2
-                && (_hasHalfTurnPoleCrossing || IsSeamLoop(edges));
+                && (useFaceSide || _hasHalfTurnPoleCrossing || IsSeamLoop(edges));
             for (var axis = 0; axis < 2; axis++)
             {
                 var period = chart.Period(axis);

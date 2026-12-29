@@ -54,8 +54,14 @@ public sealed partial class StepGeometryReader
             var index = boundaries[outer];
             loopOrder = [index, .. face.Loops.Where(loop => loop != index)];
         }
-        var oriented = face with { Loops = loopOrder, FirstSideIsReversed = face.FirstSideIsReversed ^ (clockwise && !seamOnly) };
-        return JoinTouchingFaceLoops(oriented, loops, boundaries, outer, areas, topology, scale, faceId, trace);
+        var turned = clockwise && !seamOnly;
+        var oriented = face with { Loops = loopOrder, FirstSideIsReversed = face.FirstSideIsReversed ^ turned };
+        var repaired = JoinTouchingFaceLoops(oriented, loops, boundaries, outer, areas, topology, scale, faceId, trace);
+        // assembly.rs::face_pcurves reports an outer-loop correction once per face.
+        // Rewinding a hole or a double seam and orienting a shell do not change this count.
+        if (trace is not null && turned)
+            trace.TurnedFaceCount++;
+        return repaired;
     }
 
     private static bool TryRankCircularLoops(PlanarSurfaceRecord plane, List<LoopRecord> loops, int[] boundaries,

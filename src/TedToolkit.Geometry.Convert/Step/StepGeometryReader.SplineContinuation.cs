@@ -6,7 +6,7 @@ namespace TedToolkit.Geometry.Convert.Step;
 
 public sealed partial class StepGeometryReader
 {
-    private const double MaximumStepSplineExtensionFraction = .05;
+    private const double MaximumStepSplineExtensionFraction = .1;
 
     private BSplineSurface? TryContinueSplineForAuthoredTrims(BSplineSurface surface, ulong surfaceId,
         IEnumerable<FaceBoundaryUse[]> boundaries, double tolerance)
@@ -66,28 +66,52 @@ public sealed partial class StepGeometryReader
             var extendEnd = interval.Max > domain.End;
             if (!extendStart && !extendEnd)
                 return form;
-            if (form.IsClosed(axis, distanceTolerance: tolerance))
+            if (StepSplineCloses(form, axis, tolerance))
                 return null;
 
             var knots = alongU ? form.KnotsU : form.KnotsV;
             var degree = alongU ? form.DegreeU : form.DegreeV;
             var first = degree + 1;
             var last = knots.Length - degree - 2;
-            while (first < knots.Length && knots[first] <= domain.Start)
-                first++;
-            while (last >= 0 && knots[last] >= domain.End)
-                last--;
-            if (first == knots.Length || last < 0 ||
-                extendStart && domain.Start - interval.Min > (knots[first] - domain.Start) * MaximumStepSplineExtensionFraction ||
-                extendEnd && interval.Max - domain.End > (domain.End - knots[last]) * MaximumStepSplineExtensionFraction)
+            // Both limits refer to the original spans, even on a single Bézier patch.
+            // Only the end being continued must be clamped.
+            if (extendStart && (knots[0] != domain.Start ||
+                    domain.Start - interval.Min > (knots[first] - domain.Start) * MaximumStepSplineExtensionFraction) ||
+                extendEnd && (knots[^1] != domain.End ||
+                    interval.Max - domain.End > (domain.End - knots[last]) * MaximumStepSplineExtensionFraction))
                 return null;
             // The STEP continuation ends at the authored trims, so snapping cannot enlarge the allowed span.
-            if (extendStart)
-                form = form.ContinueEndpointSpanTo(interval.Min, axis);
             if (extendEnd)
                 form = form.ContinueEndpointSpanTo(interval.Max, axis);
+            if (extendStart)
+                form = form.ContinueEndpointSpanTo(interval.Min, axis);
             var covered = alongU ? form.DomainU : form.DomainV;
             return covered.Start <= interval.Min && covered.End >= interval.Max ? form : null;
         }
+    }
+
+    // assembly/extend.rs::closes. A seam needs the same convex combination
+    // on both sides. Coincident Cartesian poles alone cannot establish that.
+    private static bool StepSplineCloses(BSplineSurface surface, SurfaceParameterAxis axis, double tolerance)
+    {
+        var alongU = axis == SurfaceParameterAxis.U;
+        var stride = alongU ? 1 : surface.ControlPointCountV;
+        var count = alongU ? surface.ControlPointCountV : surface.ControlPointCountU;
+        var last = alongU ? (surface.ControlPointCountU - 1) * surface.ControlPointCountV : surface.ControlPointCountV - 1;
+        var points = surface.ControlPoints;
+        var weights = surface.Weights;
+        var ratio = weights.IsEmpty ? 1 : weights[last] / weights[0];
+        for (var i = 0; i < count; i++)
+        {
+            var first = i * stride;
+            if (!(points[first].OffsetFrom(points[last + first]).Length <= tolerance))
+                return false;
+            if (weights.IsEmpty)
+                continue;
+            var scale = weights[last + first] / weights[first];
+            if (!(Math.Abs(scale - ratio) <= 1e-12 * Math.Max(Math.Abs(scale), Math.Abs(ratio))))
+                return false;
+        }
+        return true;
     }
 }

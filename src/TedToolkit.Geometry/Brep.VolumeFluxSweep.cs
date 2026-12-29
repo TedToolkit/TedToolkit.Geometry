@@ -8,8 +8,50 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
+    // mass/enclosure.rs::volume_sign_within_cells. All sweeps and strips
+    // of a sign proof, including its initial cells, draw from this limit.
+    internal BrepVolumeSign GetCertifiedVolumeSignWithinCells(int limit, out bool overBudget)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        overBudget = false;
+        if (_faces.Length == 0 || !(IsClosedManifold || IsClosedTouchingSolids))
+            return BrepVolumeSign.Undecided;
+        var cells = new VolumeProofCells(limit);
+        try
+        {
+            return TryEncloseProjectedVolume(out var volume, signOnly: true, CancellationToken.None, cells)
+                ? volume.Sign : BrepVolumeSign.Undecided;
+        }
+        catch (ArithmeticException)
+        {
+            return BrepVolumeSign.Undecided;
+        }
+        finally
+        {
+            overBudget = cells.Refused;
+        }
+    }
+
+    // Reserve the two children as a pair. A certificate from the last
+    // available cell still counts when no further evaluations are needed.
+    private sealed class VolumeProofCells(int remaining)
+    {
+        internal bool Refused { get; private set; }
+
+        internal bool TryTake(int count)
+        {
+            if (remaining < count)
+            {
+                Refused = true;
+                return false;
+            }
+            remaining -= count;
+            return true;
+        }
+    }
+
     private sealed class VolumeFluxWork(int axis, double targetWidth, bool signOnly, bool refineStrips = false,
-        BrepMomentPowers powers = default, bool relative = false, bool promoteRationalSweeps = false, bool deferCuts = false)
+        BrepMomentPowers powers = default, bool relative = false, bool promoteRationalSweeps = false, bool deferCuts = false, VolumeProofCells? cells = null)
     {
         private readonly PriorityQueue<TrimSweepCell, (double Width, int Order)> _faces = new();
         private readonly PriorityQueue<StripCell, (double Width, int Order)> _strips = new();
@@ -21,6 +63,8 @@ public sealed partial class Brep
         private int _promotionCount;
         private (Interval Flux, double Allowance)? _pending;
 
+        internal bool TryTakeCells(int count) => cells is null || cells.TryTake(count);
+
         internal int Axis { get; } = axis;
         internal bool SignOnly => signOnly;
         internal bool RefineStrips { get; } = refineStrips;
@@ -30,7 +74,7 @@ public sealed partial class Brep
 
         internal bool Add(SurfaceTrimSweep sweep)
         {
-            if (!TrimSweepCell.TryRead(sweep, new(0, 0, 1, 1), 0, out var cell))
+            if (!TryTakeCells(1) || !TrimSweepCell.TryRead(sweep, new(0, 0, 1, 1), 0, out var cell))
                 return false;
             Add(cell);
             return true;
@@ -93,10 +137,10 @@ public sealed partial class Brep
                 }
                 if (signOnly && faceBounds.Low >= -fixedAllowance && faceBounds.High <= fixedAllowance)
                     return Finish(BrepVolumeEnclosureStop.Exhausted, least);
-                if (Bisections == (Powers.IsVolume ? 4096 : 16384))
+                if (cells is null && Bisections == (Powers.IsVolume ? 4096 : 16384))
                     return Finish(TryPromoteRemaining(least) ? BrepVolumeEnclosureStop.Reached : BrepVolumeEnclosureStop.Budget, least);
                 if (!RefineNext(cancellationToken, out var bisected))
-                    return Finish(BrepVolumeEnclosureStop.Exhausted, least);
+                    return Finish(cells is { Refused: true } ? BrepVolumeEnclosureStop.Budget : BrepVolumeEnclosureStop.Exhausted, least);
                 if (bisected)
                     Bisections++;
                 var next = Current();
@@ -150,6 +194,8 @@ public sealed partial class Brep
                     (!_faces.TryPeek(out _, out var facePriority) || stripPriority.CompareTo(facePriority) < 0))
                 {
                     var strip = _strips.Dequeue();
+                    if (!TryTakeCells(2))
+                        return false;
                     if (!strip.TryCut(Powers, out var a, out var b))
                         continue;
                     _gapLower = _gapLower.TightSubtract(strip.Allowance.Low);
@@ -162,6 +208,8 @@ public sealed partial class Brep
                 var face = _faces.Dequeue();
                 if (promoteRationalSweeps && _promotionCount < 1024 && !face.Promoted && face.Sweep.SupportsFourthOrder)
                 {
+                    if (!TryTakeCells(1))
+                        return false;
                     _promotionCount++;
                     if (face.TryPromote(out var promoted))
                     {
@@ -172,6 +220,8 @@ public sealed partial class Brep
                         return true;
                     }
                 }
+                if (!TryTakeCells(2))
+                    return false;
                 if (!face.TryCut(out var first, out var last))
                     continue;
                 _lower = _lower.TightSubtract(face.Value.Low);

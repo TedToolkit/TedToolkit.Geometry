@@ -56,10 +56,12 @@ public sealed partial class BSplineSurface
         DropCurve(curve, branchSelection, tolerance, interval, surfaceDomain, keepDistant, CancellationToken.None);
 
     internal SurfaceCurveDrop[] DropCurve(ICurve3d curve, SurfaceCurveDropBranchSelection branchSelection, double tolerance,
-        ParameterInterval? interval, Bounds2d? surfaceDomain, bool keepDistant, CancellationToken cancellationToken)
+        ParameterInterval? interval, Bounds2d? surfaceDomain, bool keepDistant, CancellationToken cancellationToken,
+        double shortKnotSpanLimit = 0)
     {
         var (range, bounds) = ValidateCurveDrop(curve, tolerance, interval, surfaceDomain);
-        var traces = new CurveDropTrace(this, curve, tolerance, bounds, trim: false, cancellationToken).Run(range, branchSelection);
+        var traces = new CurveDropTrace(this, curve, tolerance, bounds, trim: false, cancellationToken,
+            shortKnotSpanLimit: shortKnotSpanLimit).Run(range, branchSelection);
         var full = Array.FindAll(traces, trace => trace.Trace.DomainStart == range.Min && trace.Trace.DomainEnd == range.Max);
         return keepDistant || full.Length <= 1 ||
             Array.TrueForAll(full, trace => trace.MaximumSampledDistance <= tolerance && trace.MaximumSampledDeviation <= tolerance)
@@ -141,7 +143,8 @@ public sealed partial class BSplineSurface
     }
 
     private sealed partial class CurveDropTrace(BSplineSurface surface, ICurve3d curve, double tolerance,
-        Bounds2d bounds, bool trim, CancellationToken cancellationToken = default, bool curveIsOnSurface = false)
+        Bounds2d bounds, bool trim, CancellationToken cancellationToken = default, bool curveIsOnSurface = false,
+        double shortKnotSpanLimit = 0)
     {
         private bool? _closedU;
         private bool? _closedV;
@@ -428,14 +431,25 @@ public sealed partial class BSplineSurface
                         };
                 }
 
+                var width = end.Parameter - start.Parameter;
+                var shortUnsplitCrossing = false;
                 if (depth < 32 && FindDropKnotCrossing(start, end, requireLocal) is { } crossing)
                 {
-                    Append(start, crossing.Arriving, depth + 1);
-                    Append(crossing.Leaving, end, depth + 1);
-                    return;
+                    if (!CrossingLeavesSliver(start.Uv, end.Uv, crossing.Arriving.Uv))
+                    {
+                        Append(start, crossing.Arriving, depth + 1);
+                        Append(crossing.Leaving, end, depth + 1);
+                        return;
+                    }
+
+                    // p3.rs tests the unsplit Hermite span with the requested
+                    // accuracy and permits short spans that do not cross a seam.
+                    // Here even the short span must meet all three gap checks.
+                    shortUnsplitCrossing = width < (cuts[^1] - cuts[0]) / 8000 &&
+                        !(Math.Abs(end.Uv.X - start.Uv.X) > bounds.Width / 2 && IsClosed(true)) &&
+                        !(Math.Abs(end.Uv.Y - start.Uv.Y) > bounds.Height / 2 && IsClosed(false));
                 }
 
-                var width = end.Parameter - start.Parameter;
                 if (wholeSeamUvTolerance is { } uvTolerance)
                     FixSeamBoundaryTangents(ref start, ref end, uvTolerance);
                 var a = ToPoint(start.Uv);
@@ -456,6 +470,9 @@ public sealed partial class BSplineSurface
                     distance = Math.Max(firstDistance, lastDistance);
                     deviation = Math.Max(firstDeviation, lastDeviation);
                 }
+                // Imported STEP trims can retain a short Hermite span past the
+                // fit target only when the reader can cover its actual lift gap.
+                var spanTolerance = shortUnsplitCrossing ? Math.Max(tolerance, shortKnotSpanLimit) : fitTolerance;
                 Sample midpoint = default;
                 for (var i = 1; i <= 3; i++)
                 {
@@ -476,8 +493,9 @@ public sealed partial class BSplineSurface
                         midpoint = observed;
                     var residual = ReadDeviation(target, uv);
                     // A toleranced boundary drop can have a residual even at the constrained closest point.
-                    var residualLimit = trim ? fitTolerance : Math.Min(tolerance, observed.Deviation + fitTolerance);
-                    acceptable &= observed.Accepted && SurfaceSeparation(uv, observed.Uv) <= fitTolerance &&
+                    var residualLimit = trim || spanTolerance > tolerance ? spanTolerance :
+                        Math.Min(tolerance, observed.Deviation + spanTolerance);
+                    acceptable &= observed.Accepted && SurfaceSeparation(uv, observed.Uv) <= spanTolerance &&
                         residual <= residualLimit;
                     distance = Math.Max(distance, observed.Distance);
                     deviation = Math.Max(deviation, residual);

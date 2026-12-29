@@ -109,11 +109,14 @@ completion at winding rims and collapsed profile ends.
 
 `ReadSolid` reads a `MANIFOLD_SOLID_BREP`, `BREP_WITH_VOIDS`, or `FACETED_BREP`. Each
 closed shell is connected, and every edge has two occurrences. The reader
-makes adjacent face uses consistent, then uses signed volume flux to
-orient the outer boundary out of the material and the cavity walls into
-each cavity. The normalized flux keeps the orientation independent of
-model scale. If the flux is indeterminate, the incidence-consistent
-STEP direction is retained. The record has an exterior, one bounded
+makes adjacent face uses consistent. It checks each shell's signed volume
+estimate against the sum of the absolute face contributions. When the
+estimate clearly supports the expected side, a consistently oriented
+shell can keep its direction. Reversing a shell requires a certified sign.
+An indeterminate optional check keeps the incidence-consistent direction.
+A required repair can fail if the sign cannot be established.
+
+The record has an exterior, one bounded
 material region and one void region per cavity. A standalone
 `ReadShell` retains its authored initial side after incidence correction.
 

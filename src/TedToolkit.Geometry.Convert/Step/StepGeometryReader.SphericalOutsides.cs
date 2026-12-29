@@ -39,6 +39,33 @@ public sealed partial class StepGeometryReader
             return sphere;
 
         var origin = sphere.Frame.Origin;
+        var north = origin.Along(sphere.Frame.ZAxis, sphere.Radius);
+        var south = origin.Along(sphere.Frame.ZAxis, -sphere.Radius);
+        var throughPole = false;
+        for (var i = 0; i < rim.Length; i++)
+        {
+            var use = rim[i];
+            var vertex = topology.Vertex(topology.StartVertex(use));
+            var startPoint = Read(vertex.Point);
+            var vertexReach = Math.Max(tolerance, vertex.Tolerance);
+            if (startPoint.OffsetFrom(north).Length <= vertexReach || startPoint.OffsetFrom(south).Length <= vertexReach)
+            {
+                // A reversed use can be first in a cyclic STEP loop. Preserve the
+                // authored meridian when the preceding use turns back at its pole.
+                var before = rim[i == 0 ? rim.Length - 1 : i - 1];
+                if (before.Edge == use.Edge && before.IsReversed != use.IsReversed)
+                    return sphere;
+                throughPole = true;
+            }
+            if (!throughPole)
+            {
+                var edge = topology.Modeled[use.Edge];
+                var edgeReach = Math.Max(tolerance, topology.Edges[use.Edge].Tolerance);
+                throughPole = FindPoleCrossing(edge, north, edgeReach) is not null ||
+                    FindPoleCrossing(edge, south, edgeReach) is not null;
+            }
+        }
+
         var points = new Vector3d[rim.Length * OutsideSamples];
         var mean = default(Vector3d);
         var at = 0;
@@ -49,9 +76,12 @@ public sealed partial class StepGeometryReader
             mean = mean.Add(direction);
         }
         var reach = tolerance / sphere.Radius;
-        if (!TryReadSphericalWinding(points, sphere.Frame, reach, out var originalTurn, out var twiceArea) ||
-            Math.Abs(originalTurn) > Math.PI || !(twiceArea < 0) ||
-            !mean.TryNormalizeDirection(out var pole))
+        if (!throughPole && (!TryReadSphericalWinding(points, sphere.Frame, reach, out var originalTurn, out var twiceArea) ||
+                Math.Abs(originalTurn) > Math.PI || !(twiceArea < 0)))
+            return sphere;
+        // At a pole longitude is arbitrary. Only the winding in the candidate
+        // chart distinguishes the complement from the adjacent cap.
+        if (!(mean.Length > points.Length * reach) || !mean.TryNormalizeDirection(out var pole))
             return sphere;
 
         // Place the north pole inside the patch. The same rim now winds toward the south cap.

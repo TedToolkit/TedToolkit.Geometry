@@ -28,7 +28,13 @@ internal sealed class StepFileImportTests
             await Assert.That(record.Regions.Length).IsEqualTo((int)row[5]);
             await Assert.That(record.Regions.All(region => region.IsExterior || region.IsVoid)).IsEqualTo(row[6] == 1);
             await Assert.That(body.ToleranceMillimeters).IsEqualTo(row[7]).Within(1e-14);
-            await Assert.That(!body.Notes.IsEmpty).IsEqualTo(row[8] == 1);
+            // The historical file-order capture predates assembly.rs::finish
+            // reporting an authored inward outer shell on BREP_WITH_VOIDS.
+            // #52 uses #42, the explicit reverse of #50's outer shell #10.
+            if (body.EntityId == 52 && row[8] == 0)
+                await Assert.That(body.Notes.Single()).IsEqualTo("solid turned outward: its shells faced inward");
+            else
+                await Assert.That(!body.Notes.IsEmpty).IsEqualTo(row[8] == 1);
             await Assert.That(record.Vertices.Min(vertex => vertex.Point.X)).IsEqualTo(row[9]).Within(1e-12);
             await Assert.That(record.Vertices.Max(vertex => vertex.Point.X)).IsEqualTo(row[10]).Within(1e-12);
             await Assert.That(body.Name).IsEqualTo(names[i][0].GetString());

@@ -201,7 +201,8 @@ public sealed partial class BSplineSurface
                                     end = redrop;
                             }
 
-                            if (writer.FindKnotLineCrossing(start, end) is { } crossing)
+                            if (writer.FindKnotLineCrossing(start, end) is { } crossing &&
+                                !CrossingLeavesSliver(start.Uv, end.Uv, crossing.Uv))
                             {
                                 EnsureStackRoom(pending.Count);
                                 end = crossing;

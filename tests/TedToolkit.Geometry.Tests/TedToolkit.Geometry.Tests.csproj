@@ -7,6 +7,7 @@
     <ProjectReference Include="../../src/TedToolkit.Geometry/TedToolkit.Geometry.csproj" />
     <ProjectReference Include="../../src/TedToolkit.Geometry.Ops/TedToolkit.Geometry.Ops.csproj" />
     <ProjectReference Include="../../src/TedToolkit.Geometry.Tess/TedToolkit.Geometry.Tess.csproj" />
+    <None Include="../../externals/solidcraft/solidcore/crates/solidcore-step/tests/knot_line_slab.rs" Link="Reference/knot_line_slab.rs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/fixtures/primitive.api_curve_ops/cases.json" Link="Reference/solidcore-primitive-curve-ops-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Reference/SolidCoreHistorical/goldens/primitive.api_curve_ops.jsonl" Link="Reference/solidcore-primitive-curve-ops-goldens.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../externals/solidcraft/solidcore/crates/solidcore/tests/kernel_cases/ladder/02-booleans/018-hole-tangent-to-side-face.json" Link="Reference/018-hole-tangent-to-side-face.json" CopyToOutputDirectory="PreserveNewest" />

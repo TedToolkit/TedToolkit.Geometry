@@ -8,7 +8,8 @@ namespace TedToolkit.Geometry;
 
 public sealed partial class Brep
 {
-    private bool TryEncloseProjectedVolume(out BrepVolumeEnclosure enclosure, bool signOnly, CancellationToken cancellationToken)
+    private bool TryEncloseProjectedVolume(out BrepVolumeEnclosure enclosure, bool signOnly, CancellationToken cancellationToken,
+        VolumeProofCells? cells = null)
     {
         enclosure = default;
         if (!TryReadProjectionBounds(out var bounds, out var signs))
@@ -17,7 +18,8 @@ public sealed partial class Brep
         // seams meet at the only vertex, the vertex box gives no length scale.
         if (bounds.MaximumLength == 0)
             bounds = GetBounds();
-        if (TryEncloseFastProjectedVolume(bounds, signs, out enclosure, cancellationToken))
+        if (cells is null && TryEncloseFastProjectedVolume(bounds, signs, out enclosure, cancellationToken) &&
+            (!signOnly || enclosure.Sign != BrepVolumeSign.Undecided))
             return true;
 
         var size = bounds.MaximumLength;
@@ -26,7 +28,7 @@ public sealed partial class Brep
         if (!(target.IsFinite && target.Low > 0))
             return false;
 
-        if (signOnly)
+        if (signOnly && cells is null)
         {
             try
             {
@@ -55,11 +57,19 @@ public sealed partial class Brep
             }
         }
 
+        var enclosed = Enclose(axisOfFlux, out enclosure);
+        if (!signOnly || cells is not null || enclosed && enclosure.Sign != BrepVolumeSign.Undecided)
+            return enclosed;
+
+        // An exact-height projection may spend its entire error allowance
+        // on the fixed strips of a thin wall. Resolve the strips and the
+        // face sweeps together before returning an undecided volume sign.
+        cells = new(1 << 17);
         return Enclose(axisOfFlux, out enclosure);
 
         bool Enclose(int axis, out BrepVolumeEnclosure volume, bool alongCapAxis = false) =>
             TryEncloseProjectedBoundary(VolumeProjection.Cardinal(bounds.Midpoint, axis), null, signs, 0,
-                out volume, out _, cancellationToken, new VolumeFluxWork(axis, target.Low, signOnly), alongCapAxis);
+                out volume, out _, cancellationToken, new VolumeFluxWork(axis, target.Low, signOnly, refineStrips: cells is not null, cells: cells), alongCapAxis);
     }
 
     private int? ReadTensorCapAxis()
@@ -269,7 +279,8 @@ public sealed partial class Brep
                                 AddFlux(span.Trace, model.Height, direction);
                         if (pole is not null)
                             foreach (var span in lifted)
-                                AddStrip(span.Trace, pole);
+                                if (!AddStrip(span.Trace, pole))
+                                    return false;
                         previous = end;
                     }
                     if (edge is { } edgeWithUses)
@@ -320,8 +331,7 @@ public sealed partial class Brep
         {
             if (a.Length == 1 && b.Length == 1)
             {
-                AddStrip(a[0].Trace, b[0].Trace);
-                return true;
+                return AddStrip(a[0].Trace, b[0].Trace);
             }
             // Pair the actual curve parameters after splitting both sides at the union
             // of their knot values. A single span on either side can be restricted too.
@@ -338,7 +348,8 @@ public sealed partial class Brep
                 if (a[i].Trace.Restrict(a[i].Domain, interval) is not { } first ||
                     b[j].Trace.Restrict(b[j].Domain, interval) is not { } second)
                     return false;
-                AddStrip(first, second);
+                if (!AddStrip(first, second))
+                    return false;
                 if (a[i].Domain.Max == end)
                     i++;
                 if (b[j].Domain.Max == end)
@@ -348,8 +359,10 @@ public sealed partial class Brep
             return i == a.Length && j == b.Length;
         }
 
-        void AddStrip(ProjectedVolumeTrace a, ProjectedVolumeTrace b)
+        bool AddStrip(ProjectedVolumeTrace a, ProjectedVolumeTrace b)
         {
+            if (work is not null && !work.TryTakeCells(1))
+                return false;
             var bound = a.StripAllowance(b, powers);
             if (work is { RefineStrips: true })
                 work.AddStrip(a, b, bound);
@@ -360,6 +373,7 @@ public sealed partial class Brep
             open = open.TightAdd(Difference(a.Start, b.Start).Length().High).TightAdd(Difference(a.End, b.End).Length().High);
             IncludeClosure(a);
             IncludeClosure(b);
+            return true;
         }
 
         bool AddFaceFlux(RoundedSplineControl[] uv, VolumeTrimLift patch, Interval density, int sign, bool integrateFace)

@@ -230,7 +230,7 @@ public static partial class CadIrGeometryReader
             {
                 Tolerance = _regionTolerance,
             };
-            var body = BrepConverter.ToKernel(record, validateTopology: true);
+            var body = BrepConverter.ReadUnorientedKernel(record, validateTopology: true);
             if (solid && !body.IsManifoldSolid)
                 throw new JsonException("The CADIR region does not close as a manifold solid.");
             for (var i = 0; i < shells.Count; i++)

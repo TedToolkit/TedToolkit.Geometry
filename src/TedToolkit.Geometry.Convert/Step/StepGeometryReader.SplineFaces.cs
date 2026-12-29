@@ -92,42 +92,87 @@ public sealed partial class StepGeometryReader
         if (!bounds.HasOuterEdge && boundaries.Count > 1)
             throw new StepGeometryException(faceId, "A spline face with several bounds requires an explicit outer bound.");
         var tolerance = GetFaceTolerance(faceId);
-        ParameterLoopUse[][] loopUses;
+        var original = spline;
         var tookGiven = false;
+        var continued = false;
+        var singleBoundary = faceDomain is null && supportId != 0 && boundaries.Count == 1 && bounds.Vertices.Count == 0;
+        FaceDomainRecord? seatedDomain = null;
+        var staged = new List<(LoopRecord Closed, LoopRecord? Fitted)>(boundaries.Count);
         try
         {
-            loopUses = ReadUses(spline, repairDistantTrim: false);
+            RecoverBoundaries(allowAuthoredExtension: true);
         }
-        catch (StepGeometryException) when (faceDomain is null && supportId != 0)
+        catch (StepGeometryException firstFailure) when (faceDomain is null && supportId != 0)
         {
-            spline = TryContinueSplineForAuthoredTrims(spline, supportId, boundaries, tolerance) ?? spline;
-            loopUses = ReadUses(spline, repairDistantTrim: true);
-        }
-        var loopIndices = ImmutableArray.CreateBuilder<int>(boundaries.Count + bounds.Vertices.Count);
-        var singleBoundary = faceDomain is null && supportId != 0 && loopUses.Length == 1 && bounds.Vertices.Count == 0;
-        FaceDomainRecord? seatedDomain = null;
-        foreach (var uses in loopUses)
-        {
-            if (BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) ||
-                (faceDomain is null && BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)))
+            // assembly.rs::finish retries the entire face on the polynomial continuation
+            // of the original patch, including the case without any authored pcurve.
+            if (TryContinueSplineForSpatialEdges(original, boundaries, topology, tolerance) is not { } extended)
+                throw;
+            staged.Clear();
+            seatedDomain = null;
+            spline = extended;
+            continued = true;
+            try
             {
-                topology.CoverSplineLoopGaps(faceId, spline, loop!, tolerance, tookGiven);
+                RecoverBoundaries(allowAuthoredExtension: false);
             }
-            else if (!(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
-                    topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
-                !(singleBoundary && TryRecoverFittedSeam(uses, out loop)))
-                throw new StepGeometryException(faceId, "A spline face bound has no usable parameter loop.");
-            var closedLoop = JoinPoleTrims(spline, loop!, topology.Edges);
-            if (singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS")
-                RequireSplineVertexClosure(faceId, spline, closedLoop, topology, tolerance);
+            catch (Exception retryFailure) when (IsImportFailure(retryFailure))
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(firstFailure);
+                throw;
+            }
+        }
+
+        var loopIndices = ImmutableArray.CreateBuilder<int>(boundaries.Count + bounds.Vertices.Count);
+        foreach (var (closed, fitted) in staged)
+        {
+            if (fitted is not null)
+                topology.CoverSplineLoopGaps(faceId, spline, fitted, tolerance, tookGiven);
             loopIndices.Add(loops.Count);
-            loops.Add(closedLoop);
+            loops.Add(closed);
         }
         AppendVertexLoops(spline, bounds.Vertices, tolerance, topology, loops, loopIndices);
+        if (continued)
+            topology.ContinuedPatchCount++;
         return new(SurfaceConverter.WriteSpline(spline), loopIndices.MoveToImmutable(), reversed, null)
         {
             ModeledDomain = seatedDomain,
         };
+
+        void RecoverBoundaries(bool allowAuthoredExtension)
+        {
+            ParameterLoopUse[][] loopUses;
+            try
+            {
+                loopUses = ReadUses(spline, repairDistantTrim: false);
+            }
+            catch (StepGeometryException) when (faceDomain is null && supportId != 0)
+            {
+                if (allowAuthoredExtension && TryContinueSplineForAuthoredTrims(spline, supportId, boundaries, tolerance) is { } longer)
+                {
+                    spline = longer;
+                    continued = true;
+                }
+                loopUses = ReadUses(spline, repairDistantTrim: true);
+            }
+
+            // A rejected loop must not leak earlier loops or grow their shared
+            // edge tolerances before the retry has selected its support.
+            foreach (var uses in loopUses)
+            {
+                var fitted = BrepConverter.TryRecoverStepSplineLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain,
+                        MaximumSplineEdgeAllowance(tolerance) / 2) ||
+                    (faceDomain is null && BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance));
+                if (!fitted && !(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
+                        topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
+                    !(singleBoundary && TryRecoverFittedSeam(uses, out loop)))
+                    throw new StepGeometryException(faceId, "A spline face bound has no usable parameter loop.");
+                var closedLoop = JoinPoleTrims(spline, loop!, topology.Edges);
+                if (singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS")
+                    RequireSplineVertexClosure(faceId, spline, closedLoop, topology, tolerance);
+                staged.Add((closedLoop, fitted ? loop : null));
+            }
+        }
 
         bool TryRecoverFittedSeam(ParameterLoopUse[] uses, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out LoopRecord? loop)
         {
@@ -169,14 +214,15 @@ public sealed partial class StepGeometryReader
 
     // solidcore-step/src/assembly.rs::raise_edges. Bound the distance in the edge's own
     // clock. If the proof fails or exceeds the growth cap, the caller samples the lift.
+    private static double MaximumSplineEdgeAllowance(double tolerance) => Math.Min(MaximumImportTolerance, 1000 * tolerance);
+
     internal static bool TryProveSplineEdgeTolerance(SurfaceBoundaryEdge edge, ICurve3d guide, BSplineSurface spline,
         double tolerance, double current, out double reach, out double guideReach,
          double? previousGuideAllowance = null, bool continueEndSpans = true)
     {
-        const double growthRatio = 1000;
         const double provedGapFactor = 2;
         var held = Math.Min(current, previousGuideAllowance ?? Math.Min(tolerance, DefaultImportTolerance));
-        var most = Math.Min(MaximumImportTolerance, growthRatio * tolerance);
+        var most = MaximumSplineEdgeAllowance(tolerance);
         reach = guideReach = 0;
 
         // An authored guide may just leave the natural rectangle. The kernel evaluates
@@ -199,7 +245,7 @@ public sealed partial class StepGeometryReader
             }
         }
 
-        if (!edge.Curve.TryBoundLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held) ||
+        if (!edge.Curve.TryBoundStepLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held, most / provedGapFactor) ||
             !(provedGapFactor * bound <= most))
             return false;
         guideReach = provedGapFactor * bound;

@@ -54,6 +54,10 @@ public static partial class SurfaceParameterCurves
         [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance = 1e-7, Bounds2d? faceDomain = null) =>
         TryRecoverLoop(surface, boundary, out curves, tolerance, faceDomain, fitMissing: true);
 
+    internal static bool TryRecoverFittedStepLoop(ISurface3d surface, ReadOnlySpan<SurfaceParameterEdgeUse> boundary,
+        [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance, Bounds2d? faceDomain, double shortKnotSpanLimit) =>
+        TryRecoverLoop(surface, boundary, out curves, tolerance, faceDomain, fitMissing: true, shortKnotSpanLimit: shortKnotSpanLimit);
+
     internal static bool TryRecoverFittedLoop(SurfaceSplineForm form, ReadOnlySpan<SurfaceParameterEdgeUse> boundary,
         [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance) =>
         TryRecoverLoop(form.Spline, boundary, out curves, tolerance, form.ModeledDomain, fitMissing: true, analyticForm: form);
@@ -70,7 +74,7 @@ public static partial class SurfaceParameterCurves
 
     private static bool TryRecoverLoop(ISurface3d surface, ReadOnlySpan<SurfaceParameterEdgeUse> boundary,
         [NotNullWhen(true)] out ICurve2d[]? curves, double tolerance, Bounds2d? faceDomain, bool fitMissing,
-        SurfaceSplineForm? analyticForm = null)
+        SurfaceSplineForm? analyticForm = null, double shortKnotSpanLimit = 0)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ValidateRecoveryOptions(tolerance, faceDomain);
@@ -102,7 +106,7 @@ public static partial class SurfaceParameterCurves
                 if (!TryRecoverExact(surface, chart, use.Edge, out curve, reach, faceDomain) &&
                     (!fitMissing ||
                         !(analyticForm is not null && TryRecoverCylinderSection(analyticForm, use.Edge, out curve)) &&
-                        !TryFit(surface, chart, use.Edge, out curve, reach, faceDomain)))
+                        !TryFit(surface, chart, use.Edge, out curve, reach, faceDomain, shortKnotSpanLimit)))
                     return false;
                 cache.Add(key, curve);
             }

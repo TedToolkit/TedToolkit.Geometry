@@ -111,6 +111,14 @@ public sealed partial class BSplineSurface
             return first;
         }
 
+        // surface_drop_lib/p3.rs::crossing_leaves_a_sliver. Test #15 compares
+        // the trim's poles in UV, independent of the 3D fit tolerance.
+        private static bool CrossingLeavesSliver(Point2d start, Point2d end, Point2d crossing)
+        {
+            const double poleTolerance = SplineTrim.DefaultZoneTolerance / 10;
+            return crossing.DistanceTo(start) <= poleTolerance || crossing.DistanceTo(end) <= poleTolerance;
+        }
+
         private bool TryLocateDropKnot(DropKnotLine line, Sample lower, Sample upper, double left, double right,
             bool requireLocal, out Sample crossing)
         {

@@ -29,7 +29,12 @@ internal sealed class StepInsideOutShellTests
         await Assert.That(result.Failures.IsEmpty).IsTrue().Because(string.Join(" | ", result.Failures.Select(failure => failure.Message)));
         await Assert.That(result.Bodies.Length).IsEqualTo(1);
         var imported = result.Bodies[0];
-        await Assert.That(imported.Notes.IsEmpty).IsTrue();
+        // Reversing both flags keeps the UV winding. Only the consistently
+        // inward outer shell may receive the stage-13 orientation note.
+        if (inward)
+            await Assert.That(imported.Notes.Single()).IsEqualTo("solid turned outward: its shells faced inward");
+        else
+            await Assert.That(imported.Notes.IsEmpty).IsTrue();
         imported.Record.ValidateTopology(requireMatchingTrimParameters: true);
         await Assert.That(imported.FindTopologyIssues().IsEmpty).IsTrue();
 

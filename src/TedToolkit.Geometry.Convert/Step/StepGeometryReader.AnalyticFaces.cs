@@ -38,10 +38,10 @@ public sealed partial class StepGeometryReader
     }
 
     private static bool TryMeasureAnalyticFace(IBrepFaceLabel label, StepFaceBounds bounds, StepFaceTopology topology,
-        double tolerance, out Bounds2d domain)
+        double tolerance, out Bounds2d domain, bool useFaceSide = false)
     {
         var uses = ToParameterUses(bounds.Edges);
-        if (!SurfaceBoundaryExtent.TryMeasure(label, SpatialFaceUses(uses, topology), tolerance, out domain))
+        if (!SurfaceBoundaryExtent.TryMeasure(label, SpatialFaceUses(uses, topology), tolerance, out domain, useFaceSide))
             return false;
         if (label is SphereFaceLabel sphere && TryReadPolarHemisphere(sphere, bounds, topology, tolerance, out var half))
             domain = half;

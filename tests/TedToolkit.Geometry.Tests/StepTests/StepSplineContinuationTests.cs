@@ -32,7 +32,8 @@ internal sealed class StepSplineContinuationTests
             await Assert.That(double.Hypot(p.X, p.Y)).IsEqualTo(1).Within(1e-11);
         }
 
-        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(source, new(-.052, 0, 2.04, 1), 1e-6)).IsNull();
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(source, new(-.052, 0, 2.04, 1), 1e-6)).IsNotNull();
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(source, new(-.102, 0, 2.04, 1), 1e-6)).IsNull();
         await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(source, new(0, 0, 2, 1), 1e-6)).IsNull();
     }
 
@@ -60,7 +61,7 @@ internal sealed class StepSplineContinuationTests
             source = source.Replace($"#{id}=CARTESIAN_POINT('',(1.,{rest}));",
                 $"#{id}=CARTESIAN_POINT('',({target},{rest}));", StringComparison.Ordinal);
 
-        // The native STEP rule permits 5% of the original last span. The shared geometry
+        // The native STEP rule permits 10% of the original last span. The shared geometry
         // default would mirror the adjacent knot to 1.0000004 and extend by the whole span.
         source = source.Replace("LENGTH_MEASURE(0.0001)", "LENGTH_MEASURE(0.000000001)", StringComparison.Ordinal);
         var reader = new StepGeometryReader(StepPart21.Parse(source), 27);
@@ -75,10 +76,72 @@ internal sealed class StepSplineContinuationTests
         foreach (var u in new[] { .5, lastInterior, 1d, trimEnd })
             await Assert.That(spline.Evaluate(u, .5).OffsetFrom(new(u, .5, 0)).Length).IsLessThan(uncertainty);
     }
+    [Test]
+    public async Task Should_bound_each_extension_by_the_original_end_span_even_when_both_ends_move()
+    {
+        var plane = new BSplineSurface(1, 1, [new(0, 0, 0), new(0, 1, 0), new(1, 0, 0), new(1, 1, 0)],
+            [0, 0, 1, 1], [0, 0, 1, 1]);
+        var both = Extend(-.099, 1.099);
+        await Assert.That(both).IsNotNull();
+        await Assert.That(both!.DomainU.Start).IsEqualTo(-.099);
+        await Assert.That(both.DomainU.End).IsEqualTo(1.099);
+        await Assert.That(Extend(-.1, 1)).IsNotNull();
+        await Assert.That(Extend(double.BitDecrement(-.1), 1)).IsNull();
+        await Assert.That(Extend(-.102, 1.099)).IsNull();
+        await Assert.That(Extend(0, 1.102)).IsNull();
+
+        BSplineSurface? Extend(double low, double high) =>
+            StepGeometryReader.ContinueStepSplineToTrimBounds(plane, new(low, 0, high, 1), 1e-6);
+    }
+
+    [Test]
+    public async Task Should_require_matching_boundary_weight_ratios_before_treating_a_patch_as_closed()
+    {
+        var open = Patch(9);
+        var extended = StepGeometryReader.ContinueStepSplineToTrimBounds(open, new(0, 0, 1.02, 1), 1e-6);
+        await Assert.That(extended).IsNotNull();
+        await Assert.That(open.Evaluate(0, .5).Y).IsEqualTo(5d).Within(1e-11);
+        await Assert.That(open.Evaluate(1, .5).Y).IsEqualTo(9d).Within(1e-11);
+        for (var i = 0; i <= 20; i++)
+        {
+            var u = i / 20d;
+            await Assert.That(extended!.Evaluate(u, .5).OffsetFrom(open.Evaluate(u, .5)).Length).IsLessThan(1e-11);
+        }
+
+        var closed = Patch(1);
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(closed, new(0, 0, 1.02, 1), 1e-6)).IsNull();
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(closed, new(0, 0, 1, 1.01), 1e-6)).IsNotNull();
+
+        static BSplineSurface Patch(double endWeight) => new(2, 1,
+            [new(0, 0, 0), new(0, 10, 0), new(5, 0, 5), new(5, 10, 5), new(0, 0, 0), new(0, 10, 0)],
+            [0, 0, 0, 1, 1, 1], [0, 0, 1, 1], [1, 1, 1, 1, 1, endWeight]);
+    }
+
+    [Test]
+    public async Task Should_allow_an_unclamped_opposite_end_and_reject_an_unclamped_extension_end()
+    {
+        var patch = BSplineSurface.CreateUnclamped(2, 1,
+            [new(0, 0, 0), new(0, 0, 1), new(1, 1, 0), new(1, 1, 1), new(2, 0, 0), new(2, 0, 1)],
+            [-2, -1, 0, 1, 1, 1], [0, 0, 1, 1]);
+        var extended = StepGeometryReader.ContinueStepSplineToTrimBounds(patch, new(0, 0, 1.04, 1), 1e-6);
+        await Assert.That(extended).IsNotNull();
+        for (var i = 0; i <= 20; i++)
+        {
+            var u = i / 20d;
+            await Assert.That(extended!.Evaluate(u, .5).OffsetFrom(patch.Evaluate(u, .5)).Length).IsLessThan(1e-11);
+        }
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(patch, new(-.01, 0, 1, 1), 1e-6)).IsNull();
+
+        var weighted = new BSplineSurface(1, 1, [new(0, 0, 0), new(0, 1, 0), new(1, 0, 0), new(1, 1, 0)],
+            [0, 0, 1, 1], [0, 0, 1, 1], [.01, .01, 1, 1]);
+        await Assert.That(StepGeometryReader.ContinueStepSplineToTrimBounds(weighted, new(-.05, 0, 1, 1), 1e-6)).IsNull();
+    }
 
     [Test]
     [Arguments("0.02", true)]
-    [Arguments("0.06", false)]
+    [Arguments("0.06", true)]
+    [Arguments("0.09", true)]
+    [Arguments("0.091", false)]
     public async Task Should_extend_a_shortened_support_only_when_its_authored_trims_are_close_to_its_domain(
         string authoredStart, bool accepted)
     {

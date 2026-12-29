@@ -27,7 +27,7 @@ public static partial class SurfaceParameterCurves
     }
 
     private static bool TryFit(ISurface3d surface, SurfaceBoundaryExtent.ExtentChart chart, SurfaceBoundaryEdge edge,
-        [NotNullWhen(true)] out ICurve2d? curve, double tolerance, Bounds2d? faceDomain)
+        [NotNullWhen(true)] out ICurve2d? curve, double tolerance, Bounds2d? faceDomain, double shortKnotSpanLimit = 0)
     {
         var range = edge.Interval;
         curve = null;
@@ -54,7 +54,7 @@ public static partial class SurfaceParameterCurves
             edge.Curve.DomainStart <= range.Min && range.Max <= edge.Curve.DomainEnd)
         {
             if (TryRecoverBoundaryPace(spline, edge, tolerance, faceDomain, out curve) ||
-                TryFitByDrop(spline, chart, edge, tolerance, faceDomain, out curve))
+                TryFitByDrop(spline, chart, edge, tolerance, faceDomain, out curve, shortKnotSpanLimit))
                 return true;
         }
         try
@@ -108,7 +108,8 @@ public static partial class SurfaceParameterCurves
     }
 
     private static bool TryFitByDrop(BSplineSurface surface, SurfaceBoundaryExtent.ExtentChart chart,
-        SurfaceBoundaryEdge edge, double tolerance, Bounds2d? faceDomain, [NotNullWhen(true)] out ICurve2d? curve)
+        SurfaceBoundaryEdge edge, double tolerance, Bounds2d? faceDomain, [NotNullWhen(true)] out ICurve2d? curve,
+        double shortKnotSpanLimit)
     {
         curve = null;
         var fitTolerance = tolerance / 4;
@@ -121,7 +122,8 @@ public static partial class SurfaceParameterCurves
         try
         {
             // Leave room for both the fit deviation and the distance of the original edge from the surface.
-            foreach (var drop in surface.DropCurve(edge.Curve, fitTolerance, edge.Interval, faceDomain, keepDistant: false))
+            foreach (var drop in surface.DropCurve(edge.Curve, SurfaceCurveDropBranchSelection.Closest, fitTolerance,
+                edge.Interval, faceDomain, keepDistant: false, CancellationToken.None, shortKnotSpanLimit))
             {
                 var source = drop.Trace.ParameterCurve;
                 if (source.ControlPoints.Length > MaximumTrimControls || !source.Weights.IsEmpty ||
@@ -129,7 +131,15 @@ public static partial class SurfaceParameterCurves
                     continue;
                 var controls = source.ControlPoints.ToArray().Select(p => new Point2d(p.X, p.Y)).ToArray();
                 var candidate = new BSplineCurve2d(source.Degree, controls, source.Knots);
-                if (!Lifts(surface, chart, edge.Curve, candidate, edge.Interval, tolerance))
+                if (shortKnotSpanLimit > tolerance && drop.MaximumSampledDeviation > tolerance)
+                {
+                    // STEP raise_edges records twice the whole-interval bound. Do not
+                    // rely on its station fallback for a local excursion this short.
+                    if (!edge.Curve.TryBoundStepLiftGap(source, surface, out _, edge.Interval, .01 * tolerance, .5 * tolerance,
+                            shortKnotSpanLimit))
+                        continue;
+                }
+                else if (!Lifts(surface, chart, edge.Curve, candidate, edge.Interval, tolerance))
                     continue;
                 curve = candidate;
                 return true;

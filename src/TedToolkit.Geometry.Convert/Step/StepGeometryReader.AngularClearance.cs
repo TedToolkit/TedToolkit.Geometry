@@ -121,7 +121,12 @@ public sealed partial class StepGeometryReader
             return false;
         // This wedge stays off the axis by at least this much, including throughout the control hull.
         var hullRadius = leastRadius * Math.Cos((max - min) / 2);
-        padding = tolerance / hullRadius + Roundoff(16) * (Math.PI + scale);
+        // seams.rs::span declines a nearly antipodal hull whose radial
+        // clearance is lost in tolerance. Let the caller halve that span.
+        var reach = Math.Max(0, tolerance);
+        if (!(hullRadius > reach))
+            return false;
+        padding = reach / hullRadius + Roundoff(16) * (Math.PI + scale);
         arc = new(start + min, start + max);
         return double.IsFinite(padding);
     }

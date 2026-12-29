@@ -106,7 +106,7 @@ public sealed partial class StepGeometryReader
             recovery.Reset();
             var body = at.AssembleShells(id, shells, solid, attempt, recovery);
             return solid && !attempt.WasReadAsSheets
-                ? OrientSolidShells(id, body, certify: attempt.RemovedSlivers.Count > 0) : body;
+                ? OrientSolidShells(id, body, attempt) : body;
         }, ref trace);
         var sheet = trace.WasReadAsSheets || record.Regions.Length == 1;
         return new(record, trace.FaceOrigins.ToImmutable(), sheet, tolerance, notes);

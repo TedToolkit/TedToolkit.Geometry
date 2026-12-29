@@ -46,6 +46,12 @@ public static partial class BrepConverter
         double tolerance = 1e-7, Bounds2d? faceDomain = null) =>
         TryBuildParameterLoop(surface, edges, boundary, out loop, tolerance, faceDomain, fitMissing: true);
 
+    internal static bool TryRecoverStepSplineLoop(BSplineSurface surface, IReadOnlyList<EdgeRecord> edges,
+        ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop,
+        double tolerance, Bounds2d? faceDomain, double shortKnotSpanLimit) =>
+        TryBuildParameterLoop(surface, edges, boundary, out loop, tolerance, faceDomain, fitMissing: true,
+            shortKnotSpanLimit: shortKnotSpanLimit);
+
     internal static bool TryRecoverFittedParameterLoop(SurfaceSplineForm form, IReadOnlyList<EdgeRecord> edges,
         ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop, double tolerance) =>
         TryBuildParameterLoop(form.Spline, edges, boundary, out loop, tolerance, form.ModeledDomain, fitMissing: true, analyticForm: form);
@@ -167,7 +173,8 @@ public static partial class BrepConverter
 
     private static bool TryBuildParameterLoop(ISurface3d surface, IReadOnlyList<EdgeRecord> edges,
         ReadOnlySpan<ParameterLoopUse> boundary, [NotNullWhen(true)] out LoopRecord? loop,
-        double tolerance, Bounds2d? faceDomain, bool fitMissing, SurfaceSplineForm? analyticForm = null)
+        double tolerance, Bounds2d? faceDomain, bool fitMissing, SurfaceSplineForm? analyticForm = null,
+        double shortKnotSpanLimit = 0)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(edges);
@@ -179,6 +186,8 @@ public static partial class BrepConverter
         ICurve2d[]? recovered;
         if (analyticForm is not null)
             SurfaceParameterCurves.TryRecoverFittedLoop(analyticForm, uses, out recovered, tolerance);
+        else if (shortKnotSpanLimit > 0)
+            SurfaceParameterCurves.TryRecoverFittedStepLoop(surface, uses, out recovered, tolerance, faceDomain, shortKnotSpanLimit);
         else if (fitMissing)
             SurfaceParameterCurves.TryRecoverFittedLoop(surface, uses, out recovered, tolerance, faceDomain);
         else
