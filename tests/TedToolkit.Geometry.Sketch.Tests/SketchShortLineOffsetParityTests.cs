@@ -46,6 +46,26 @@ internal sealed class SketchShortLineOffsetParityTests
         for (var i = 0; i < 4; i++)
             await Assert.That(start.Points[5 + i].Position.DistanceTo(expected[i])).IsLessThan(1e-9);
 
+        // sketch_modify_tests.rs moves l1.start down by 2. Replay the horizontal
+        // side after the drag, keeping the four original output addresses.
+        var moved = start.Points.ToArray();
+        moved[0] = new(new(0, -2), true);
+        moved[1] = new(new(62, -2), true);
+        var dragged = SketchConstraintSolver.SolveWithOffsetChains(new(moved) { Segments = segments }, [chain], previous: start);
+        await Assert.That(dragged.Succeeded).IsTrue();
+        await Assert.That(dragged.Points[5].Position.DistanceTo(new(4.5, 2.5))).IsLessThan(1e-9);
+        await Assert.That(dragged.Points[6].Position.DistanceTo(new(57.5, 2.5))).IsLessThan(1e-9);
+
+        // A fresh .3 outline includes the cut. Editing the four-copy association
+        // to that distance would cross outside the cut, so the 4.5 pose survives.
+        var rejected = SketchConstraintSolver.SolveWithOffsetChains(new(dragged.Points.AsSpan()) { Segments = segments },
+            [chain with { Distance = .3 }], previous: dragged);
+        await Assert.That(rejected.Succeeded).IsFalse();
+        await Assert.That(rejected.FailingOffsets.Single()).IsEqualTo(Line(6));
+        await Assert.That(rejected.Points.SequenceEqual(dragged.Points)).IsTrue();
+        await Assert.That(rejected.Segments.SequenceEqual(dragged.Segments)).IsTrue();
+        await Assert.That(rejected.Points[7].Position.DistanceTo(new(57.5, 43.5))).IsLessThan(1e-9);
+
         var after = SketchConstraintSolver.SolveWithOffsetChains(new(start.Points.AsSpan()) { Segments = segments },
             [chain with { Distance = 4 }], previous: start);
         await Assert.That(after.Succeeded).IsTrue();

@@ -157,6 +157,45 @@ public sealed partial class StepGeometryReader
         }
     }
 
+    // solidcore-step/src/assembly.rs::raise_edges. Bound the distance in the edge's own
+    // clock. If the proof fails or exceeds the growth cap, the caller samples the lift.
+    internal static bool TryProveSplineEdgeTolerance(SurfaceBoundaryEdge edge, ICurve3d guide, BSplineSurface spline,
+        double tolerance, double current, out double reach)
+    {
+        const double growthRatio = 1000;
+        const double provedGapFactor = 2;
+        var held = Math.Min(current, Math.Min(tolerance, .001));
+        var most = Math.Min(MaximumImportTolerance, growthRatio * tolerance);
+        reach = 0;
+
+        // An authored guide may just leave the natural rectangle. The kernel evaluates
+        // the continued end polynomial there. Clipping the guide would change the gap.
+        if (guide is BSplineCurve2d polynomial)
+        {
+            var box = spline.ActiveSurfaceBounds;
+            foreach (var point in polynomial.ControlPoints)
+                box = box.Include(point);
+            try
+            {
+                spline = spline.ContinueEndpointSpanTo(box.U.Min, SurfaceParameterAxis.U)
+                    .ContinueEndpointSpanTo(box.U.Max, SurfaceParameterAxis.U)
+                    .ContinueEndpointSpanTo(box.V.Min, SurfaceParameterAxis.V)
+                    .ContinueEndpointSpanTo(box.V.Max, SurfaceParameterAxis.V);
+            }
+            catch (ArithmeticException)
+            {
+                return false;
+            }
+        }
+
+        if (!edge.Curve.TryBoundLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held) ||
+            !(provedGapFactor * bound <= most))
+            return false;
+        if (provedGapFactor * bound > current)
+            reach = provedGapFactor * bound;
+        return true;
+    }
+
     private sealed partial class StepFaceTopology
     {
         internal bool TryCoverFittedSeamGaps(BSplineSurface spline, LoopRecord unseated, ParameterLoopUse[] uses,
@@ -220,12 +259,16 @@ public sealed partial class StepGeometryReader
 
         internal void CoverSplineLoopGaps(ulong faceId, BSplineSurface spline, LoopRecord loop, double tolerance)
         {
+            var chart = new PeriodicSplineSurface3d(spline);
+            if (chart.IsPeriodicU || chart.IsPeriodicV)
+                return;
+
             foreach (var trim in loop.Trims)
             {
                 if (trim.Edge is not { } index)
                     continue;
 
-                var reach = MeasureFittedSplineEdgeTolerance(spline, trim, index, tolerance);
+                var reach = MeasureFittedSplineEdgeTolerance(spline, trim, index, tolerance, proveOpenChart: true);
                 if (!(reach <= MaximumImportTolerance))
                     throw new StepGeometryException(faceId, "An edge lies off the spline face beyond the allowed edge tolerance.");
                 CoverSplineGap(index, reach);
@@ -235,7 +278,7 @@ public sealed partial class StepGeometryReader
         // solidcore-step/src/assembly.rs::raise_edges. A certified lift covers every parameter,
         // including short spans between the 17 fallback stations in the edge's original clock.
         private double MeasureFittedSplineEdgeTolerance(BSplineSurface spline, TrimRecord use, int index, double tolerance,
-            double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null)
+            double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null, bool proveOpenChart = false)
         {
             const int samples = 16;
             const double surfaceGapMargin = 3;
@@ -243,13 +286,11 @@ public sealed partial class StepGeometryReader
             var edge = Modeled[index];
             var trace = UvCurveConverter.ToKernel((UvCurveRecord)use.ParameterCurve!);
             var current = Math.Max(tolerance, stagedTolerance ?? Edges[index].Tolerance);
-            const double growthRatio = 1000;
-            const double provedGapFactor = 2;
-            var held = Math.Min(current, tolerance);
-            var most = Math.Min(MaximumImportTolerance, growthRatio * tolerance);
-            if (trace is ICurve3d guide && edge.Curve.TryBoundLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held) &&
-                provedGapFactor * bound <= most)
-                return provedGapFactor * bound > current ? provedGapFactor * bound : 0;
+            // Fitted winding rims and seam copies use a wrapped or re-seated
+            // chart. Their lift is measured in that chart by the fallback below.
+            if (proveOpenChart && trace is ICurve3d guide &&
+                TryProveSplineEdgeTolerance(edge, guide, spline, tolerance, current, out var reach))
+                return reach;
 
             var domain = spline.ActiveSurfaceBounds;
             var gap = 0d;
