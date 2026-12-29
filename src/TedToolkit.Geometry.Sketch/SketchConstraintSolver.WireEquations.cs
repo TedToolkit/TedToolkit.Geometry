@@ -143,7 +143,22 @@ public static partial class SketchConstraintSolver
         WireOperand Point(WireSolveRequest3d inputs, int point, bool isReference)
         {
             if (isReference)
-                return WireOperand.Fixed(Reference(inputs.References, point, WireReferenceKind.Point).First);
+            {
+                var anchor = Reference(inputs.References, point, WireReferenceKind.Point);
+                if (anchor.EdgePoint is not { } pick)
+                    return WireOperand.Fixed(anchor.First);
+                var edge = Reference(inputs.References, pick.Edge, WireReferenceKind.Circle, WireReferenceKind.Line);
+                if (edge.Kind == WireReferenceKind.Line)
+                    return WireOperand.Fixed(pick.Tip == WireEnd3d.Start ? edge.First : edge.Second);
+                if (edge.EdgeTips is not { } tips)
+                {
+                    available = false;
+                    return WireOperand.Fixed(default);
+                }
+                var at = pick.Tip == WireEnd3d.Start ? tips.Start : tips.End;
+                available &= IsWirePosition(at);
+                return WireOperand.Fixed(at);
+            }
             if ((uint)point >= (uint)pointCount)
                 throw Invalid("A spatial point index is invalid.");
 
@@ -210,9 +225,10 @@ public static partial class SketchConstraintSolver
             return [Point(inputs, binding.Start, false), Point(inputs, binding.Through, false), Point(inputs, binding.End, false)];
         }
 
-        WireReference3d Reference(ReadOnlySpan<WireReference3d> references, int address, WireReferenceKind expected)
+        WireReference3d Reference(ReadOnlySpan<WireReference3d> references, int address, WireReferenceKind expected,
+            WireReferenceKind? alternate = null)
         {
-            if ((uint)address >= (uint)references.Length || references[address].Kind != expected)
+            if ((uint)address >= (uint)references.Length || references[address].Kind != expected && references[address].Kind != alternate)
                 throw Invalid("The fixed reference index or kind is invalid.");
             var reference = references[address];
             ReadSpace(reference.Space);

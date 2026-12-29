@@ -8,21 +8,21 @@ namespace TedToolkit.Geometry.Sketch;
 
 public static partial class SketchConstraintSolver
 {
-    /// <summary>Projects one curved face whose boundary and closing silhouettes read as straight sketch spans.</summary>
+    /// <summary>Projects one curved face whose boundary and closing silhouettes read as lines, arcs and circles.</summary>
     /// <param name="body">The current geometry of the projected body.</param>
     /// <param name="face">The selected face in this snapshot.</param>
     /// <param name="frame">The sketch plane. The view direction is its Z axis.</param>
-    /// <param name="projection">A closed projection with shared fixed corners and segments, or empty on refusal.</param>
-    /// <param name="sourceEdges">One source edge per retained segment when the projection only removes edges.
+    /// <param name="projection">A closed projection with shared fixed points and analytic curves, or empty on refusal.</param>
+    /// <param name="sourceEdges">One source edge per retained piece in sketch order (segments, circles, arcs).
     /// Empty after silhouette insertion, since a reordered piece cannot inherit the old edge's name.</param>
     /// <param name="cancellationToken">Cancels edge reading, silhouette clipping or boundary checks.</param>
-    /// <returns>True for a closed unambiguous outline with up to 512 straight spans and vertices.</returns>
+    /// <returns>True for a closed unambiguous outline with up to 512 curves and 512 points.</returns>
     /// <remarks>Supply the current face ID after an edit. Use this projection with
     /// <see cref="TryRebindProjectedFace"/> to transfer linked identities, then solve the returned request.
     /// A cylindrical rim seen edge-on contributes its full projected extent, including any turning point
     /// inside the arc. Hidden seams, point images and crossbars through the outline contribute no segments.
-    /// This entry supports individual analytic faces with straight projected outlines, including cylinder
-    /// walls seen perpendicular to their axes. It refuses nonlinear projections and unresolved contours.</remarks>
+    /// A circle has no open ends. A face bounded by seams alone uses all certified silhouettes.
+    /// Unsupported curves and ambiguous or incomplete loops cause refusal.</remarks>
     /// <exception cref="ArgumentNullException">The body is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The face index is invalid.</exception>
     /// <exception cref="ArgumentException">The sketch plane is invalid.</exception>
@@ -64,20 +64,38 @@ public static partial class SketchConstraintSolver
         {
             cancellationToken.ThrowIfCancellationRequested();
             var entity = body.GetEdge(edge);
-            if (ProjectFaceLine(entity, frame) is not { } span)
-                return false;
-            if (span.Start.DistanceTo(span.End) <= edgeTolerance)
+            if (ProjectFaceLine(entity, frame) is { } span)
+            {
+                if (span.Start.DistanceTo(span.End) > edgeTolerance)
+                {
+                    owners.Add(edge);
+                    outline.Add(new PlanarCurvePiece.Segment(new ProfileLine(span.Start, span.End)));
+                }
                 continue;
-            owners.Add(edge);
-            outline.Add(new PlanarCurvePiece.Segment(new ProfileLine(span.Start, span.End)));
+            }
+
+            // project.rs::projected_edges_owned keeps the edge address on every
+            // exact piece. Read the complete interval before simplifying a conic.
+            if (body.ReadPlanarEdges([edge], frame, cancellationToken).Pieces[0] is not { } image)
+                return false;
+            foreach (var piece in PlanarOutline.TidyStretch([image]))
+            {
+                if (piece is not (PlanarCurvePiece.Segment { Geometry: ProfileLine } or PlanarCurvePiece.Arc or PlanarCurvePiece.Circle))
+                    return false;
+                owners.Add(edge);
+                outline.Add(piece);
+            }
+            if (outline.Count > MaximumFaceBoundarySize)
+                return false;
         }
 
         var ends = new List<Point2d>(2 * outline.Count);
         foreach (var piece in outline)
         {
-            var line = ((PlanarCurvePiece.Segment)piece).Geometry;
-            ends.Add(line.Start);
-            ends.Add(line.End);
+            if (ReadOpenEnds(piece) is not { } pair)
+                continue;
+            ends.Add(pair.Start);
+            ends.Add(pair.End);
         }
         var open = ends.Where(point => ends.Count(other => point.DistanceTo(other) <= tolerance) == 1).ToArray();
         if (open.Length > 0 || outline.Count == 0)
@@ -90,10 +108,13 @@ public static partial class SketchConstraintSolver
                 cancellationToken.ThrowIfCancellationRequested();
                 if (trace.Face != face)
                     continue;
-                if (trace.Geometry is not PlanarCurvePiece.Segment { Geometry: ProfileLine side })
-                    return false;
-                if (ends.Count == 0 || Closes(side.Start) && Closes(side.End))
-                    outline.Add(trace.Geometry);
+                var pieces = PlanarOutline.TidySilhouette([trace.Geometry]);
+                if (pieces.IsEmpty)
+                    continue;
+                if (ends.Count == 0 ||
+                    ReadOpenEnds(pieces[0]) is { } first && ReadOpenEnds(pieces[^1]) is { } last &&
+                    Closes(first.Start) && Closes(last.End))
+                    outline.AddRange(pieces);
             }
 
             // The new pieces have no corresponding old edge. Merging can also
@@ -105,7 +126,7 @@ public static partial class SketchConstraintSolver
                 outline = [.. PlanarOutline.MergeCoincident(snapped.AsSpan(), Math.Max(1e-7, size * 1e-9))];
             }
         }
-        if (outline.Count is < 3 or > MaximumFaceBoundarySize)
+        if (outline.Count is 0 or > MaximumFaceBoundarySize)
             return false;
 
         // Evaluate the complete host set before removing any segment. Retain
@@ -113,31 +134,59 @@ public static partial class SketchConstraintSolver
         var remove = PlanarOutline.GetInteriorLineIndices([.. outline], tolerance);
         var vertices = new List<SketchPoint2d>();
         var segments = new List<SketchSegment2d>();
+        var circles = new List<SketchCircle2d>();
+        var arcs = new List<SketchArc2d>();
         var sources = ImmutableArray.CreateBuilder<BrepEdgeId>();
+        var circleSources = new List<BrepEdgeId>();
+        var arcSources = new List<BrepEdgeId>();
         for (var i = 0; i < outline.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (remove.Contains(i))
                 continue;
-            var line = ((PlanarCurvePiece.Segment)outline[i]).Geometry;
-            var first = Address(line.Start);
-            var last = Address(line.End);
-            if (first == last)
-                return false;
-            segments.Add(new(first, last));
-            if (owners.Count != 0)
-                sources.Add(owners[i]);
+            switch (outline[i])
+            {
+                case PlanarCurvePiece.Segment { Geometry: ProfileLine line }:
+                    var start = Address(line.Start);
+                    var end = Address(line.End);
+                    if (start == end)
+                        return false;
+                    segments.Add(new(start, end));
+                    if (owners.Count != 0)
+                        sources.Add(owners[i]);
+                    break;
+                case PlanarCurvePiece.Circle circle:
+                    circles.Add(new(Address(circle.Center), circle.Radius, IsFixed: true));
+                    if (owners.Count != 0)
+                        circleSources.Add(owners[i]);
+                    break;
+                case PlanarCurvePiece.Arc arc:
+                    arcs.Add(new(Address(arc.Center), Address(arc.Start), Address(arc.End), IsFixed: true));
+                    if (owners.Count != 0)
+                        arcSources.Add(owners[i]);
+                    break;
+                default:
+                    return false;
+            }
         }
-        if (segments.Count < 3 || vertices.Count > MaximumFaceBoundarySize)
+        if (vertices.Count > MaximumFaceBoundarySize)
             return false;
 
         var points = vertices.ToArray();
-        var sketch = new SketchSolveRequest2d(points) { Segments = segments.ToArray() };
+        var sketch = new SketchSolveRequest2d(points)
+        {
+            Segments = segments.ToArray(),
+            Circles = circles.ToArray(),
+            Arcs = arcs.ToArray(),
+        };
         var curves = DescribeLinkCurves(sketch, cancellationToken).ToArray();
         var owned = Enumerable.Range(0, points.Length).ToArray();
         if (!IsAnalyticFaceCandidate(curves, points, owned) || ReadFaceBoundaries(curves, points, owned, cancellationToken) is null)
             return false;
         projection = sketch;
+        // DescribeLinkCurves reads the three request arrays in this order.
+        sources.AddRange(circleSources);
+        sources.AddRange(arcSources);
         sourceEdges = sources.ToImmutable();
         return true;
 
@@ -152,6 +201,13 @@ public static partial class SketchConstraintSolver
             return vertices.Count - 1;
         }
     }
+
+    private static (Point2d Start, Point2d End)? ReadOpenEnds(PlanarCurvePiece piece) => piece switch
+    {
+        PlanarCurvePiece.Segment { Geometry: ProfileLine line } => (line.Start, line.End),
+        PlanarCurvePiece.Arc arc => (arc.Start, arc.End),
+        _ => null,
+    };
 
     private static PlanarLinearExtent? ProjectFaceLine(BrepEdge edge, Frame3d frame)
     {

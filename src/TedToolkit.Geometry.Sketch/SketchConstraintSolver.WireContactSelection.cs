@@ -134,7 +134,7 @@ public static partial class SketchConstraintSolver
             var line = operands[firstLine ? i : 3 + i];
             var arc = operands[firstLine ? 2 + j : j];
             if (WireOffset(line.At(request.Points), arc.At(request.Points)).Length < 1e-9 ||
-                IsAuthoredJoin(request.Constraints, line, arc))
+                IsAuthoredJoin(request, line, arc, relation.Second, i == 0 ? WireEnd3d.Start : WireEnd3d.End))
                 return new(WireConstraintKind.Tangent, firstLine ? relation.First : relation.Second,
                     firstLine ? relation.Second : relation.First)
                 {
@@ -146,26 +146,48 @@ public static partial class SketchConstraintSolver
         return null;
     }
 
-    private static bool IsAuthoredJoin(ReadOnlySpan<WireConstraint3d> constraints, WireOperand a, WireOperand b)
+    private static bool IsAuthoredJoin(WireSolveRequest3d request, WireOperand line, WireOperand arc, int edge, WireEnd3d tip)
     {
-        if (!a.IsFitPoint || !b.IsFitPoint)
-            return false;
-        if (a.Point == b.Point)
+        if (line.IsFitPoint && line.Point == arc.Point)
             return true;
-        foreach (var c in constraints)
-            if (c.Kind == WireConstraintKind.Coincident && !c.FirstIsReference && !c.SecondIsReference &&
-                (c.First == a.Point && c.Second == b.Point || c.First == b.Point && c.Second == a.Point))
+        foreach (var c in request.Constraints)
+        {
+            if (line.IsFitPoint)
+            {
+                if (c.Kind == WireConstraintKind.Coincident && !c.FirstIsReference && !c.SecondIsReference &&
+                    (c.First == line.Point && c.Second == arc.Point || c.First == arc.Point && c.Second == line.Point))
+                    return true;
+            }
+            else if (JoinsIncludedEdge(request, c, arc.Point, edge, tip))
                 return true;
+        }
         return false;
     }
 
     private static bool OnTargetCircle(WireSolveRequest3d request, int point, WireConstraint3d relation)
     {
         foreach (var c in request.Constraints)
+        {
             if (c.Kind == WireConstraintKind.PointOnArc && !c.FirstIsReference && c.First == point &&
                 c.Second == relation.Second && c.SecondIsReference == relation.SecondIsReference)
                 return true;
+            if (relation.SecondIsReference && JoinsIncludedEdge(request, c, point, relation.Second))
+                return true;
+        }
         return false;
+    }
+
+    // tangent_kind needs the authored line tip. tangent_relation only checks the other
+    // operand's wire ID for a circular edge, regardless of which trim point it names.
+    private static bool JoinsIncludedEdge(WireSolveRequest3d request, WireConstraint3d c, int point, int edge,
+        WireEnd3d? tip = null)
+    {
+        if (c.Kind != WireConstraintKind.Coincident || c.FirstIsReference == c.SecondIsReference ||
+            (c.FirstIsReference ? c.Second : c.First) != point)
+            return false;
+        var slot = c.FirstIsReference ? c.First : c.Second;
+        return (uint)slot < (uint)request.References.Length && request.References[slot].EdgePoint is { } source &&
+            source.Edge == edge && (!tip.HasValue || source.Tip == tip.Value);
     }
 
     // cad-geom/src/constraint.rs::values::point_to_curve_distance_sq evaluates the same

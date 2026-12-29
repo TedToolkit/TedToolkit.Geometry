@@ -67,6 +67,33 @@ public readonly record struct WireReference3d
     public static WireReference3d FromCircle(Circle3d circle, WireSpace3d space = WireSpace3d.Component) =>
         FromCirclePoints(ConstraintGeometry3d.CirclePoints(circle.Center, circle.Frame.XAxis, circle.Frame.YAxis, circle.Radius, 0), space);
 
+    // wire_solve.rs::operand reads the actual first/last samples of an included edge.
+    // curve_operand reads its exact circle independently of those samples.
+    internal (Point3d Start, Point3d End)? EdgeTips { get; private init; }
+    internal (int Edge, WireEnd3d Tip)? EdgePoint { get; private init; }
+
+    /// <summary>Includes a round model edge with its supporting circle and ordered trim endpoints.</summary>
+    /// <remarks>Supply the first and last positions of the included edge in their source order.
+    /// Replace this slot on rebuild to update its circle and both endpoints in the same solve.</remarks>
+    public static WireReference3d FromCircularEdge(Circle3d circle, Point3d start, Point3d end,
+        WireSpace3d space = WireSpace3d.Component) =>
+        FromCircle(circle, space) with { EdgeTips = (start, end) };
+
+    /// <summary>Creates a point slot bound to one end of an included line or circular edge.</summary>
+    /// <param name="edge">The slot of a <see cref="FromLine"/> or <see cref="FromCircularEdge"/> in <see cref="WireSolveRequest3d.References"/>.</param>
+    /// <param name="tip">Which end of the included edge to use.</param>
+    /// <param name="space">The coordinate space shared with the included edge.</param>
+    /// <returns>A fixed point whose position is read from the edge on every solve.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The edge slot is negative or the tip is invalid.</exception>
+    public static WireReference3d FromEdgeEndpoint(int edge, WireEnd3d tip,
+        WireSpace3d space = WireSpace3d.Component)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(edge);
+        if ((uint)tip > (uint)WireEnd3d.End)
+            throw new ArgumentOutOfRangeException(nameof(tip));
+        return new WireReference3d(WireReferenceKind.Point, space, resolved: true) { EdgePoint = (edge, tip) };
+    }
+
     /// <summary>Creates a reference to the current location of a model plane or planar model face.</summary>
     public static WireReference3d FromModelPlane(Plane3d plane) =>
         new(WireReferenceKind.ModelPlane, WireSpace3d.Component, resolved: true, plane: plane);
