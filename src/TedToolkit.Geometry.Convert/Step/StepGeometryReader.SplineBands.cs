@@ -174,7 +174,7 @@ public sealed partial class StepGeometryReader
                     var guide = new BSplineCurve2d(1, increasing ? [start, end] : [end, start],
                         [range.Min, range.Min, range.Max, range.Max]);
                     var loop = new LoopRecord([new(use.Edge, null, use.IsReversed, UvCurveConverter.ToRecord(guide))]);
-                    result.Add((along, new(loop, range, new(cut, cut), 0, increasing != use.IsReversed)));
+                    result.Add((along, new(loop, range, new(cut, cut), increasing != use.IsReversed)));
                 }
             }
 
@@ -270,7 +270,7 @@ public sealed partial class StepGeometryReader
             return false;
 
         var loop = new LoopRecord([new(use.Edge, null, use.IsReversed, UvCurveConverter.ToRecord(curve))]);
-        rim = new(loop, range, transverse, reach, increasing != use.IsReversed);
+        rim = new(loop, range, transverse, increasing != use.IsReversed);
         return true;
 
         bool HasClosedOrbit() => edge.Curve switch
@@ -342,7 +342,7 @@ public sealed partial class StepGeometryReader
     private bool TryReadSplineRim(ulong faceId, FaceBoundaryUse[] boundary, StepFaceTopology topology, ulong supportId,
         PeriodicSplineSurface3d support, double tolerance, [NotNullWhen(true)] out LoopRecord? rim)
     {
-        var uses = ReadSplineLoopUses(faceId, boundary, topology, supportId, support, tolerance);
+        var uses = ReadSplineLoopUses(faceId, boundary, topology, supportId, support, tolerance, out _);
         return BrepConverter.TryRecoverFittedParameterLoop(support.Spline, topology.Edges, uses, out rim, tolerance);
     }
 
@@ -460,17 +460,16 @@ public sealed partial class StepGeometryReader
     private static double Along(Point2d point, SurfaceParameterAxis axis) => axis == SurfaceParameterAxis.U ? point.X : point.Y;
 
     private readonly record struct StepFittedSplineRim(LoopRecord Loop, ParameterInterval Interval,
-        ParameterInterval Transverse, double Reach, bool IsIncreasing);
+        ParameterInterval Transverse, bool IsIncreasing);
 
     private sealed partial class StepFaceTopology
     {
         internal void CoverFittedSplineRim(ulong face, BSplineSurface spline, int edge, StepFittedSplineRim rim, double tolerance)
         {
-            if (!(rim.Reach > tolerance))
-                return;
-
-            var reach = MeasureFittedSplineEdgeTolerance(spline, rim.Loop.Trims[0], edge, tolerance);
-            if (!(reach <= MaximumImportTolerance))
+            // A small fit residual at the stations does not rule out an intervening excursion.
+            var reach = MeasureFittedSplineEdgeTolerance(spline, rim.Loop.Trims[0], edge, tolerance,
+                periodic: new PeriodicSplineSurface3d(spline));
+            if (!(reach.Tolerance <= MaximumImportTolerance))
                 throw new StepGeometryException(face, "A fitted rim lies off the face beyond the allowed edge tolerance.");
             CoverSplineGap(edge, reach);
         }

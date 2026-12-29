@@ -86,14 +86,7 @@ public sealed partial class StepGeometryReader
             // Keep the measured allowances local to successful planar trim recovery.
             foreach (var loop in uses)
             foreach (var use in loop)
-            {
-                var edge = Edges[use.Edge];
-                if (!(use.EdgeTolerance > edge.Tolerance))
-                    continue;
-                Edges[use.Edge] = edge with { Tolerance = use.EdgeTolerance };
-                RaiseEndpointReach(edge.StartVertex!.Value, use.EdgeTolerance);
-                RaiseEndpointReach(edge.EndVertex!.Value, use.EdgeTolerance);
-            }
+                CoverSplineGap(use.Edge, new(use.EdgeTolerance, true));
         }
     }
 }

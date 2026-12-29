@@ -215,7 +215,7 @@ public sealed partial class StepGeometryReader
 
         var regions = solid && !readAsSheets ? CreateSolidRegions(shells.Count) :
             CreateModelRegions(closed, recoverCavities: readAsSheets && solid);
-        return topology.Build(id, [.. loops], [.. faces], shellRecords.MoveToImmutable(), regions);
+        return topology.Build(id, [.. loops], [.. faces], shellRecords.MoveToImmutable(), regions, import);
     }
 
     internal static ImmutableArray<RegionRecord> CreateSolidRegions(int count)

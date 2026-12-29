@@ -257,6 +257,12 @@ face and its model-space contact point in millimeters. Additional faces
 with retained contacts are counted in the same note. The notes follow
 the result selected by feature-tolerance recovery.
 
+For spline faces, inspect `ReadSolids` results through each imported body's
+`Notes` and the tolerances on `Record.Edges`. Fitting a trim can increase
+an edge tolerance within the fitting budget. A supplied trim with the
+same gap can indicate a discrepancy in the file. The diagnostic counts
+each affected edge once and gives the largest final tolerance in millimeters.
+
 `BrepOperations.FindOutlineTouch` can inspect a reconstructed body or a
 `BrepRecord`. It returns the first repeated vertex on a loop, vertex
 shared by two loops, or vertex within tolerance of an edge on another

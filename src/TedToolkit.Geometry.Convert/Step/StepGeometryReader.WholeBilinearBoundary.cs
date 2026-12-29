@@ -85,7 +85,7 @@ public sealed partial class StepGeometryReader
             // Publish only after one distinct, connected use has been proved on every side.
             loop = new(trims.MoveToImmutable());
             for (var i = 0; i < uses.Length; i++)
-                CoverSplineGap(uses[i].Edge, reaches[i]);
+                CoverSplineGap(uses[i].Edge, new(reaches[i], true));
             return true;
         }
 

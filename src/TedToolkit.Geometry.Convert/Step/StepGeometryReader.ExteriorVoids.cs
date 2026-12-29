@@ -154,7 +154,7 @@ public sealed partial class StepGeometryReader
             trace.WasReadAsSheets = true;
             trace.RecoveredExteriorVoidFacets = true;
         }
-        return topology.Build(id, [.. loops], [.. faces], shells.MoveToImmutable(), CreateModelRegions(new bool[facets.Count]));
+        return topology.Build(id, [.. loops], [.. faces], shells.MoveToImmutable(), CreateModelRegions(new bool[facets.Count]), trace);
     }
 
     private sealed partial class StepFaceTopology

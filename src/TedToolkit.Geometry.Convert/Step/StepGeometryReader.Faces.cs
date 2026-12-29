@@ -218,6 +218,7 @@ public sealed partial class StepGeometryReader
     private sealed partial class StepFaceTopology(StepGeometryReader reader)
     {
         private readonly List<VertexRecord> _vertices = [];
+        private readonly HashSet<int> _offSurfaceEdges = [];
         private readonly Dictionary<ulong, int> _vertexIndices = [];
         private readonly Dictionary<ulong, int> _edgeIndices = [];
         private readonly Dictionary<(ulong First, ulong Last), int> _polygonEdges = [];
@@ -232,7 +233,7 @@ public sealed partial class StepGeometryReader
         }
 
         internal BrepRecord Build(ulong id, ImmutableArray<LoopRecord> loops, ImmutableArray<FaceRecord> faces,
-            ImmutableArray<ShellRecord> shells, ImmutableArray<RegionRecord> regions)
+            ImmutableArray<ShellRecord> shells, ImmutableArray<RegionRecord> regions, StepImportTrace? trace = null)
         {
             // Assembly::add_vertex and add_edge start each entity at the working STEP
             // tolerance. Publish that allowance together with the measured raises.
@@ -246,6 +247,11 @@ public sealed partial class StepGeometryReader
             try
             {
                 record.ValidateTopology(requireMatchingTrimParameters: true);
+                if (trace is not null && _offSurfaceEdges.Count > 0)
+                {
+                    trace.OffSurfaceEdgeCount = _offSurfaceEdges.Count;
+                    trace.LargestEdgeAllowance = _offSurfaceEdges.Max(index => edges[index].Tolerance);
+                }
                 return record;
             }
             catch (ArgumentException exception)

@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **57 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **58 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -1264,7 +1264,7 @@ recorded independently from the patch-set and Sketch candidates.
 
 2K4c ran 300 tests with 0 skips against 2E25 Geometry SHA-256 `940F50ABC7C30F96D3F69C97FC1DE67A07D16A7B5237FF55294E19D68484B10C`. Its TUnit report SHA-256 is `6CE6DB9D038A9D6A582656182A43066D9F09789F318A78EB1722269B2671D388`.
 
-Across 303 behavior candidates, 57 have targeted evidence and one is outside the managed scope. The remaining 245 include 22 partial items. There are 63 completed audit decisions and 9 partial audits, plus 13 host-side decisions.
+Across 303 behavior candidates, 58 have targeted evidence and one is outside the managed scope. The remaining 244 include 22 partial items. There are 63 completed audit decisions and 9 partial audits, plus 13 host-side decisions.
 
 ### Wave 2E26 and 2K4e — assembled patches, trimmed windings and projection updates
 
@@ -2265,6 +2265,48 @@ ellipse rows with their original IDs. All new runs were targeted.
 The latest unfiltered integration result remains 2E88.
 
 
+### Waves 2E96–2E97b — STEP fitted trims and winding seams
+
+**#35284.** The reader follows `solidcore-step/src/assembly.rs::raise_edges`
+and the body notes emitted after edge tolerances settle. With a file
+tolerance of 0.00001 mm, [StepSplineAllowanceNotesParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepSplineAllowanceNotesParityTests.cs)
+imports the same bowed edge with a supplied trim and with a fitted trim.
+Both cover the measured 0.000008 mm displacement. Only the supplied trim
+reports a file discrepancy. The second face can raise an already reported
+shared edge. The body counts it once and prints the final tolerance.
+[StepWholeBilinearBoundaryTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepWholeBilinearBoundaryTests.cs)
+checks the diagnostic on complete patch boundaries. This disposition
+covers the fit-slack reporting rule on the supported paths. The extent of
+the gap proof on other carriers is tracked under #32683.
+
+**#32683.** This supersedes the temporary winding exception in 2E94.
+The reader seats both seam copies before bounding their lifts. Each
+occurrence uses the guide allowance already earned by that edge. It
+commits the staged allowances after the loop succeeds. An unsupported
+lift or one over the growth limit falls back to the 17 stations.
+[StepWindingLiftParityTests](../../tests/TedToolkit.Geometry.Tests/StepTests/StepWindingLiftParityTests.cs)
+keeps the historical sample comparison separate from the lift bound.
+For the unit tangent coil the sample allowance is 0.004333620247404532 mm.
+The two lifts reach 0.005411590822098521 and 0.005425455947641276 mm.
+The tests retain the original cut, topology, guide and volume checks.
+The coil results use the pinned source algorithm and managed witnesses.
+Fresh native output on these inputs and coverage of additional support
+surfaces remain open.
+
+| Frozen Geometry | Targeted | Test assembly SHA-256 |
+| --- | ---: | --- |
+| 2E96b | 954/954 | `64685971F055752731296015915F9D0D4BB480DFA833E9AA6322DF379E43D090` |
+| 2E97 | 110/113 | `6F1719389B745CBB819FCD164E58570F689A0794DF459DBADA9B064ADBE8CBA9` |
+| 2E97b | 113/113 | `62279406D9432EC9BE8FB4C9EA03BD721B06A873A7649B8829D998F821589069` |
+
+2E96 stopped at compilation on a missing record namespace in a test.
+2E96b exercised the 98 STEP classes after the import fix. On 2E97 the
+three tangent-coil seam rows failed. All three IDs with matching arguments
+passed on 2E97b at scales 0.998, 1 and 1.002. The 2E97b receipt links 101
+batches with 14 resolved cases and zero pending rechecks. Its incremental
+build took 23.109 s, freezing took 27.700 s and TUnit took 36.636 s.
+The latest full Geometry result is still 2E88.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -2640,8 +2682,8 @@ classification is subject to correction from the actual managed comparison.
 | [`9558d35`](https://github.com/tangency-labs/solidcore/commit/9558d35f3e6098cc79449cc24f78ee09f4647e09) #34366 solidcore: a record's inside-out void shell is read as a void, not as material | Behavior | X1 | `crates/solidcore-kernel/src/kernel.rs` (+7) | Pending |
 | [`e22976c`](https://github.com/tangency-labs/solidcore/commit/e22976c7ab48b8986b429b4013868ca2957f3315) #34309 STEP import: a cut ball whose surface has a line from pole to pole is read as the ball, not as the piece cut off | Behavior | X1 | `crates/solidcore-step/src/assembly/seams.rs` (+2) | Pending |
 | [`ee6d3e1`](https://github.com/tangency-labs/solidcore/commit/ee6d3e1a2d84a5c92af681ec8576eef500d96205) #33979 STEP import: a cone face that is a cylinder to rounding error no longer loses its whole solid (#33823) | Behavior | X2 | `crates/solidcore-cadir/src/lib.rs` (+9) | Pending |
-| [`76267e0`](https://github.com/tangency-labs/solidcore/commit/76267e068d479577a9b665131ed983019c544478) #32683 STEP import: an edge's tolerance covers its pcurve's gap between the 17 samples (#17740) | Behavior | X2 | `crates/solidcore-kernel/src/curve/line.rs` (+5) | Partial — wave 2E94 ordinary open spline loops, generated five-edge proof in both frames and growth fallback. Periodic supports, generated seam allowances and other carriers remain |
-| [`6491347`](https://github.com/tangency-labs/solidcore/commit/64913472b7a0629a98b91168ad2c79bd952e253e) #35284 STEP import: a pcurve's fit slack raises its edge without saying the file is off (#35256) | Behavior | X2 | `crates/solidcore-step/src/assembly.rs` | Pending |
+| [`76267e0`](https://github.com/tangency-labs/solidcore/commit/76267e068d479577a9b665131ed983019c544478) #32683 STEP import: an edge's tolerance covers its pcurve's gap between the 17 samples (#17740) | Behavior | X2 | `crates/solidcore-kernel/src/curve/line.rs` (+5) | Partial — waves 2E94 and 2E97b cover open spline loops, winding rims and seated seam copies. Other carriers and fresh native coil output remain |
+| [`6491347`](https://github.com/tangency-labs/solidcore/commit/64913472b7a0629a98b91168ad2c79bd952e253e) #35284 STEP import: a pcurve's fit slack raises its edge without saying the file is off (#35256) | Behavior | X2 | `crates/solidcore-step/src/assembly.rs` | Verified — wave 2E96b distinguishes fit slack from producer gaps and retains one shared-edge note at the final allowance |
 | [`263a5c9`](https://github.com/tangency-labs/solidcore/commit/263a5c97380df556c014b08b188a921b5747308b) #34147 STEP import: a spline that touches the axis at both ends, turned past half a turn, comes back whole | Behavior | X1 | `crates/solidcore-kernel/src/eval/form.rs` (+6) | Pending |
 | [`f35c421`](https://github.com/tangency-labs/solidcore/commit/f35c421526c6fe5c0d6331da539a8313435739d9) #30509 STEP: a part number and revision survive our own export and import, and placeholders like UNKNOWN are not taken as part numbers | Behavior | X3 | `crates/solidcore-step/src/write.rs` (+2) | Verified — waves 1A–1B (strings and metadata) |
 

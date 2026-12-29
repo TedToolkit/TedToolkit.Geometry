@@ -93,6 +93,7 @@ public sealed partial class StepGeometryReader
             throw new StepGeometryException(faceId, "A spline face with several bounds requires an explicit outer bound.");
         var tolerance = GetFaceTolerance(faceId);
         ParameterLoopUse[][] loopUses;
+        var tookGiven = false;
         try
         {
             loopUses = ReadUses(spline, repairDistantTrim: false);
@@ -110,7 +111,7 @@ public sealed partial class StepGeometryReader
             if (BrepConverter.TryRecoverFittedParameterLoop(spline, topology.Edges, uses, out var loop, tolerance, faceDomain) ||
                 (faceDomain is null && BrepConverter.TryRecoverTrackedSplineParameterLoop(spline, topology.Edges, uses, out loop, tolerance)))
             {
-                topology.CoverSplineLoopGaps(faceId, spline, loop!, tolerance);
+                topology.CoverSplineLoopGaps(faceId, spline, loop!, tolerance, tookGiven);
             }
             else if (!(singleBoundary && bounds.HasOuterEdge && RequireEntity(supportId).Name == "B_SPLINE_SURFACE_WITH_KNOTS" &&
                     topology.TryRecoverWholeBilinearBoundary(spline, boundaries[0], uses, tolerance, out loop)) &&
@@ -152,25 +153,35 @@ public sealed partial class StepGeometryReader
         ParameterLoopUse[][] ReadUses(BSplineSurface form, bool repairDistantTrim)
         {
             var support = new PeriodicSplineSurface3d(form);
-            return boundaries.Select(boundary =>
-                ReadSplineLoopUses(faceId, boundary, topology, supportId, support, tolerance, repairDistantTrim)).ToArray();
+            // Assembly::add_face_with_pcurves passes one producer flag for all loops.
+            // Rebuild it on a retry, before generated guides replace distant seeds.
+            tookGiven = false;
+            var all = new ParameterLoopUse[boundaries.Count][];
+            for (var i = 0; i < all.Length; i++)
+            {
+                all[i] = ReadSplineLoopUses(faceId, boundaries[i], topology, supportId, support, tolerance, out var supplied,
+                    repairDistantTrim);
+                tookGiven |= supplied;
+            }
+            return all;
         }
     }
 
     // solidcore-step/src/assembly.rs::raise_edges. Bound the distance in the edge's own
     // clock. If the proof fails or exceeds the growth cap, the caller samples the lift.
     internal static bool TryProveSplineEdgeTolerance(SurfaceBoundaryEdge edge, ICurve3d guide, BSplineSurface spline,
-        double tolerance, double current, out double reach)
+        double tolerance, double current, out double reach, out double guideReach,
+         double? previousGuideAllowance = null, bool continueEndSpans = true)
     {
         const double growthRatio = 1000;
         const double provedGapFactor = 2;
-        var held = Math.Min(current, Math.Min(tolerance, .001));
+        var held = Math.Min(current, previousGuideAllowance ?? Math.Min(tolerance, DefaultImportTolerance));
         var most = Math.Min(MaximumImportTolerance, growthRatio * tolerance);
-        reach = 0;
+        reach = guideReach = 0;
 
         // An authored guide may just leave the natural rectangle. The kernel evaluates
         // the continued end polynomial there. Clipping the guide would change the gap.
-        if (guide is BSplineCurve2d polynomial)
+        if (continueEndSpans && guide is BSplineCurve2d polynomial)
         {
             var box = spline.ActiveSurfaceBounds;
             foreach (var point in polynomial.ControlPoints)
@@ -191,8 +202,9 @@ public sealed partial class StepGeometryReader
         if (!edge.Curve.TryBoundLiftGap(guide, spline, out var bound, edge.Interval, .01 * held, .5 * held) ||
             !(provedGapFactor * bound <= most))
             return false;
-        if (provedGapFactor * bound > current)
-            reach = provedGapFactor * bound;
+        guideReach = provedGapFactor * bound;
+        if (guideReach > current)
+            reach = guideReach;
         return true;
     }
 
@@ -204,9 +216,39 @@ public sealed partial class StepGeometryReader
         {
             loop = unseated;
             seatedDomain = null;
-            var reaches = new double[gaps.Length];
-            var stagedTolerances = new Dictionary<int, double>();
             var periodic = nativeSeam ? new PeriodicSplineSurface3d(spline) : null;
+            if ((seatSeam || completeNativeLoop) && periodic is not null)
+            {
+                // Only the existing station admission is needed to decide whether the
+                // two winding copies can be placed. Discard these temporary allowances.
+                var seatingBounds = new Dictionary<int, double>();
+                for (var i = 0; i < gaps.Length; i++)
+                {
+                    var index = uses[i].Edge;
+                    var before = seatingBounds.GetValueOrDefault(index, Math.Max(tolerance, Edges[index].Tolerance));
+                    var sample = MeasureFittedSplineEdgeTolerance(spline, unseated.Trims[i], index, tolerance, before, periodic,
+                        seating: true);
+                    seatingBounds[index] = Math.Max(before, sample.Tolerance);
+                }
+
+                loop = BrepConverter.SeatStepSplineUSeams(periodic, unseated,
+                    edge => seatingBounds.GetValueOrDefault(edge, Math.Max(tolerance, Edges[edge].Tolerance)),
+                    out seatedDomain);
+                if (seatSeam && seatedDomain is null)
+                    return false;
+                if (completeNativeLoop)
+                {
+                    if (!BrepConverter.TryCompleteNativeStepSplineLoop(periodic, loop, out loop, out var completedDomain))
+                        return false;
+                    seatedDomain = completedDomain ?? seatedDomain ?? BrepConverter.ReadStepSplinePcurveDomain(periodic, loop);
+                }
+            }
+
+            // assembly.rs::add_face_with_pcurves seats the seam before raise_edges.
+            // Prove precisely the two traces the finished loop will publish.
+            var reaches = new StepTrimAllowance[gaps.Length];
+            var stagedTolerances = new Dictionary<int, double>();
+            var stagedGuides = new Dictionary<int, double>();
             for (var i = 0; i < gaps.Length; i++)
             {
                 var index = uses[i].Edge;
@@ -223,33 +265,22 @@ public sealed partial class StepGeometryReader
 
                     if (uses.Count(use => use.Edge == index) != 1)
                     {
-                        reaches[i] = reach;
+                        reaches[i] = StepTrimAllowance.FromLift(gaps[i], reach, tolerance, edge.Tolerance, producer: false);
                         continue;
                     }
                 }
 
                 var current = stagedTolerances.GetValueOrDefault(index, edge.Tolerance);
-                reaches[i] = MeasureFittedSplineEdgeTolerance(spline, loop.Trims[i], index, tolerance, current, periodic);
-                if (!(reaches[i] <= MaximumImportTolerance))
+                var guideReach = stagedGuides.GetValueOrDefault(index, GuideAllowance(index, tolerance));
+                reaches[i] = MeasureFittedSplineEdgeTolerance(spline, loop.Trims[i], index, tolerance, current, periodic,
+                    priorGuide: guideReach);
+                if (reaches[i].Tolerance > guideReach)
+                    stagedGuides[index] = reaches[i].Tolerance;
+                if (!(reaches[i].Tolerance <= MaximumImportTolerance))
                     return false;
                 // RaiseEdges reads the previous use's allowance. Apply the staged values after the loop has passed.
-                if (reaches[i] > current)
-                    stagedTolerances[index] = reaches[i];
-            }
-
-            if ((seatSeam || completeNativeLoop) && periodic is not null)
-            {
-                loop = BrepConverter.SeatStepSplineUSeams(periodic, unseated,
-                    edge => Math.Max(tolerance, stagedTolerances.GetValueOrDefault(edge, Edges[edge].Tolerance)),
-                    out seatedDomain);
-                if (seatSeam && seatedDomain is null)
-                    return false;
-                if (completeNativeLoop)
-                {
-                    if (!BrepConverter.TryCompleteNativeStepSplineLoop(periodic, loop, out loop, out var completedDomain))
-                        return false;
-                    seatedDomain = completedDomain ?? seatedDomain ?? BrepConverter.ReadStepSplinePcurveDomain(periodic, loop);
-                }
+                if (reaches[i].Tolerance > current)
+                    stagedTolerances[index] = reaches[i].Tolerance;
             }
 
             for (var i = 0; i < reaches.Length; i++)
@@ -257,28 +288,47 @@ public sealed partial class StepGeometryReader
             return true;
         }
 
-        internal void CoverSplineLoopGaps(ulong faceId, BSplineSurface spline, LoopRecord loop, double tolerance)
+        internal void CoverSplineLoopGaps(ulong faceId, BSplineSurface spline, LoopRecord loop, double tolerance, bool producer)
         {
             var chart = new PeriodicSplineSurface3d(spline);
-            if (chart.IsPeriodicU || chart.IsPeriodicV)
-                return;
-
+            var wrapped = chart.IsPeriodicU || chart.IsPeriodicV ? chart : null;
             foreach (var trim in loop.Trims)
             {
                 if (trim.Edge is not { } index)
                     continue;
 
-                var reach = MeasureFittedSplineEdgeTolerance(spline, trim, index, tolerance, proveOpenChart: true);
-                if (!(reach <= MaximumImportTolerance))
+                var reach = MeasureFittedSplineEdgeTolerance(spline, trim, index, tolerance, periodic: wrapped, producer: producer);
+                if (!(reach.Tolerance <= MaximumImportTolerance))
                     throw new StepGeometryException(faceId, "An edge lies off the spline face beyond the allowed edge tolerance.");
                 CoverSplineGap(index, reach);
             }
         }
 
-        // solidcore-step/src/assembly.rs::raise_edges. A certified lift covers every parameter,
+        // solidcore-step/src/assembly.rs::raise_edges. Distinguish the allowance needed
+        // to keep topology valid from evidence that the export itself missed a surface.
+        private readonly record struct StepTrimAllowance(double Tolerance, bool Report)
+        {
+            internal static StepTrimAllowance FromLift(double gap, double allowance, double tolerance, double current, bool producer)
+            {
+                // cover_edge records a guide's allowance before testing the spatial
+                // threshold. A previous face can have raised only the latter.
+                var fitSlack = !producer && gap <= 2 * Math.Min(tolerance, .001);
+                return new(allowance, allowance > current && !fitSlack && 1.5 * gap > current);
+            }
+        }
+
+        // The two occurrences of a seam share a spatial edge. A vertex or
+        // spatial allowance already on that edge cannot loosen a new guide's proof.
+        private readonly Dictionary<int, double> _guideAllowances = [];
+
+        private double GuideAllowance(int index, double tolerance) =>
+            Math.Max(Math.Min(tolerance, DefaultImportTolerance), _guideAllowances.GetValueOrDefault(index));
+
+        // A certified lift covers every parameter,
         // including short spans between the 17 fallback stations in the edge's original clock.
-        private double MeasureFittedSplineEdgeTolerance(BSplineSurface spline, TrimRecord use, int index, double tolerance,
-            double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null, bool proveOpenChart = false)
+        private StepTrimAllowance MeasureFittedSplineEdgeTolerance(BSplineSurface spline, TrimRecord use, int index, double tolerance,
+            double? stagedTolerance = null, PeriodicSplineSurface3d? periodic = null, bool producer = false, double? priorGuide = null,
+            bool seating = false)
         {
             const int samples = 16;
             const double surfaceGapMargin = 3;
@@ -286,11 +336,12 @@ public sealed partial class StepGeometryReader
             var edge = Modeled[index];
             var trace = UvCurveConverter.ToKernel((UvCurveRecord)use.ParameterCurve!);
             var current = Math.Max(tolerance, stagedTolerance ?? Edges[index].Tolerance);
-            // Fitted winding rims and seam copies use a wrapped or re-seated
-            // chart. Their lift is measured in that chart by the fallback below.
-            if (proveOpenChart && trace is ICurve3d guide &&
-                TryProveSplineEdgeTolerance(edge, guide, spline, tolerance, current, out var reach))
-                return reach;
+            // assembly.rs::raise_edges runs on both copies of a seam. Certify the
+            // original trim over the edge interval even on a reverse occurrence.
+            // A periodic guide outside this support requires the wrapped fallback.
+            if (!seating && trace is ICurve3d guide && TryProveSplineEdgeTolerance(edge, guide, spline, tolerance, current,
+                    out _, out var guideReach, priorGuide ?? GuideAllowance(index, tolerance), continueEndSpans: periodic is null))
+                return StepTrimAllowance.FromLift(guideReach * .5, guideReach, tolerance, current, producer);
 
             var domain = spline.ActiveSurfaceBounds;
             var gap = 0d;
@@ -310,14 +361,21 @@ public sealed partial class StepGeometryReader
 
             var allowance = surfaceGapMargin * gap;
             var required = gap <= .5 * current || allowance > MaximumImportTolerance ? edgeGapMargin * gap : allowance;
-            return required > current ? required : 0;
+            return StepTrimAllowance.FromLift(gap, required, tolerance, current, producer);
         }
 
-        private void CoverSplineGap(int index, double reach)
+        private void CoverSplineGap(int index, StepTrimAllowance raise)
         {
+            var reach = raise.Tolerance;
+            if (reach > 0)
+                _guideAllowances[index] = Math.Max(_guideAllowances.GetValueOrDefault(index), reach);
             var edge = Edges[index];
-            if (!(reach > edge.Tolerance))
+            if (!(reach > Math.Max(edge.Tolerance, reader.DistanceToleranceMillimeters)))
                 return;
+            // An earlier measured gap on a shared edge remains reportable even
+            // if a later, generated trim has a wider fitting allowance.
+            if (raise.Report)
+                _offSurfaceEdges.Add(index);
             Edges[index] = edge with { Tolerance = reach };
             RaiseEndpointReach(edge.StartVertex!.Value, reach);
             RaiseEndpointReach(edge.EndVertex!.Value, reach);
@@ -344,11 +402,12 @@ public sealed partial class StepGeometryReader
     }
 
     private ParameterLoopUse[] ReadSplineLoopUses(ulong faceId, FaceBoundaryUse[] boundary, StepFaceTopology topology,
-        ulong surfaceId, PeriodicSplineSurface3d support, double tolerance, bool repairDistantTrim = true)
+        ulong surfaceId, PeriodicSplineSurface3d support, double tolerance, out bool supplied, bool repairDistantTrim = true)
     {
         if (boundary.Length > SurfaceParameterCurves.MaximumBoundaryUses)
             throw new ArgumentOutOfRangeException(nameof(boundary));
 
+        supplied = false;
         var uses = new ParameterLoopUse[boundary.Length];
         var alternatives = new UvCurveRecord?[boundary.Length];
         var periodic = support.IsPeriodicU || support.IsPeriodicV;
@@ -371,6 +430,8 @@ public sealed partial class StepGeometryReader
                 seedIndices[seedCount++] = i;
                 firstSeedEdge ??= use.SourceEdge;
             }
+            if (first is not null && !isSeed && topology.Edges[edge].CurveLabel is null)
+                supplied = true;
             uses[i] = new(edge, use.IsReversed, first);
             alternatives[i] = second;
         }

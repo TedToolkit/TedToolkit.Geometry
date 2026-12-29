@@ -53,14 +53,25 @@ internal sealed class StepTangentCoilWireTests
         await Assert.That(reader.Context.DistanceUncertaintyMillimeters).IsEqualTo((double?)SourceUncertaintyMillimeters);
         var authoredSeam = reader.ReadEdge(36);
         var authoredCut = reader.ReadEdge(108);
+        var support = kernel.GetFace(new(wallIndex)).NurbsForm;
         var seam = wallLoop.Trims.Where(ContainsSeam).ToArray();
         await Assert.That(seam.Length).IsEqualTo(2);
         await Assert.That(seam[0].Edge).IsEqualTo(seam[1].Edge);
         await Assert.That(seam[0].IsReversed).IsNotEqualTo(seam[1].IsReversed);
+        var joint = kernel.GetEdge(new(seam[0].Edge!.Value));
+        var measured = StepWindingLiftParityTests.Inspect(joint, support, SourceUncertaintyMillimeters, seam);
+        await Assert.That(joint.Curve is BSplineCurve).IsTrue();
+        await Assert.That(joint.Interval).IsEqualTo(authoredSeam.Interval);
+        await Assert.That(joint.Tolerance).IsEqualTo(measured.Target).Within(1e-10);
         if (fixture == "step_tangent_coil_wire_scale1.stp")
         {
             var seamRecord = record.Edges[seam[0].Edge!.Value];
-            await Assert.That(seamRecord.Tolerance).IsEqualTo(0.004333620247404532).Within(1e-10);
+            await Assert.That(measured.Stations).IsEqualTo(0.004333620247404532).Within(1e-10);
+            await Assert.That(seamRecord.Tolerance).IsEqualTo(measured.Target).Within(1e-10);
+            await Assert.That(measured.Accepted).IsEqualTo(2);
+            await Assert.That(measured.AtFileAllowance).IsEqualTo(.005411590822098521).Within(1e-10);
+            await Assert.That(measured.Target).IsEqualTo(.005425455947641276).Within(1e-10);
+            await Assert.That(measured.Target).IsGreaterThan(measured.Stations);
             foreach (var use in seam)
             {
                 var curve = UvCurveConverter.ToKernel((UvCurveRecord)use.ParameterCurve!);
@@ -73,7 +84,12 @@ internal sealed class StepTangentCoilWireTests
             // Fixed SolidCore longest_drop_run joins the short high-side iso to the cubic
             // continuation. STEP assembly seats the two periodic copies after measuring reach.
             var seamRecord = record.Edges[seam[0].Edge!.Value];
-            await Assert.That(seamRecord.Tolerance).IsEqualTo(.003403080396102029).Within(1e-10);
+            await Assert.That(measured.Stations).IsEqualTo(.003403080396102029).Within(1e-10);
+            await Assert.That(seamRecord.Tolerance).IsEqualTo(measured.Target).Within(1e-10);
+            await Assert.That(measured.Accepted).IsEqualTo(1);
+            await Assert.That(measured.AtFileAllowance).IsEqualTo(.0051572997590123544).Within(1e-10);
+            await Assert.That(measured.Target).IsEqualTo(.005184239414239602).Within(1e-10);
+            await Assert.That(measured.Target).IsGreaterThan(measured.Stations);
             var sided = seam.OrderBy(use => ((SplineCurve2dRecord)use.ParameterCurve!).Controls[0].X).ToArray();
             await Assert.That(sided[0].IsReversed).IsTrue();
             await Assert.That(sided[1].IsReversed).IsFalse();
@@ -98,7 +114,13 @@ internal sealed class StepTangentCoilWireTests
         {
             // SmlibImportTrims and solidcore/topology/edgeuse/p3.rs::pick_seam_curve keep two distinct cubic traces.
             var seamRecord = record.Edges[seam[0].Edge!.Value];
-            await Assert.That(seamRecord.Tolerance).IsEqualTo(.00683370514973771).Within(1e-10);
+            await Assert.That(measured.Stations).IsEqualTo(.00683370514973771).Within(1e-10);
+            // The generated chart originally covered a different turn.
+            // Measure both seated copies, carrying the first allowance forward.
+            await Assert.That(measured.Accepted).IsEqualTo(2);
+            await Assert.That(measured.AtFileAllowance).IsEqualTo(.007172214973723011).Within(1e-10);
+            await Assert.That(measured.Target).IsEqualTo(.007213368244405521).Within(1e-10);
+            await Assert.That(seamRecord.Tolerance).IsEqualTo(measured.Target).Within(1e-10);
             var sided = seam.OrderBy(use => ((SplineCurve2dRecord)use.ParameterCurve!).Controls[0].X).ToArray();
             await Assert.That(sided[0].IsReversed).IsTrue();
             await Assert.That(sided[1].IsReversed).IsFalse();
@@ -126,7 +148,7 @@ internal sealed class StepTangentCoilWireTests
         await Assert.That(seamUses.All(use => use.Face.Index == wallIndex)).IsTrue();
         await Assert.That(seamUses.Count(use => use.IsUpper)).IsEqualTo(1);
 
-        // Pinned STEP edge allowances in the original four rim-edge clocks.
+        // Archived STEP provider allowances in the original four rim-edge clocks.
         var (firstStartTolerance, secondStartTolerance, firstCutTolerance, secondCutTolerance) = fixture switch
         {
             "step_tangent_coil_wire_scale1.stp" =>
@@ -146,7 +168,11 @@ internal sealed class StepTangentCoilWireTests
             var authored = reader.ReadEdge(sourceId);
             var use = wallLoop.Trims.Single(trim => trim.Edge is { } index && Matches(kernel.GetEdge(new(index)), authored));
             var edge = new BrepEdgeId(use.Edge!.Value);
-            await Assert.That(record.Edges[edge.Index].Tolerance).IsEqualTo(expectedTolerance).Within(1e-10);
+            var adjacent = record.Loops[record.Faces[adjacentFace].Loops.Single()].Trims.Single(trim => trim.Edge == use.Edge);
+            var rim = StepWindingLiftParityTests.SharedRim(kernel.GetEdge(edge), support, use,
+                kernel.GetFace(new(adjacentFace)).NurbsForm, adjacent, SourceUncertaintyMillimeters);
+            await Assert.That(rim.Stations).IsEqualTo(expectedTolerance).Within(1e-10);
+            await Assert.That(record.Edges[edge.Index].Tolerance).IsEqualTo(rim.Target).Within(1e-10);
             var radial = kernel.GetRadialEdgeUses(edge).ToArray();
             await Assert.That(radial.Length).IsEqualTo(2);
             await Assert.That(radial.Count(occurrence => occurrence.Face.Index == wallIndex)).IsEqualTo(1);

@@ -127,7 +127,7 @@ internal sealed class StepCoilWireNoSeamTests
 
         var reader = new StepGeometryReader(exchange, body.RepresentationContextId);
         await Assert.That(reader.Context.DistanceUncertaintyMillimeters).IsEqualTo((double?)1e-5);
-        // Pinned STEP allowances sampled in the two original edge charts.
+        // STEP allowances sampled in the two original edge charts on the archived provider.
         var (nativeStartTolerance, nativeCutTolerance) = fixture switch
         {
             "scale1_002" => (0.0034302299116658356, 0.0056613083916430915),
@@ -156,7 +156,38 @@ internal sealed class StepCoilWireNoSeamTests
             await Assert.That(radial.Count(use => use.Face.Index == capIndex)).IsEqualTo(1);
             await Assert.That(rim.StartVertex).IsEqualTo(rim.EndVertex);
             await Assert.That(kernel.GetVertex(rim.StartVertex!.Value).Point).IsEqualTo(authored.Start.Point);
-            var expectedTolerance = sourceId == ringSource ? nativeStartTolerance : nativeCutTolerance;
+            var historical = sourceId == ringSource ? nativeStartTolerance : nativeCutTolerance;
+            var proof = StepWindingLiftParityTests.SharedRim(rim, wallFace.NurbsForm, wallTrim,
+                capFace.NurbsForm, capTrim, body.ToleranceMillimeters);
+            await Assert.That(proof.Stations).IsEqualTo(historical).Within(1e-12);
+            if (sourceId == ringSource)
+            {
+                // The archived provider sampled the quarter-arc chart, not angles.
+                // These are the managed E93 proof receipts on the unchanged files.
+                await Assert.That(rim.Interval).IsEqualTo(new ParameterInterval(0, 4));
+                await Assert.That(rim.Curve is HomogeneousBSplineCurve or BSplineCurve { Weights.IsEmpty: false }).IsTrue();
+                var certified = fixture switch
+                {
+                    "pitch3_spans16_scale1" => .004481243408765275,
+                    "pitch3_spans16_scale0_998" => .00667379887863441,
+                    "pitch3_spans22_scale0_998" => .006673798878634186,
+                    "pitch1_125_spans22_scale0_996" => .00886483709803412,
+                    "scale1_002" => .0022888125209483815,
+                    _ => throw new InvalidOperationException($"Missing lift receipt for {fixture}.")
+                };
+                await Assert.That(proof.Accepted).IsGreaterThan(0);
+                await Assert.That(proof.Target).IsEqualTo(certified).Within(1e-12);
+                await Assert.That(proof.Target).IsLessThan(proof.Stations);
+            }
+            else if (fixture != "scale1_002")
+            {
+                // A single station exceeds half the file's 1000-fold cap.
+                // Pinning the old allowance here exercises the fallback itself.
+                await Assert.That(proof.LargestStation).IsGreaterThan(500 * body.ToleranceMillimeters);
+                await Assert.That(proof.Target).IsEqualTo(nativeCutTolerance).Within(1e-12);
+                await Assert.That(rim.Tolerance).IsEqualTo(nativeCutTolerance).Within(1e-12);
+            }
+            var expectedTolerance = proof.Target;
             await Assert.That(record.Edges[rimId.Index].Tolerance).IsEqualTo(expectedTolerance).Within(1e-12);
             await Assert.That(record.Vertices[rim.StartVertex!.Value.Index].Tolerance).IsEqualTo(expectedTolerance).Within(1e-12);
             await Assert.That(rim.Tolerance).IsGreaterThan(1e-5);

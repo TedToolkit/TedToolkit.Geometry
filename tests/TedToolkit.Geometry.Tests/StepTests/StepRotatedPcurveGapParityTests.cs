@@ -37,8 +37,9 @@ internal sealed class StepRotatedPcurveGapParityTests
 
             await Assert.That(sampled).IsLessThan(1e-12);
             await Assert.That(worst).IsGreaterThanOrEqualTo(.00075 * (1 - 1e-9));
-            var certified = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, Stated, Stated, out var reach);
+            var certified = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, Stated, Stated, out var reach, out var fit);
             await Assert.That(certified).IsTrue();
+            await Assert.That(fit).IsEqualTo(reach);
             await Assert.That(.5 * reach).IsGreaterThanOrEqualTo(worst);
             await Assert.That(reach).IsLessThanOrEqualTo(most);
         }
@@ -51,13 +52,15 @@ internal sealed class StepRotatedPcurveGapParityTests
     {
         var (patch, vertices) = Patch(rotated);
         var (edge, guide) = Side(vertices, 0, rotated);
-        var held = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, Stated, .002, out var reach);
+        var held = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, Stated, .002, out var reach, out var covered);
         await Assert.That(held).IsTrue();
         await Assert.That(reach).IsEqualTo(0d);
+        await Assert.That(covered).IsGreaterThan(.001);
+        await Assert.That(covered).IsLessThan(.002);
 
         // assembly.rs::raise_edges limits the increase to 1000 times the body allowance.
         // At 1e-6 the limit is .001 mm, below twice the .00075 mm peak.
-        var allowed = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, 1e-6, 1e-6, out _);
+        var allowed = StepGeometryReader.TryProveSplineEdgeTolerance(edge, guide, patch, 1e-6, 1e-6, out _, out _);
         await Assert.That(allowed).IsFalse();
     }
 

@@ -36,6 +36,8 @@ The round trip preserves the supported geometry and topology of the box. Passing
 | Read legacy BREP and CADIR geometry | Supported native/legacy record representations and their documented limits. |
 | Exchange operation and domain data | Converters cover profile, surface, thread, weld and other supported geometry records. [Capability index](https://github.com/TedToolkit/TedToolkit.Geometry/blob/development/docs/capabilities.md) |
 
+After STEP import, check each body’s `Notes` for edges that lie off their faces. Use `Record.Edges` to inspect individual tolerances, including allowances for fitted trims.
+
 ## Related packages
 
 Installing Convert brings in [TedToolkit.Geometry](https://www.nuget.org/packages/TedToolkit.Geometry) and [TedToolkit.Geometry.Record](https://www.nuget.org/packages/TedToolkit.Geometry.Record). Use [TedToolkit.Geometry.Ops](https://www.nuget.org/packages/TedToolkit.Geometry.Ops) to perform modeling through the record boundary.

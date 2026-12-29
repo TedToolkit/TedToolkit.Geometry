@@ -19,7 +19,7 @@ namespace TedToolkit.Geometry.Convert.Step;
 /// <param name="Record">The local B-rep geometry in millimeters.</param>
 /// <param name="FaceOrigins">The original face entity IDs in the record's face order.</param>
 /// <param name="ToleranceMillimeters">The working tolerance used for the body.</param>
-/// <param name="Notes">Diagnostics from topology assembly and feature-based tolerance adjustment.</param>
+/// <param name="Notes">Diagnostics for topology repair, measured edge gaps and feature-based tolerance adjustment.</param>
 public sealed partial record StepImportedBody(ulong EntityId, ulong SourceEntityId, ulong? RepresentationContextId, string Name,
     string? ProductName, BrepRecord Record, ImmutableArray<ulong> FaceOrigins, double ToleranceMillimeters,
     ImmutableArray<string> Notes)
@@ -294,6 +294,8 @@ public sealed partial class StepGeometryReader
         internal int RebuiltWallCount { get; set; }
         internal double HighestRebuiltWall { get; set; }
         internal int JoinedLoopCount { get; set; }
+        internal int OffSurfaceEdgeCount { get; set; }
+        internal double LargestEdgeAllowance { get; set; }
         private (ulong Face, Coordinate3 Witness)? _firstUnjoined;
         private int _facesWithUnjoinedLoops;
 
@@ -303,21 +305,26 @@ public sealed partial class StepGeometryReader
             _facesWithUnjoinedLoops++;
         }
 
+        private static decimal WorkingTolerance(double tolerance) =>
+            decimal.Parse(tolerance.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+
         internal ImmutableArray<string> WithGeometryNotes(ImmutableArray<string> notes, double tolerance)
         {
             if (RecoveredExteriorVoidFacets)
                 notes = notes.Add("doubled void shells outside the outer shell are kept as open surfaces");
             if (FoldedWallCount > 0)
             {
-                // Assembly::finish_as_given prints the selected working tolerance in decimal model units.
-                var workingTolerance = decimal.Parse(tolerance.ToString("R", CultureInfo.InvariantCulture),
-                    NumberStyles.Float, CultureInfo.InvariantCulture);
-                var note = FormattableString.Invariant($"{FoldedWallCount} walls no wider than {workingTolerance} mm left out (an outline running out and back along itself)");
+                var note = FormattableString.Invariant($"{FoldedWallCount} walls no wider than {WorkingTolerance(tolerance)} mm left out (an outline running out and back along itself)");
                 notes = notes.Insert(RemovedSlivers.Count == 0 ? 0 : notes.Length, note);
             }
             if (RebuiltWallCount > 0)
                 notes = notes.Add(FormattableString.Invariant(
                     $"{RebuiltWallCount} walls of steps up to {HighestRebuiltWall:F3} mm deep built again (the file bounds each step's floor by the edges of the face above it)"));
+            // solidcore-step/src/assembly.rs::finish_as_given. The count and maximum
+            // belong to the accepted body, after every incident face has been read.
+            if (OffSurfaceEdgeCount > 0)
+                notes = notes.Add(FormattableString.Invariant(
+                    $"{OffSurfaceEdgeCount} edges lie off their faces' surfaces by more than {WorkingTolerance(tolerance)} mm: their tolerances are the gaps they have (up to {LargestEdgeAllowance:0.000e-0} mm)"));
             if (JoinedLoopCount > 0)
                 notes = notes.Add(FormattableString.Invariant($"{JoinedLoopCount} touching loops joined their neighboring face bounds."));
             if (_firstUnjoined is not { } first)

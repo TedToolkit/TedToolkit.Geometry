@@ -25,6 +25,9 @@ internal sealed class StepWholeBilinearBoundaryTests
         var result = StepGeometryReader.ReadSolids(exchange);
         await Assert.That(result.Failures.IsEmpty).IsTrue().Because(string.Join(" | ", result.Failures.Select(failure => failure.Message)));
         var read = result.Bodies.Single();
+        // assembly.rs::measure_boundary_edges names all four edges before any pcurve proof.
+        await Assert.That(read.Notes.Single(n => n.Contains("edges lie off", StringComparison.Ordinal))).IsEqualTo(
+            "4 edges lie off their faces' surfaces by more than 0.00001 mm: their tolerances are the gaps they have (up to 6.000e-5 mm)");
         var context = StepRepresentationContext.Read(exchange, read.RepresentationContextId!.Value);
         await Assert.That(context.DistanceUncertaintyMillimeters!.Value).IsEqualTo(StatedTolerance).Within(1e-14);
         await Assert.That(read.ToleranceMillimeters).IsEqualTo(StatedTolerance).Within(1e-14);
@@ -95,7 +98,10 @@ internal sealed class StepWholeBilinearBoundaryTests
     {
         var result = StepGeometryReader.ReadSolids(PatchSheet(Offset, "whole", liftAtP11: 2 * Offset));
         await Assert.That(result.Failures.IsEmpty).IsTrue().Because(string.Join(" | ", result.Failures.Select(failure => failure.Message)));
-        var record = result.Bodies.Single().Record;
+        var body = result.Bodies.Single();
+        await Assert.That(body.Notes.Single(n => n.Contains("edges lie off", StringComparison.Ordinal))).IsEqualTo(
+            "4 edges lie off their faces' surfaces by more than 0.00001 mm: their tolerances are the gaps they have (up to 1.200e-4 mm)");
+        var record = body.Record;
         var liftedCorner = record.Vertices.Select((vertex, index) => (vertex.Point, Index: index))
             .Single(item => item.Point.X == 10 && item.Point.Y == 10).Index;
         var higher = record.Edges.Where(edge => edge.StartVertex == liftedCorner || edge.EndVertex == liftedCorner).ToArray();
