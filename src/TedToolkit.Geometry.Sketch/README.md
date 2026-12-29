@@ -54,6 +54,7 @@ with the previous link and the new request. Source addresses follow the
 segment, circle and arc arrays in that order. When a silhouette completes
 the boundary, the solver matches the resulting contour geometrically.
 
+- To offset several connected curves, call `SketchConstraintSolver.SelectOffsetWalk` with the original picks. Use the returned walk's `TryReplay` to build one side or both. Read the surviving outputs on each side separately. An inside corner can omit a short segment that the outside still uses. A freeform chain keeps the complete input during trimming.
 - Run `SketchConstraintSolver.TryReduceOffsetChain` before assigning output IDs. For an inside offset that skips a short segment, keep the surviving sources in order. Rebuild the association if the segment later has room again.
 - Use `TryRebindProjectedFace` to refresh an unnamed, closed ring made of circular arcs. When only the seam changes, references keep the saved arc boundaries. Named references continue to follow their edge correspondence.
 - For a spatial segment or arc, pass the start and end fractions of the cut to `SketchConstraintSolver.TrimWire`. Use the returned point and constraint maps to update selections. A middle cut produces two survivors.

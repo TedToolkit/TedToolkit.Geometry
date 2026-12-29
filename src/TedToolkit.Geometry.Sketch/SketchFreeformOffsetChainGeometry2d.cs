@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace TedToolkit.Geometry.Sketch;
 
 /// <summary>Maps one directed curve of a certified offset chain to its bound points.</summary>
-/// <param name="Curve">The output arc or fit spline address in the expanded request.</param>
+/// <param name="Curve">The output segment, arc or fit spline address in the expanded request.</param>
 /// <param name="Start">The first point along the chain traversal.</param>
 /// <param name="End">The last point along the chain traversal.</param>
 public readonly record struct SketchFreeformOffsetChainCurve2d(SketchCurveRef2d Curve, int Start, int End);
@@ -21,22 +21,23 @@ public sealed class SketchFreeformOffsetChainGeometry2d
     private readonly ImmutableArray<SketchControlSpline2d> _controls;
     private readonly ImmutableArray<SketchFitSpline2d> _fits;
     private readonly ImmutableArray<Binding> _bindings;
-    private readonly (int Points, int Arcs, int Fits) _base;
+    private readonly (int Points, int Segments, int Arcs, int Fits) _base;
 
-    private sealed record Binding(int[] Nodes, int Center, bool Periodic, bool Reversed);
+    private sealed record Binding(int[] Nodes, int Center, bool Periodic, bool Reversed, bool Segment);
 
     private SketchFreeformOffsetChainGeometry2d(SketchFreeformOffsetChain2d association, SketchSolveRequest2d source,
         ImmutableArray<SketchPoint2d> points, ImmutableArray<Binding> bindings, double distance, bool closed, bool trimmed)
     {
         _association = association;
         _sources = [.. association.Sources.Select(item => item.Curve).Distinct()];
-        _base = (source.Points.Length, source.Arcs.Length, source.FitSplines.Length);
+        _base = (source.Points.Length, source.Segments.Length, source.Arcs.Length, source.FitSplines.Length);
         Points = points;
         Distance = distance;
         IsClosed = closed;
         IsTrimmed = trimmed;
         _bindings = bindings;
-        _segments = ImmutableArray.Create(source.Segments);
+        var segments = ImmutableArray.CreateBuilder<SketchSegment2d>();
+        segments.AddRange(source.Segments);
         _circles = ImmutableArray.Create(source.Circles);
         _conics = ImmutableArray.Create(source.Conics);
         _ellipses = ImmutableArray.Create(source.Ellipses);
@@ -50,7 +51,12 @@ public sealed class SketchFreeformOffsetChainGeometry2d
         {
             var start = binding.Nodes[0];
             var end = binding.Nodes[^1];
-            if (binding.Center >= 0)
+            if (binding.Segment)
+            {
+                outputs.Add(new(new(SketchCurveKind2d.Segment, segments.Count), start, end));
+                segments.Add(new(start, end));
+            }
+            else if (binding.Center >= 0)
             {
                 outputs.Add(new(new(SketchCurveKind2d.Arc, arcs.Count), start, end));
                 arcs.Add(binding.Reversed ? new(binding.Center, end, start, IsReversed: true, IsFixed: true) :
@@ -63,6 +69,7 @@ public sealed class SketchFreeformOffsetChainGeometry2d
             }
         }
         Outputs = outputs.MoveToImmutable();
+        _segments = segments.ToImmutable();
         _arcs = arcs.ToImmutable();
         _fits = fits.ToImmutable();
     }
@@ -70,7 +77,7 @@ public sealed class SketchFreeformOffsetChainGeometry2d
     /// <summary>Gets the base and derived points in request address order.</summary>
     public ImmutableArray<SketchPoint2d> Points { get; }
 
-    /// <summary>Gets the derived arcs and fit splines in directed output order.</summary>
+    /// <summary>Gets the derived segments, arcs and fit splines in directed output order.</summary>
     public ImmutableArray<SketchFreeformOffsetChainCurve2d> Outputs { get; }
 
     /// <summary>Gets the signed offset distance.</summary>
@@ -106,8 +113,8 @@ public sealed class SketchFreeformOffsetChainGeometry2d
         SketchConstraintSolver.SolveFreeformOffsetAttachments(CreateRequest(authored), _sources.AsSpan(), cancellationToken);
 
     internal bool Matches(SketchFreeformOffsetChain2d association, SketchSolveRequest2d source) =>
-        ReferenceEquals(association, _association) && _base == (source.Points.Length, source.Arcs.Length, source.FitSplines.Length) &&
-        source.Segments.Length == _segments.Length && source.Circles.Length == _circles.Length &&
+        ReferenceEquals(association, _association) && _base == (source.Points.Length, source.Segments.Length, source.Arcs.Length, source.FitSplines.Length) &&
+        source.Circles.Length == _circles.Length &&
         source.Conics.Length == _conics.Length && source.Ellipses.Length == _ellipses.Length && source.ControlSplines.Length == _controls.Length;
 
     internal SketchSolveRequest2d RebindAttachments(SketchFreeformOffsetChainGeometry2d previous, SketchSolveRequest2d authored,
@@ -140,7 +147,7 @@ public sealed class SketchFreeformOffsetChainGeometry2d
                 nodes[^1] = end;
                 for (var node = 1; node + 1 < nodes.Length; node++)
                     nodes[node] = Add(part.Sites[node]);
-                bindings.Add(new(nodes, part.IsArc ? Add(part.Center) : -1, part.Periodic, part.Sweep < 0));
+                bindings.Add(new(nodes, part.IsArc ? Add(part.Center) : -1, part.Periodic, part.Sweep < 0, part.IsSegment));
                 current = end;
             }
         }
@@ -161,7 +168,7 @@ public sealed class SketchFreeformOffsetChainGeometry2d
             {
                 var before = previous._bindings[index];
                 var after = bindings[index];
-                if ((before.Center >= 0) != (after.Center >= 0) ||
+                if (before.Segment != after.Segment || (before.Center >= 0) != (after.Center >= 0) ||
                     !Retain(before.Nodes[0], after.Nodes[0]) || !Retain(before.Nodes[^1], after.Nodes[^1]))
                     return null;
                 if (before.Center >= 0 && !Retain(before.Center, after.Center))
@@ -192,7 +199,7 @@ public sealed class SketchFreeformOffsetChainGeometry2d
         var rebound = ImmutableArray.CreateBuilder<Binding>(bindings.Count);
         foreach (var binding in bindings)
             rebound.Add(new(Array.ConvertAll(binding.Nodes, node => assigned[node]), binding.Center < 0 ? -1 : assigned[binding.Center],
-                binding.Periodic, binding.Reversed));
+                binding.Periodic, binding.Reversed, binding.Segment));
         return new(association, source, points.ToImmutable(), rebound.MoveToImmutable(), distance, plan.Closed, plan.CrossingCount != 0);
 
         int Add(Point2d point)

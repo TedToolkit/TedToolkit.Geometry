@@ -43,8 +43,13 @@ internal sealed partial class NativePreparedBrepContact
                 return new(best, Math.Max(best, ceiling));
         }
 
-        var ab = ScanBoundary(a, b, planesB, slabsB, tolerance, ceiling, best, work);
-        var ba = ScanBoundary(b, a, planesA, slabsA, tolerance, ceiling, ab.LowerBound, work);
+        var cylinderA = ReadDepthCylinder(first, Math.Min(first.Tolerance, tolerance * .25), work);
+        var cylinderB = ReadDepthCylinder(second, Math.Min(second.Tolerance, tolerance * .25), work);
+        if (TrySeparateRadially(a, b, cylinderA, cylinderB, tolerance, work, out var radial))
+            return new(0, radial);
+
+        var ab = ScanBoundary(a, b, planesB, slabsB, cylinderB, tolerance, ceiling, best, work);
+        var ba = ScanBoundary(b, a, planesA, slabsA, cylinderA, tolerance, ceiling, ab.LowerBound, work);
         return new(ba.LowerBound, Math.Max(ab.UpperBound, ba.UpperBound));
 
         void AddAxis(Vector3d axis)
@@ -113,13 +118,12 @@ internal sealed partial class NativePreparedBrepContact
     private readonly record struct DepthWorkItem(Face Chart, Piece Hull);
 
     private static BrepPenetrationDepth ScanBoundary(DepthSearchBody source, DepthSearchBody target, DepthFace[]? planes,
-        DepthSlab[] slabs, double tolerance, double ceiling, double best, PenetrationWork work)
+        DepthSlab[] slabs, DepthCylinder? enclosure, double tolerance, double ceiling, double best, PenetrationWork work)
     {
         var band = Math.Min(target.Body.Tolerance, tolerance * .25);
         var width = tolerance * .125;
         var core = planes is not null && ReadCore(target.Body, planes, slabs, target.Origin, tolerance, work);
         var pending = new PriorityQueue<DepthWorkItem, double>();
-        var enclosure = ReadDepthCylinder(target.Body, band, work);
         foreach (var support in source.Supports)
         {
             var limit = Math.Min(ceiling, CylindricalDepth(support.Chart, enclosure, work));

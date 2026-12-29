@@ -2099,6 +2099,66 @@ The 111-batch Geometry receipt has 17 resolved and zero pending rechecks.
 Unfiltered evidence stays at 2E88. These three groups used saved sources
 and authored tests. New native paired output remains uncaptured.
 
+### Wave 2E90 — preserve the authored curve interval and the offset walk
+
+All three behaviors below have new targeted evidence. Their bounds still
+matter when selecting a comparison from the queue.
+
+| Row | Pinned path and managed regression | Outstanding proof |
+| --- | --- | --- |
+| Q1 #33269 | `curve/curve/p9.rs::add_perpendicular_points`, `curve/curve/p4.rs` and the projected and offset curve derivatives reach `BrepOperations.GetFaceBoundaryEnds`. [Three witnesses](../../tests/TedToolkit.Geometry.Tests/ExactFaceCornerProceduralParityTests.cs) cover the projected Hermite curve and its chord, the reversed offset and the clipped conic. The quadratic height 1.5t − 2t² reaches 0.28125 at t = .375. | Transformed lines, segments, Hermite spans and supported conics use the existing derivative intervals. Nested procedural sources, composite curves and general surface carriers await independent verification. |
+| Q2 #33323 | `query/contact.rs::penetration`, `candidate_separating_cylinders` and `body_outside_cylinder` feed the bound in `BrepOperations.GetPenetrationDepth`. The [radial controls](../../tests/TedToolkit.Geometry.Tests/OpsTests/PenetrationPruningParityTests.cs) put the corner at x = y = √0.5 on a unit cylinder. A probe of the frozen 2E88 record entry spent all 2,000 polls in both orders. Both new rows enclose zero with upper bound less than 1e-9 for tolerance 1e-6. One fewer poll raises the work exception. The .96 radial witness still enters material. | This requires a proven parallel cylinder and opposing patches whose projected boxes certify the entire outside boundary. General curved separation and an independent native budget comparison remain open. |
+| K2 #32565 | `engine/src/cmd/sketch_modify.rs::offset_pool`, `chain` and `offset_group` map to [walk selection](../../tests/TedToolkit.Geometry.Sketch.Tests/OffsetWalkParityTests.cs) and [chain replay](../../tests/TedToolkit.Geometry.Sketch.Tests/OffsetChainReplayParityTests.cs). `SelectOffsetWalk` keeps the first picked closure, construction scope, stray picks and transitive coincident tips. `TryReplayOffsetChain` assembles each side from the same source. A mixed walk reaches the freeform trimmer before the short-line reduction. | The selection radius is 1e-4. An analytic chain requests joins within 1e-6. A pick can succeed when replay refuses. Single-curve special cases, multiple groups in one edit and native spline node selection require separate evidence. |
+
+#### Correcting the attained point
+
+The 2E90b grouped report contains a failed translated arc witness.
+At t = 3 / 2²⁸ a projected X of 1 + cos(t) rounded to the extremal value
+2 before subdivision reached the true turning parameter. Its Y was
+1.1175870895385742e−8. The [direction query](../../src/TedToolkit.Geometry/CurveDirectionalEnds.Procedural.cs)
+now isolates both child intervals before admitting a parent midpoint.
+Inside an accepted interval it first probes the one-sided derivatives,
+then estimates the station between opposite signs. It retains the existing
+variation certificate and the original endpoint order. The exact same
+argument row passes with the original 1e−8 point threshold.
+
+#### Release evidence and replay boundary
+
+| Targeted Release | Passed / total | TUnit report SHA-256 |
+| --- | ---: | --- |
+| 2E90b Geometry | 75/76 | `650C4C1CAAAF0E1C8D1B81524D1ABA1DCABCDBA52048B3180F9764A16AF5CFCD` |
+| 2E90b Sketch | 58/58 | `74ED8EB880FDF84679C4D5A0833276AA9D911A1594B5997CA796369A47456AB5` |
+| 2E90c Geometry | 76/76 | `D4EA710979F40A6C8A51F86C8F34050898904937408015905B0132C0943FEBC5` |
+| 2E90c Sketch | 64/64 | `747A7267DCFBC1ACC5420799CE403AB68C00590515167C391B47626D263BAA6C` |
+
+2E90 stopped during the build with missing TUnit files. Restoring the
+pinned package graph to scratch made the same Release build available.
+2E90c took 43.937 s for the incremental build and 35.371 s for the
+grouped runner. Sketch took 3.746 s and 1.773 s. The two lanes used
+the same kernel SHA-256 `35423E96F667FBDD017C131F782C7B1CC7F85E298A6E09EFA379AEF12632688C`.
+The original 2E89 receipt remains archived with SHA-256
+`ADAF020CEAC0F98FBE37C2A2CB58424CAE2718E8573567242D69EBC28DCE279E`.
+Its original 111-batch list includes 21 historical directories absent
+from this checkout. The local replay starts from the 90 surviving
+batches in their original order, after checking their evidence hashes.
+With 2E90b and 2E90c it covers 92 batches, 14 resolved cases and zero
+pending rechecks. Three earlier resolutions used evidence from the absent
+directories. The following former failures passed again in both argument
+replays on 2E90b and 2E90c.
+
+| Test class | Display arguments |
+| --- | --- |
+| `OrdinaryCylinderRimDraftParityTests` | (14.78, 44113.655202) |
+| `TryRoundSelectedToroidalNotchTests` | (2.33) |
+| `TrackedCylinderDraftChordRoundTests` | (14.78) |
+
+The coordinator compared the assembly, namespace, type, method signature
+and argument display string for each new pass. These three witnesses are
+additional to the 14 cases in the replay. The original chronology is
+preserved in the archived receipt. The latest cumulative unfiltered run
+is still 2E88. New native output and host transactions remain outside the
+evidence of these targeted lanes.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -2497,8 +2557,8 @@ classification is subject to correction from the actual managed comparison.
 | [`4fe170b`](https://github.com/tangency-labs/solidcore/commit/4fe170ba4dbcdc323427ebd9f04ef8c4980a5f88) #29374 perf(engine): model.edges measures a body's edges once per geometry, not on every call (#29328) | Audit | — | `crates/solidcore-kernel/src/query/api_queries.rs` (+1) | Reviewed — wave 2B-C1 verified combined arc length and midpoint query |
 | [`99e5228`](https://github.com/tangency-labs/solidcore/commit/99e52285d4412ebcea26aacacea4690580eea215) #33023 Hole threads: find tapped walls from exact geometry | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+1) | Pending |
 | [`d0d853d`](https://github.com/tangency-labs/solidcore/commit/d0d853ded8bf5a13120dead14f4497b8b04faf2b) #33545 solidcore: a probe's rays share the body's query cache instead of building it every ray | Audit | — | `crates/solidcore-kernel/src/query/brep.rs` (+3) | Reviewed — wave 2D5 fresh and cached scans and both missing-trim seam crossings pass |
-| [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 2E7 adds rational projected and offset spline extrema, including continued charts. Other procedural carriers remain open |
-| [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Partial — wave 2E23 signed subdivision, trimmed witnesses, cylinder ceilings and finite axial depth intervals. General curved pruning and work accounting remain open |
+| [`2e4da9c`](https://github.com/tangency-labs/solidcore/commit/2e4da9c7f2c2c9a61587d713c432a0821448ab4f) #33269 Drawing dimensions: read face_corners from exact geometry (#33268) | Behavior | Q1 | `crates/cad-geom/src/affine.rs` (+4) | Partial — wave 2E90c projected and offset segments, analytic conics and Hermite spans with trimmed stations. More composite and surface carriers need review |
+| [`1ef2a79`](https://github.com/tangency-labs/solidcore/commit/1ef2a79da25ea33545811ca99dc7ff01aa2d9396) #33323 Motion contact: a solid penetration query for ContactGeometry::depth | Behavior | Q2 | `crates/solidcore-kernel/src/query/contact.rs` (+2) | Partial — wave 2E90c radial exclusion on a certified finite cylinder and exterior patch hulls. General curved pruning and work replay pending |
 | [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Verified — wave 2E82 TryFixUvTrimCurves selects the sampled tolerance raise with previous coverage and model cap, with proof fallback and certified edits by default |
 | [`89026bf`](https://github.com/tangency-labs/solidcore/commit/89026bf88ebea1bf3dcaa7445ba7edfc7a41ff02) #33614 solidcore goldens: the below-tolerance cone test no longer pins the face count of a B-rep that the refusal drops (#32293) | Audit | — | `crates/goldens/src/units/primitive_primitive_creation_p2.rs` | Reviewed — reference scratch topology assertion removed; public refusal tracked in T1 |
 | [`f68e2e9`](https://github.com/tangency-labs/solidcore/commit/f68e2e9d1637f7fb052891bf1f0fa2dc32b2aef5) #33744 solidcore: a probe's ray hits are placed by their face, and plane and cylinder faces are crossed in closed form | Behavior | Q2 | `crates/solidcore-kernel/src/query/brep.rs` (+1) | Verified — waves 2D7–D9 plane and cylinder crossings, prepared face placement and stale labels |
@@ -2561,7 +2621,7 @@ classification is subject to correction from the actual managed comparison.
 | --- | --- | --- | --- | --- |
 | [`cfe31d5`](https://github.com/tangency-labs/solidcore/commit/cfe31d5c9748a9f3d4e921c8a82db14d5f3d112b) #25915 Pattern on Path: space copies by straight-line distance, so chain links meet pin to pin | Behavior | K1 | `crates/cad-geom/src/chord_step.rs` (+1) | Verified — waves 2D7–D9 chord stations, refusals and world placement on a bend |
 | [`69221a6`](https://github.com/tangency-labs/solidcore/commit/69221a690b0ae8582f080ac1c209a412c80591d8) #32191 Insert DXF with Keep Z: arcs, circles and polyline bulges come in as 3D arcs (#32162) | Behavior | K3 | `crates/cad-geom/src/placement3.rs` | Verified — wave 2E88 Keep Z text reader, units, world and object frames, bulges, layer wires and arc insertion order |
-| [`92ed52c`](https://github.com/tangency-labs/solidcore/commit/92ed52c4e451e42dfb606b15892036cfa0db001c) #32565 Sketch Offset: a short line overrun by its neighbours is dropped, not a reason to refuse the offset (#32535) | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Partial — wave 2K4c inside chamfer reduction, closed walk rotation, trimmed output and revival refusal. Full command assembly for mixed freeform chains remains open |
+| [`92ed52c`](https://github.com/tangency-labs/solidcore/commit/92ed52c4e451e42dfb606b15892036cfa0db001c) #32565 Sketch Offset: a short line overrun by its neighbours is dropped, not a reason to refuse the offset (#32535) | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Partial — wave 2E90c construction-aware walk, analytic run omission, retained IDs and mixed line, arc and spline replay on both sides. Group transactions and exact spline node selection pending |
 | [`0c68aa4`](https://github.com/tangency-labs/solidcore/commit/0c68aa4fa19b308b925547a34eb42f9cb45b7638) #30627 Opening a design: a projected circle keeps its saved arcs when only its seam moved | Behavior | K2 | `crates/cad-geom/src/sketch.rs` | Verified — wave 2K4c closed unnamed circle supports retain their saved pieces after a seam-only change, with distinct named and open controls |
 | [`58f402a`](https://github.com/tangency-labs/solidcore/commit/58f402afb51d65109f25391b99ce5def54f2da72) #32195 Sketch: 3D Tangent with 2D curves, model edges and planes, and 3D Perpendicular to planes | Behavior | K3 | `crates/cad-geom/src/constraint.rs` | Verified — wave 2E89 model references use the linked trim end on the first solve and after resize, with both operand orders |
 | [`e89bbde`](https://github.com/tangency-labs/solidcore/commit/e89bbdeb95b2541d1267b078d175a0e844504228) #32551 Sketch: a projected curved face keeps following later edits | Behavior | K2 | `crates/solidcore-kernel/src/eval/outline/pieces.rs` (+1) | Partial — wave 2E89 closed silhouettes, arc and rim assembly, source order and analytic face replay. General spline projections and freeform reach remain open |

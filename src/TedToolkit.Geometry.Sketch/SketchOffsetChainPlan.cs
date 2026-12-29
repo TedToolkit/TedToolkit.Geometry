@@ -12,6 +12,7 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
     internal sealed record Part(Point2d[] Sites, PlanarFitSpan[]? Cubics, bool Periodic = false, Point2d Center = default, double Sweep = 0)
     {
         public bool IsArc => Cubics is null;
+        public bool IsSegment { get; init; }
     }
 
     internal sealed record Path(Part[] Parts, int StartCrossing, int EndCrossing, bool Seam);
@@ -20,7 +21,7 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
     private readonly record struct Restricted(int Piece, SketchOffsetBezier Curve);
 
     public static SketchOffsetChainPlan? Build(SketchSolveRequest2d source, ReadOnlySpan<SketchOffsetSource2d> order,
-        double distance, CancellationToken cancellationToken)
+        double distance, CancellationToken cancellationToken, bool preserveForms = false)
     {
         try
         {
@@ -32,7 +33,7 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
             for (var index = 0; index < paths.Length; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var path = FitPath(raw, trimmed.Runs[index], trimmed.Crossings, ref work, cancellationToken);
+                var path = FitPath(raw, trimmed.Runs[index], trimmed.Crossings, ref work, cancellationToken, preserveForms);
                 if (path is null)
                     return null;
                 paths[index] = path;
@@ -47,7 +48,7 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
     }
 
     private static Path? FitPath(SketchOffsetChainSource raw, SketchOffsetChainTrimming.Run run,
-        SketchOffsetChainTrimming.Crossing[] crossings, ref int remaining, CancellationToken cancellationToken)
+        SketchOffsetChainTrimming.Crossing[] crossings, ref int remaining, CancellationToken cancellationToken, bool preserveForms)
     {
         var ranges = new List<Range>();
         for (var u = run.From; u < run.To - 1e-12;)
@@ -74,10 +75,16 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
             var piece = raw.Pieces[range.Piece];
             var end = start + 1;
             if (!piece.IsCorner)
-                while (end < ranges.Count && !raw.Pieces[ranges[end].Piece].IsCorner)
+                while (end < ranges.Count && !raw.Pieces[ranges[end].Piece].IsCorner &&
+                    (!preserveForms || !piece.Kind.Line && raw.Pieces[ranges[end].Piece].Kind == piece.Kind))
                     end++;
 
             var next = end == ranges.Count ? last : raw.Pieces[ranges[end].Piece].At(ranges[end].From, raw.Distance);
+            if (preserveForms && end < ranges.Count && !piece.IsCorner && !raw.Pieces[ranges[end].Piece].IsCorner)
+            {
+                var prior = ranges[end - 1];
+                next = SketchOffsetChainTrimming.Midpoint(raw.Pieces[prior.Piece].At(prior.To, raw.Distance), next);
+            }
             if (!Valid(node) || !Valid(next))
                 return null;
             if (piece.IsCorner)
@@ -88,6 +95,8 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
                     return null;
                 output.Add(new([node, next], null, Center: piece.Center, Sweep: sweep));
             }
+            else if (preserveForms && ExactRun(raw, ranges, start, end, node, next) is { } exact)
+                output.Add(exact);
             else
             {
                 var periodic = run.Seam && start == 0 && end == ranges.Count;
@@ -103,6 +112,56 @@ internal sealed record SketchOffsetChainPlan(SketchOffsetChainPlan.Path[] Paths,
 
         bool CanDrop(Range tip, Range neighbor) =>
             tip.To - tip.From < Sliver && !raw.Pieces[tip.Piece].IsCorner && !raw.Pieces[neighbor.Piece].IsCorner;
+    }
+
+    // trim.rs::exact_run uses the rounding allowance of the sketch, not
+    // the spline fit tolerance. An uncertain role goes through certification.
+    private static Part? ExactRun(SketchOffsetChainSource raw, List<Range> ranges, int start, int end,
+        Point2d first, Point2d last)
+    {
+        var firstPiece = raw.Pieces[ranges[start].Piece];
+        var kind = firstPiece.Kind;
+        var rounding = 1e-9 * (1 + Math.Max(first.DistanceTo(default), last.DistanceTo(default)));
+        var chord = last.OffsetFrom(first);
+        if (!(chord.Length > 1e3 * rounding))
+            return null;
+        if (kind.Line)
+        {
+            var a = firstPiece.At(0, raw.Distance);
+            var b = firstPiece.At(1, raw.Distance);
+            if (!b.OffsetFrom(a).TryUnitize(out var along) || chord.Dot(along) <= 0 ||
+                Math.Abs(first.OffsetFrom(a).Cross(along)) > rounding || Math.Abs(last.OffsetFrom(a).Cross(along)) > rounding)
+                return null;
+
+            // Certify simplicity on the straight interval itself. Its cubic
+            // representation is only used during the span pair checks.
+            var line = new Line2d(first, chord);
+            PlanarFitSpan proof = new(first, line.Evaluate(1d / 3), line.Evaluate(2d / 3), last, chord.Length);
+            return new([first, last], [proof]) { IsSegment = true };
+        }
+        if (kind.SignedRadius == 0)
+            return null;
+        var center = kind.Center;
+        var radius = Math.Abs(kind.SignedRadius) - Math.CopySign(1, kind.SignedRadius) * raw.Distance;
+        var from = first.OffsetFrom(center);
+        var to = last.OffsetFrom(center);
+        if (!(radius > 1e3 * rounding) || Math.Abs(from.Length - radius) > rounding || Math.Abs(to.Length - radius) > rounding)
+            return null;
+        var sweep = Math.Atan2(from.Cross(to), from.Dot(to));
+        if (kind.SignedRadius > 0 && sweep <= 0)
+            sweep += Math.Tau;
+        else if (kind.SignedRadius < 0 && sweep >= 0)
+            sweep -= Math.Tau;
+        var turned = 0d;
+        for (var i = start; i < end; i++)
+        {
+            var range = ranges[i];
+            var piece = raw.Pieces[range.Piece];
+            var p = piece.Foot(0).OffsetFrom(center);
+            var q = piece.Foot(1).OffsetFrom(center);
+            turned += Math.Abs(Math.Atan2(p.Cross(q), p.Dot(q))) * (range.To - range.From);
+        }
+        return Math.Abs(Math.Abs(sweep) - turned) < .5 ? new([first, last], null, Center: center, Sweep: sweep) : null;
     }
 
     private static Part? FitSpline(SketchOffsetChainSource raw, List<Range> run, Point2d first, Point2d last,

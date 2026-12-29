@@ -52,7 +52,7 @@ internal static partial class CurveDirectionalEnds
 
         bool SupportsSource(ICurve3d source)
         {
-            if (source is BSplineCurve)
+            if (source is BSplineCurve or Line3d or LineSegment3d or HermiteCurve3d || ConicCurve2d.Supports(source))
                 return true;
             if (source is not HomogeneousBSplineCurve rational)
                 return false;
@@ -87,7 +87,7 @@ internal static partial class CurveDirectionalEnds
                 var scale = (range.Max - range.Min) * tangent.ScaledLength().Magnitude;
                 if (double.IsFinite(scale) && rate.Magnitude * (hi - lo) <= Epsilon * scale)
                 {
-                    include(Evaluate(curve, middle));
+                    include(Evaluate(curve, Station(lo, middle, hi)));
                     return;
                 }
             }
@@ -99,10 +99,36 @@ internal static partial class CurveDirectionalEnds
                 include(Evaluate(curve, hi));
                 return;
             }
-            if (resolved)
-                include(Evaluate(curve, middle));
+            // A parent midpoint can round to the extreme projection well before its
+            // transverse coordinates have converged. Visit the isolated stations first.
             Search(lo, middle, depth + 1);
             Search(middle, hi, depth + 1);
+            if (resolved)
+                include(Evaluate(curve, middle));
+        }
+
+        double Station(double lo, double middle, double hi)
+        {
+            // As for a spline turning range, interpolate the projected tangent only inside
+            // the accepted enclosure. Use one-sided spans so a trim never has zero width
+            // and neither probe crosses a join or a reflected offset knot.
+            if (!(lo < middle && middle < hi) ||
+                !TryReadTangent(curve, new(lo, Math.BitIncrement(lo)), out var leftTangent) ||
+                !TryReadTangent(curve, new(Math.BitDecrement(hi), hi), out var rightTangent))
+                return middle;
+            var start = leftTangent.Dot(normal);
+            var end = rightTangent.Dot(normal);
+            if (!(start.IsFinite && end.IsFinite))
+                return middle;
+            var a = .5 * start.Low + .5 * start.High;
+            var b = .5 * end.Low + .5 * end.High;
+            if (end.Low <= 0 && end.High >= 0 && (start.Low > 0 || start.High < 0))
+                return hi;
+            if (start.Low <= 0 && start.High >= 0 && (end.Low > 0 || end.High < 0))
+                return lo;
+            return Math.Sign(a) != Math.Sign(b) && double.IsFinite(a - b)
+                ? double.Lerp(lo, hi, a / (a - b))
+                : middle;
         }
     }
 
@@ -140,6 +166,48 @@ internal static partial class CurveDirectionalEnds
         }
     }
 
+    private static bool TryReadSourceJet(ICurve3d source, Interval t, int order,
+        out SurfaceCertification.GapCurveJet jet)
+    {
+        if (source is BSplineCurve or HomogeneousBSplineCurve)
+            return SurfaceCertification.TryReadGapCurveJet(source, t, order, SplineKnotSide.Right, out jet);
+
+        jet = default;
+        if (source is Line3d line)
+        {
+            var direction = new RoundedVector3d(line.Direction);
+            jet = new(new RoundedVector3d(line.Origin) + direction * t, direction, default);
+        }
+        else if (source is LineSegment3d segment)
+        {
+            var start = new RoundedVector3d(segment.Start);
+            var direction = new RoundedVector3d(segment.End) - start;
+            jet = new(start + direction * t, direction, default);
+        }
+        else if (source is HermiteCurve3d hermite)
+        {
+            // Form the power coefficients from the displacement so a translation never enters the tangent.
+            var start = new RoundedVector3d(hermite.Start);
+            var delta = new RoundedVector3d(hermite.End) - start;
+            var first = new RoundedVector3d(hermite.StartDerivative);
+            var last = new RoundedVector3d(hermite.EndDerivative);
+            var quadratic = delta * 3 - first * 2 - last;
+            var cubic = first + last - delta * 2;
+            jet = new(start + ((cubic * t + quadratic) * t + first) * t,
+                (cubic * 3 * t + quadratic * 2) * t + first, cubic * 6 * t + quadratic * 2);
+        }
+        else
+        {
+            var span = CurveTaylorSpan.ReadLiftCurve(source, new(t.Low, t.High), default);
+            if (span.Length != 1 || !span[0].TryRead(t.Low, t.High, out var value))
+                return false;
+            // The Taylor series stores the coefficient of h², half the second derivative.
+            jet = new(new(value.X[0], value.Y[0], value.Z[0]), new(value.X[1], value.Y[1], value.Z[1]),
+                new(value.X[2] * 2, value.Y[2] * 2, value.Z[2] * 2));
+        }
+        return jet.Position.IsFinite && jet.First.IsFinite && jet.Second.IsFinite;
+    }
+
     private static bool TryReadTangent(ICurve3d curve, Interval t, out RoundedVector3d tangent)
     {
         tangent = default;
@@ -170,7 +238,7 @@ internal static partial class CurveDirectionalEnds
         }
 
         if (curve is ProjectedCurve3d projection &&
-            SurfaceCertification.TryReadGapCurveJet(projection.SourceCurve, t, 1, SplineKnotSide.Right, out var source))
+            TryReadSourceJet(projection.SourceCurve, t, 1, out var source))
         {
             // Project both members of the homogeneous first jet before differentiating X/W.
             var p = projection.ProjectControl(new(source.Position.X, source.Position.Y, source.Position.Z, 1));
@@ -187,8 +255,7 @@ internal static partial class CurveDirectionalEnds
             var active = offset.SourceInterval == offset.Domain && !offset.IsReversed
                 ? new ParameterInterval(t.Low, t.High)
                 : offset.Trim(new(t.Low, t.High)).SourceInterval;
-            if (!SurfaceCertification.TryReadGapCurveJet(offset.SourceCurve, new(active.Min, active.Max), 2,
-                    SplineKnotSide.Right, out var basis))
+            if (!TryReadSourceJet(offset.SourceCurve, new(active.Min, active.Max), 2, out var basis))
                 return false;
             tangent = basis.First;
             if (offset.Distance == 0)

@@ -12,8 +12,13 @@ internal sealed class SketchOffsetChainSource
     internal const double TailTolerance = SketchCertifiedOffset.Tolerance / 4;
     private const double Kink = SketchCertifiedOffset.Tolerance * .8;
 
+    // sketch/src/freeform_offset/trim.rs::Raw::chain remembers the analytic kind
+    // across the exact rational spans and any stationary-tail restriction.
+    internal readonly record struct Form(bool Line = false, Point2d Center = default, double SignedRadius = 0);
+
     internal readonly record struct Piece(BSplineCurve? Curve, Point2d Center = default, Vector2d Radial = default, double Sweep = 0)
     {
+        public Form Kind { get; init; }
         public bool IsCorner => Curve is null;
 
         public Point2d At(double t, double distance)
@@ -81,11 +86,21 @@ internal sealed class SketchOffsetChainSource
             var curve = SketchConstraintSolver.BuildFreeformOffsetSource(source, directed, cancellationToken);
             if (curve is null)
                 return null;
+            var kind = default(Form);
+            if (directed.Curve.Kind == SketchCurveKind2d.Segment)
+                kind = new(Line: true);
+            else if (directed.Curve.Kind == SketchCurveKind2d.Arc)
+            {
+                var arc = source.Arcs[directed.Curve.Index];
+                var center = source.Points[arc.Center].Position;
+                var radius = center.DistanceTo(source.Points[arc.Start].Position);
+                kind = new(Center: center, SignedRadius: directed.Forward != arc.IsReversed ? radius : -radius);
+            }
             foreach (var span in curve.GetBezierSpans())
             {
                 if (span.Degree == 1 && Planar(span.ControlPoints[0]).DistanceTo(Planar(span.ControlPoints[^1])) <= MinimumSpan)
                     continue;
-                spans.Add(new(span));
+                spans.Add(new(span) { Kind = kind });
                 if (spans.Count > MaximumSourcePieces)
                     return null;
             }
@@ -100,7 +115,7 @@ internal sealed class SketchOffsetChainSource
             var resolved = ResolveStationaryEnds(spans[index], cancellationToken);
             if (resolved is null)
                 return null;
-            spans[index] = resolved.Value;
+            spans[index] = resolved.Value with { Kind = spans[index].Kind };
         }
 
         var chain = new List<Piece>(spans.Count * 2);
