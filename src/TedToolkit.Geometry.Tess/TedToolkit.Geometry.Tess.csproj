@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Geometry tessellation and mesh generation for TedToolkit.Geometry.</Description>
+    <PackageTags>geometry;cad;brep;tessellation;mesh;tedtoolkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>

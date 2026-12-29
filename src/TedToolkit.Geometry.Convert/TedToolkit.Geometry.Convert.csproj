@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Geometry conversion and STEP import for TedToolkit.Geometry.</Description>
+    <PackageTags>geometry;cad;brep;step;convert;tedtoolkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>

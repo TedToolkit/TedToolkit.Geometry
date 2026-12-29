@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Managed double-precision geometry for .NET.</Description>
+    <Description>Pure C# double-precision CAD geometry kernel for .NET covering B-rep topology, curves, surfaces, and geometric measurement.</Description>
+    <PackageTags>geometry;cad;brep;double-precision;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

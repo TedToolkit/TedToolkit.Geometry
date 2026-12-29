@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Serializable geometry records for TedToolkit.Geometry.</Description>
+    <PackageTags>geometry;cad;brep;records;serialization;tedtoolkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>

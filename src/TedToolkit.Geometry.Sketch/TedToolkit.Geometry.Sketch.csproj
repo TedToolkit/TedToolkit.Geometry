@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Managed sketch geometry and constraints for TedToolkit.Geometry.</Description>
+    <PackageTags>geometry;cad;sketch;constraints;2d;tedtoolkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
