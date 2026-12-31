@@ -69,6 +69,10 @@ require a Rust build.
 - [SolidCore porting guide](docs/porting/README.md) for contributor workflow and batch receipts.
 - [Contributor and agent instructions](AGENTS.md) for coordination and verification.
 
+## Agent skill
+
+`TedToolkit.Geometry` ships the `use-tedtoolkit-geometry` skill inside its NuGet package (`skills/use-tedtoolkit-geometry/`). Install it into a consumer repository with `dotnet-package-skills install`.
+
 ## License
 
 TedToolkit.Geometry releases from this revision onward are licensed as a whole under the [MIT License](LICENSE).
