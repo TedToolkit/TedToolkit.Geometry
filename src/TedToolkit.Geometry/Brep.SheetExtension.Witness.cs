@@ -36,46 +36,83 @@ public sealed partial class Brep
         ArgumentNullException.ThrowIfNull(piece);
         var wall = RequireFaceForQuery(face);
         if (wall.ProceduralBlend is not null || wall.ProceduralSweep is not null ||
-            wall.DraftedSurface is not null || wall.SurfaceLabel is not null && !IsExactMovedEdgeExtrusion(wall))
+            wall.DraftedSurface is not null || wall.SurfaceLabel is not null && !IsExactMovedEdgeSupport(wall))
             return MovedSheetEdgeWitness.Unproved;
-        return CurveGapQueries.ReadMovedEdgeWitness(piece, wall.NurbsForm, Tolerance, cancellationToken);
+        return CurveGapQueries.ReadMovedEdgeWitness(piece, wall.NurbsForm, Tolerance, cancellationToken, wall.Plane);
     }
 
-    // query/curve_surface_gap.rs::net_to_surface_bound assigns zero residual to
-    // SurfOfExtrusion's own net. A portable label alone does not establish that.
-    private static bool IsExactMovedEdgeExtrusion(BrepFace wall)
+    // trim_extend/curved.rs::moved_edge_gap excludes procedural blends. The zero-residual
+    // cases in curve_surface_gap.rs::net_to_surface_bound apply to the support's
+    // own net. Reconstruct it before trusting a label on a transported face.
+    private static bool IsExactMovedEdgeSupport(BrepFace wall)
     {
-        if (wall.SurfaceLabel is not LinearExtrusionFaceLabel { SplineAxesSwapped: false, Extrusion.Profile: BSplineCurve } label ||
-            wall.ScrewSweepDefinition is not null || wall.NurbsForm.ActiveSurfaceBounds != label.AnalyticDomain ||
-            wall.Surface.ActiveSurfaceBounds != label.AnalyticDomain)
+        var clock = wall.NurbsForm.ActiveSurfaceBounds;
+        if (wall.ScrewSweepDefinition is not null || wall.Surface.ActiveSurfaceBounds != clock)
             return false;
 
         try
         {
-            // Only the original generator clock and the full translation interval
-            // qualify. A sub-tolerance change anywhere in the net still changes it.
-            return SameSplineChart(wall.NurbsForm, label.Extrusion.ToSplineForm(label.AnalyticDomain));
+            if (wall.SurfaceLabel is LinearExtrusionFaceLabel { SplineAxesSwapped: false, Extrusion.Profile: BSplineCurve } extrusion)
+                return clock == extrusion.AnalyticDomain &&
+                    SameSplineChart(wall.NurbsForm, extrusion.Extrusion.ToSplineForm(clock));
+
+            var label = wall.SurfaceLabel;
+            Bounds2d authored;
+            if (label is SphereFaceLabel or TorusFaceLabel)
+                authored = new(QuarterArcs(clock.U), QuarterArcs(clock.V));
+            else if (label is RevolutionFaceLabel { Revolution: { } revolution })
+            {
+                var along = revolution.ProfileParameterFirst ? clock.U : clock.V;
+                if (revolution.Profile is Circle3d or Ellipse3d)
+                    along = QuarterArcs(along);
+                authored = revolution.ProfileParameterFirst
+                    ? new(along, QuarterArcs(clock.V))
+                    : new(QuarterArcs(clock.U), along);
+            }
+            else
+                return false;
+
+            // SurfaceSplineForm.Create uses one spline unit per quarter turn.
+            // Rebuild entire enclosing arcs, then cut the original knot times.
+            // Multiplying a fractional spline parameter by π/2 would move it.
+            var source = SurfaceSplineForm.Create(label, authored).Spline;
+            return SameSplineChart(wall.NurbsForm, source.ActiveSurfaceBounds == clock ? source : source.Extract(clock));
         }
         catch (Exception unavailable) when (unavailable is ArithmeticException or ArgumentException or NotSupportedException)
         {
             return false;
         }
+
+        static ParameterInterval QuarterArcs(ParameterInterval chart) =>
+            new(Math.Floor(chart.Min) * ConicSplineForm.QuarterTurn, Math.Ceiling(chart.Max) * ConicSplineForm.QuarterTurn);
     }
 }
 
 public static partial class CurveGapQueries
 {
     internal static MovedSheetEdgeWitness ReadMovedEdgeWitness(BSplineCurve curve, BSplineSurface support,
-        double tolerance, CancellationToken token) =>
-        new LiftGapSearch(curve, support, support.ActiveSurfaceBounds, null, null, .01 * tolerance, tolerance, token)
-            .ReadMovedEdgeWitness(curve, support, tolerance, token);
+        double tolerance, CancellationToken token, PlanarSurface3d? plane = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var gap = plane is null ? 0 : MovedPlaneGap(plane, support);
+        if (!double.IsFinite(gap))
+            return MovedSheetEdgeWitness.Unproved;
+        if (CoversBilinearGap(curve, support, tolerance, gap, token))
+            return MovedSheetEdgeWitness.WithinTolerance;
+
+        // curve_surface_gap.rs::bisected_surface_gap_bound. The definition
+        // consumes part of the allowance. The fit floor keeps its input scale.
+        var limit = gap == 0 ? tolerance : ((RoundedInterval)tolerance - gap).Low;
+        return new LiftGapSearch(curve, support, support.ActiveSurfaceBounds, null, null, .01 * tolerance, tolerance, token)
+            .ReadMovedEdgeWitness(curve, support, tolerance, limit, gap, token);
+    }
 
     private sealed partial class LiftGapSearch
     {
         // Each cut is a required C0 corner or an equal subinterval. Drop first at
         // the middle and seed the next drops toward each end from their neighbor.
-        internal MovedSheetEdgeWitness ReadMovedEdgeWitness(BSplineCurve curve, BSplineSurface support, double tolerance,
-            CancellationToken token)
+        internal MovedSheetEdgeWitness ReadMovedEdgeWitness(BSplineCurve curve, BSplineSurface support, double tolerance, double limit,
+            double definitionGap, CancellationToken token)
         {
             var low = curve.DomainStart;
             var high = curve.DomainEnd;
@@ -125,10 +162,10 @@ public static partial class CurveGapQueries
                 var endpoint = Math.Max(piece.A.Gap.High, piece.B.Gap.High);
                 if (TryBoundCorrection(piece, out var correction, useDifferenceNets: true))
                 {
-                    if (endpoint > tolerance)
+                    if (endpoint > limit)
                         return MovedSheetEdgeWitness.PastTolerance;
                     var bound = ((RoundedInterval)endpoint + correction).High;
-                    if (bound <= tolerance)
+                    if (bound <= limit && (definitionGap == 0 || ((RoundedInterval)bound + definitionGap).High <= tolerance))
                         continue;
                     // With both thresholds at the body tolerance the relative term
                     // and the requested floor stay zero until an end goes over.

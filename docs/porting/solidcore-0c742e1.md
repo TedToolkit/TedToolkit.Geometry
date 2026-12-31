@@ -2719,6 +2719,34 @@ receipt links 120 batches with zero pending rechecks. The local
 unfiltered checkpoint remains 2E88. The test assembly SHA-256 is
 `80348186800895ED77F1C8882D500C66A04AA1401EB7B80777D29180FD05100A`.
 
+### Wave 2E102 — moved edges on analytic supports
+
+**N3 #32004.** The fitted edge check in
+`topology/brep/trim_extend/curved.rs::moved_edge_gap` uses the definition
+allowance from `query/curve_surface_gap.rs::net_to_surface_bound`.
+[SheetExtensionAnalyticSupportParityTests](../../tests/TedToolkit.Geometry.Tests/SheetExtensionAnalyticSupportParityTests.cs)
+covers sphere and torus patches cut between quarter turns and both axis
+orders of a placed revolution. The witness rebuilds the spline chart and
+compares knots, weights and controls. A changed net or a clock that
+cannot be recovered leaves the result unproved.
+
+[SheetExtensionPlaneWitnessParityTests](../../tests/TedToolkit.Geometry.Tests/SheetExtensionPlaneWitnessParityTests.cs)
+checks `plane_gap_bound` and `plane_net_to_surface_bound`. For a clamped
+bilinear patch, every projected control must fit inside the patch. The
+bound adds the twist of the fourth corner and the offset between the
+stored net and the plane. A large translated plane checks all four
+offsets against exact integer arithmetic. A jump at an interior knot
+prevents a whole-interval certificate. An inconclusive enclosure falls
+back to subdivision. Constructing extensions on arbitrary trims remains
+open.
+
+**Release verification.** The incremental build took 114.77 s. The
+targeted group passed 205/205 cases in 24 classes in 86.04 s.
+The runner checked 1002 frozen artifacts after execution. The
+receipt links 121 batches with zero pending rechecks. The local
+unfiltered checkpoint remains 2E88. The test assembly SHA-256 is
+`56836E96208AE4B9F88F4A7E1F3A8679BAAC623B42158E76CC56A5E9259A3639`.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -2771,7 +2799,7 @@ classification is subject to correction from the actual managed comparison.
 
 | Upstream change | Review | Batch | Representative path | Status |
 | --- | --- | --- | --- | --- |
-| [`aad18a6`](https://github.com/tangency-labs/solidcore/commit/aad18a6ac153b1dff67706507b51b33bd31f77d3) #32004 Surface Extend: prove the moved edge lies on its surface | Behavior | N3 | `crates/solidcore-kernel/src/kernel.rs` (+3) | Partial — wave 2E100f the exact full spline extrusion chart also admits a moved-edge certificate. Other support kinds and general trimmed sheets remain |
+| [`aad18a6`](https://github.com/tangency-labs/solidcore/commit/aad18a6ac153b1dff67706507b51b33bd31f77d3) #32004 Surface Extend: prove the moved edge lies on its surface | Behavior | N3 | `crates/solidcore-kernel/src/kernel.rs` (+3) | Partial — wave 2E102 checks exact extrusion, sphere, torus and revolution charts and bounds bilinear planes. General trimmed extensions and other carriers remain |
 | [`325db18`](https://github.com/tangency-labs/solidcore/commit/325db18503ea2a262fa0f6f4dfabaee178c228ad) #31352 Surface Extend: two strips at a corner extend at each other to meet and close it (#31078) | Behavior | N3 | `crates/solidcore-kernel/src/query/edge_turn.rs` (+1) | Partial — wave 2E79 The selected component can retain a prior joint when a distant component is present. Curved joins and general sewing remain open |
 | [`873cdd2`](https://github.com/tangency-labs/solidcore/commit/873cdd23f8f6d2b9079ff593abc26fd96332dcec) #32294 solidcore: trimming a curve to a plane past the plane's own edges keeps only the part on the plane, once | Behavior | N2 | `crates/solidcore-kernel/src/surface/plane/p2.rs` | Verified — wave 2A (plane domain source-clock clipping and overlaps) |
 | [`7881470`](https://github.com/tangency-labs/solidcore/commit/78814709a5b9f11b900755c61ed93fc666974418) #32334 solidcore: plane trim at zero tolerance keeps only the in-domain stretches (#32305) | Behavior | N2 | `crates/solidcore-kernel/src/surface/plane/p2.rs` (+1) | Verified — wave 2A (zero tolerance, clamped domain and boundary contacts) |
