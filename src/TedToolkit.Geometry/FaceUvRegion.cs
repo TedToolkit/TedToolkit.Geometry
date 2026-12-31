@@ -222,10 +222,18 @@ internal sealed partial class FaceUvRegion
     internal Point2d? FirstInteriorIsocurveSample(bool fixedU, double coordinate, double fraction, Bounds2d? domain = null,
         CancellationToken cancellationToken = default)
     {
+        foreach (var sample in InteriorIsocurveSamples(fixedU, coordinate, fraction, domain, cancellationToken))
+            return sample;
+        return null;
+    }
+
+    internal IEnumerable<Point2d> InteriorIsocurveSamples(bool fixedU, double coordinate, double fraction, Bounds2d? domain = null,
+        CancellationToken cancellationToken = default)
+    {
         var chart = domain ?? Domain;
         var fixedRange = fixedU ? chart.U : chart.V;
         if (!fixedRange.Contains(coordinate))
-            return null;
+            yield break;
         var range = fixedU ? chart.V : chart.U;
         Point3d start = fixedU ? new(coordinate, range.Min, 0) : new(range.Min, coordinate, 0);
         Point3d end = fixedU ? new(coordinate, range.Max, 0) : new(range.Max, coordinate, 0);
@@ -241,9 +249,8 @@ internal sealed partial class FaceUvRegion
                 continue;
             var sample = trace.EvaluateUv(parameters.Evaluate(fraction));
             if (IsInterior(sample))
-                return sample;
+                yield return sample;
         }
-        return null;
     }
 
     internal void Clip(CurveSurfaceOverlap overlap, List<CurveSurfacePointIntersection> points, List<CurveSurfaceOverlap> overlaps,

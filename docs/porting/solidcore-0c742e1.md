@@ -53,7 +53,7 @@ items require a scope decision on their geometry-producing portions.
 | Sheet, threads, welds and domain geometry | 12 | 4 | 1 | 17 | Kernel, Record, Convert, Ops. Develop/fold, thread geometry, weld strips and supported manufacturing geometry. |
 | Sketch, profiles and planar pattern | 9 | 0 | 0 | 9 | Sketch, Kernel, Ops. Headless solver and profile contracts. Review operation-only geometry in the appropriate owning module. |
 | Host and reference infrastructure | 0 | 12 | 4 | 16 | Reference tooling and boundary review. |
-| **Total** | **303** | **72** | **13** | **388** | **70 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
+| **Total** | **303** | **72** | **13** | **388** | **72 current-pin items verified, 22 partially verified and 1 reviewed outside managed scope** |
 
 ### Source-size census
 
@@ -1264,7 +1264,7 @@ recorded independently from the patch-set and Sketch candidates.
 
 2K4c ran 300 tests with 0 skips against 2E25 Geometry SHA-256 `940F50ABC7C30F96D3F69C97FC1DE67A07D16A7B5237FF55294E19D68484B10C`. Its TUnit report SHA-256 is `6CE6DB9D038A9D6A582656182A43066D9F09789F318A78EB1722269B2671D388`.
 
-Across 303 behavior candidates, 70 have targeted evidence and one is outside the managed scope. The remaining 232 include 22 partial items. There are 64 completed audit decisions and 8 partial audits, plus 13 host-side decisions.
+Across 303 behavior candidates, 72 have targeted evidence and one is outside the managed scope. The remaining 230 include 22 partial items. There are 64 completed audit decisions and 8 partial audits, plus 13 host-side decisions.
 
 ### Wave 2E26 and 2K4e — assembled patches, trimmed windings and projection updates
 
@@ -2681,6 +2681,44 @@ verification remains at 2E88. Test assembly SHA-256 follows.
 
 `32A878B4DB8A5B3964A5272739EC4A6C916CDF3FC3F21EBE47521DFED9285612`
 
+### Wave 2E101 — signed reach and exact face picks
+
+**Q2 #32664.** `crates/cad-geom/src/vector.rs` adds the geometry used by
+selection. [DirectionalReach](../../src/TedToolkit.Geometry/DirectionalReach.cs)
+maps `direction_between` to `TryGetDirection`, `reach_along` to `TryMeasure`
+and `arc_reach_along` to `TryMeasureArc`. The first point wins a tied
+maximum. A partial arc must reach both the other end and the supplied
+halfway point under the same rotation. A full turn takes its radial
+direction from the first end. The solver tests the stationary projections
+on the swept interval, including a minimum opposite the maximum.
+[DirectionalReachParityTests](../../tests/TedToolkit.Geometry.Tests/DirectionalReachParityTests.cs)
+ports all four `select_tests` groups. It also checks extreme direction
+scales and the transition to a full turn. The selection command belongs
+to the host.
+
+**Q2 #33410.** The caller supplies a face, a nearby point and a positive
+finite distance in model units. The managed
+[Brep.TryGetFacePointClearOfEdges](../../src/TedToolkit.Geometry/Brep.FacePickPoint.cs)
+follows `solidcore-kernel/src/query/api_queries.rs::face_point_clear_of_edges`
+and `solidcore-ops/src/measure.rs`. Chart seams are excluded from the
+clearance calculation. The search visits every interior interval on
+twenty lines in each surface direction, using the midpoint rule from
+`topology/face/p2.rs::interior_line_samples`. The required clearance
+is the smaller of the requested reach and half the best observed gap.
+The existing interior sampler still takes the first result at its
+own fraction. [ExactFacePickParityTests](../../tests/TedToolkit.Geometry.Tests/ExactFacePickParityTests.cs)
+ports the box and periodic-wall cases from `solidcore-ops/tests/measure.rs`.
+The ring from `doc/src/name_lookup.rs` checks both placements at 16
+angles each. The result must select the same face and clear the exact rim.
+The calling host owns the default distance and the stored-point fallback.
+
+**Release verification.** The incremental build took 101.11 s. The
+targeted group passed 90/90 cases in 15 classes in 4.31 s.
+The runner checked 1002 frozen artifacts after execution. The
+receipt links 120 batches with zero pending rechecks. The local
+unfiltered checkpoint remains 2E88. The test assembly SHA-256 is
+`80348186800895ED77F1C8882D500C66A04AA1401EB7B80777D29180FD05100A`.
+
 ### Additional native performance audits
 
 | Upstream | Disposition |
@@ -3072,7 +3110,7 @@ classification is subject to correction from the actual managed comparison.
 | [`93cbad4`](https://github.com/tangency-labs/solidcore/commit/93cbad4b301202172d98d0c2ea5be5c4166af6e3) #31319 Inspect Holes: an extruded ring's bore under a curved face is measured along its axis, not round it | Behavior | Q1 | `crates/solidcore-kernel/src/eval/query.rs` (+2) | Partial — wave 1F (exact extent and portable washer; native curved-roof Boolean imprint pending T2) |
 | [`8d8f4ef`](https://github.com/tangency-labs/solidcore/commit/8d8f4efe068f9c791734ec74c92dd392b0bc45f1) #31918 Measure: a body, a curved face or a circle measures to a datum plane, not to the plane's origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Verified — wave 1D (coalesced plane queries) |
 | [`076170d`](https://github.com/tangency-labs/solidcore/commit/076170dbf1514dc9ddc5efcd3b40a57012bd9cb2) #32388 Volume enclosure: read a G² to G⁴ round of constant radius on its definition | Behavior | Q3 | `crates/solidcore-blend/src/kernel_tests/blend_fillet_section_definition_box.rs` (+6) | Pending |
-| [`7042e4d`](https://github.com/tangency-labs/solidcore/commit/7042e4d9b782f989f9115b25050e5eaca95a8dff) #32664 model.select: one face/edge query for every host (RFC #32260 PR 2) | Behavior | Q2 | `crates/cad-geom/src/vector.rs` | Pending |
+| [`7042e4d`](https://github.com/tangency-labs/solidcore/commit/7042e4d9b782f989f9115b25050e5eaca95a8dff) #32664 model.select: one face/edge query for every host (RFC #32260 PR 2) | Behavior | Q2 | `crates/cad-geom/src/vector.rs` | Verified — wave 2E101 the pin moves the direction, extent and circular projection helpers into cad-geom |
 | [`97df951`](https://github.com/tangency-labs/solidcore/commit/97df951ff615cf22ce779767c689d66a9a20bd4d) #32674 Measure: the greatest distance to a datum plane is the height off the plane, not the way to its origin | Behavior | Q1 | `crates/cad-geom/src/plane_geom.rs` | Verified — wave 1D (coalesced plane queries) |
 | [`2c7cfcd`](https://github.com/tangency-labs/solidcore/commit/2c7cfcd7acf63caf8462211575ec252318315c13) #27913 Thickness Analysis: add rolling-ball method and clipped out-of-range colours | Behavior | Q2 | `crates/solidcore-kernel/src/eval/query.rs` (+4) | Pending |
 | [`874d892`](https://github.com/tangency-labs/solidcore/commit/874d892292da0a48ef3c9551aa7f5833c2f75569) #31062 solidcore: a trim's cover is checked before its edit is bounded: slowest ray 65-117 s to 15 s | Behavior | Q4 | `crates/solidcore-kernel/src/query/curve_surface_gap.rs` (+2) | Verified — wave 2E88 held-cover screening in the default edit and sweep paths, sampled gap, measured fallback and fast admission |
@@ -3084,7 +3122,7 @@ classification is subject to correction from the actual managed comparison.
 | [`29ba91f`](https://github.com/tangency-labs/solidcore/commit/29ba91f8b5202e388ad6dc0f874fef163953480a) #33889 Fast mode: raise an edited trim's edge tolerance from its samples instead of an interval proof (weld cut -45%) | Behavior | Q4 | `crates/solidcore-kernel/src/topology/face/p2.rs` | Verified — wave 2E82 TryFixUvTrimCurves selects the sampled tolerance raise with previous coverage and model cap, with proof fallback and certified edits by default |
 | [`89026bf`](https://github.com/tangency-labs/solidcore/commit/89026bf88ebea1bf3dcaa7445ba7edfc7a41ff02) #33614 solidcore goldens: the below-tolerance cone test no longer pins the face count of a B-rep that the refusal drops (#32293) | Audit | — | `crates/goldens/src/units/primitive_primitive_creation_p2.rs` | Reviewed — reference scratch topology assertion removed; public refusal tracked in T1 |
 | [`f68e2e9`](https://github.com/tangency-labs/solidcore/commit/f68e2e9d1637f7fb052891bf1f0fa2dc32b2aef5) #33744 solidcore: a probe's ray hits are placed by their face, and plane and cylinder faces are crossed in closed form | Behavior | Q2 | `crates/solidcore-kernel/src/query/brep.rs` (+1) | Verified — waves 2D7–D9 plane and cylinder crossings, prepared face placement and stale labels |
-| [`0e01816`](https://github.com/tangency-labs/solidcore/commit/0e01816c02ad1455c28f86443fb3cceb9907b6a8) #33410 Name lookup: a found face's pick point (face_triangles, pick_point) from the exact face, not the display mesh | Behavior | Q2 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Pending |
+| [`0e01816`](https://github.com/tangency-labs/solidcore/commit/0e01816c02ad1455c28f86443fb3cceb9907b6a8) #33410 Name lookup: a found face's pick point (face_triangles, pick_point) from the exact face, not the display mesh | Behavior | Q2 | `crates/solidcore-kernel/src/query/api_queries.rs` (+2) | Verified — wave 2E101 the exact trim query clears real edges and reselects the same face through a bore |
 | [`e39bb44`](https://github.com/tangency-labs/solidcore/commit/e39bb443afb5be121528a6695fbef1e98bf6cc47) #33746 solidcore: the nearest point on a spindle torus reaches the tube past the axis | Behavior | Q2 | `crates/solidcore-kernel/src/surface/surf_of_revolution/p3.rs` (+1) | Verified — wave 2E88 general planar generator, negative-radius witnesses, periodic seam, multiple minima and unclamped fallback |
 | [`c59c5da`](https://github.com/tangency-labs/solidcore/commit/c59c5da19c3e4b9ae60307c61f4458c908def591) #34343 Kernel: rounds on imported parts no longer refused as supports that never meet (sharp edge checked within tolerance) | Behavior | Q4 | `crates/solidcore-blend/src/blend/fillet_removal/chain.rs` (+2) | Partial — wave 2E88 continuous two-support proof before hemisphere chain removal. General connected topology repair remains open |
 | [`926cde5`](https://github.com/tangency-labs/solidcore/commit/926cde5dd7e5d528a18070209097693b78e201be) #33700 Kernel: measure absolute orthogonal distance in best_fit_plane_to_points | Behavior | Q1 | `crates/solidcore-kernel/src/geom/geom_utility/p2.rs` (+1) | Verified — wave 1A (existing behavior) |

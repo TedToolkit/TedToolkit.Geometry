@@ -57,6 +57,23 @@ Coordinates and tolerances use model units. The box volume is 6,000 cubic model 
 | Keep a leader on a sampled edge | Save `Polyline3d.GetNearestLengthFraction` at the pick. Read the same station with `GetPointAtLengthFraction` when the edge changes. |
 | Prepare exact drawing geometry | Set `OrthographicSceneOptions.DrawLines` to show selected placements while all placements participate in occlusion. Clip polylines, carry hidden-line dash phase across joins and place dimensions. Use `DrawingBreakMap.KeepsDirection` before displaying an angle across a view break. Lay out rotated text, table lines and arrows with `AnnotationTextFrame` and `AnnotationLayout`. |
 
+## Pick a point inside a trimmed face
+
+Pass a face ID, a point near that face and a positive reach in model units
+to `Brep.TryGetFacePointClearOfEdges`. The search projects onto the trimmed
+surface and checks the distance to the boundaries of holes as well as the
+outer rim. On a thin wall the available space can limit the clearance.
+Check the return value before using the point.
+
+## Measure how far a curve reaches
+
+Use `DirectionalReach.TryGetDirection` to create a unit vector from two points.
+`TryMeasure` returns the smallest and largest signed projections of a point
+sequence and the first point with the largest projection. For a circular
+arc, `TryMeasureArc` also checks extrema between the ends. Supply a span in
+radians and a point halfway along the arc to distinguish its two possible
+orientations.
+
 ## Plan slots in a plate
 
 This example creates a 60 mm by 100 mm plate with its top at Z = 0. It places
